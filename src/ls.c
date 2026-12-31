@@ -345,8 +345,8 @@ void ls_RefsToIds(void) {
         p->value = ((AIOBJ *)p->ref)->objId;
       if (p->kind == 2)
         p->value = ((AIBLD *)p->ref)->id;
-      if (p->kind == 9)
-        p->value = ((CMPARTY *)p->ref)->id;
+      if (p->kind == CM_SLOT_PARTY)
+        p->value = cm_PartyOf(p->world) != 0 ? cm_PartyOf(p->world)->id : 0;
     }
   }
 }
@@ -376,8 +376,8 @@ void ls_IdsToRefs(void) {
         p->ref = gm_FindObjectInst(p->value);
       if (p->kind == 2)
         p->ref = gm_FindBuildingById(p->value);
-      if (p->kind == 9)
-        p->ref = cm_PartyById(p->value);
+      if (p->kind == CM_SLOT_PARTY)
+        p->world = cm_PartyRef(cm_PartyById(p->value));
     }
   }
 }
@@ -3262,8 +3262,8 @@ int ls_FixupAfterLoad(void) {
         cm_TxStates_tbl[i].ref = gm_FindObjectInst(cm_TxStates_tbl[i].value);
       if (cm_TxStates_tbl[i].kind == 2)
         cm_TxStates_tbl[i].ref = gm_FindBuildingById(cm_TxStates_tbl[i].value);
-      if (cm_TxStates_tbl[i].kind == 9)
-        cm_TxStates_tbl[i].ref = cm_PartyById(cm_TxStates_tbl[i].value);
+      if (cm_TxStates_tbl[i].kind == CM_SLOT_PARTY)
+        cm_TxStates_tbl[i].world = cm_PartyRef(cm_PartyById(cm_TxStates_tbl[i].value));
     }
   }
   gm_ResetStock();

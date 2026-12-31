@@ -142,7 +142,8 @@ The rules:
   netsum: `ownKind`, local.
 - `ai_NumPlayers`, `ai_NetPlayer`: Session. In main.c, cm.c; save: the header; netsum: `numPlayers`.
 - `cm_RxPoolArr`, `cm_SendRing`, `cm_TxStates_tbl`, `cm_SaveAcks`, the last ids: Session. In cm.c, ls.c; save:
-  `ls_WriteMessageQueues`, reset in a network game; netsum: no.
+  `ls_WriteMessageQueues`, reset in a network game; netsum: no. A send slot's value names an event or a party it
+  made by its reference (`G17STAT.world`), other records by a pointer.
 - `ai_Difficulty`, `ls_SaveSlot`, `ai_ScrImage_arr`: Session. In main.c, ls.c; save: the header; netsum: no.
 - `d3if_MegaCam`, `ai_PlayerBuilding`, `sv_PanelShown`, `ai_Bookmarks`, `he_QuickList`: View. In d3_interface.c, sv.c,
   svtip.c, main.c; save: the trailer; netsum: no.

@@ -305,6 +305,7 @@ void cm_RunCouncilSession(CMPARTY *a) {
       "sitzungen_flug_rat.esc",      "sitzungen_flug_diebe.esc",
       "sitzungen_flug_wache.esc",    "sitzungen_flug_zunft.esc"};
   CMPARTY saved;
+  unsigned short generation;
   AMTOFFICE offices[6];
   AICHAR *present[8]; /* the party's characters at the start */
   AICHAR *
@@ -769,7 +770,9 @@ void cm_RunCouncilSession(CMPARTY *a) {
   if (sound != 0)
     msx_StopAmbient(sound);
   cm_EndSpecialTrack();
+  generation = a->generation;
   *a = saved;
+  a->generation = generation;
   ai_CampaignStep(0x30, 0, 0, 0);
 }
 /* 0x4da9e0, the vote dialog "cutscenes\\sitzungen" (buttons from the text 0x12c6): the answer of the player's choice; *out the click */
@@ -6673,11 +6676,14 @@ CMPARTY *cm_FreePartySlot(void) {
 
 CMPARTY *cm_AllocParty(void *src) {
   CMPARTY *r;
+  unsigned short generation;
 
   r = cm_FreePartySlot();
   if (r != 0) {
+    generation = r->generation;
     memcpy(r, src, sizeof(CMPARTY));
     r->id = ai_Ids.nextPartyId;
+    r->generation = generation;
   }
   return r;
 }
@@ -6707,11 +6713,15 @@ int cm_EndParty(int id) {
 
 void cm_ClearParty(int id) {
   CMPARTY *r;
+  unsigned short generation;
 
   r = cm_PartyById(id);
   if (r != 0) {
+    generation = r->generation;
     memset(r, 0, sizeof(CMPARTY));
     r->id = -1;
+    r->generation = generation;
+    cm_PartyRetire(r);
   }
 }
 /* 0x4e5210, removes the character who from the party id (his id becomes -1) and, when it is the running party 0x6f0d90, from its member slots (0x92caf0); 0

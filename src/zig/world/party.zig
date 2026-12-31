@@ -83,7 +83,10 @@ pub const Party = extern struct {
     form: i32,
     /// the number of members (cm_AddPartyMember: at most 16)
     used: u8,
-    pad31: [3]u8,
+    pad31: u8,
+    /// counts the record's reuses: a reference to it (a send slot's, CM_SLOT_PARTY) stops resolving once it is
+    /// cleared
+    generation: u16,
     /// the members' netIds (-1 for one removed, cm_RemovePartyMember); of a fight the leading characters, [0] the
     /// attacker (cm_FightAttacker), [1] the defender (cm_FightDefender); cm_MemberStates[i] is the member state of
     /// members[i]

@@ -409,6 +409,17 @@ static void cm_KeepValue(int kind, void *ref) {
   cm_HereRef = ref;
 }
 
+/* sets the slot's value p of the kind: a World record's by its reference */
+static void cm_SetSlotValue(G17STAT *s, int kind, void *p) {
+  s->kind = (unsigned char)kind;
+  if (kind == CM_SLOT_EVENT)
+    s->world = he_EventRef(p);
+  else if (kind == CM_SLOT_PARTY)
+    s->world = cm_PartyRef(p);
+  else
+    s->ref = p;
+}
+
 /* m's check (check) or handler run here as another machine's message: its long message where cm_ExecCommands puts
    it, the region suspended, the queries' cursors and the long message of the code around it kept */
 static int cm_RunHere(G17MSG *m, const unsigned char *text, unsigned short textLen, int check) {
@@ -447,7 +458,7 @@ static void cm_SetHereSlot(int slot, int r) {
   cm_TxStates_tbl[slot].state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
   cm_TxStates_tbl[slot].kind = cm_HereKind;
   if (r == 0)
-    cm_TxStates_tbl[slot].ref = cm_HereRef;
+    cm_SetSlotValue(&cm_TxStates_tbl[slot], cm_HereKind, cm_HereRef);
 }
 
 /* the group's end: every message checked against the state, then all applied in their order or none (as
@@ -654,9 +665,16 @@ int cm_GetSlotState(int h) {
 /* 0x4c3b10, the value of slot h */
 
 void *cm_GetSlotValue(int h) {
-  if (h >= 0 && h < CM_SEND_SLOTS)
-    return cm_TxStates_tbl[h].ref;
-  return 0;
+  G17STAT *s;
+
+  if (h < 0 || h >= CM_SEND_SLOTS)
+    return 0;
+  s = &cm_TxStates_tbl[h];
+  if (s->kind == CM_SLOT_EVENT)
+    return he_EventOf(s->world);
+  if (s->kind == CM_SLOT_PARTY)
+    return cm_PartyOf(s->world);
+  return s->ref;
 }
 /* 0x4c3b30, marks the start of a group of messages */
 
@@ -3608,10 +3626,9 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    s->kind = 4;
-    s->ref = ev;
+    cm_SetSlotValue(s, CM_SLOT_EVENT, ev);
   } else if (he_KindShared(ev->kind))
-    cm_KeepValue(4, ev); /* made in place (cm_RunHere): the slot's value, as the echo's */
+    cm_KeepValue(CM_SLOT_EVENT, ev); /* made in place (cm_RunHere): the slot's value, as the echo's */
   return 0;
 }
 /* the port's: every machine counts one event id for every event message, whether it makes the event or not (flag 1:
@@ -3653,7 +3670,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
-    s->kind = 4;
+    s->kind = CM_SLOT_EVENT;
     s->ref = 0;
   }
   ev = he_FindEvent(1, 1, m->setHE.id);
@@ -3669,8 +3686,7 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
   memcpy(ev->tail, cm_LongMessage_arr, sizeof(ev->tail));
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    s->kind = 4;
-    s->ref = ev;
+    cm_SetSlotValue(s, CM_SLOT_EVENT, ev);
   }
   return 0;
 }
@@ -4215,10 +4231,9 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
     o->seed = d->seed;
     if (s != 0) {
       s->state = CM_SLOT_DONE;
-      s->kind = 9;
-      s->ref = o;
+      cm_SetSlotValue(s, CM_SLOT_PARTY, o);
     } else
-      cm_KeepValue(9, o); /* made in place (cm_RunHere): the slot's value, as the echo's */
+      cm_KeepValue(CM_SLOT_PARTY, o); /* made in place (cm_RunHere): the slot's value, as the echo's */
     if (o->kind == 5 && (int)ai_Chars[ai_PlayerId].netId != o->members[0] && !(ai_GameFlags & GAME_NETWORK))
       o->flags &= 0x7f;
   } else
