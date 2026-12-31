@@ -180,10 +180,10 @@ pub const SettingFactor = struct {
     }
 };
 
-/// A building's production setting (lcmap.c, the chain ai_Settings): the goods its master draws his next product by
+/// A building's production setting (lcmap.c, the pool ai_Settings): the goods its master draws his next product by
 /// (ai_DrawSettingGood) and the factor he sells at (ai.c ai_SettingFactor).
 pub const ProductionSetting = struct {
-    raw: *c.AIPRODSETTING,
+    raw: *the_world.setting.ProductionSetting,
 
     /// 0: an empty place
     pub fn good(s: ProductionSetting, i: usize) i32 {

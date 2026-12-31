@@ -13,7 +13,7 @@ pub const CObject = @import("world").Object;
 pub const CEvent = @import("world").Event;
 pub const CChar = c.AICHAR;
 pub const CSysMessage = c.G17SYSMSG;
-pub const CSetting = c.AIPRODSETTING;
+pub const CSetting = @import("world").setting.ProductionSetting;
 
 /// This machine's player, null before a game. Local: never read by a command's effect.
 pub fn localPlayer() ?world.Player {

@@ -129,8 +129,9 @@ The rules:
   `glob`.
 - `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
 - `ai_Missions`, `ai_MissionMode`: World. In mission.c, main.c; save: `ai_SaveMissions`; netsum: no.
-- `ai_Settings` (AIPRODSETTING chain, heap): World, but `rotate` (Derived) and `next`. In lcmap.c; save:
-  `ai_SaveSettings`; netsum: `setting.*` in `bld`.
+- `ai_Settings` (AIPRODSETTING x 256, a pool): World; a record's `rotate` and its slots' `lock`, which the player's
+  command and the spread of weights set, are not saved (a load starts them at 0, as the original's). In
+  src/zig/world/setting.zig, world.zig; save: `ai_SaveSettings`; netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
   netsum: no.
 - `ai_NSites`, `ai_Bauplaetze` (the building sites): World. In rdroad.c; save: `ls_WriteBuildings`; netsum: no.
@@ -188,7 +189,6 @@ The rules:
 - AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - CMPARTY `runsHere`, `form`, the stage on this machine: View. Not written; hashed local.
-- AIPRODSETTING `next`: Derived: the chain. Rebuilt on load.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
 
@@ -196,8 +196,6 @@ The rules:
 
 - the route editor's list (RTPOINT): made by rt.c `rt_AddPoint`, `rt_RoutePoints`; freed by rt.c `rt_RemovePoint`,
   `rt_FreePoints`.
-- a production setting (AIPRODSETTING): made by lcmap.c `ai_ProdSetting`, `ai_LoadSettings`; freed by lcmap.c
-  `ai_FreeSettings`, `ai_FreeProdSetting`.
 - the building sites (`ai_Bauplaetze`): made by rdroad.c; ls.c resizes it on save and load; freed by none.
 - an event's text, a research's record: made by cm.c `cm_MakeLongMessageEvent`, ls.c `ls_ReadEvent`; freed by with their
   event.

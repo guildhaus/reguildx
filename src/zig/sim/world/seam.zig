@@ -84,13 +84,13 @@ pub const World = struct {
     offices: []the_world.Office = &.{},
     /// what World.giveOffice runs; the tests' worlds write the record and the holder's office kind only
     give_office: *const fn (Office, Player) void = giveOfficeFields,
-    /// the head of the production settings chain (lcmap.c ai_Settings); null: none
-    settings: ?*[*c]c.AIPRODSETTING = null,
-    /// what World.makeProductionSetting runs; the tests' worlds link spare_setting
-    make_setting: *const fn (World, Building) ?*c.AIPRODSETTING = linkSpareSetting,
+    /// the production settings' pool (lcmap.c ai_Settings)
+    settings: []the_world.setting.ProductionSetting = &.{},
+    /// what World.makeProductionSetting runs; the tests' worlds take spare_setting into use
+    make_setting: *const fn (World, Building) ?*the_world.setting.ProductionSetting = useSpareSetting,
     /// what World.moveToJob runs; the tests' worlds write the job and its kind only
     move_to_job: *const fn (World, Person, ?Event) void = jobFields,
-    spare_setting: ?*c.AIPRODSETTING = null,
+    spare_setting: ?*the_world.setting.ProductionSetting = null,
     /// what World.runHistory runs; the tests' worlds keep the command in history_log
     run_history: *const fn (World, HistoryCommand) void = logHistory,
     history_log: ?*?HistoryCommand = null,
@@ -126,7 +126,7 @@ pub const World = struct {
             .test_setups = c.tp_SetupsOn != 0,
             .offices = the_world.offices,
             .give_office = gameGiveOffice,
-            .settings = &c.ai_Settings,
+            .settings = the_world.settings,
             .make_setting = gameMakeSetting,
             .move_to_job = gameMoveToJob,
             .run_history = gameRunHistory,
@@ -150,27 +150,24 @@ pub const World = struct {
         l.* = k;
     }
 
-    fn gameMakeSetting(_: World, b: Building) ?*c.AIPRODSETTING {
+    fn gameMakeSetting(w: World, b: Building) ?*the_world.setting.ProductionSetting {
         _ = c.ai_ProdSetting(toC(b.raw));
-        return c.ai_FindSetting(b.raw.id);
+        const s = w.productionSetting(b) orelse return null;
+        return s.raw;
     }
 
-    /// spare_setting for b at the chain's head, as ai_ProdSetting links a new one: for the tests, which have no C game
-    fn linkSpareSetting(w: World, b: Building) ?*c.AIPRODSETTING {
+    /// spare_setting taken into use for b, as ai_ProdSetting takes a free record: for the tests, which have no C game
+    fn useSpareSetting(w: World, b: Building) ?*the_world.setting.ProductionSetting {
         const s = w.spare_setting orelse return null;
-        const head = w.settings orelse return null;
-        s.bldId = b.raw.id;
-        s.next = head.*;
-        head.* = s;
+        s.bld_id = b.raw.id;
+        s.used = 1;
         return s;
     }
 
     /// As lcmap.c ai_FindSetting finds it by the building's id.
     pub fn productionSetting(w: World, b: Building) ?ProductionSetting {
-        const head = w.settings orelse return null;
-        var s: ?*c.AIPRODSETTING = head.*;
-        while (s) |r| : (s = r.next) {
-            if (r.bldId == b.raw.id) return .{ .raw = r };
+        for (w.settings) |*r| {
+            if (r.used != 0 and r.bld_id == b.raw.id) return .{ .raw = r };
         }
         return null;
     }

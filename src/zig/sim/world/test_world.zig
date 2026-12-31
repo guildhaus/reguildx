@@ -69,9 +69,8 @@ pub const TestWorld = struct {
         .state = .none,
         .challenger = Office.no_owner,
     }),
-    settings: [2]c.AIPRODSETTING = @splat(.{}),
-    settings_head: [*c]c.AIPRODSETTING = null,
-    spare_setting: ?*c.AIPRODSETTING = null,
+    settings: [2]the_world.setting.ProductionSetting = @splat(std.mem.zeroes(the_world.setting.ProductionSetting)),
+    spare_setting: ?*the_world.setting.ProductionSetting = null,
     history_run: ?HistoryCommand = null,
 
     /// the currency of the test worlds, a money good of the city files
@@ -104,7 +103,7 @@ pub const TestWorld = struct {
             .clock = &t.clock,
             .test_setups = t.test_setups,
             .offices = &t.offices,
-            .settings = &t.settings_head,
+            .settings = &t.settings,
             .spare_setting = t.spare_setting,
             .history_log = &t.history_run,
         };
@@ -582,9 +581,8 @@ pub const TestWorld = struct {
         weights: [setting_slots]u8,
     ) ProductionSetting {
         t.fillSetting(i, goods, weights);
-        t.settings[i].bldId = b.raw.id;
-        t.settings[i].next = t.settings_head;
-        t.settings_head = &t.settings[i];
+        t.settings[i].bld_id = b.raw.id;
+        t.settings[i].used = 1;
         return .{ .raw = &t.settings[i] };
     }
 
@@ -596,19 +594,20 @@ pub const TestWorld = struct {
     }
 
     fn fillSetting(t: *TestWorld, i: usize, goods: [setting_slots]i32, weights: [setting_slots]u8) void {
-        t.settings[i] = .{ .factor = 1.0 };
+        t.settings[i] = std.mem.zeroes(the_world.setting.ProductionSetting);
+        t.settings[i].factor = 1.0;
         for (&t.settings[i].slots, goods, weights) |*slot, g, x| {
             slot.good = g;
             slot.weight = x;
         }
     }
 
-    /// The setting records and the chain's head as bytes: equal before and after shows that nothing wrote any.
+    /// The setting records as bytes: equal before and after shows that nothing wrote any.
     pub fn settingsBytes(t: *const TestWorld) [settings_size]u8 {
-        return std.mem.toBytes(t.settings) ++ std.mem.toBytes(t.settings_head);
+        return std.mem.toBytes(t.settings);
     }
 
-    const settings_size = @sizeOf(@FieldType(TestWorld, "settings")) + @sizeOf(@FieldType(TestWorld, "settings_head"));
+    const settings_size = @sizeOf(@FieldType(TestWorld, "settings"));
 
     /// All character and player record bytes: equal before and after shows that nothing wrote any of them.
     pub fn charsAndRecordsBytes(t: *const TestWorld) [chars_and_records_size]u8 {

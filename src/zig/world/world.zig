@@ -18,6 +18,7 @@ pub const Clock = @import("clock.zig").Clock;
 pub const weather = @import("weather.zig");
 pub const cannon = @import("cannon.zig");
 pub const relation = @import("relation.zig");
+pub const setting = @import("setting.zig");
 pub const Ids = @import("ids.zig").Ids;
 pub const CandidateWalk = @import("candidate_walk.zig").CandidateWalk;
 pub const simrng = @import("simrng.zig");
@@ -100,6 +101,7 @@ pub const globals = [_]Global{
     .{ .c_name = "gv_LastTime", .T = Clock },
     .{ .c_name = "f3gmt_Relations_tbl", .T = relation.Table },
     .{ .c_name = "ai_RelationMem_arr", .T = relation.Table },
+    .{ .c_name = "ai_Settings", .T = [setting.count]setting.ProductionSetting },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },
@@ -114,6 +116,7 @@ pub const player_records = get(global("gm_PlayerRecords"));
 pub const plant_maps = get(global("gm_PlantMaps"));
 pub const alchemists = get(global("ahm_Alchemists"));
 pub const routes = get(global("rt_Routes"));
+pub const settings = get(global("ai_Settings"));
 pub const events = get(global("he_Evts"));
 pub const buildings = get(global("ai_Buildings"));
 pub const objects = get(global("ai_Objects"));

@@ -758,14 +758,6 @@ float ai_SettingRandom(AIPRODSETTING *rec) {
   return (float)((unsigned int)(unsigned short)(rec->seed >> 16) % 0x7fff) *
          0.00003051851f;
 }
-/* 0x5a8390, the recursive free of a production setting chain (32 B): the next setting at +0x48 is freed first,
-   then the record (mem_Free) */
-
-void ai_FreeSettingChain(AIPRODSETTING *rec) {
-  if (rec->next != 0)
-    ai_FreeSettingChain(rec->next);
-  mem_Free(rec);
-}
 /* 0x5a83b0, the goods weights of the production setting rec of the building bld (256 B): each of the ten goods of
    the building's item group (ai_FindItemGroup) that no slot holds yet takes the first free slot with the weight
    14; then the weights of the used slots are stepped by one, slot after slot round the seven, until they sum to
@@ -828,18 +820,15 @@ void ai_FillSettingWeights(AIBLD *bld, AIPRODSETTING *rec) {
     j = (j + 1) % 7;
   }
 }
-/* 0x5a84b0, the production setting of an id (27 B): the chain ai_Settings (0x6f26c0) walked by the next at
-   +0x48, the record whose id at +0 is the argument, else 0 */
+/* 0x5a84b0, the production setting of a building's id, else 0. The original kept the settings in a chain of heap
+   records */
 
 AIPRODSETTING *ai_FindSetting(int id) {
-  AIPRODSETTING *s;
+  int i;
 
-  s = ai_Settings;
-  while (s != 0) {
-    if (s->bldId == id)
-      return s;
-    s = s->next;
-  }
+  for (i = 0; i < AI_SETTINGS; i++)
+    if (ai_Settings[i].used && ai_Settings[i].bldId == id)
+      return &ai_Settings[i];
   return 0;
 }
 /* 0x5a84d0, the item group of a building (102 B): its type byte is looked up as the key of a group (a
@@ -862,24 +851,12 @@ const G7GRP *ai_FindItemGroup(AIBLD *bld) {
   return 0;
 }
 
-/* The production settings (the "hp_" module with the map window: the literals "hp_AddProdSetting" 0x62c284 and
-   "hp_LoadProdSetting" 0x62c298 climb right after the map's "Misc\Landkarte2" 0x62c274): the linked list
-   0x6f26c0 of 0x4c-byte records {the building id +0, the seed +4, the rotation index byte +8, seven {good, weight, lock}
-   slots at +0xc (stride 8), the factor +0x44 (1.0f), next +0x48}; 0x5a83b0 / 0x5a84d0 fill the weights. */
-
-/* 0x5a8540, the slot table of a building's setting (31 B): the chain ai_Settings (0x6f26c0) walked by the next at
-   +0x48, the record whose building id at +0 is the argument: its seven slots at +0xc; else 0 */
+/* 0x5a8540, the slot table of a building's setting, else 0 */
 
 AIPRODSLOT *ai_FindSettingSlots(int bldId) {
-  AIPRODSETTING *s;
+  AIPRODSETTING *s = ai_FindSetting(bldId);
 
-  s = ai_Settings;
-  while (s != 0) {
-    if (s->bldId == bldId)
-      return s->slots;
-    s = s->next;
-  }
-  return 0;
+  return s != 0 ? s->slots : 0;
 }
 /* the port's: a new setting's seed from the masters' stream (simrng.h), where the original took this machine's
    rand(): every machine makes the record (f3gmt.c gm_CreateBuilding, gm_AssignBuilding, the master letter's command)
@@ -889,46 +866,32 @@ static int ai_SettingSeed(void) {
   return simrng_AiRand(AI_PART_MASTERS);
 }
 
-/* 0x5a8560, the production setting of the building bld, created on demand (338 B): its
-   slots when the chain ai_Settings has one for the building's id (ai_FindSettingSlots); else, for a building with an
-   item group (ai_FindItemGroup), a zeroed record ("hp_AddProdSetting") keyed by the id with a random seed, the
-   factor 1.0 and the weights of its goods (ai_FillSettingWeights) is put at the head of the chain and its slots
-   returned; 0 without a group or memory */
+/* 0x5a8560, the production setting of the building bld, created on demand: its slots when it has one
+   (ai_FindSettingSlots); else, for a building with an item group (ai_FindItemGroup), a record of the pool keyed by the
+   id with a random seed, the factor 1.0 and the weights of its goods (ai_FillSettingWeights), its slots returned; 0
+   without a group or a free record */
 
 void *ai_ProdSetting(AIBLD *bld) {
   AIPRODSETTING *rec;
   AIPRODSLOT *slots;
+  int i;
 
-  if (ai_Settings == 0) {
-    if (ai_FindItemGroup(bld) == 0)
-      return 0;
-    rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_AddProdSetting");
-    if (rec != 0) {
-      D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
-      rec->bldId = bld->id;
-      rec->seed = ai_SettingSeed();
-      rec->factor = 1.0f;
-      ai_FillSettingWeights(bld, rec);
-      ai_Settings = rec;
-      return rec->slots;
-    }
-    return 0;
-  }
   slots = ai_FindSettingSlots(bld->id);
   if (slots != 0)
     return slots;
   if (ai_FindItemGroup(bld) == 0)
     return 0;
-  rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_AddProdSetting");
-  if (rec == 0)
+  for (i = 0; i < AI_SETTINGS && ai_Settings[i].used; i++)
+    ;
+  if (i == AI_SETTINGS)
     return 0;
-  D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
+  rec = &ai_Settings[i];
+  memset(rec, 0, sizeof(*rec));
+  rec->used = 1;
   rec->bldId = bld->id;
   rec->seed = ai_SettingSeed();
   rec->factor = 1.0f;
   ai_FillSettingWeights(bld, rec);
-  rec->next = ai_Settings;
-  ai_Settings = rec;
   return rec->slots;
 }
 /* the port's: the master letter's own copy of bld's setting (pcmd.h pcmd_SetProductionSetting): the record, else
@@ -939,7 +902,6 @@ int ai_SettingView(AIBLD *bld, AIPRODSETTING *view) {
 
   if (rec != 0) {
     *view = *rec;
-    view->next = 0;
     return 1;
   }
   if (ai_FindItemGroup(bld) == 0)
@@ -951,28 +913,14 @@ int ai_SettingView(AIBLD *bld, AIPRODSETTING *view) {
   return 1;
 }
 
-/* 0x5a86c0, the setting of the building id bldId removed (75 B): the list 0x6f26c0 is relinked and the record
-   freed (mem_Free); -1 when the building has none */
+/* 0x5a86c0, the setting of the building id bldId freed; -1 when the building has none */
 
 int ai_FreeProdSetting(int bldId) {
-  AIPRODSETTING *prev;
-  AIPRODSETTING *s;
+  AIPRODSETTING *s = ai_FindSetting(bldId);
 
-  prev = 0;
-  s = ai_Settings;
-  while (s != 0) {
-    if (s->bldId == bldId)
-      break;
-    prev = s;
-    s = s->next;
-  }
   if (s == 0)
     return -1;
-  if (prev != 0)
-    prev->next = s->next;
-  else
-    ai_Settings = s->next;
-  mem_Free(s);
+  memset(s, 0, sizeof(*s));
   return 0;
 }
 /* 0x5a8710, sets the weight of the good good in the production setting of the building bld (306 B): the free total
@@ -1099,32 +1047,28 @@ void ai_SetSettingFactor(AIBLD *bld, float factor) {
   if (rec != 0)
     rec->factor = factor;
 }
-/* 0x5a8920, the production settings freed (29 B): ai_FreeSettingChain over the chain ai_Settings (0x6f26c0),
-   then the head cleared */
+/* 0x5a8920, the production settings freed */
 
-void ai_FreeSettings(void) {
-  if (ai_Settings != 0)
-    ai_FreeSettingChain(ai_Settings);
-  ai_Settings = 0;
-}
-/* 0x5a8940, the production settings written to the save f (213 B): the chain ai_Settings (0x6f26c0) counted,
-   then each record's building id, seed and factor and its seven slots' good and weight written in chain order;
-   1 done, 0 on a write error */
+void ai_FreeSettings(void) { memset(ai_Settings, 0, sizeof(ai_Settings)); }
+/* 0x5a8940, the production settings written to the save f: their count, then each one's building id, seed and
+   factor and its seven slots' good and weight; 1 done, 0 on a write error. The original wrote its chain's order, the
+   newest first: the port writes the pool's, which a load does not depend on */
 
 int ai_SaveSettings(void *f) {
   AIPRODSETTING *s;
   int n;
   int i;
+  int k;
 
   n = 0;
-  s = ai_Settings;
-  while (s != 0) {
-    s = s->next;
-    n++;
-  }
+  for (k = 0; k < AI_SETTINGS; k++)
+    n += ai_Settings[k].used != 0;
   if (vfs_fwrite(&n, sizeof(n), 1, f) == 0)
     return 0;
-  for (s = ai_Settings; s != 0; s = s->next) {
+  for (k = 0; k < AI_SETTINGS; k++) {
+    s = &ai_Settings[k];
+    if (!s->used)
+      continue;
     if (vfs_fwrite(&s->bldId, sizeof(s->bldId), 1, f) == 0)
       return 0;
     if (vfs_fwrite(&s->seed, sizeof(s->seed), 1, f) == 0)
@@ -1140,33 +1084,24 @@ int ai_SaveSettings(void *f) {
   }
   return 1;
 }
-/* 0x5a8a20, the production settings loaded from the save f (347 B, the reader of ls_LoadGame from 0x10047): the
-   chain is freed (ai_FreeSettings), the count read, that many zeroed records ("hp_LoadProdSetting", the building
-   id -1) put at the head of ai_Settings, then each record's building id, seed and factor and its seven slots'
-   good and weight read back in chain order; 1 done, 0 on a read or memory error (the chain freed again) */
+/* 0x5a8a20, the production settings loaded from the save f (the reader of ls_LoadGame from 0x10047): the pool
+   freed, the count read, then that many records in the pool's order (ai_SaveSettings'); 1 done, 0 on a read error or
+   more records than the pool holds (the pool freed again) */
 
 int ai_LoadSettings(VFSFILE *f) {
-  AIPRODSETTING *rec;
   AIPRODSETTING *s;
   int n;
   int i;
+  int k;
 
   ai_FreeSettings();
   if (ls_Read(&n, sizeof(n), 1, f) == 0)
     return 0;
-  for (i = 0; i < n; i++) {
-    rec = (AIPRODSETTING *)mem_Alloc(sizeof(AIPRODSETTING), "hp_LoadProdSetting");
-    if (rec == 0) {
-      ai_FreeSettings();
-      return 0;
-    }
-    D3_ZERO_AT(rec, sizeof(AIPRODSETTING));
-    rec->bldId = -1;
-    if (ai_Settings != 0)
-      rec->next = ai_Settings;
-    ai_Settings = rec;
-  }
-  for (s = ai_Settings; s != 0; s = s->next) {
+  if (n < 0 || n > AI_SETTINGS)
+    return 0;
+  for (k = 0; k < n; k++) {
+    s = &ai_Settings[k];
+    s->used = 1;
     if (ls_Read(&s->bldId, sizeof(s->bldId), 1, f) == 0 || ls_Read(&s->seed, sizeof(s->seed), 1, f) == 0 ||
         ls_Read(&s->factor, sizeof(s->factor), 1, f) == 0) {
       ai_FreeSettings();
@@ -1794,8 +1729,6 @@ int ai_DragStartX =
     0; /* 0x6f26b4, the mouse position (dm_L) the drag began at */
 int ai_DragStartY = 0; /* 0x6f26b8 */
 int ai_Dragging = 0;   /* 0x6f26bc, 1 while the town map is dragged */
-AIPRODSETTING *ai_Settings =
-    0; /* 0x6f26c0, the head of the production settings chain (the "hp_" records, 0x4c each), 0: none; ai_FindSetting / ai_FindSettingSlots walk it, ai_ProdSetting links and unlinks, ai_SaveSettings / ai_LoadSettings write and read it */
 char ai_NewsText[1024] = {
     0}; /* 0x6f26c8, the shared text buffer of the unit's news messages: txt_Format writes the text into it, he_ShowNews shows it */
 char ai_NewsSecond[1176] = {

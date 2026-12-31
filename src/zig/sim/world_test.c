@@ -24,9 +24,6 @@ const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
     SIM_FIELD(AITIME, sec),
-    SIM_SIZE(AIPRODSETTING), SIM_FIELD(AIPRODSETTING, bldId), SIM_FIELD(AIPRODSETTING, rotate),
-    SIM_FIELD(AIPRODSETTING, slots), SIM_FIELD(AIPRODSETTING, factor), SIM_FIELD(AIPRODSETTING, next),
-    SIM_SIZE(AIPRODSLOT), SIM_FIELD(AIPRODSLOT, good), SIM_FIELD(AIPRODSLOT, weight), SIM_FIELD(AIPRODSLOT, lock),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
@@ -41,15 +38,9 @@ const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_TownChar;
 int tp_SetupsOn;
-AIPRODSETTING *ai_Settings;
 
 void *ai_ProdSetting(AIBLD *bld) {
   (void)bld;
-  return 0;
-}
-
-AIPRODSETTING *ai_FindSetting(int id) {
-  (void)id;
   return 0;
 }
 
