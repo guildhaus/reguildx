@@ -86,7 +86,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   ai_Chars[n].id = 0xffff;
   for (i = 0; i < 8; i++)
     ai_Chars[n].relatives[i] = -1;
-  c->residence = o;
+  c->residence = ai_BuildingRef(o);
   c->workplace = o;
   ai_CharCount++;
   c->id = (unsigned short)n;
@@ -344,7 +344,7 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   c = gm_FindChar(rec->alchemist);
   if (c != 0) {
     sp = gm_Query(AI_BLD_OBJECTS(o), 2, 6, 0, ob_POTENTIAL);
-    c->residence = 0;
+    c->residence = WORLD_REF_NONE;
     c->workplace = 0;
     q = rec->recipes;
     for (i = 6; i != 0; i--) {

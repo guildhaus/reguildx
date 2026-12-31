@@ -784,7 +784,8 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     tp_SetupSlot = pcmd_TestOffice(st->args[0]);
     return;
   case TP_ROOM:
-    netsum_Trace("testplayer: \"%s\" (home %d)", line, me->residence != 0 ? me->residence->id : -1);
+    netsum_Trace("testplayer: \"%s\" (home %d)", line,
+                 ai_BuildingOf(me->residence) != 0 ? ai_BuildingOf(me->residence)->id : -1);
     tp_SetupSlot = pcmd_TestHomeRoom(st->args[0]);
     return;
   case TP_CONDITION:
@@ -1101,7 +1102,7 @@ static void tp_Sabotage(const TPSTEP *st, const char *line) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SABOTAGE;
   msg.to = me->netId;
-  msg.fromId = me->residence != 0 ? me->residence->id : -1;
+  msg.fromId = ai_BuildingOf(me->residence) != 0 ? ai_BuildingOf(me->residence)->id : -1;
   msg.time = ai_Clock;
   msg.flags = 1;
   msg.sabotage.price = price;
@@ -1202,7 +1203,7 @@ static void tp_Haunt(const TPSTEP *st, const char *line) {
                  st->args[1]);
     return;
   }
-  home = victim->residence != 0 ? victim->residence : victim->workplace;
+  home = ai_BuildingOf(victim->residence) != 0 ? ai_BuildingOf(victim->residence) : victim->workplace;
   if (home == 0) {
     netsum_Trace("testplayer: skipped \"%s\": the player %u has no home", line, victim->netId);
     return;
@@ -1485,14 +1486,14 @@ static void tp_Lover(const TPSTEP *st, const char *line) {
   AICHAR *c = tp_LoverPick(st->args[0]);
   AIMSG msg;
 
-  if (c == 0 || me->residence == 0) {
+  if (c == 0 || ai_BuildingOf(me->residence) == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no townsperson %d or no residence", line, st->args[0]);
     return;
   }
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_GELIEBTE;
   msg.to = me->netId;
-  msg.fromId = me->residence->id;
+  msg.fromId = ai_BuildingOf(me->residence)->id;
   msg.flags = 2;
   msg.arg[0] = me->netId;
   msg.arg[1] = c->netId;
@@ -2014,13 +2015,13 @@ static void tp_Curse(const TPSTEP *st, const char *line) {
 static void tp_SecretRoom(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *c = tp_Other(st->args[1], line);
-  AIBLD *home = me->residence;
+  AIBLD *home = ai_BuildingOf(me->residence);
   AIBLD *at;
   AIMSG msg;
 
   if (c == 0)
     return;
-  at = c->residence != 0 ? c->residence : c->workplace;
+  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : c->workplace;
   if (home == 0 || at == 0) {
     netsum_Trace("testplayer: skipped \"%s\": no residence of the player or the victim", line);
     return;
@@ -2051,7 +2052,7 @@ static void tp_Use(const TPSTEP *st, const char *line) {
 
   if (c == 0)
     return;
-  at = c->residence != 0 ? c->residence : c->workplace;
+  at = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence) : c->workplace;
   memset(&msg, 0, sizeof(msg));
   msg.fromId = -1;
   msg.time = ai_Clock;

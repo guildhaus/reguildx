@@ -3221,8 +3221,8 @@ void main_RundenBeginn(void) {
         cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, AI_CHF2_DRAIN_AP8);
       }
       gm_CollectCarried(ch->id, &carry);
-      if (ch->residence != 0 && (k = gm_BuildingSkill(ch->residence, 3, 1)) != 0) {
-        txt_Format(b5, TXT_RB_AP_WOHNSITZ, ch->residence);
+      if (ai_BuildingOf(ch->residence) != 0 && (k = gm_BuildingSkill(ai_BuildingOf(ch->residence), 3, 1)) != 0) {
+        txt_Format(b5, TXT_RB_AP_WOHNSITZ, ai_BuildingOf(ch->residence));
         e = (char *)he_AddApEvent(ch->id, b5, k, 0);
         if (e != 0)
           *e = *e - 1;
@@ -4259,10 +4259,10 @@ void main_SettleRound(unsigned short pl) {
                 int m, before;
 
                 if (q->scene == 0) {
-                  if (q->residence != 0) {
-                    o = gm_HomeObject(q->residence);
+                  if (ai_BuildingOf(q->residence) != 0) {
+                    o = gm_HomeObject(ai_BuildingOf(q->residence));
                     if (o != 0 && o->objId != -1) {
-                      gm_PlaceOnStage(q->netId, q->residence->id, o->objId, 0, 0);
+                      gm_PlaceOnStage(q->netId, ai_BuildingOf(q->residence)->id, o->objId, 0, 0);
                     }
                   } else {
                     o = gm_BuildingMainObject(p);

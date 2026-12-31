@@ -1790,8 +1790,8 @@ int gm_FreeBuilding(AIBLD *b) {
     break;
   }
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].residence == b)
-      ai_Chars[i].residence = 0;
+    if (ai_BuildingOf(ai_Chars[i].residence) == b)
+      ai_Chars[i].residence = WORLD_REF_NONE;
     if (ai_Chars[i].workplace == b)
       ai_Chars[i].workplace = 0;
   }
@@ -2471,15 +2471,15 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
         ai_ProdSetting(b);
     }
     o = bd->owner;
-    if (o != 0xffff && ai_Chars[o].residence == bd)
-      ai_Chars[o].residence = 0;
+    if (o != 0xffff && ai_BuildingOf(ai_Chars[o].residence) == bd)
+      ai_Chars[o].residence = WORLD_REF_NONE;
     bd->owner = own;
     if (p->kind == 2) {
       gm_ShowBuildingObjects(b);
       if (p->kind == 2) {
-        home = ai_Chars[bd->owner].residence;
+        home = ai_BuildingOf(ai_Chars[bd->owner].residence);
         if (home == 0 || home->type <= bd->type)
-          ai_Chars[bd->owner].residence = bd;
+          ai_Chars[bd->owner].residence = ai_BuildingRef(bd);
       }
     }
     t = ai_Chars[own].kind;
@@ -3046,10 +3046,11 @@ void gm_KillSpieler(int c, int mode) {
     ch_Delete(ch->scene);
     ch->scene = 0;
   }
-  if (ch->residence != 0) {
-    if (ai_BldProtos[ch->residence->type].kind == gt_PERSONALWOHNUNG && ch->residence->residents > 0)
-      ch->residence->residents--;
-    ch->residence = 0;
+  if (ai_BuildingOf(ch->residence) != 0) {
+    if (ai_BldProtos[ai_BuildingOf(ch->residence)->type].kind == gt_PERSONALWOHNUNG &&
+        ai_BuildingOf(ch->residence)->residents > 0)
+      ai_BuildingOf(ch->residence)->residents--;
+    ch->residence = WORLD_REF_NONE;
   }
   ch->workplace = 0;
   if (mode != 0) {
@@ -4786,7 +4787,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   int n, bestv, v, i, house;
 
   best = 0;
-  own = c->residence;
+  own = ai_BuildingOf(c->residence);
   n = 0;
   bestv = 0;
   pl = ai_TownChar;
@@ -5045,7 +5046,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     ai_Chars[idx].relatives[i] = -1;
   c->id = (unsigned short)idx;
   c->kind = (unsigned char)type;
-  c->residence = 0;
+  c->residence = WORLD_REF_NONE;
   c->workplace = 0;
   c->avatarId = 0;
   c->feudRival = -1;
@@ -5130,7 +5131,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       if (t->kind > 3 && t->kind < 0x17 && t->kind != 10 && t->kind != 0xf && t->kind != 0x11)
         c->workplace = a5;
     } else
-      c->residence = a5;
+      c->residence = ai_BuildingRef(a5);
   }
   c->titleLevel = (c->officeKind != 0) + 1;
   if (type != 6 && type != 7 && type < 10)
@@ -7417,8 +7418,8 @@ float gm_Liking(unsigned subject, unsigned viewer, int c) {
     return 100.0f;
   if (subject == 0xffff || viewer == 0xffff)
     return 50.0f;
-  if (ai_Chars[subject].residence != 0)
-    sum = (float)gm_BuildingSkill(ai_Chars[subject].residence, 4, 1);
+  if (ai_BuildingOf(ai_Chars[subject].residence) != 0)
+    sum = (float)gm_BuildingSkill(ai_BuildingOf(ai_Chars[subject].residence), 4, 1);
   if (ai_Chars[subject].officeKind != 0) {
     amt_GetKind(ai_Chars[subject].officeKind, &kind);
     if (kind.col == 4) {

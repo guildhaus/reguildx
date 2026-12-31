@@ -7,6 +7,7 @@ const BuildingProto = the_world.proto.BuildingProto;
 const ObjectProto = the_world.proto.ObjectProto;
 
 const Building = @import("building.zig").Building;
+const BuildingRef = @import("building.zig").BuildingRef;
 const CartEscort = @import("building.zig").CartEscort;
 const CharId = @import("values.zig").CharId;
 const Crest = @import("values.zig").Crest;
@@ -455,8 +456,8 @@ pub const TestWorld = struct {
         return .{ .raw = &t.chars[i] };
     }
 
-    pub fn setHome(_: *TestWorld, p: Player, b: Building) void {
-        p.raw.residence = toC(b.raw);
+    pub fn setHome(t: *TestWorld, p: Player, b: Building) void {
+        p.raw.residence = @backingInt(BuildingRef.of(&t.buildings, b.raw));
     }
 
     pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {

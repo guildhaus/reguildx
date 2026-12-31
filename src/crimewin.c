@@ -887,8 +887,8 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
       txt_Format(text, TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT, victim->id);
       sv_MessageBox((intptr_t)text, 0);
     } else {
-      if (victim->residence != 0)
-        bld = victim->residence;
+      if (ai_BuildingOf(victim->residence) != 0)
+        bld = ai_BuildingOf(victim->residence);
       else {
         LARGE_INTEGER mask;
 

@@ -540,8 +540,9 @@ D3OBJECT *ai_PickBuildSite(AICHAR *p, int name) {
     memset(list, 0, sizeof(list));
     n = ai_FindBauplaetze(buf, list);
     if (n != 0) {
-      if (p->residence != 0 && AI_BLD_VIEW((p->residence))->object != 0 && util_Random(3) != 0) {
-        obj = AI_BLD_VIEW((p->residence))->object;
+      if (ai_BuildingOf(p->residence) != 0 && AI_BLD_VIEW(ai_BuildingOf(p->residence))->object != 0 &&
+          util_Random(3) != 0) {
+        obj = AI_BLD_VIEW(ai_BuildingOf(p->residence))->object;
         d3_PointToWorld(obj, &obj->pos, &o.v);
         r = 0;
         best = 1e21f;
@@ -613,7 +614,7 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
     return 0;
   k = s1->ref;
   if (ai_BldProtos[k].kind == gt_WOHNUNG) {
-    h = p->residence;
+    h = ai_BuildingOf(p->residence);
     if (h != 0 && ai_BldProtos[h->type].level >= ai_BldProtos[k].level &&
         ai_BldProtos[h->type].kind == gt_WOHNUNG)
       return 0;

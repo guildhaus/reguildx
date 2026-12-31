@@ -4137,8 +4137,8 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
     if (place == -1) {
       c = gm_FindChar(m->crime.victim);
       if (c != 0) {
-        if (c->residence != 0)
-          place = c->residence->id;
+        if (ai_BuildingOf(c->residence) != 0)
+          place = ai_BuildingOf(c->residence)->id;
         else if (c->workplace != 0)
           place = c->workplace->id;
         else
@@ -5007,12 +5007,12 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
       return 1;
     b->residents++;
   }
-  o = c->residence;
+  o = ai_BuildingOf(c->residence);
   if (o != 0) {
     if (ai_BldProtos[o->type].kind == gt_PERSONALWOHNUNG && o->residents > 0)
       o->residents--;
   }
-  c->residence = b;
+  c->residence = ai_BuildingRef(b);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5226,10 +5226,10 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   c = gm_FindApplicant(b, m->hire.title, m->hire.job);
   if (c == 0)
     home = gm_FindHome(AI_NO_CHAR, b);
-  else if (c->residence == 0)
+  else if (ai_BuildingOf(c->residence) == 0)
     home = gm_FindHome(c->id, b);
   else
-    home = c->residence;
+    home = ai_BuildingOf(c->residence);
   if (c == 0 || c->workplace != 0)
     c = gm_SpawnCharacter(6, m->hire.kind, 0x12, m->hire.job, m->hire.title,
                           home);
@@ -5427,8 +5427,8 @@ int cm_ExSkillsChanged(G17MSG *m, G17STAT *s) {
   AICHAR *c;
 
   c = gm_FindChar(m->skills.charId);
-  if (c != 0 && c->residence != 0)
-    gm_ShowBuildingObjects(c->residence);
+  if (c != 0 && ai_BuildingOf(c->residence) != 0)
+    gm_ShowBuildingObjects(ai_BuildingOf(c->residence));
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;

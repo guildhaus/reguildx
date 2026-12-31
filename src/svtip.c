@@ -1285,7 +1285,7 @@ void ai_BookmarksPreset(void) {
   b = gm_BuildQuery(1, 5, gt_RATHAUS);
   if (b != 0)
     ai_BookmarkSetBuilding(n++, b);
-  b = ai_Chars[i].residence;
+  b = ai_BuildingOf(ai_Chars[i].residence);
   if (b != 0)
     ai_BookmarkSetBuilding(n, b);
   n = 3;

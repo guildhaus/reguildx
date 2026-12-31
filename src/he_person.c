@@ -704,12 +704,12 @@ void he_AllocThreat(HEEVENT *e) {
     txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_OPFER, b->id, b->id);
     he_Notice(a->netId, -1, buf, 0, 0x5fb, "");
   }
-  t = b->residence;
+  t = ai_BuildingOf(b->residence);
   id = -1;
   if (t != 0) {
     id = t->id;
   } else {
-    t = a->residence;
+    t = ai_BuildingOf(a->residence);
     if (t != 0)
       id = t->id;
   }
@@ -1137,7 +1137,7 @@ void he_AllocPamphlet(HEEVENT *e) {
   gm_AddTime(&e->pamphlet.until, 0x18, 0, 0);
   gm_SendApDelta(ai_Chars[e->charId].netId, -1);
   gv_Accuse(3, 1, ai_Chars[e->charId].netId, e->pamphlet.victim,
-            ai_Chars[e->charId].residence != 0 ? ai_Chars[e->charId].residence->id : -1);
+            ai_BuildingOf(ai_Chars[e->charId].residence) != 0 ? ai_BuildingOf(ai_Chars[e->charId].residence)->id : -1);
   e->pamphlet.next = util_Random(0x300);
   e->pamphlet.stride = ai_CharWalkSteps[util_Random(0x10)];
   e->pamphlet.skill = gm_GetSkill(&ai_Chars[e->charId], 4);
@@ -2118,11 +2118,11 @@ void he_AllocBlackmail(HEEVENT *e) {
       he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_21");
     }
     place = -1;
-    home = a->residence;
+    home = ai_BuildingOf(a->residence);
     if (home != 0)
       place = home->id;
     else {
-      home = b->residence;
+      home = ai_BuildingOf(b->residence);
       if (home != 0)
         place = home->id;
     }
@@ -2411,10 +2411,10 @@ void he_AllocInsult(HEEVENT *e) {
     return;
   }
   place = -1;
-  if (a->residence != 0)
-    place = a->residence->id;
-  else if (b->residence != 0)
-    place = b->residence->id;
+  if (ai_BuildingOf(a->residence) != 0)
+    place = ai_BuildingOf(a->residence)->id;
+  else if (ai_BuildingOf(b->residence) != 0)
+    place = ai_BuildingOf(b->residence)->id;
   gv_Accuse(4, 1, a->netId, b->netId, place);
   if (AICHAR_IS_HUMAN(b->kind)) {
     AIMSG msg;
@@ -3147,8 +3147,8 @@ void he_RunOffspring(HEEVENT *e) {
           cm_SendNewParty(&party);
         }
         s->offspring.progress = 0;
-        if (c->residence != 0)
-          home = c->residence->id;
+        if (ai_BuildingOf(c->residence) != 0)
+          home = ai_BuildingOf(c->residence)->id;
         if (c->sex == 0)
           cm_SendCreateCharacter(8, c->netId, partner->netId, 0, home, 0, 0, 2);
         else
@@ -5312,8 +5312,8 @@ void he_RunPopulation(HEEVENT *e) {
     n = 0x300;
     do {
       if (ai_Chars[i].id != 0xffff && ai_Chars[i].lifeState != 0 &&
-          ((ai_Chars[i].kind == AICHAR_WORKER && ai_Chars[i].residence == 0) ||
-           (ai_Chars[i].kind == AICHAR_FOREMAN && ai_Chars[i].residence == 0))) {
+          ((ai_Chars[i].kind == AICHAR_WORKER && ai_BuildingOf(ai_Chars[i].residence) == 0) ||
+           (ai_Chars[i].kind == AICHAR_FOREMAN && ai_BuildingOf(ai_Chars[i].residence) == 0))) {
         found = 1;
         break;
       }
@@ -5529,13 +5529,13 @@ void he_RunDiseaseSim(HEEVENT *e) {
       roll = util_RandomF() * 100.0f;
       risk = 0.0f;
       immunity = 0.0f;
-      if (ai_Chars[cur].residence != 0) {
-        if (ai_BldProtos[ai_Chars[cur].residence->type].kind == gt_WOHNUNG)
+      if (ai_BuildingOf(ai_Chars[cur].residence) != 0) {
+        if (ai_BldProtos[ai_BuildingOf(ai_Chars[cur].residence)->type].kind == gt_WOHNUNG)
           immunity =
-              20.0f * (gm_BuildingSkill(ai_Chars[cur].residence, 8, 1) * 0.0125f);
+              20.0f * (gm_BuildingSkill(ai_BuildingOf(ai_Chars[cur].residence), 8, 1) * 0.0125f);
         else
           immunity =
-              20.0f * (gm_BuildingSkill(ai_Chars[cur].residence, 8, 1) * 0.02f);
+              20.0f * (gm_BuildingSkill(ai_BuildingOf(ai_Chars[cur].residence), 8, 1) * 0.02f);
       } else
         risk = (float)(25.0 - util_RandomF() * 20.0f * 0.5);
       if (ai_InventoryHas(c, ob_WOLLUMHANG) != 0)
@@ -6033,14 +6033,14 @@ void he_RunSendHomeEvent(HEEVENT *e) {
   }
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].lifeState > 0 && ai_Chars[i].scene != 0 &&
-        ai_Chars[i].workplace == bld && ai_Chars[i].residence != 0 &&
+        ai_Chars[i].workplace == bld && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
         util_RandomF() > 0.5 && ai_Chars[i].scene->group == e->sendHome.building) {
       c = &ai_Chars[i];
-      home = gm_HomeObject(c->residence);
+      home = gm_HomeObject(ai_BuildingOf(c->residence));
       cm_SendCharClear(c->netId, 0, 0);
       cm_SendCharHalt(c->netId);
       if (home != 0)
-        cm_SendChrGotoBuilding(c->netId, c->residence->id, home->objId, 0, 0,
+        cm_SendChrGotoBuilding(c->netId, ai_BuildingOf(c->residence)->id, home->objId, 0, 0,
                                "Unkendunk");
     }
   }
@@ -6676,8 +6676,8 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
   ch = &ai_Chars[id];
   mask.s.lo = 0xa7f4c3a0;
   mask.s.hi = 1; /* HE_WALK_BUILDINGS, set as two dwords */
-  if (ch->residence != 0)
-    tgt = ch->residence->id;
+  if (ai_BuildingOf(ch->residence) != 0)
+    tgt = ai_BuildingOf(ch->residence)->id;
   else if (ai_PickActionBuilding(host, 0, mask.q, 0, 100.0f, &tgt) == 0)
     return -1;
   if (util_RandomF() > n * 0.1f) {

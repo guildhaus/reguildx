@@ -586,8 +586,8 @@ int he_SecretRoomAccuse(AICHAR *a, AICHAR *b, int c) {
     fa = gm_GetSkill(a, 4);
     fb = gm_GetSkill(b, 4);
     if (fa - fb * 0.5f + util_RandomF() >= 1.0f) {
-      if (b->residence != 0)
-        id = b->residence->id;
+      if (ai_BuildingOf(b->residence) != 0)
+        id = ai_BuildingOf(b->residence)->id;
       else if (b->workplace != 0)
         id = b->workplace->id;
       else

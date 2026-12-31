@@ -3235,10 +3235,10 @@ int cm_DuelAftermath(CMPARTY *m) {
     }
     if (flag != 0) {
       bld = -1;
-      if (a->residence != 0)
-        bld = a->residence->id;
-      else if (b->residence != 0)
-        bld = b->residence->id;
+      if (ai_BuildingOf(a->residence) != 0)
+        bld = ai_BuildingOf(a->residence)->id;
+      else if (ai_BuildingOf(b->residence) != 0)
+        bld = ai_BuildingOf(b->residence)->id;
       gv_Accuse(0x14, 1, a->netId, b->netId, bld);
     }
     return flag;

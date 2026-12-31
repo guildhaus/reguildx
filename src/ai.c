@@ -98,7 +98,7 @@ void ai_GrowDesires(AICHAR *c) {
           goto grow;
         c->desires[AI_DESIRE_APS].value = 0;
       } else if (i == 2) {
-        if (c->residence == 0 && c->kind != AICHAR_CITIZEN)
+        if (ai_BuildingOf(c->residence) == 0 && c->kind != AICHAR_CITIZEN)
           goto grow;
         c->desires[AI_DESIRE_WOHNUNG].value = 0;
       } else if (i == 3) {

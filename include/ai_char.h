@@ -263,8 +263,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                             cm_FightDefender (cm_SetupFightScene 0x4d0fa0), by cm_SideId; the original held the
                             pointer */
   };
-  AIBLD *residence; /* 0x170, where the character lives (the desire WOHNUNG grows without it; the daily step's skill 8,
-                       the residence's AP), 0 none */
+  AIBLD_REF residence; /* 0x170, where the character lives (the desire WOHNUNG grows without it; the daily step's
+                           skill 8, the residence's AP), WORLD_REF_NONE none */
   int jobDays; /* 0x174, the days served in the current job: 0 when hired (cm_ExHire), a job change
                   clears it (gm_SetJob), gm_TitlePeriodServed weighs it against the title period; ai.c 0x487b40 wants it >= 4 with a title
                   (reasoned: rounds in the job) */

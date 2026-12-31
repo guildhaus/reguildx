@@ -1147,7 +1147,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->netId = ai_Ids.nextObjectId;
       c->id = (unsigned short)slot;
       c->kind = AICHAR_UNDEAD;
-      c->residence = bld;
+      c->residence = ai_BuildingRef(bld);
       c->workplace = bld;
       c->avatarId = 0;
       c->feudRival = -1;

@@ -512,8 +512,8 @@ void he_AllocDecay(HEEVENT *e) {
   gm_AddTime(&e->end, 0, 1, 0);
   gm_SendApDelta(ai_Chars[e->charId].netId, -d->decay.paid);
   e->stage = 0;
-  if (per != 0 && per->residence != 0)
-    id = per->residence->id;
+  if (per != 0 && ai_BuildingOf(per->residence) != 0)
+    id = ai_BuildingOf(per->residence)->id;
   else
     id = -1;
   if (per != 0)
@@ -1529,7 +1529,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
         continue;
       if (ch->workplace != 0 && ch->workplace == rec)
         mode = 3;
-      else if (ch->residence != 0 && ch->residence == rec)
+      else if (ai_BuildingOf(ch->residence) != 0 && ai_BuildingOf(ch->residence) == rec)
         mode = 2;
       else if (owner == ch)
         mode = 1;

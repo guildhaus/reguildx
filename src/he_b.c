@@ -1924,7 +1924,7 @@ void he_RunConstruction(HEEVENT *e) {
          gb_ARBEITERUNTERKUNFT .. _GROSS have room in ord_KindTable) is gm_MoveIntoHome's case: cm_ExSetHome checks
          its room */
       if (bld->type >= gb_HAUS && bld->type <= gb_PALAZZO) {
-        home = ai_Chars[bld->owner].residence;
+        home = ai_BuildingOf(ai_Chars[bld->owner].residence);
         if (home == 0 || home->type <= bld->type)
           cm_SendBoss(ai_Chars[bld->owner].netId, bld->id);
       } else if (ai_BldProtos[bld->type].kind == gt_PERSONALWOHNUNG)

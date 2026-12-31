@@ -2628,7 +2628,7 @@ void ai_GameFrame(void) {
   }
   if ((ai_GameFlags & GAME_NEW) && main_Round == 1) {
     for (it = gm_BuildQuery(1, 4, ai_PlayerId); it != 0; it = gm_BuildNext()) {
-      if (it != ai_Chars[ai_PlayerId].residence) {
+      if (it != ai_BuildingOf(ai_Chars[ai_PlayerId].residence)) {
         sv_CameraToObject(it);
         break;
       }

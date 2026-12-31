@@ -4297,7 +4297,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
       msg.fromId = -1;
       msg.espionage.target = ch->netId;
       msg.espionage.bld =
-          ai_Chars[ai_PlayerId].residence != 0 ? ai_Chars[ai_PlayerId].residence->id : -1;
+          ai_BuildingOf(ai_Chars[ai_PlayerId].residence) != 0 ? ai_BuildingOf(ai_Chars[ai_PlayerId].residence)->id : -1;
       msg.espionage.price = price;
       cm_BeginGroup("spionage");
       msg.espionage.length = d2_GetObjValue(slider);
@@ -6477,7 +6477,7 @@ void ai_BuildingWindow(AIBLD *bld) {
               win, 1, io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_BRAND_LOESCHEN));
         if (bld->owner == ai_PlayerId) {
           d2_SetForm(win, 1);
-          if (type->kind == gt_WOHNUNG && ai_Chars[ai_PlayerId].residence != bld)
+          if (type->kind == gt_WOHNUNG && ai_BuildingOf(ai_Chars[ai_PlayerId].residence) != bld)
             bossBtn = d2_GetWinObj(
                 win, 1,
                 io_PrintText(TXT_MN_GEBAEUDE_MENUE_C_WOHNSITZ_FESTLEGEN));

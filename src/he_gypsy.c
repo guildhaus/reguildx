@@ -355,7 +355,7 @@ void he_AllocGypsyApproach(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  b = per->residence;
+  b = ai_BuildingOf(per->residence);
   x = b != 0 ? b->id : -1;
   gv_Accuse(0x1c, 1, e->charNetId, per->netId, x);
   cm_SendExSetHE(0, e);

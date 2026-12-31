@@ -3310,7 +3310,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     if ((mask & 0x800) && ai_Chars[id].officeKind == 0 &&
         ai_Chars[id].secondOffice == 0)
       goto reject;
-    if ((mask & 0x10000) && ai_Chars[id].residence == 0)
+    if ((mask & 0x10000) && ai_BuildingOf(ai_Chars[id].residence) == 0)
       goto reject;
     if ((mask & 0x20000) && (ai_Chars[id].flags1c8 & AI_CHF_KEPT))
       goto reject;

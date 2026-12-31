@@ -106,8 +106,8 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(0x20) + 32.0f, &id))
     return 0;
   q = &ai_Chars[id];
-  if (q->residence)
-    o2->arg = q->residence->id;
+  if (ai_BuildingOf(q->residence))
+    o2->arg = ai_BuildingOf(q->residence)->id;
   else if (q->workplace)
     o2->arg = q->workplace->id;
   else {
@@ -236,8 +236,8 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o2->ref2 = q->netId;
   o2->ref = c->netId;
   o2->arg2 = 4;
-  if (q->residence)
-    o2->arg = q->residence->id;
+  if (ai_BuildingOf(q->residence))
+    o2->arg = ai_BuildingOf(q->residence)->id;
   else if (q->workplace)
     o2->arg = q->workplace->id;
   else {

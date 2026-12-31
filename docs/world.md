@@ -183,7 +183,8 @@ The rules:
 - AICHAR `kind` (PLAYER on its own machine, NETPLAYER on the others): Session. Written as the first human's machine has
   it; hashed as one kind, the raw kind local.
 - AICHAR `scene` (CHARACTER *): View pointer to a World body. Written as the body's place in the save's order.
-- AICHAR `workplace`, `residence` (AIBLD *): World, as pointers. Written as ids.
+- AICHAR `workplace` (AIBLD *): World, as a pointer. Written as the building's id.
+- AICHAR `residence`: World, a reference to its record in `ai_Buildings`. Written as the building's id.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id.
 - AICHAR `inventory` (AIOBJ *): Derived from the objects' holders. Rebuilt from `ownerId` on load.

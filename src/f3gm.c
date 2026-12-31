@@ -234,13 +234,14 @@ void ord_ComputeStatistics(ORDSTATS *out) {
           ord_GetGridCell(&AI_BLD_VIEW(c->workplace)->object->pos, &x, &y) != 0)
         sums.buildingCount[x][y] += 1.0f;
     }
-    if (c->residence != 0) {
+    if (ai_BuildingOf(c->residence) != 0) {
       int x, y;
 
-      bt = &ai_BldProtos[c->residence->type];
+      bt = &ai_BldProtos[ai_BuildingOf(c->residence)->type];
       n1++;
-      if (AI_BLD_VIEW(c->residence)->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) && bt->kind != 0x10 &&
-          ord_GetGridCell(&AI_BLD_VIEW(c->residence)->object->pos, &x, &y) != 0)
+      if (AI_BLD_VIEW(ai_BuildingOf(c->residence))->object != 0 && (bt->kind < 0xb || bt->kind > 0xd) &&
+          bt->kind != 0x10 &&
+          ord_GetGridCell(&AI_BLD_VIEW(ai_BuildingOf(c->residence))->object->pos, &x, &y) != 0)
         sums.buildingCount[x][y] += 1.0f;
     }
   }
@@ -1032,9 +1033,9 @@ void gm_CharacterUpkeep(void) {
       cm_PumpSends();
       gm_NetMsgCount = 0;
     }
-    if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER || c->residence == 0)
+    if (c->id == 0xffff || c->lifeState == 0 || c->kind != AICHAR_WORKER || ai_BuildingOf(c->residence) == 0)
       continue;
-    b = &ai_BldProtos[c->residence->type];
+    b = &ai_BldProtos[ai_BuildingOf(c->residence)->type];
     v = gm_CharCash(c);
     if (v < 0) {
       if (c->workplace == 0 && c->relatives[0] == -1 && abs(v) > rate * 2) {
@@ -1425,8 +1426,8 @@ void gm_ShiftLoyalty(void) {
     if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind > 0 && c->kind != AICHAR_PLAYER &&
         c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD && c->age >= 12 && c->faith != faith) {
       t = -1;
-      if (c->residence != 0)
-        t = c->residence->id;
+      if (ai_BuildingOf(c->residence) != 0)
+        t = ai_BuildingOf(c->residence)->id;
       m = gv_Accuse(2, other, c->netId, -1, t);
       if (m != -1)
         gm_NetMsgCount++;
@@ -2052,10 +2053,10 @@ float gm_DailyCharacterStep(AICHAR *id) {
     t = ((c->vitality - c->birthVitality) / c->adultAge) * h + c->birthVitality;
   } else {
     lo = c->vitalityLoss;
-    if (c->residence != 0) {
+    if (ai_BuildingOf(c->residence) != 0) {
       float p; /* 3.75 % less per skill point */
 
-      p = gm_BuildingSkill(c->residence, 8, 1) * 0.0125f;
+      p = gm_BuildingSkill(ai_BuildingOf(c->residence), 8, 1) * 0.0125f;
       p = p * -3.0f;
       lo += p;
     }
@@ -2389,7 +2390,7 @@ void gm_PartnerStep(AICHAR *c) {
     gm_AddTime(&clk, 8, 0, 0);
     clk.hour = util_Random(4) + 8;
     clk.min = 0;
-    t = c->residence != 0 ? c->residence->id : -1;
+    t = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence)->id : -1;
     if (AICHAR_IS_HUMAN(o->kind)) {
       kids = 0;
       for (k = 3; k < 7; k++)
@@ -2400,11 +2401,11 @@ void gm_PartnerStep(AICHAR *c) {
       /* @original mate = o is written in both arms: VC6 merges the two copies
          after allocation, but the doubled reference of o ranks o (ebp) above
          c; written once after the if / else, o and mate swap ebx / ebp */
-      if (o->residence != 0) {
-        t = o->residence->id;
+      if (ai_BuildingOf(o->residence) != 0) {
+        t = ai_BuildingOf(o->residence)->id;
         mate = o;
       } else {
-        t = c->residence != 0 ? c->residence->id : -1;
+        t = ai_BuildingOf(c->residence) != 0 ? ai_BuildingOf(c->residence)->id : -1;
         mate = o;
       }
     } else if (AICHAR_IS_HUMAN(c->kind)) {
@@ -2414,10 +2415,10 @@ void gm_PartnerStep(AICHAR *c) {
           kids++;
       if (kids == 0)
         arg = c->sex;
-      if (c->residence != 0)
-        t = c->residence->id;
+      if (ai_BuildingOf(c->residence) != 0)
+        t = ai_BuildingOf(c->residence)->id;
       else
-        t = o->residence != 0 ? o->residence->id : -1;
+        t = ai_BuildingOf(o->residence) != 0 ? ai_BuildingOf(o->residence)->id : -1;
       mate = c;
     }
     gm_SendGrownKinds(); /* @original the wait below pumped the queue, the kind changes before the child */
@@ -2749,10 +2750,10 @@ void gm_MoveIntoHome(AICHAR *c, AIBLD *b) {
 
   ord_GetKindRecord(bld->type, &cap);
   if (bld->residents < cap.residents) {
-    old = ch->residence;
+    old = ai_BuildingOf(ch->residence);
     if (old != 0 && old->residents > 0)
       old->residents--;
-    ch->residence = bld;
+    ch->residence = ai_BuildingRef(bld);
     bld->residents++;
   }
 }
@@ -2822,14 +2823,14 @@ AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
   int n;
 
   n = 0xff;
-  if (ch->residence != 0) {
-    o = gm_HomeObject(ch->residence);
+  if (ai_BuildingOf(ch->residence) != 0) {
+    o = gm_HomeObject(ai_BuildingOf(ch->residence));
     if (o != 0)
       *out3 = o->objId;
     else
       *out3 = -1;
-    *out2 = ch->residence->id;
-    return ch->residence;
+    *out2 = ai_BuildingOf(ch->residence)->id;
+    return ai_BuildingOf(ch->residence);
   }
   i = gm_HomeSearchStart;
   for (; n != 0; n--) {

@@ -285,7 +285,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   ids[4] = 0x19;
   if (b)
     return 0;
-  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+  if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -381,7 +381,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(AI_BLD_OBJECTS(p->residence), 1, 0, id)) {
+    if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -389,7 +389,7 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->residence->id;
+      s2.ref = ai_BuildingOf(p->residence)->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(4, p->id, 1, &s1, &s2);
       if (r) {
@@ -462,7 +462,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     return r;
   }
   jt = gm_GetJobTalents(p->professionTitle);
-  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+  if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -563,7 +563,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       id = 0x15;
     else
       id = k == 3 ? 0x17 : 0x14;
-    if (!gm_Query(AI_BLD_OBJECTS(p->residence), 1, 0, id)) {
+    if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 1, 0, id)) {
       AIARG s1 = {0}, s2 = {0};
 
       s1.kind = 2;
@@ -571,7 +571,7 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->residence->id;
+      s2.ref = ai_BuildingOf(p->residence)->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(5, p->id, 1, &s1, &s2);
       if (r) {
@@ -694,7 +694,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   (void)a;
   if (b)
     return 0;
-  if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+  if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 0;
@@ -716,7 +716,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   if (p->kind == AICHAR_CITIZEN) {
     if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
       return 0;
-  } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
+  } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
     AIARG s1 = {0}, s2 = {0};
 
     s1.kind = 2;
@@ -724,7 +724,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     s1.arg = 1;
     s1.fvalue = 0.22f;
     s2.kind = 4;
-    s2.ref = p->residence->id;
+    s2.ref = ai_BuildingOf(p->residence)->id;
     s2.arg = 1;
     r = ai_ChooseSubAction(9, p->id, 1, &s1, &s2);
     if (r) {
@@ -1250,8 +1250,8 @@ found:
     ok[3] = 1;
   else
     ok[3] = 0;
-  if (p->residence) {
-    n = ai_BldProtos[p->residence->type].level;
+  if (ai_BuildingOf(p->residence)) {
+    n = ai_BldProtos[ai_BuildingOf(p->residence)->type].level;
     for (i = 0; i <= n - 1; i++)
       ok[i] = 0;
   }
@@ -1393,7 +1393,7 @@ found:
   s2.ref = 0;
   s2.arg = 0;
   if (o1->kind == 0) {
-    h = p->residence;
+    h = ai_BuildingOf(p->residence);
     if (h != 0 && ai_BldProtos[h->type].kind == gt_WOHNUNG &&
         he_BuildingMarks(h, AIBLD_FL_UNBUILT | AIBLD_FL_UPGRADE) == 0) {
       t = ai_BldProtos[h->type].level;
@@ -1465,7 +1465,7 @@ found:
 
     if (o1->kind != 5)
       return 0;
-    h = p->residence;
+    h = ai_BuildingOf(p->residence);
     s1 = *o1;
     if (h != 0) {
       t = h->type;
@@ -1557,9 +1557,9 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0;
   if (f == 0 && o1->kind != 0)
     return 0;
-  if (p->residence == 0 || o1->kind != 0)
+  if (ai_BuildingOf(p->residence) == 0 || o1->kind != 0)
     return 0;
-  if (ai_FindGoodToMake(&item, &cart, p->residence, 0) == 0)
+  if (ai_FindGoodToMake(&item, &cart, ai_BuildingOf(p->residence), 0) == 0)
     return 0;
   s1.kind = 2;
   s1.ref = item;
@@ -1569,7 +1569,7 @@ int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     s2.ref = cart;
   } else {
     s2.kind = 4;
-    s2.ref = p->residence->id;
+    s2.ref = ai_BuildingOf(p->residence)->id;
   }
   s2.arg = 1;
   s2.fvalue = 0.44f;
@@ -1620,9 +1620,9 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
   }
   if (tot &&
-      (!p->residence ||
-       (p->residence->type != gb_PALAZZO &&
-        (float)(ai_BldProtos[p->residence->type].level - ai_BldProtos[4].level + 1) / tot <
+      (!ai_BuildingOf(p->residence) ||
+       (ai_BuildingOf(p->residence)->type != gb_PALAZZO &&
+        (float)(ai_BldProtos[ai_BuildingOf(p->residence)->type].level - ai_BldProtos[4].level + 1) / tot <
             0.33f))) {
     AI_ZERO(&t1, sizeof(t1));
     AI_ZERO(&t1, sizeof(t1));
@@ -1886,7 +1886,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   (void)a;
   m = gm_CharCurrency(p, ai_TownSlot);
   if (!b) {
-    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+    if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       s1.kind = 0;
       s1.ref = 0;
       s1.arg = 0;
@@ -1903,13 +1903,13 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
         return 0;
-    } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
+    } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
       s1.kind = 2;
       s1.ref = 0x14;
       s1.arg = 1;
       s1.fvalue = 0.22f;
       s2.kind = 4;
-      s2.ref = p->residence->id;
+      s2.ref = ai_BuildingOf(p->residence)->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(0x17, p->id, 1, &s1, &s2);
       if (r) {
@@ -1991,8 +1991,8 @@ int ai_ExecuteSabotage(AICHAR *p, AIARG *s1, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_SABOTAGE;
   msg.to = p->netId;
-  if (p->residence)
-    msg.fromId = p->residence->id;
+  if (ai_BuildingOf(p->residence))
+    msg.fromId = ai_BuildingOf(p->residence)->id;
   else
     msg.fromId = -1;
   msg.flags = 1;
@@ -2042,7 +2042,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     if (ord_DispatchOrder(0x1b, p, &buf) & 2)
       v /= 2;
     if (!(m * 0.22f < v)) {
-      if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+      if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
         s1.kind = 5;
         s1.ref = 4;
         s1.arg = 1;
@@ -2059,13 +2059,13 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       if (p->kind == AICHAR_CITIZEN) {
         if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
           return 0;
-      } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_HINTERZIMMER)) {
+      } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
         s1.kind = 2;
         s1.ref = 0x14;
         s1.arg = 1;
         s1.fvalue = 0.22f;
         s2.kind = 4;
-        s2.ref = p->residence->id;
+        s2.ref = ai_BuildingOf(p->residence)->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x18, p->id, 1, &s1, &s2);
         if (r) {
@@ -2136,8 +2136,8 @@ int ai_ExecuteBeatUp(AICHAR *p, AIARG *s1, AIARG *s2) {
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_PRUEGEL;
   msg.to = p->netId;
-  if (p->residence)
-    msg.fromId = p->residence->id;
+  if (ai_BuildingOf(p->residence))
+    msg.fromId = ai_BuildingOf(p->residence)->id;
   else
     msg.fromId = -1;
   msg.flags = 1;
@@ -3064,7 +3064,7 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         break;
       case ob_KROETENSCHLEIM:
         s2.kind = 4;
-        s2.ref = ai_Chars[id[0]].residence->id;
+        s2.ref = ai_BuildingOf(ai_Chars[id[0]].residence)->id;
         s2.arg = -1;
         break;
       case ob_UNKENDUNK:
@@ -3435,8 +3435,8 @@ int ai_ExecuteSpy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.flags = 2;
   m.to = p->netId;
   m.fromId = -1;
-  if (p->residence)
-    m.arg[0] = p->residence->id;
+  if (ai_BuildingOf(p->residence))
+    m.arg[0] = ai_BuildingOf(p->residence)->id;
   else
     m.arg[0] = -1;
   m.arg[6] = s1->ref;
@@ -3641,7 +3641,7 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0) {
-    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+    if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       s1.arg = 1;
       s1.kind = 5;
       s1.ref = 4;
@@ -3658,13 +3658,13 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     if (p->kind == AICHAR_CITIZEN) {
       if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
         return 0;
-    } else if (!gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK)) {
+    } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK)) {
       s1.kind = 2;
       s1.ref = 0x15;
       s1.arg = 1;
       s1.fvalue = 0.44f;
       s2.kind = 4;
-      s2.ref = p->residence->id;
+      s2.ref = ai_BuildingOf(p->residence)->id;
       s2.arg = 1;
       r = ai_ChooseSubAction(0x28, p->id, 1, &s1, &s2);
       if (r) {
@@ -3735,7 +3735,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_PAMPHLETS) || util_Random(4) == 0)) {
-    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+    if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
       s1.kind = 5;
@@ -3754,14 +3754,14 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
         s1.arg = 1;
         s1.fvalue = 0.44f;
         s2.kind = 4;
-        s2.ref = p->residence->id;
+        s2.ref = ai_BuildingOf(p->residence)->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x29, p->id, 1, &s1, &s2);
         if (r != 0) {
@@ -3800,7 +3800,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   (void)a;
   if (f == 0 && (!(p->flags1e8 & AI_CHF3_DENOUNCED) || util_Random(8) == 0)) {
-    if (p->residence == 0 && p->kind != AICHAR_CITIZEN) {
+    if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
       s1.kind = 5;
@@ -3819,14 +3819,14 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
         /* kind 3 only with flag 4 */
         if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
           return 0;
-      } else if (gm_Query(AI_BLD_OBJECTS(p->residence), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
+      } else if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
         s1.kind = 2;
         s1.ref = 0x15;
         s1.arg = 1;
         s1.fvalue = 0.44f;
         s2.kind = 4;
-        s2.ref = p->residence->id;
+        s2.ref = ai_BuildingOf(p->residence)->id;
         s2.arg = 1;
         r = ai_ChooseSubAction(0x28, p->id, 1, &s1, &s2);
         if (r != 0) {

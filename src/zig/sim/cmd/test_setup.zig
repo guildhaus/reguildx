@@ -190,7 +190,7 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             return effect;
         },
         .home_room => |r| {
-            const home = p.home() orelse return error.NoHome;
+            const home = p.home(w.*) orelse return error.NoHome;
             if (!home.isOwnedBy(p)) return error.NoHome;
             if (w.hasRoom(home, r)) return error.HasRoom;
             return .{ .player = p, .before = @backingInt(home.id()), .room = try w.addRoom(home, r) };

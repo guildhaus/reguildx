@@ -415,7 +415,10 @@ pub const Master = struct {
     }
 };
 
-/// a building as C's records point at it (AICHAR.workplace, residence), whose translation for Zig knows only its tag
+/// a building as C's records name it (AICHAR.residence)
+pub const BuildingRef = the_world.Ref(the_world.Building);
+
+/// a building as C's records point at it (AICHAR.workplace), whose translation for Zig knows only its tag
 pub fn fromC(p: ?*c.AIBLD) ?*the_world.Building {
     return @ptrCast(@alignCast(p));
 }

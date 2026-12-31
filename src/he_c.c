@@ -3147,8 +3147,8 @@ void he_AllocBrawl(HEEVENT *e) {
     e->stage = HE_STAGE_ENDED;
     return;
   }
-  if (victim->residence != 0)
-    home = victim->residence;
+  if (ai_BuildingOf(victim->residence) != 0)
+    home = ai_BuildingOf(victim->residence);
   else
     home = gm_BuildQuery(1, 4, victim->id);
   if (home == 0) {
@@ -3963,12 +3963,12 @@ void he_RunBuyBuilding(HEEVENT *ev) {
     bt = &ai_BldProtos[b->type];
     value = gm_EquipmentValue(b, b->condition);
     if (bt->kind == gt_WOHNUNG) {
-      home = ai_Chars[b->masterId].residence;
+      home = ai_BuildingOf(ai_Chars[b->masterId].residence);
       if (home != 0) {
         if (home == b)
           factor = 5.0f;
-        else if (ai_Chars[b->masterId].residence != 0 &&
-                 ai_Chars[b->masterId].residence->type < b->type)
+        else if (ai_BuildingOf(ai_Chars[b->masterId].residence) != 0 &&
+                 ai_BuildingOf(ai_Chars[b->masterId].residence)->type < b->type)
           factor = 1.2f;
       }
     } else {
@@ -4272,10 +4272,10 @@ static void he_ExamNoticeClick(HEEVENT *ev, int answer) {
   if (answer != HE_ANSWER_YES)
     return;
   c = gm_FindChar(ev->examNotice.character);
-  if (c != 0 && c->residence != 0) {
-    o = gm_Query((void *)AI_BLD_OBJECTS(c->residence), 2, 0, ob_ARBEITSZIMMER, 6);
+  if (c != 0 && ai_BuildingOf(c->residence) != 0) {
+    o = gm_Query((void *)AI_BLD_OBJECTS(ai_BuildingOf(c->residence)), 2, 0, ob_ARBEITSZIMMER, 6);
     if (o != 0)
-      sv_SelectPanelObject(c->residence, o->objId, "");
+      sv_SelectPanelObject(ai_BuildingOf(c->residence), o->objId, "");
   }
 }
 
@@ -5184,7 +5184,7 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
     if (p->heldRounds != 0)
       return 0;
   }
-  if (p->residence == 0) {
+  if (ai_BuildingOf(p->residence) == 0) {
     home = gm_CharacterHome(p, bldId, objId);
     if (home == 0)
       return 0;
@@ -5211,9 +5211,9 @@ int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
       }
       b = p->workplace;
     }
-    if (o == 0 && p->residence != 0 && (p->workplace == 0 || gm_IsCountrySite(p->workplace) == 0)) {
-      o = gm_HomeObject(p->residence);
-      b = p->residence;
+    if (o == 0 && ai_BuildingOf(p->residence) != 0 && (p->workplace == 0 || gm_IsCountrySite(p->workplace) == 0)) {
+      o = gm_HomeObject(ai_BuildingOf(p->residence));
+      b = ai_BuildingOf(p->residence);
     }
     if (b == 0)
       return 0;
@@ -5251,10 +5251,10 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
 
   for (i = 0; i < n; i++) {
     score[i] = -1.0f;
-    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && AI_BLD_VIEW(blds[i])->object != 0 && c->residence != 0 &&
-        AI_BLD_VIEW(c->residence)->object != 0) {
+    if ((blds[i]->marks & AIBLD_FL_UNBUILT) == 0 && AI_BLD_VIEW(blds[i])->object != 0 &&
+        ai_BuildingOf(c->residence) != 0 && AI_BLD_VIEW(ai_BuildingOf(c->residence))->object != 0) {
       a = AI_BLD_VIEW(blds[i])->object;
-      h = AI_BLD_VIEW(c->residence)->object;
+      h = AI_BLD_VIEW(ai_BuildingOf(c->residence))->object;
       dx = a->pos.x - h->pos.x;
       dy = a->pos.y - h->pos.y;
       dz = a->pos.z - h->pos.z;
@@ -5462,7 +5462,7 @@ void he_RunRoutine(HEEVENT *ev) {
         int bld, contact;
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
-            ai_Chars[i].workplace != 0 && ai_Chars[i].residence != 0 &&
+            ai_Chars[i].workplace != 0 && ai_BuildingOf(ai_Chars[i].residence) != 0 &&
             ai_Chars[i].scene != 0) {
           bt = &ai_BldProtos[ai_Chars[i].workplace->type];
           if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&

@@ -4884,7 +4884,8 @@ void sv_RunLocationScripts(AIBLD *a) {
                (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
       ok = 1;
-    } else if (kind->kind == gt_PERSONALWOHNUNG && c->residence == a && (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
+    } else if (kind->kind == gt_PERSONALWOHNUNG && ai_BuildingOf(c->residence) == a &&
+               (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
     } else if (c->jobKind == 0 && c->workplace == a && c->scene->scriptId == -1) {

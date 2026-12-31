@@ -342,8 +342,8 @@ int ai_UseGood(AICHAR *ch, G8USE *use) {
     if (entry->minutes == 0)
       cm_SendExSellObject(-1, ch->netId, use->obj->proto, 1, ai_TownSlot, 0);
     if (entry->law != -1) {
-      if (ch->residence != 0)
-        gv_Accuse(entry->law, 1, ch->netId, -1, ch->residence->id);
+      if (ai_BuildingOf(ch->residence) != 0)
+        gv_Accuse(entry->law, 1, ch->netId, -1, ai_BuildingOf(ch->residence)->id);
       else
         gv_Accuse(entry->law, 1, ch->netId, -1, -1);
     }
@@ -1887,11 +1887,11 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
   }
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->residence != 0 ? ch->residence->id : -1);
+            ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
   if (twice) {
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->residence != 0 ? ch->residence->id : -1);
+              ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_I);
@@ -1960,17 +1960,17 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
   }
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->residence != 0 ? ch->residence->id : -1);
+            ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
   i = rand() % n;
   gv_Accuse(laws[i], 1, target->netId, ch->netId,
-            ch->residence != 0 ? ch->residence->id : -1);
+            ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
   if (twice) {
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->residence != 0 ? ch->residence->id : -1);
+              ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
     i = rand() % n;
     gv_Accuse(laws[i], 1, target->netId, ch->netId,
-              ch->residence != 0 ? ch->residence->id : -1);
+              ai_BuildingOf(ch->residence) != 0 ? ai_BuildingOf(ch->residence)->id : -1);
   }
   if (AICHAR_IS_HUMAN(target->kind)) {
     txt_Format(news, TXT_OBJ_SUB_MB_OPFER_HEXERDOKUMENT_II);

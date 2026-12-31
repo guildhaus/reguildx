@@ -5,6 +5,7 @@ const c = @import("game_c");
 const the_world = @import("world");
 
 const Building = @import("building.zig").Building;
+const BuildingRef = @import("building.zig").BuildingRef;
 const CharId = @import("values.zig").CharId;
 const CharKind = @import("values.zig").CharKind;
 const Crest = @import("values.zig").Crest;
@@ -91,8 +92,8 @@ pub const Player = struct {
     }
 
     /// the player's own building (AICHAR.residence), the residence; null: none, or a free record
-    pub fn home(p: Player) ?Building {
-        const b = fromC(p.raw.residence) orelse return null;
+    pub fn home(p: Player, w: World) ?Building {
+        const b = BuildingRef.get(@fromBackingInt(p.raw.residence), w.buildings) orelse return null;
         return if (b.type != 0) .{ .raw = b } else null;
     }
 
