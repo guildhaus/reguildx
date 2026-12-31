@@ -2132,13 +2132,18 @@ char sv_SetSkyLightColors(D3OBJECT *o, void *ctx) {
   }
   return 1;
 }
-/* 0x525510, sets up the day's weather and sky for the clock t: the season's cloud chance and climate from the own player's record; with
-   reroll the hours are rolled anew (winter weather in season 3: snow with rain at half the cloud chance, else snow; the clouds of each hour
-   by the chance, their thunder above 999 out of winter, the wind rose as sin / cos of a random walk of the angle by +-0.175); the wind
-   state, rain or snow by the winter weather and the strongest hour, the sky with its three layers (two fair skies and the dark one), the
-   light colours of every scene with a map and the sky phase for t */
+/* the last thunder: its d3_Time and length (8 .. 15). The original kept them in the day's weather record */
+static int sv_ThunderStart;
+static int sv_ThunderLen;
+
+/* 0x525510, sets up the day's weather and sky for the clock t: the season's cloud chance from the own player's
+   record; with reroll the hours are rolled anew (winter weather in season 3: snow with rain at half the cloud
+   chance, else snow; the clouds of each hour by the chance, their thunder above 999 out of winter, the wind rose as
+   sin / cos of a random walk of the angle by +-0.175); the wind state, rain or snow by the winter weather and the
+   strongest hour, the sky with its three layers (two fair skies and the dark one), the light colours of every scene
+   with a map and the sky phase for t */
 void sv_SetupWeather(struct AITIME *t, int reroll) {
-  int season, i, mx;
+  int season, i, mx, chance;
   float ang, step;
   int scene;
   D3TEXFLAGS flags;
@@ -2146,18 +2151,17 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
 
   gm_ClockToDate(t, &date);
   season = sv_ClockSeason(t);
-  sv_CloudChance = ai_Towns[ai_TownSlot].rainChance[season];
-  sv_SeasonClimate = ai_Towns[ai_TownSlot].snowChance[season];
+  chance = ai_Towns[ai_TownSlot].rainChance[season];
   if (reroll != 0) {
     if (season == 3) {
-      sv_WinterWx_idx = (util_Random(100) < sv_CloudChance / 2) + 1;
+      sv_WinterWx_idx = (util_Random(100) < chance / 2) + 1;
     } else
       sv_WinterWx_idx = 0;
     for (i = 0; i < 24; i++)
       sv_Weather.clouds[i] = 0;
     for (i = 0; i < 24; i++) {
-      if (util_Random(100) < sv_CloudChance)
-        sv_Weather.clouds[i] = util_Random(sv_CloudChance * 10);
+      if (util_Random(100) < chance)
+        sv_Weather.clouds[i] = util_Random(chance * 10);
       if ((int)sv_Weather.clouds[i] > 700)
         sv_Weather.clouds[i] = (sv_Weather.clouds[i] & 1) + 999;
       else if ((int)sv_Weather.clouds[i] > 500)
@@ -2184,8 +2188,8 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
      wind, and turned the loaded wind rose (ai_InitWind negates it) */
   if (reroll != 0)
     ai_InitWind(season, ai_Clock.year, sv_Weather.windX, sv_Weather.windY);
-  sv_Weather.thunderStart = 0;
-  sv_Weather.thunderLen = 0;
+  sv_ThunderStart = 0;
+  sv_ThunderLen = 0;
   sv_WeatherHourState = -1;
   mx = 0;
   for (i = 0; i < 24; i++)
@@ -2355,7 +2359,7 @@ void sv_UpdateSkyPhase(AITIME *t) {
     a = d3_SkyLevelsTable[2]->alpha * 0.003921569f;
   if (d3_Scenes_afa5[d3_CurrentScene].map != 0 &&
       (unsigned)d3_Time <
-          (unsigned)(sv_Weather.thunderStart + sv_Weather.thunderLen)) {
+          (unsigned)(sv_ThunderStart + sv_ThunderLen)) {
     d3_SetFogSet(0, 2, 1.0f);
     sv_ThunderFog = 1;
     return;
@@ -7178,7 +7182,7 @@ int sv_RainLevel(void) {
 
 int sv_SnowLevel(void) { return sv_HasSnow() ? (int)sv_Weather.clouds[ai_Clock.hour] : 0; }
 /* 0x530670, the weather of a frame (sv_RunFrame): draws the rain / snow emitters; in a stormy hour (sv_Weather.storm)
-   a thunder now and then (1 in 300 frames, at storm 3 another 1 in 100: sv_Weather.thunderStart / thunderLen and the
+   a thunder now and then (1 in 300 frames, at storm 3 another 1 in 100: sv_ThunderStart / sv_ThunderLen and the
    sample "DonnerMittel_s"); in the town (d3_CurrentScene 0), when the clouds clear in an hour from 11 to 17 o'clock
    past its 30th minute, the sun rays (3 in 8) and their hour sv_SunRaysHour; past the 30th minute of a later hour
    they fade out.
@@ -7193,8 +7197,8 @@ void sv_WeatherFrame(void) {
   if (sv_Weather.storm[ai_Clock.hour] != 0 &&
       (rng_PresRandom(300) == 0 ||
        (sv_Weather.storm[ai_Clock.hour] == 3 && rng_PresRandom(100) == 0))) {
-    sv_Weather.thunderStart = d3_Time;
-    sv_Weather.thunderLen = rng_PresRandom(8) + 8;
+    sv_ThunderStart = d3_Time;
+    sv_ThunderLen = rng_PresRandom(8) + 8;
     sb_PlaySample(snd_ThunderBank, "DonnerMittel_s", 1, 0x3f,
                   (int)(init_SoundVolume * 127.0f), 0, 0);
   }
@@ -8065,9 +8069,6 @@ struct AIBLD *
 AIOBJ *sv_ClickedItemCurrent;         /* 0x76045c, sv_HoverItem at the last click */
 struct AICHAR *sv_ClickedCharCurrent; /* 0x760460, ai_PickedChar at the last click */
 int sv_SkyStepValue;               /* 0x760464 */
-SVCLIMATE
-sv_ClimateArr; /* 0x760480, sv_CloudChance, sv_SeasonClimate (0x760484) and sv_Weather (0x760488) */
-int sv_WinterWx_idx;     /* 0x760610 */
 int sv_WeatherHourState;       /* 0x760614 */
 struct D3TSNOW *d3t_SnowfallCurrent; /* 0x76061c, the snow system (d3t_CreateSnow) */
 struct D3SKYLAYER *d3_SkyLevelsTable

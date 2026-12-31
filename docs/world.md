@@ -97,8 +97,10 @@ The rules:
 - the animals (`anm_Animals`, their generator and clocks): World. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
-- `sv_WinterWx_idx`, `sv_Weather`: World. In sv.c; save: `ls_WriteEnvironment`; netsum: `winterWx`, `clouds`.
-- `ai_EffectState` (the wind): World. In shot.c; save: `ai_SaveWind`; netsum: `windAngle`.
+- `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
+  save: `ls_WriteEnvironment`; netsum: `winterWx`, `weather` in `glob`.
+- `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: `ai_SaveWind`; netsum: `wind`
+  in `glob`.
 - `gv_Effects` (the cannon balls), `gv_Cannon`, `gv_LastTime`: World; a ball's flag 1 (the shooter's machine) Session.
   In gv.c, amt.c; save: `gv_WriteEffects`; the flights in `RGXSTAT1`; netsum: `cannonBalls`.
 - `ai_CannonShot`: World. In amt_ai.c; save: no; netsum: `cannonShot`.

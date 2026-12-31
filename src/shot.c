@@ -163,8 +163,8 @@ void ai_InitWind(int type, int id, float *from, float *to) {
   ai_EffectState.year = id;
   ai_EffectState.hour = 6;
   ai_EffectState.min = 0;
-  memcpy(ai_EffectState.sinTab, from, sizeof(ai_EffectState.sinTab));
-  memcpy(ai_EffectState.cosTab, to, sizeof(ai_EffectState.cosTab));
+  memcpy(ai_EffectState.dirX, from, sizeof(ai_EffectState.dirX));
+  memcpy(ai_EffectState.dirZ, to, sizeof(ai_EffectState.dirZ));
   for (i = 0; i < 24; i++) {
     from[i] = from[i] * -1.0f;
     to[i] = to[i] * -1.0f;
@@ -207,9 +207,9 @@ void ai_InitWind(int type, int id, float *from, float *to) {
     break;
   }
   ai_EffectState.angle = util_RandomF() * 6.2831855f;
-  ai_DefaultEffect.pos.x = ai_EffectState.sinTab[6];
+  ai_DefaultEffect.pos.x = ai_EffectState.dirX[6];
   ai_DefaultEffect.pos.y = 0;
-  ai_DefaultEffect.pos.z = ai_EffectState.cosTab[6];
+  ai_DefaultEffect.pos.z = ai_EffectState.dirZ[6];
   ai_DefaultEffect.scale =
       (float)(fabs(sin(ai_EffectState.angle) * ai_EffectState.gust[6]) +
               ai_EffectState.base[6]);
@@ -235,8 +235,8 @@ void ai_UpdateWind(void) {
     hour = now->hour;
     ai_DefaultEffect.pos.y = 0;
     ai_EffectState.angle += hours * ai_EffectState.phase[hour];
-    ai_DefaultEffect.pos.x = ai_EffectState.sinTab[hour];
-    ai_DefaultEffect.pos.z = ai_EffectState.cosTab[hour];
+    ai_DefaultEffect.pos.x = ai_EffectState.dirX[hour];
+    ai_DefaultEffect.pos.z = ai_EffectState.dirZ[hour];
     ai_DefaultEffect.scale = ((float)sin(ai_EffectState.angle) + 1.0f) *
                                  ai_EffectState.gust[hour] * 0.5f +
                              ai_EffectState.base[hour];
@@ -256,10 +256,10 @@ int ai_SaveWind(struct VFSFILE *f) {
     return 0;
   if (vfs_fwrite(&ai_EffectState.min, sizeof(ai_EffectState.min), 1, f) <= 0)
     return 0;
-  if (vfs_fwrite(ai_EffectState.sinTab, sizeof(ai_EffectState.sinTab), 1, f) <=
+  if (vfs_fwrite(ai_EffectState.dirX, sizeof(ai_EffectState.dirX), 1, f) <=
       0)
     return 0;
-  if (vfs_fwrite(ai_EffectState.cosTab, sizeof(ai_EffectState.cosTab), 1, f) <=
+  if (vfs_fwrite(ai_EffectState.dirZ, sizeof(ai_EffectState.dirZ), 1, f) <=
       0)
     return 0;
   if (vfs_fwrite(ai_EffectState.base, sizeof(ai_EffectState.base), 1, f) <= 0)
@@ -281,9 +281,9 @@ int ai_LoadWind(VFSFILE *f) {
     return 0;
   if (!ls_Read(&ai_EffectState.min, sizeof(ai_EffectState.min), 1, f))
     return 0;
-  if (!ls_Read(ai_EffectState.sinTab, sizeof(ai_EffectState.sinTab), 1, f))
+  if (!ls_Read(ai_EffectState.dirX, sizeof(ai_EffectState.dirX), 1, f))
     return 0;
-  if (!ls_Read(ai_EffectState.cosTab, sizeof(ai_EffectState.cosTab), 1, f))
+  if (!ls_Read(ai_EffectState.dirZ, sizeof(ai_EffectState.dirZ), 1, f))
     return 0;
   if (!ls_Read(ai_EffectState.base, sizeof(ai_EffectState.base), 1, f))
     return 0;
@@ -761,5 +761,3 @@ float ai_ShotHitHeight =
 EFFECTREC ai_DefaultEffect = {
     {{{0.0f, 0.0f, 1.0f}}},
     25.0f}; /* 0x62de60, the default effect: the vector (0, 0, 1) and the scale 25.0 (0x62de6c) */
-EFFECTSTATE
-ai_EffectState; /* 0x6f3300 .. 0x6f34f0, the wind state ai_InitWind builds */

@@ -7,6 +7,7 @@ struct D3SM;
 
 #include "menu_types.h" /* OPTIONBYTES */
 #include "shot_types.h" /* EFFECTREC, SHOTVEL, SHOTREC */
+#include "world.h"      /* EFFECTSTATE, ai_EffectState */
 
 typedef struct FILEREC { /* 0x210 bytes, a file of ai_ListFiles's list */
   int ctrl; /* 0x00, the caller's slot header: ai_FilePickWindow keeps the file's text control here */
@@ -47,21 +48,6 @@ extern float
     ai_ShotDrag; /* 0x62de58, .data: the drag coefficient of a cannon ball, 1.5 */
 extern float
     ai_ShotHitHeight; /* 0x62de5c, .data: 98.4 = 2.5 m in inches, the height above the ground that counts as a hit */
-typedef struct
-    EFFECTSTATE { /* 0x1f0 bytes at 0x6f3300: the wind state ai_InitWind builds (reasoned: the caller 0x525510 passes the wind rose tables) */
-  int year; /* +0x00, the clock of the last update (an AITIME spread to ints): ai_InitWind's second argument (the clock's year) */
-  int hour; /* +0x04, 6 after ai_InitWind; ai_UpdateWind stores the clock's hour */
-  int min; /* +0x08, 0 after ai_InitWind; ai_UpdateWind stores the clock's minute */
-  float sinTab
-      [24]; /* +0x0c, a copy of the caller's first table (sin of the 24 directions) */
-  float cosTab[24]; /* +0x6c, a copy of the second table (cos) */
-  float base
-      [24]; /* +0xcc, random per direction: 60 * random * k + 1 (k by the day phase) */
-  float gust[24];  /* +0x12c, random: 60 * random * k + c, or 60 * random * k */
-  float phase[24]; /* +0x18c, random: (random + n) * pi (or 2 pi) */
-  float angle;     /* +0x1ec, a random angle 0 .. 2 pi */
-} EFFECTSTATE;
-extern EFFECTSTATE ai_EffectState; /* 0x6f3300 */
 
 /* The five-float record the sphere volume 0x5dc1a0 fills: radius, size, the two metrics derived from
    the size and the reach volume * radius. am.c passes the same record to 0x5dc210 as int *in. */

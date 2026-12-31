@@ -155,6 +155,11 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("ord_StatisticsHistory_arr"), .prefix = "statisticsRounds", .hashed = true },
     .{ .global = world.global("ord_MessageRecord"), .prefix = "disasters", .hashed = true },
     .{ .global = world.global("gm_IncomeHistory"), .prefix = "incomeHistory", .hashed = true },
+    // the day's weather, which the game reads (sv_RainLevel, sv_SnowLevel) and every machine rolls alike, and the
+    // wind rolled with it, which the minute step moves (cm.c cm_ExTime) and a cannon ball takes (shot.c ai_InitShot)
+    .{ .global = world.global("sv_WinterWx_idx"), .prefix = "winterWx" },
+    .{ .global = world.global("sv_Weather"), .prefix = "weather", .hashed = true },
+    .{ .global = world.global("ai_EffectState"), .prefix = "wind", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

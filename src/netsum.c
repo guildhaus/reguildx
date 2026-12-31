@@ -632,13 +632,8 @@ static void ns_GlobRow(NSROW *r) {
   ns_Int(r, "objectsInUse", f3gm_ObjectCount);
   /* the game's tick, which the stamps of the shared records count and a save keeps */
   ns_Uint(r, "gameTick", tb_GameTicks);
-  /* the day's weather, which the game reads (sv_RainLevel, sv_SnowLevel): every machine rolls it alike */
-  ns_Int(r, "winterWx", sv_WinterWx_idx);
-  ns_Ints(r, "clouds", (const int *)sv_Weather.clouds,
-          (int)(sizeof(sv_Weather.clouds) / sizeof(sv_Weather.clouds[0])));
-  /* the wind, which a cannon ball takes when it is fired (shot.c ai_InitShot): rolled with the weather, moved by the
-     minute step (cm.c cm_ExTime), kept by a load */
-  ns_Float(r, "windAngle", -1, ai_EffectState.angle);
+  /* the wind a cannon ball takes when it is fired (shot.c ai_InitShot), which the minute step makes from the World's
+     wind (cm.c cm_ExTime) */
   ns_Float(r, "windScale", -1, ai_DefaultEffect.scale);
   /* the sex the applicants' event gives its next new applicant (amt.c amt_CreateApplicant) */
   ns_Int(r, "amtFlip", amt_Flip);

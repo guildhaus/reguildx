@@ -8,6 +8,7 @@ struct AICHAR;
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 #include "sv_types.h"
+#include "world.h" /* SVWEATHER, sv_Weather, sv_WinterWx_idx */
 #include "d3_types.h" /* D3VECTOR4 (the stored view, the drag and scroll vectors) */
 #include <windows.h> /* MSG (sv_Message) */
 #include "netrec.h" /* NETREC_AT_VOID: the poll's call site */
@@ -444,11 +445,6 @@ extern struct AIBLD *sv_ClickedBuildingObj;            /* 0x760458 */
 extern struct AIOBJ *sv_ClickedItemCurrent;                /* 0x76045c */
 extern struct AICHAR *sv_ClickedCharCurrent;               /* 0x760460 */
 extern int sv_SkyStepValue;                             /* 0x760464 */
-extern SVCLIMATE sv_ClimateArr;                        /* 0x760480 */
-#define sv_CloudChance (sv_ClimateArr.cloudChance)     /* 0x760480 */
-#define sv_SeasonClimate (sv_ClimateArr.seasonClimate) /* 0x760484 */
-#define sv_Weather (sv_ClimateArr.weather)             /* 0x760488 */
-extern int sv_WinterWx_idx;                        /* 0x760610 */
 extern int sv_WeatherHourState;                          /* 0x760614 */
 extern int sv_CharsOn;                              /* 0x623eac */
 extern int sv_WorldOn;                              /* 0x623eb0 */
