@@ -382,7 +382,7 @@ int ai_ProductionWindow(AIBLD *bld) {
               break;
             job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
             if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
-                (ai_Chars[sv_MemberLines_list[i].chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
+                (ai_Chars[sv_MemberLines_list[i].chr].roundDeeds & AI_DEED_SENT_HOME) == 0 &&
                 job->production.good == ai_ProdColumns_arr[c].good)
               ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
           }

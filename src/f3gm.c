@@ -84,8 +84,6 @@ extern struct D2COLKEY
 #include "cm.h"
 #include "aishared.h"
 #include "d3_sm.h"
-#define ORD_FLAG_BLOCKED                                                       \
-  0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
 /* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Clock (0x770ae0 + 4), so it is not
    an object of its own in the data area */
 /* the engine's copy (D3_COPY in d3.h; 0x4f9190 copies the record 0x91b480) */
@@ -1079,17 +1077,17 @@ int gm_CharacterWages(
   res = 0;
   out->office = ai_Chars[id].officeKind;
   out->secondOffice = ai_Chars[id].secondOffice;
-  f = ai_Chars[id].flags1cc;
-  if (f & 0x1000)
+  f = ai_Chars[id].elections;
+  if (f & AI_ELECT_HISTEVENT)
     k = 0x26;
-  else if (f & 0x2000)
+  else if (f & AI_ELECT_HISTPERSON)
     k = 0x27;
-  else if (f & 0x800)
+  else if (f & AI_ELECT_OFFICE25)
     k = 0x25;
-  else if (f & 0x400)
+  else if (f & AI_ELECT_OFFICE24)
     k = 0x24;
   else
-    k = (f & 0x200) ? 0x23 : 0;
+    k = (f & AI_ELECT_OFFICE23) ? 0x23 : 0;
   out->sideOffice = k;
   out->salary = 0;
   out->secondSalary = 0;
@@ -1097,7 +1095,7 @@ int gm_CharacterWages(
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].kind < AICHAR_FIRST_SPECIAL &&
       ai_Chars[id].lifeState > 0 &&
       (ai_Chars[id].officeKind != 0 || ai_Chars[id].secondOffice != 0 ||
-       (ai_Chars[id].flags1cc & 0xe00) != 0)) {
+       (ai_Chars[id].elections & AI_ELECT_OFFICES) != 0)) {
     gv_GetTableRecord(0xf, &rec);
     pay = amt_Pay[rec.cur];
     amt_GetKind(ai_Chars[id].secondOffice, &kind);
@@ -1906,17 +1904,16 @@ void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
   (m).arg[0] = (m).to;                                                         \
   cm_SendLongMessage(&(m))
 
-/* 0x4fbe90, the daily step of the character c; returns its new life value (-1 for no step). A free slot and a
-   character of kind 0xf take no step (the latter is killed when gm_MayRemoveChar lets it go); a raised dead
-   person (kind 0x14) decays (gv_DecayRaisedDead) and, used up, dies: the message 0x72, and the news 0x414a to
-   the master of its building when that is a player (kind 6 / 7). Every other character halves the counters of
-   v02c, then: one whose pact with death is used (AI_CHF2_PACT_USED) loses 0x11 + random 0x10 of its vitality and
-   dies below 0 (news 0x1c51); else a child's life is the line from birthVitality to vitality, an adult (from
-   adultAge) loses vitalityLoss less 3.75 % per point of the building skill 8 of its residence, and when the vitality
-   plus healthOffset is used up it dies (news 0x1c51, or 0x4080 with its name and age for an alchemist) - unless its
-   pact with death (AI_CHF2_DEATH_PACT) saves it (not a player): vitality 100, healthOffset 0, the pact used. A survivor
-   runs gm_PartnerStep and ages by one. The port's: the news are notices (he_Notice), as every machine runs it
-   (gm_DailyCharacters) */
+/* 0x4fbe90, the daily step of the character c; returns its new life value (-1 for no step). A free slot and a character
+   of kind 0xf take no step (the latter is killed when gm_MayRemoveChar lets it go); a raised dead person (kind 0x14)
+   decays (gv_DecayRaisedDead) and, used up, dies: the message 0x72, and the news 0x414a to the master of its building
+   when that is a player (kind 6 / 7). Every other character halves the counters of v02c, then: one whose pact with
+   death is used (AI_STANDING_PACT_USED) loses 0x11 + random 0x10 of its vitality and dies below 0 (news 0x1c51); else a
+   child's life is the line from birthVitality to vitality, an adult (from adultAge) loses vitalityLoss less 3.75 % per
+   point of the building skill 8 of its residence, and when the vitality plus healthOffset is used up it dies (news
+   0x1c51, or 0x4080 with its name and age for an alchemist) - unless its pact with death (AI_STANDING_DEATH_PACT) saves
+   it (not a player): vitality 100, healthOffset 0, the pact used. A survivor runs gm_PartnerStep and ages by one. The
+   port's: the news are notices (he_Notice), as every machine runs it (gm_DailyCharacters) */
 
 float gm_DailyCharacterStep(AICHAR *id) {
   AIMSG m;
@@ -2023,7 +2020,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, ailments), 4, f, -1);
     gm_NetMsgCount++;
   }
-  if (c->flags1cc & AI_CHF2_PACT_USED) {
+  if (c->standing & AI_STANDING_PACT_USED) {
     t = c->vitality - (util_Random(0x10) + 0x11);
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, vitality), &t);
@@ -2071,7 +2068,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
   fl = (float)c->healthOffset + t;
   if (fl <= 0.0) {
     b = 0;
-    if ((c->flags1cc & AI_CHF2_DEATH_PACT) != 0 && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER) {
+    if ((c->standing & AI_STANDING_DEATH_PACT) != 0 && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER) {
       int zero = 0;
 
       t = 100.0f;
@@ -2080,7 +2077,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
       cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, healthOffset), &zero);
       cm_SendFieldDeltas();
       gm_NetMsgCount++;
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_PACT_USED, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_PACT_USED, 0);
       gm_NetMsgCount++;
       return t;
     }
@@ -2093,7 +2090,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
     mst = ai_BuildingOf(c->workplace);
     if (mst != 0 && mst->owner != 0xffff &&
         AICHAR_IS_HUMAN(ai_Chars[mst->owner].kind)) {
-      if (c->flags1cc & AI_CHF2_ALCHEMIST) {
+      if (c->standing & AI_STANDING_ALCHEMIST) {
         txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->first, c->family,
                    c->age);
         he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
@@ -2374,7 +2371,7 @@ void gm_PartnerStep(AICHAR *c) {
   char kind;
 
   if (c->kind >= AICHAR_FIRST_SPECIAL || c->lifeState == 0 || c->sex != 1 || c->heldRounds > 0 ||
-      (c->flags1c8 & AI_CHF_COURTING) != 0)
+      (c->standing & AI_STANDING_COURTING) != 0)
     return;
   o = gm_FindChar(c->relatives[0]);
   if (c->pregnancy > 1.0f) {
@@ -2759,7 +2756,7 @@ void gm_MoveIntoHome(AICHAR *c, AIBLD *b) {
   }
 }
 /* 0x4fda70, finds the applicant the building o hires for the job (and, when title is not 0, the title): a
-   character in use, not yet taken (flags1c8 0x2000), of kind 0 / 1, with the job, no building, of the sex the
+   character in use, not yet taken (AI_DEED_HIRED), of kind 0 / 1, with the job, no building, of the sex the
    job / title needs (gm_SexForJob / gm_SexForTitle, 2 = either), with the title or none and grown up (w00a
    not below adultAge) when a title is asked for, and one that does not dislike the master of o (its owner, 0xffff
    = none; the applicant's gm_Opinion of him above -30); marks it taken and returns it, 0 when there is none (or
@@ -2770,7 +2767,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
 
   if (title != 0) {
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].roundDeeds & AI_DEED_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 &&
           ((unsigned char)ai_Chars[i].staffKind == title ||
            ai_Chars[i].staffKind == 0) &&
@@ -2785,7 +2782,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   } else if (job != 0) {
     sex = gm_SexForJob((unsigned char)job);
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_HIRED) == 0 &&
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].roundDeeds & AI_DEED_HIRED) == 0 &&
           ai_Chars[i].kind <= 1 && ai_Chars[i].professionTitle == job &&
           ai_BuildingOf(ai_Chars[i].workplace) == 0 && (sex == 2 || ai_Chars[i].sex == sex) &&
           (o->owner == 0xffff || gm_Opinion(o->owner, i) > -0x1e))
@@ -2794,7 +2791,7 @@ AICHAR *gm_FindApplicant(AIBLD *o, unsigned title, unsigned job) {
   }
   return 0;
 found:
-  ai_Chars[i].flags1c8 |= AI_CHF_HIRED;
+  ai_Chars[i].roundDeeds |= AI_DEED_HIRED;
   return &ai_Chars[i];
 }
 /* 0x4fdc10, the object of the home building b where an inhabitant is placed on stage (reasoned: the callers place characters there): by the kind (kind 1: 0x12, 2: 0x13, 0x1d: 0xfd, 0x16: 0x120), through 0x4ffe90 (its object id, 1, 0, n) */

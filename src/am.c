@@ -10,7 +10,7 @@
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "cm_types.h"
-/* ai_DecideBuildBusiness (0x498c70, byte) tests flags1c8 & AI_CHF_BUILT: the original's
+/* ai_DecideBuildBusiness (0x498c70, byte) tests roundDeeds & AI_DEED_BUILT: the original's
    `test dword [edi+0x1c8], 0x1000000` at 0x498fc3. 0x1000000 is an absolute constant (as are
    0xffffff / 0xff0000) and must not be written as symbol arithmetic: `&txt_Keys + 0x181c0` spells
    it only while txt_Keys keeps its original address 0xfe7e40; our link puts it at 0x6d0448, so the
@@ -55,10 +55,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0xf00500 /* the partner-chain flags of action 0x21 "UseObject (Gemeinheit)" (ai_DecideUseMeanObject; | 0x800 for the good 0x29a, | 0x10000 for 0x177), as AI_CHAIN_BEATUP */
 #define AI_CHAIN_SPY                                                           \
   0xf00500 /* the partner-chain flags of action 0x25 (spying, 0x49c570), as AI_CHAIN_BEATUP */
-#define AI_CHF_BUILT                                                           \
-  0x1000000 /* flags1c8 bit an execute callback sets after it built a building (ai_ExecBuildBuilding); ai_DecideBuildBusiness tests it */
-#define AI_CHF_STAMMTISCH                                                      \
-  0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 /* 0x48e070, the class 0x1e building of the character p (a master, kind 3 excepted) in *out: 2 it has
    one, 1 it is a master without one (kind 5, or kind 2 / 4 with rank above 6), 0 neither. It also recounts
    the characters of the player kinds 5 / 6 / 7 (ai_NumPlayerChars) once per ai_Clock.year. */
@@ -578,9 +574,9 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
     }
     return r;
   }
-  /* @original tests flags1cc's bit 31, which nothing sets, not the flags1e8 bit it sets: the request repeats */
-  if (!gv_FindEffect(bld->id) && !(p->flags1cc & 0x80000000)) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_EFFECT_ASKED, 0);
+  /* @original tests a bit nothing sets (flags1cc 0x80000000) and sets another nothing reads (flags1e8 0x80000000):
+     the request repeats */
+  if (!gv_FindEffect(bld->id)) {
     gv_RequestEffectLoad(bld);
     return 0;
   }
@@ -756,7 +752,7 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         goto fail;
       if (ai_Clock.year % 8 != (unsigned int)p->netId % 8)
         goto fail;
-      if (p->flags1cc & AI_CHF2_ALCHEMY_USED)
+      if (p->roundDeeds & AI_DEED_ALCHEMY_USED)
         goto fail;
       r = util_Random(15);
       while (rec[r].value)
@@ -838,7 +834,7 @@ int ai_ExecUseAlchemyItems(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (s1->kind == 2) {
     if (s1->arg2 == 1) {
       cm_SendExSellObject(p->netId, -1, s1->ref, 1, ai_TownSlot, 0);
-      cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ALCHEMY_USED, 0);
+      cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_ALCHEMY_USED, 0);
       return 0x48;
     }
     if (s1->arg2 == 2 && s2->kind == 4) {

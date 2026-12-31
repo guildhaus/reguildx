@@ -139,8 +139,6 @@ int gm_SumListMoney(
         list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocBuildingSale pushes only the list */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
-#define HE_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
     HECHILDLIST { /* the children of a scene object, collected by he_CollectChild */
   D3OBJECT *root;        /* 0x000, the object walked */
@@ -4205,7 +4203,7 @@ void he_RunMasterExam(HEEVENT *e) {
 static int he_ExamNoticeHolds(HEEVENT *e) {
   AICHAR *c = gm_FindChar(e->examNotice.character);
 
-  return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (c->flags1c8 & AI_CHF_TITLE_TOLD) != 0 &&
+  return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c) && (c->standing & AI_STANDING_TITLE_TOLD) != 0 &&
          c->professionTitle == e->examNotice.job;
 }
 
@@ -4384,7 +4382,7 @@ static void he_ExamPassedWindow(HEEVENT *e) {
    newJob = job - 1. Stage 0 opens the event box "Berufe\Meisterpruefung_BESTANDEN" (none: the event is freed),
    prints the text 0x15c3 (the player's name, now, the new job's title text 0x130 + newJob (0x18f for a woman), the
    group's text, the text 0x158a + group), gives the character newJob (cm_SendSetJob) and, for a kind 5 / 6 / 7
-   character, tells every other player the news 0x1c1f and clears its flags1c8 bit 31. Stage 1 queues the
+   character, tells every other player the news 0x1c1f and clears its AI_STANDING_TITLE_TOLD. Stage 1 queues the
    ceremony voices: a fanfare by the new rank, "SELBST", the job list "brk_<group>" (the BERUF_LISTE bank of
    the sex, ADDON_ for the groups above 12), the building list, "GEZEICHNET", the signature
    "_BERUFE_VEREINIGUNG_UNTERSCHRIFT" and the click. Stage 2 waits for the box's answer (or a confirmed slot)
@@ -4424,7 +4422,7 @@ void he_RunMasterExamPassed(HEEVENT *e) {
           he_Notice(o->netId, -1, text, 0, 0x5fe, 0);
       }
       /* the port's: by a message, as he_RunTitleDue sets it */
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_TITLE_TOLD);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_TITLE_TOLD);
     }
     he_AskQuestion(e, 0);
     return;
@@ -4713,15 +4711,12 @@ void he_RunDismissal(HEEVENT *ev) {
     break;
   }
 }
-#define HE_PROMOTION_BIT                                                       \
-  0x1000000 /* bit 24 of AICHAR.flags1cc: the promotion alloc handler 0x55dd70 sets it, the run handler 0x55de30
-               clears it (cm_SendSetField of the field); the meaning is a reasoned guess */
 
-/* 0x55dd70, the allocation handler of the event type 0x32 (the promotion, its run handler 0x55de30): when another record of
-   the type 0x32 is already running for the same figure (HEEVENT.promotion.character) this one is freed; else the due
-   clock is now + 1 second and a figure that does not exist frees the record; a record with the option bit 2 sends the
-   field 0x1cc / 4 / HE_PROMOTION_BIT to the figure. The port's: a shared kind, its alloc in the events' region on every
-   machine, the field in place */
+/* 0x55dd70, the allocation handler of the event type 0x32 (the promotion, its run handler 0x55de30): when another
+   record of the type 0x32 is already running for the same figure (HEEVENT.promotion.character) this one is freed; else
+   the due clock is now + 1 second and a figure that does not exist frees the record; a record with the option bit 2
+   sends the standing / 4 / AI_STANDING_PROMOTION to the figure. The port's: a shared kind, its alloc in the events'
+   region on every machine, the field in place */
 
 void he_AllocPromotion(HEEVENT *j) {
   HEEVENT *e;
@@ -4740,7 +4735,7 @@ void he_AllocPromotion(HEEVENT *j) {
     he_FreeEvent(j);
     return;
   }
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, HE_PROMOTION_BIT, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_PROMOTION, 0);
 }
 /* 0x55de30, the run handler of the promotion event 0x32 (its alloc handler he_AllocPromotion), by its stage (the jump
    table 0x55e168 after the code); it waits for the event's send slot, needs the character HEEVENT.promotion.character
@@ -4749,11 +4744,11 @@ void he_AllocPromotion(HEEVENT *j) {
    the option 4): once the drop is sent the event is posted (cm_SendExSetHE 2). Stage 2 stops the script the scene
    character runs. Stage 3, once it runs none: the scene character is made anew in its scene at its place and angles
    (gm_CreateCharModel, keeping its groups and the object in its right hand) and plays "Effekte/befoerdern.esc" there.
-   Stages 2 / 3 without a scene character and 3 / -2 / -1 end the event: with the option 2 HE_PROMOTION_BIT is cleared
-   again, the record is freed. The port's: a shared kind, run in the events' region on every machine: the rank drop, the
-   post and the field in place, no wait for their slots. The script stage 3 waited for is each machine's display, whose
-   "exit" function the stop of stage 2 ran (evt.c evt_Stop): one still running is stopped for good, so that every
-   machine makes the model anew in the same run */
+   Stages 2 / 3 without a scene character and 3 / -2 / -1 end the event: with the option 2 AI_STANDING_PROMOTION is
+   cleared again, the record is freed. The port's: a shared kind, run in the events' region on every machine: the rank
+   drop, the post and the field in place, no wait for their slots. The script stage 3 waited for is each machine's
+   display, whose "exit" function the stop of stage 2 ran (evt.c evt_Stop): one still running is stopped for good, so
+   that every machine makes the model anew in the same run */
 void he_RunPromotion(HEEVENT *e) {
   AICHAR *c;
   AIBLD *b;
@@ -4782,7 +4777,7 @@ void he_RunPromotion(HEEVENT *e) {
     return;
   case 2:
     if (c->scene == 0) {
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_PROMOTION);
       he_FreeEvent(e);
       return;
     }
@@ -4835,12 +4830,12 @@ void he_RunPromotion(HEEVENT *e) {
       }
       d3if_SelectScene(saved, 1);
     }
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_PROMOTION);
     he_FreeEvent(e);
     return;
   case -2:
   case -1:
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, HE_PROMOTION_BIT);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_PROMOTION);
     he_FreeEvent(e);
     return;
   }
@@ -5282,7 +5277,7 @@ int he_PickNearBuilding(AICHAR *c, int n, AIBLD **blds, int *bldId,
 }
 /* 0x55efc0, the run handler of the daily routine event 0x3a (HEEVENT.routine, its alloc handler he_AllocRoutine):
    stages -2 / -1 free the record. Every character with a job or a title, a building and a model counts.
-   Stage 0, the morning: the first character not yet sent (flags1c8 bit 0x1000) whose workplace (he_FigureContact)
+   Stage 0, the morning: the first character not yet sent (AI_DEED_SENT_TO_WORK) whose workplace (he_FigureContact)
    is not where it was sent last is sent to work: into a home or a building without a 3D object it moves at once
    ("dummy_EINGANG"), else, unless its building's owner is a player (kind 6 / 7) or 0x20 characters are in the scene,
    it walks there ("Go to work") once the hour is one before the day start (gm_DayStartHours) or it is 7000 or less
@@ -5306,7 +5301,7 @@ void he_RunRoutine(HEEVENT *ev) {
   float dx, dy, dz, dist;
   int count = 0;
   int season, i, n;
-  /* the port's: the characters this call sent home. The original set AI_CHF_SENT_HOME on its own copy ahead of
+  /* the port's: the characters this call sent home. The original set AI_DEED_SENT_HOME on its own copy ahead of
      the message, so the master's state differed from the others' until it arrived; now only the message sets it,
      and this keeps the last loop from sending one of the first loops' characters again */
   unsigned char sent[AI_MAX_CHARS];
@@ -5325,7 +5320,7 @@ void he_RunRoutine(HEEVENT *ev) {
 
       c = &ai_Chars[i];
       if ((c->staffKind != 0 || c->professionTitle != 0) && ai_BuildingOf(c->workplace) != 0 && c->scene != 0 &&
-          (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
+          (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0 &&
           he_FigureContact(c, &bld, &contact) != 0 && bld != c->scene->group) {
         if (gm_IsCountrySite(ai_BuildingOf(c->workplace)) == 0 &&
             AI_BLD_VIEW(ai_BuildingOf(c->workplace))->object != 0) {
@@ -5347,7 +5342,7 @@ void he_RunRoutine(HEEVENT *ev) {
               cm_SendCharHalt(c->netId);
               cm_SendChrGotoBuilding(c->netId, bld, contact, 0, 0,
                                      "Go to work");
-              c->flags1c8 |= AI_CHF_SENT_TO_WORK;
+              c->roundDeeds |= AI_DEED_SENT_TO_WORK;
               count++;
             }
           }
@@ -5355,7 +5350,7 @@ void he_RunRoutine(HEEVENT *ev) {
           cm_SendCharHalt(c->netId);
           cm_RequestChrMoveToUniverse(c->netId, bld, contact, "dummy_EINGANG");
           cm_RequestChrMove(c->netId, bld, contact, "");
-          c->flags1c8 |= AI_CHF_SENT_TO_WORK;
+          c->roundDeeds |= AI_DEED_SENT_TO_WORK;
         }
         r->routine.next = i;
       }
@@ -5370,14 +5365,14 @@ void he_RunRoutine(HEEVENT *ev) {
 
         if ((ai_Chars[i].staffKind != 0 || ai_Chars[i].professionTitle != 0) &&
             ai_BuildingOf(ai_Chars[i].workplace) != 0 && ai_Chars[i].scene != 0 &&
-            (ai_Chars[i].flags1c8 & AI_CHF_SENT_TO_WORK) == 0 &&
+            (ai_Chars[i].roundDeeds & AI_DEED_SENT_TO_WORK) == 0 &&
             he_FigureContact(&ai_Chars[i], &contact, &bld) != 0 &&
             contact != ai_Chars[i].scene->group) {
           cm_SendCharHalt(ai_Chars[i].netId);
           cm_RequestChrMoveToUniverse(ai_Chars[i].netId, contact, bld,
                                       "dummy_EINGANG");
           cm_RequestChrMove(ai_Chars[i].netId, contact, bld, "");
-          ai_Chars[i].flags1c8 |= AI_CHF_SENT_TO_WORK;
+          ai_Chars[i].roundDeeds |= AI_DEED_SENT_TO_WORK;
         }
       }
       ev->end = ai_Clock;
@@ -5409,7 +5404,7 @@ void he_RunRoutine(HEEVENT *ev) {
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
-            (c->flags1c8 & AI_CHF_SENT_HOME) == 0 &&
+            (c->roundDeeds & AI_DEED_SENT_HOME) == 0 &&
             (ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_PLAYER ||
              ai_Chars[ai_BuildingOf(c->workplace)->owner].kind == AICHAR_NETPLAYER)) {
           cm_SendCharHalt(c->netId);
@@ -5424,7 +5419,7 @@ void he_RunRoutine(HEEVENT *ev) {
             cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Go home");
           }
           sent[i] = 1;
-          cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
+          cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME, AI_DEED_SENT_TO_WORK);
           r->routine.next = i;
           count++;
         }
@@ -5439,7 +5434,7 @@ void he_RunRoutine(HEEVENT *ev) {
         if (bt->kind != gt_DIEBESGILDE && bt->kind != gt_RAEUBERLAGER && bt->kind != gt_STADTWACHE &&
             he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
             (place != c->scene->group || obj != c->scene->scriptGroup) &&
-            (c->flags1c8 & AI_CHF_SENT_HOME) == 0) {
+            (c->roundDeeds & AI_DEED_SENT_HOME) == 0) {
           cm_SendCharHalt(c->netId);
           if (n != 0 && gm_CharCash(c) > 0xc80 &&
               (short)util_Random(2) != 0) {
@@ -5452,7 +5447,7 @@ void he_RunRoutine(HEEVENT *ev) {
             cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Go home");
           }
           sent[i] = 1;
-          cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
+          cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME, AI_DEED_SENT_TO_WORK);
           count++;
           r->routine.next = i;
         }
@@ -5474,7 +5469,7 @@ void he_RunRoutine(HEEVENT *ev) {
               he_FindFigurePlace(&ai_Chars[i], &bld, &contact, 0) != 0 &&
               (bld != ai_Chars[i].scene->group ||
                contact != ai_Chars[i].scene->scriptGroup) &&
-              (ai_Chars[i].flags1c8 & AI_CHF_SENT_HOME) == 0 && sent[i] == 0) {
+              (ai_Chars[i].roundDeeds & AI_DEED_SENT_HOME) == 0 && sent[i] == 0) {
             cm_SendCharHalt(ai_Chars[i].netId);
             if (n != 0 && gm_CharCash(&ai_Chars[i]) > 0xc80 &&
                 (short)util_Random(2) != 0) {
@@ -5493,7 +5488,8 @@ void he_RunRoutine(HEEVENT *ev) {
               cm_RequestChrMoveToUniverse(ai_Chars[i].netId, bld, -1,
                                           "dummy_TUER");
             }
-            cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, AI_CHF_SENT_TO_WORK);
+            cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME,
+                            AI_DEED_SENT_TO_WORK);
           }
         }
       }
@@ -8568,7 +8564,7 @@ void he_AllocTitleDue(HEEVENT *ev) {
 float gm_TitlePeriodServed(int n, struct AITIME *out);
 
 /* 0x567660, the run handler of the title-period event 0x7c (alloc handler he_AllocTitleDue): stages -1 / -2 free the record;
-   stage 0: a character already told (flags1c8 bit 31) is asked again in 4 hours; one whose title period is not
+   stage 0: a character already told (AI_STANDING_TITLE_TOLD) is asked again in 4 hours; one whose title period is not
    served yet (gm_TitlePeriodServed below 1.0) in 20 minutes; else he gets the message 0x25 (flags 9, arg[0] his
    netId, arg[2] 2: cm_SendLongMessage), the bit 31 is set and the next run is 4 hours ahead */
 void he_RunTitleDue(HEEVENT *ev) {
@@ -8580,7 +8576,7 @@ void he_RunTitleDue(HEEVENT *ev) {
     ev->stage = -1;
   switch (ev->stage) {
   case 0:
-    if ((ai_Chars[ev->charId].flags1c8 & AI_CHF_TITLE_TOLD) != 0) {
+    if ((ai_Chars[ev->charId].standing & AI_STANDING_TITLE_TOLD) != 0) {
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 4, 0, 0);
       return;
@@ -8595,7 +8591,7 @@ void he_RunTitleDue(HEEVENT *ev) {
       cm_SendLongMessage(&m);
       /* the port's: by a message, which the events' region applies in place; the original's |= on its one machine
          left the others behind */
-      cm_SendSetField(ai_Chars[ev->charId].netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_TITLE_TOLD, 0);
+      cm_SendSetField(ai_Chars[ev->charId].netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_TITLE_TOLD, 0);
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 4, 0, 0);
     } else {

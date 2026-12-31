@@ -12,7 +12,7 @@
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "cm_types.h"
-/* ai_DecideBuildBusiness (0x498c70, byte) tests flags1c8 & AI_CHF_BUILT: the original's
+/* ai_DecideBuildBusiness (0x498c70, byte) tests roundDeeds & AI_DEED_BUILT: the original's
    `test dword [edi+0x1c8], 0x1000000` at 0x498fc3. 0x1000000 is an absolute constant (as are
    0xffffff / 0xff0000) and must not be written as symbol arithmetic: `&txt_Keys + 0x181c0` spells
    it only while txt_Keys keeps its original address 0xfe7e40; our link puts it at 0x6d0448, so the
@@ -61,10 +61,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0xf00500 /* the partner-chain flags of action 0x21 "UseObject (Gemeinheit)" (ai_DecideUseMeanObject; | 0x800 for the good 0x29a, | 0x10000 for 0x177), as AI_CHAIN_BEATUP */
 #define AI_CHAIN_SPY                                                           \
   0xf00500 /* the partner-chain flags of action 0x25 (spying, 0x49c570), as AI_CHAIN_BEATUP */
-#define AI_CHF_BUILT                                                           \
-  0x1000000 /* flags1c8 bit an execute callback sets after it built a building (ai_ExecBuildBuilding); ai_DecideBuildBusiness tests it */
-#define AI_CHF_STAMMTISCH                                                      \
-  0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 
 extern const AIREC10 ai_TortureInstruments[7];
 
@@ -136,9 +132,10 @@ int ai_ExecuteAction(int i) {
 
 /* ---- 0x495ee0..0x497490 ---- */
 
-/* 0x495ee0, rolls the daily flags of every kind-3 character: bit 1 of flags1e8 (0x1e8) is always set,
-   bits 2, 4, 8 and 0x10 are drawn at random, and the word is sent to the players (cm_BeginFieldBlock /
-   cm_AddFieldDelta); bits 2, 4 and 8 gate that character's leisure actions (am.c 0x4960b0, 0x4965b0).
+/* 0x495ee0, rolls the daily conduct of every kind-3 character: AI_CONDUCT_MAY_FOUL, _MAY_DEFAME and _MAY_TRAIN3 are
+   drawn at random, and the word is sent to the players (cm_BeginFieldBlock / cm_AddFieldDelta); they gate that
+   character's leisure actions (am.c 0x4960b0, 0x4965b0). @original also sets the bit 1 and draws the bit 0x10, which
+   nothing reads; the draw stays.
    The port's: each citizen's word starts afresh, where the original's carried the bits drawn for the ones before */
 void ai_RollCharFlags(void) {
   AICHAR *c;
@@ -148,13 +145,12 @@ void ai_RollCharFlags(void) {
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->kind == AICHAR_CITIZEN) {
-      f = AI_CHF3_ROLLED;
-      f |= util_Random(2) ? AI_CHF3_MAY_FOUL : 0;
-      f |= util_Random(3) ? AI_CHF3_MAY_DEFAME : 0;
-      f |= util_Random(3) ? AI_CHF3_MAY_TRAIN3 : 0;
-      f |= util_Random(2) ? 0x10 : 0;
+      f = util_Random(2) ? AI_CONDUCT_MAY_FOUL : 0;
+      f |= util_Random(3) ? AI_CONDUCT_MAY_DEFAME : 0;
+      f |= util_Random(3) ? AI_CONDUCT_MAY_TRAIN3 : 0;
+      (void)util_Random(2);
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, flags1e8), &f);
+      cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, aiConduct), &f);
       cm_SendFieldDeltas();
     }
   }
@@ -369,12 +365,12 @@ int ai_DecideTrainSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     k = (k + 1) % 5;
   if (p->kind == AICHAR_CITIZEN) {
     if (k == 4) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_DEFAME))
         return 0;
     } else if (k == 3) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_TRAIN3))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_TRAIN3))
         return 0;
-    } else if (k == 2 && !(p->flags1e8 & AI_CHF3_MAY_FOUL))
+    } else if (k == 2 && !(p->aiConduct & AI_CONDUCT_MAY_FOUL))
       return 0;
   } else if (k > 1) {
     if (k == 4)
@@ -551,12 +547,12 @@ int ai_DecideTrainJobSkill(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     k = kb;
   if (p->kind == AICHAR_CITIZEN) {
     if (k == 4) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_DEFAME))
         return 0;
     } else if (k == 3) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_TRAIN3))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_TRAIN3))
         return 0;
-    } else if (k == 2 && !(p->flags1e8 & AI_CHF3_MAY_FOUL))
+    } else if (k == 2 && !(p->aiConduct & AI_CONDUCT_MAY_FOUL))
       return 0;
   } else if (k > 1) {
     if (k == 4)
@@ -711,10 +707,10 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     }
     return r;
   }
-  if ((p->flags1e8 & AI_CHF3_BRIBED) && util_Random(8))
+  if ((p->aiConduct & AI_CONDUCT_BRIBED) && util_Random(8))
     return 0;
   if (p->kind == AICHAR_CITIZEN) {
-    if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
+    if (!(p->aiConduct & AI_CONDUCT_MAY_FOUL))
       return 0;
   } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
     AIARG s1 = {0}, s2 = {0};
@@ -757,7 +753,7 @@ int ai_DecideBribe(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       unsigned short cid;
       int flags;
 
-      if (p->flags1cc & (AI_CHF2_CANDIDATE23 | AI_CHF2_CANDIDATE24 | AI_CHF2_CANDIDATE25))
+      if (p->elections & (AI_ELECT_CANDIDATE23 | AI_ELECT_CANDIDATE24 | AI_ELECT_CANDIDATE25))
         return 0;
       flags = 0x10000500;
       if (!ai_PickPartnerChain(p, 1, &flags, 0, util_Random(25) + 10.0, &cid))
@@ -813,12 +809,12 @@ int ai_ExecuteBribe(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (!c)
     return 0;
   cm_SendMoveGoods(c->netId, p->netId, ai_TownSlot, s2->arg);
-  if (p->flags1cc & AI_CHF2_OFFICE25)
+  if (p->elections & AI_ELECT_OFFICE25)
     k = 6.0f;
   else
     k = 4.0f;
   cm_SendRelations(p->netId, c->netId, (int)((s2->arg2 + 1) * k), 1);
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_BRIBED, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_BRIBED, 0);
   if (AICHAR_IS_HUMAN(c->kind)) {
     txt_Format(buf, TXT_MN_BESTECHEN_MB_OPFER, p->id, s2->arg);
     he_Notice(c->netId, -1, buf, 0, 0x5fb, "_NACHRICHTEN_HS_22");
@@ -1671,7 +1667,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       }
     }
   }
-  if (p->flags1c8 & AI_CHF_BUILT)
+  if (p->roundDeeds & AI_DEED_BUILT)
     return 0;
   if (cnt > 3)
     return 0;
@@ -1749,7 +1745,7 @@ int ai_DecideBuildBusiness(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 }
 /* 0x499290, execute of 0x498c70: pays a job, upgrades a building or runs 0x4a5320. The port's: every
    machine runs it in the character pass's region; the purchase's and the upgrade's groups, the construction and
-   the flag AI_CHF_BUILT apply in place */
+   the flag AI_DEED_BUILT apply in place */
 
 int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
   AIMSG msg;
@@ -1778,7 +1774,7 @@ int ai_ExecuteBuildBusiness(AICHAR *p, AIARG *s1, AIARG *s2) {
     return 0x13;
   }
   if (ai_ExecBuildBuilding(p, s1, s2)) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BUILT, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BUILT, 0);
     return 0x13;
   }
   return 0;
@@ -1867,7 +1863,8 @@ int ai_EvalSabotage(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   *a = 0.0f;
   *b = 0.0f;
   gv_GetTableRecord(0x18, &d);
-  if (d.cur && (p->kind != AICHAR_COMPUTER || !(p->flags1c8 & 2)))
+  /* @original weighs a computer with flags1c8 0x2, which nothing sets, by its desires instead */
+  if (d.cur)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
   return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
@@ -1901,7 +1898,7 @@ int ai_DecideSabotage(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
       return r;
     }
     if (p->kind == AICHAR_CITIZEN) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_FOUL))
         return 0;
     } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
       s1.kind = 2;
@@ -2016,7 +2013,8 @@ int ai_EvalBeatUp(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   *a = 0.0f;
   *b = 0.0f;
   gv_GetTableRecord(0x15, &d);
-  if (d.cur && (p->kind != AICHAR_COMPUTER || !(p->flags1c8 & 2)))
+  /* @original weighs a computer with flags1c8 0x2, which nothing sets, by its desires instead */
+  if (d.cur)
     return ai_EvalGuiltWeights(a, b, i, p, &d);
   return ai_EvalDesireWeights(a, b, i, p, f, o1, o2);
 }
@@ -2057,7 +2055,7 @@ int ai_DecideBeatUp(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
         return r;
       }
       if (p->kind == AICHAR_CITIZEN) {
-        if (!(p->flags1e8 & AI_CHF3_MAY_FOUL))
+        if (!(p->aiConduct & AI_CONDUCT_MAY_FOUL))
           return 0;
       } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_HINTERZIMMER)) {
         s1.kind = 2;
@@ -2166,7 +2164,7 @@ int ai_DecideCitizenship(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   } else if (o1->kind != 0xd || o1->ref != 2)
     return 0;
   {
-    if (p->titleLevel < 2 && (p->flags1c8 & AI_CHF_CITIZENSHIP_DUE)) {
+    if (p->titleLevel < 2 && (p->standing & AI_STANDING_CITIZENSHIP_DUE)) {
       m = gm_CharCurrency(p, ai_TownSlot);
       if (m >= 0 && !(m * 0.44f < 16000.0f)) {
         o1->kind = 0xd;
@@ -2205,7 +2203,7 @@ int ai_ExecuteCitizenship(AICHAR *p, AIARG *s1, AIARG *s2) {
   cm_BeginFieldBlock(p, p->netId);
   cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &rank);
   cm_SendFieldDeltas();
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_CITIZENSHIP_DUE);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_CITIZENSHIP_DUE);
   t = ai_Clock;
   gm_AddTime(&t, util_Random(4) + 1, util_Random(8) * 7, 0);
   if (p->kind == AICHAR_COMPUTER) {
@@ -3656,7 +3654,7 @@ int ai_DecideThreaten(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
       return r;
     }
     if (p->kind == AICHAR_CITIZEN) {
-      if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
+      if (!(p->aiConduct & AI_CONDUCT_MAY_DEFAME))
         return 0;
     } else if (!gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK)) {
       s1.kind = 2;
@@ -3724,7 +3722,7 @@ int ai_EvalPamphlets(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
   return ai_EvalDesireWeights(a, b, i, p, 0, o1, o2);
 }
 /* 0x49d0f0, decide callback 0x29 "Pamphlete": as 0x28 (house first), then the character
-   ai_PickPamphletTarget finds; flag 0x100 of flags1e8 makes it rare (1 in 4) */
+   ai_PickPamphletTarget finds; AI_CONDUCT_PAMPHLETS makes it rare (1 in 4) */
 
 int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s1 = {0};
@@ -3734,7 +3732,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int r;
 
   (void)a;
-  if (f == 0 && (!(p->flags1e8 & AI_CHF3_PAMPHLETS) || util_Random(4) == 0)) {
+  if (f == 0 && (!(p->aiConduct & AI_CONDUCT_PAMPHLETS) || util_Random(4) == 0)) {
     if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
@@ -3752,7 +3750,7 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     } else {
       if (p->kind == AICHAR_CITIZEN) {
         /* kind 3 only with flag 4 */
-        if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
+        if (!(p->aiConduct & AI_CONDUCT_MAY_DEFAME))
           return 0;
       } else if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
@@ -3785,13 +3783,13 @@ int ai_DecidePamphlets(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
 int ai_ExecutePamphlets(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (aip_ExecPamphlet(p, s1, s2) != 0) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_PAMPHLETS, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_PAMPHLETS, 0);
     return 0x29;
   }
   return 0;
 }
 /* 0x49d2d0, decide callback 0x2a "Anschwaerzen": as 0x28 (house first), then the pair of characters
-   ai_DecideCharPair finds; flag 0x200 of flags1e8 makes it rare (1 in 8) */
+   ai_DecideCharPair finds; AI_CONDUCT_DENOUNCED makes it rare (1 in 8) */
 
 int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   AIARG s1 = {0};
@@ -3799,7 +3797,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   int r;
 
   (void)a;
-  if (f == 0 && (!(p->flags1e8 & AI_CHF3_DENOUNCED) || util_Random(8) == 0)) {
+  if (f == 0 && (!(p->aiConduct & AI_CONDUCT_DENOUNCED) || util_Random(8) == 0)) {
     if (ai_BuildingOf(p->residence) == 0 && p->kind != AICHAR_CITIZEN) {
       /* no house: get one first */
       s1.arg = 1;
@@ -3817,7 +3815,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     } else {
       if (p->kind == AICHAR_CITIZEN) {
         /* kind 3 only with flag 4 */
-        if (!(p->flags1e8 & AI_CHF3_MAY_DEFAME))
+        if (!(p->aiConduct & AI_CONDUCT_MAY_DEFAME))
           return 0;
       } else if (gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(p->residence)), 2, 6, 0, ob_BIBLIOTHEK) == 0) {
         /* a house without the good 0x15: buy it for the house */
@@ -3850,7 +3848,7 @@ int ai_DecideDenounce(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
 int ai_ExecuteDenounce(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (aip_ExecAnschwaerzen(p, s1, s2) != 0) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1e8), 4, AI_CHF3_DENOUNCED, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_DENOUNCED, 0);
     return 0x2a;
   }
   return 0;
@@ -4655,11 +4653,11 @@ int ai_ExecuteDarkCorner(AICHAR *p, AIARG *s1, AIARG *s2) {
     if (ai_ExecMessage74(p, s1, s2) != 0)
       return 0x32;
   } else if (s1->kind == 0x13 && s2->kind == 4) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DARK_CORNER, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DARK_CORNER, 0);
     if (ai_ExecBuyDunkleEcke(p, s1, s2) != 0)
       return 0x32;
   } else if (s1->kind == 0) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DARK_CORNER, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DARK_CORNER, 0);
     return 0x32;
   }
   return 0;
@@ -4940,13 +4938,13 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x34;
 }
 /* 0x49f7f0, execute callback of "Change Profession" (0x34): builds the building ai_DecideChangeProfession
-   chose, marks the character AI_CHF_BUILT, makes the chosen title class (s1->arg2) its job and books the
+   chose, marks the character AI_DEED_BUILT, makes the chosen title class (s1->arg2) its job and books the
    money delta 8. The port's: every machine runs it in the character pass's region (aishared.h), the
    flag, the job, the money and the construction applied in place */
 
 int ai_ExecuteChangeProfession(AICHAR *p, AIARG *s1, AIARG *s2) {
   if (ai_ExecBuildBuilding(p, s1, s2) != 0) {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BUILT, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BUILT, 0);
     cm_SendSetJob(p->netId, s1->arg2);
     gm_SendApDelta(p->netId, 8);
     return 0x34;
@@ -4970,7 +4968,7 @@ int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
 
   step = ai_RandomStrides[util_Random(0x10)];
   found = -1;
-  if (p->flags1c8 & AI_CHF_STAMMTISCH)
+  if (p->roundDeeds & AI_DEED_STAMMTISCH)
     return 0;
   if (a != 0)
     return 0;
@@ -5066,7 +5064,7 @@ noop:
   return 0x35;
 }
 /* 0x49fb80, execute callback of "Stammtisch" (0x35): sends the 'join' / 'leav' request ai_DecideStammtisch chose
-   (cm_SendTableRequest) and marks the character AI_CHF_STAMMTISCH ('noop' only marks it). The port's:
+   (cm_SendTableRequest) and marks the character AI_DEED_STAMMTISCH ('noop' only marks it). The port's:
    every machine runs it in the character pass's region, the group (the request and the flag) checked and applied in
    place; the request's news come from its handler on every machine (cm.c cm_ExTableRequest) */
 
@@ -5080,7 +5078,7 @@ int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2) {
     r.bldId = s1->ref;
     cm_BeginGroup("stammtisch join AI-Plr");
     cm_SendTableRequest(&r);
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STAMMTISCH, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     cm_EndGroup("stammtisch join AI-Plr");
     return 0x35;
   }
@@ -5090,12 +5088,12 @@ int ai_ExecuteStammtisch(AICHAR *p, AIARG *s1, AIARG *s2) {
     r.bldId = s1->ref;
     cm_BeginGroup("stammtisch leave AI-Plr");
     cm_SendTableRequest(&r);
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STAMMTISCH, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     cm_EndGroup("stammtisch leave AI-Plr");
     return 0x35;
   }
   if (s1->arg == 'noop') {
-    cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STAMMTISCH, 0);
+    cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_STAMMTISCH, 0);
     return 0x35;
   }
   return 0;
@@ -5875,7 +5873,7 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   best = 0;
   for (m = 0; m < 5; m++) {
     c = gm_FindChar(p->relatives[m + 3]);
-    if (c != 0 && c->lifeState > 0 && c->professionTitle != 0 && !(c->flags1c8 & AI_CHF_STUDY_OFFERED) &&
+    if (c != 0 && c->lifeState > 0 && c->professionTitle != 0 && !(c->standing & AI_STANDING_STUDY_OFFERED) &&
         (best == 0 || c->age > best->age))
       best = c;
   }
@@ -5937,7 +5935,7 @@ int ai_ExecuteStudy(AICHAR *p, AIARG *s1, AIARG *s2) {
   m.study.level = (unsigned char)s2->arg2;
   m.study.price = s1->arg2;
   cm_SendLongMessage(&m);
-  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
+  cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_STUDY_OFFERED, 0);
   return 0x3b;
 }
 /* 0x4a16f0, registers the actions 0x01..0x3b (eval / decide / execute callbacks of this run and of am.c) */

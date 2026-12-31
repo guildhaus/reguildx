@@ -28,8 +28,6 @@
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 
-#define ORD_FLAG_BLOCKED                                                       \
-  0x400000 /* the privilege flag that blocks the misappropriation order (0x4f6b40) */
 
 /* the clock's hour as am.h / cm.h / amt.h declare it: a view of gv.h's ai_Clock (0x770ae0 + 4), so it is not
    an object of its own in the data area */

@@ -591,7 +591,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
 /* 0x5ce4b0, carries out the interrogation (ai_InterrogationWindow): me questions ch, whose office column holds up
    to 6 offices (amt_KindColumn, amt_GetColumnOffices). ch himself gains 100 relation to me and, a player, the news
    0x1e0a (me's id, "_NACHRICHTEN_NEU_05"); every other holder of the column loses 20 and, a player, gets the news
-   0x1e0b (me, ch, me; "_NACHRICHTEN_NEU_06"). Then me's flag 0x80000 (AICHAR.flags1cc, interrogated: the window
+   0x1e0b (me, ch, me; "_NACHRICHTEN_NEU_06"). Then me's AI_DEED_INTERROGATED ( the window
    refuses a second one) is set. The port's: the news by show (lc.h) */
 
 void ai_Interrogate(AICHAR *me, AICHAR *ch,
@@ -627,11 +627,11 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
       }
     }
   }
-  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_INTERROGATED, 0);
+  cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_INTERROGATED, 0);
 }
 
 /* 0x5ce610, the interrogation order's ask (ord.c, the callers push (c, m)): the AI (not kind 6) interrogates the
-   character m->target unless me already did (AICHAR.flags1cc 0x80000: 0x20), he is unknown or holds no office
+   character m->target unless me already did (AI_DEED_INTERROGATED: 0x20), he is unknown or holds no office
    (0x60): ai_Interrogate, 0x10. A player who already did gets the message box txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks
    the character from the amount menu (mode 0xc00, the gypsyFilter classes, kind 6, the title txt_Ptrs[TXT_PA_EINFLUSS_ERZEUGEN_INFOZEILE_1]; none:
    2) and confirms in the window "privillegien\verhoer" (the text 0x1e09 with the character's id, its two buttons):
@@ -648,7 +648,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   int ret;
 
   if (me->kind != AICHAR_PLAYER) {
-    if ((me->flags1cc & AI_CHF2_INTERROGATED) != 0)
+    if ((me->roundDeeds & AI_DEED_INTERROGATED) != 0)
       return 0x20;
     ch = gm_FindChar(m->target);
     if (ch == 0)
@@ -660,7 +660,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1cc & AI_CHF2_INTERROGATED) != 0) {
+  if ((me->roundDeeds & AI_DEED_INTERROGATED) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -757,7 +757,7 @@ int lc_DismissOfficeHolder(AICHAR *me, AMTOFFICE *office) {
 
   amt_SendOfficeMessage(office->number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3), 0xff);
   gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
-  slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
+  slot = cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISMISSAL_USED, 0);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
@@ -770,7 +770,7 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTOFFICE *office) {
 }
 
 /* 0x5ce950, the dismissal order's ask (ord.c, the callers push (c, m)): me has an office holder dismissed for 8
-   (gm_SendApDelta), once (AICHAR.flags1cc 0x40000, set with cm_SendSetField). The dismissal is the office
+   (gm_SendApDelta), once (AI_DEED_DISMISSAL_USED, set with cm_SendSetField). The dismissal is the office
    message of the holder's first office (amt_GetFirstOffice, amt_SendOfficeMessage(office, 0, 0, after 13 o'clock
    0xff else 3, 0xff)); a player holder gets the news 0x1e10 (me's id, the office he loses: lc_DismissalNewsOffice).
    The AI (not kind 6) dismisses m->target: 0x20 when already done or me has less than 8, 0x60 when he is unknown
@@ -794,7 +794,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   int ret;
 
   if (me->kind != AICHAR_PLAYER) {
-    if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
+    if ((me->roundDeeds & AI_DEED_DISMISSAL_USED) != 0)
       return 0x20;
     if (me->actionPoints < LC_DISMISSAL_COST)
       return 0x20;
@@ -808,7 +808,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
     amt_SendOfficeMessage(office.number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3),
                           0xff);
     gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
-    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DISMISSAL_USED, 0);
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISMISSAL_USED, 0);
     if (AICHAR_IS_HUMAN(ch->kind)) {
       /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
       txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id, lc_DismissalNewsOffice(ch, &office));
@@ -818,7 +818,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1cc & AI_CHF2_DISMISSAL_USED) != 0) {
+  if ((me->roundDeeds & AI_DEED_DISMISSAL_USED) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -880,7 +880,7 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
   return cm_SendLongMessage(&msg);
 }
 /* 0x5cede0, the interrogation order's ask, variant 1 (ord_InterrogationOrder2, the callers push (c, m)): me has an
-   office holder questioned for 4, once (AICHAR.flags1c8 0x100): the message 0x45 of variant 1
+   office holder questioned for 4, once (AI_STANDING_BLACKMAILER): the message 0x45 of variant 1
    (ai_SendInterrogationRefusal). The AI (not kind 6) questions m->target: 0x20 when already done or me has less
    than 4, 0x60 when he is unknown or holds no office, else 0x10. A player who already did gets the message box
    txt_Ptrs[TXT_BEREITS_GEBRAUCHT] (0x81); else he picks the holder from the office list ai_SpecialAmountListWindow (kind 4, mode
@@ -901,7 +901,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   int ret;
 
   if (me->kind != AICHAR_PLAYER) {
-    if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
+    if ((me->standing & AI_STANDING_BLACKMAILER) != 0)
       return 0x20;
     if (me->actionPoints < 4)
       return 0x20;
@@ -915,7 +915,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+  if ((me->standing & AI_STANDING_BLACKMAILER) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -968,7 +968,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   int ret;
 
   if (me->kind != AICHAR_PLAYER) {
-    if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0)
+    if ((me->standing & AI_STANDING_BLACKMAILER) != 0)
       return 0x20;
     if (me->actionPoints < 4)
       return 0x20;
@@ -982,7 +982,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+  if ((me->standing & AI_STANDING_BLACKMAILER) != 0) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_BEREITS_GEBRAUCHT], 0);
     return 0x81;
   }
@@ -1144,7 +1144,7 @@ int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
             msg.study.level = offers[i].level;
             msg.study.price = offers[i].price;
             cm_SendLongMessage(&msg);
-            cm_SendSetField(child->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_STUDY_OFFERED, 0);
+            cm_SendSetField(child->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_STUDY_OFFERED, 0);
             ret = 1;
             sv_PopRequest = 1;
             break;

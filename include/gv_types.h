@@ -11,7 +11,7 @@ struct AICHAR;
 typedef struct ORDWAGES {
   unsigned char office;       /* 0x000, AICHAR.officeKind (+0x166) */
   unsigned char secondOffice; /* 0x001, AICHAR.secondOffice (+0x169) */
-  unsigned char sideOffice;   /* 0x002, the side office 0x23 .. 0x27 (AICHAR.flags1cc 0x200 .. 0x2000) */
+  unsigned char sideOffice;   /* 0x002, the side office 0x23 .. 0x27 (AICHAR.elections, AI_ELECT_SIDE_OFFICES) */
   char pad003;
   int salary;       /* 0x004, the salary of the office */
   int secondSalary; /* 0x008, the salary of the second office */

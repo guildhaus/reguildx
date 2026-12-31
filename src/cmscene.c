@@ -78,9 +78,6 @@ struct D3SKYLAYER *d3sky_CreateLayer(struct D3SKY *s, int first, char *tex,
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define CM_KEEPER_FLAG                                                                               \
-  0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
-              may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (CMPARTY.id) */
@@ -3720,10 +3717,10 @@ int cm_CheckWedding(CMPARTY *m) {
       if (AICHAR_IS_HUMAN(a->kind))
         return 1;
     }
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
   }
   if (b != 0)
-    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
   return 0;
 }
 /* the wedding's bookings, from cm_RunWedding (0x4e0770): the players' characters count the mission event 0x28, both
@@ -3739,8 +3736,8 @@ static void cm_ResolveWedding(CMPARTY *m) {
     ai_CountMissionEvent(a, 0x28);
   if (b->kind == AICHAR_PLAYER)
     ai_CountMissionEvent(b, 0x28);
-  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
-  cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
+  cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
 }
 typedef struct
     CMWEDDING { /* the wedding's state (cm_RunWedding), ended by cm_EndWedding */
@@ -4112,7 +4109,7 @@ static void cm_ReviveInsured(AICHAR *a) {
   cm_BeginFieldBlock(a, a->netId);
   cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, lifeState), &health);
   cm_SendFieldValues();
-  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_PACT_USED, 0);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_PACT_USED, 0);
 }
 static void cm_OpenDeath(CMPARTY *m) {
   char text[CM_ESTATE_TEXT];
@@ -4123,7 +4120,7 @@ static void cm_OpenDeath(CMPARTY *m) {
     return;
   if (gm_HasAdultRelative(a, &kin) != 0)
     m->variant = CM_DEATH_ASK;
-  else if ((a->flags1cc & AI_CHF2_DEATH_PACT) != 0 && (a->flags1cc & AI_CHF2_PACT_USED) == 0) {
+  else if ((a->standing & AI_STANDING_DEATH_PACT) != 0 && (a->standing & AI_STANDING_PACT_USED) == 0) {
     m->variant = CM_DEATH_REVIVED;
     cm_ReviveInsured(a);
   } else if ((ai_GameFlags & GAME_SINGLE) != 0)
@@ -4136,7 +4133,7 @@ static void cm_OpenDeath(CMPARTY *m) {
 }
 /* the insured person may play on: asked whether he does (cm_RunDeath) */
 static int cm_DeathInsured(const AICHAR *a) {
-  return (a->flags1cc & AI_CHF2_DEATH_PACT) != 0 && (a->flags1cc & AI_CHF2_PACT_USED) == 0;
+  return (a->standing & AI_STANDING_DEATH_PACT) != 0 && (a->standing & AI_STANDING_PACT_USED) == 0;
 }
 /* the heir the family tree (ai_FamilyTreeWindow's flags 0xa) lets the player of a pick: a living child of a
    (relatives[3..7]) of a kind below the town's staff and older than 10; the world goes on while he picks */

@@ -1627,12 +1627,12 @@ typedef struct GVSEANCE {
   GVGRAVE grave; /* 0x14, a copy of the dead person */
 } GVSEANCE;
 
-/* 0x585750, the graveyard's seance window "Locations\Friedhof\Seance" for the dead person w->items[w->selected] of
-   the detail window w (the first argument is unused): out gets the grave and a copy of the dead person, kind and
-   cost 0. When the player's character has the flag 8 of flags1cc (a seance already held, a reasoned guess), the
-   green message box txt 0x40cc / 0x40cd and 0. Else the title txt 0x40ce (0x40cc), the entries 0x40cf .. 0x40d1
-   (the prices 4 / 6 / 8) and the cancel entry 0x40d2; a right click or cancel closes it; an entry the player can
-   pay (sv_CheckActionPoints) sets out->kind (1 .. 3) and out->cost and closes it with 1 */
+/* 0x585750, the graveyard's seance window "Locations\Friedhof\Seance" for the dead person w->items[w->selected] of the
+   detail window w (the first argument is unused): out gets the grave and a copy of the dead person, kind and cost 0.
+   When the player's character called a blood feud this round (AI_DEED_BLOODFEUD_USED, as the original tests), the green
+   message box txt 0x40cc / 0x40cd and 0. Else the title txt 0x40ce (0x40cc), the entries 0x40cf .. 0x40d1 (the prices 4
+   / 6 / 8) and the cancel entry 0x40d2; a right click or cancel closes it; an entry the player can pay
+   (sv_CheckActionPoints) sets out->kind (1 .. 3) and out->cost and closes it with 1 */
 int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   int cost[3];
   int win;
@@ -1654,7 +1654,7 @@ int ai_SeanceWindow(AIBLD *unused, GVDETAILWIN *w, GVSEANCE *out) {
   cost[2] = 8;
   out->graveId = w->items[w->selected].grave->id;
   out->grave = *w->items[w->selected].grave;
-  if (ai_Chars[ai_PlayerId].flags1cc & AI_CHF2_BLOODFEUD_USED) {
+  if (ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_BLOODFEUD_USED) {
     sv_MessageBoxGreen((intptr_t)txt_Ptrs[TXT_MN_SEANCE_UEBERSCHRIFT],
                        (intptr_t)txt_Ptrs[TXT_MN_SEANCE_BEREITS_ANGEWENDET], 0);
     return 0;
@@ -2045,16 +2045,12 @@ int ai_SeancePick(AIBLD *rec, GVDETAILWIN *w, GVSEANCE *out) {
   return r;
 }
 
-#define SEANCE_HELD                                                            \
-  0x800000 /* the bit of AICHAR flags1cc a seance sets (cm_SendSetField of the field); the name is a reasoned
-              guess */
-/* 0x586610, the graveyard seance (the contact ai_GraveyardSeanceContact): rec = the graveyard. The player's character's grave
-   entry (gv_FindEntry with gv_EntrySameId); none: the message box txt 0x40d5 and out. Else the detail window
-   record gets the entry, its size and its index in that list, the line txt 0x4107 (the size's name; formatted,
-   not shown) and the detail window opens with the title txt 0x40cc; the pick of the dead person
-   (ai_SeancePick) fills the seance choice. A seance chosen: the player's character gets the flag 0x800000 of
-   flags1cc (cm_SendSetField), its price is taken off (gm_SendApDelta), then the kind runs: 1 the ghost, 2 the
-   gift, 3 the sacrifice. The camera follows again */
+/* 0x586610, the graveyard seance (the contact ai_GraveyardSeanceContact): rec = the graveyard. The player's character's
+   grave entry (gv_FindEntry with gv_EntrySameId); none: the message box txt 0x40d5 and out. Else the detail window
+   record gets the entry, its size and its index in that list, the line txt 0x4107 (the size's name; formatted, not
+   shown) and the detail window opens with the title txt 0x40cc; the pick of the dead person (ai_SeancePick) fills the
+   seance choice. A seance chosen: its price is taken off (gm_SendApDelta), then the kind runs: 1 the ghost, 2 the gift,
+   3 the sacrifice. The camera follows again */
 void ai_GraveSeance(AIBLD *rec) {
   GVSEANCE out;
   GVDETAILWIN w;
@@ -2076,7 +2072,7 @@ void ai_GraveSeance(AIBLD *rec) {
     picked = ai_SeancePick(rec, &w, &out);
     d2_CloseView(w.win);
     if (picked != 0) {
-      cm_SendSetField(ai_Chars[ai_PlayerId].netId, AI_FIELD(AICHAR, flags1cc), 4, SEANCE_HELD, 0);
+      /* @original also sets flags1cc 0x800000, which nothing reads; the seance window tests the blood feud's */
       if (out.cost != 0)
         gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -out.cost);
       switch (out.kind) {

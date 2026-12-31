@@ -104,10 +104,10 @@ void amt_InitTable(void) {
 }
 /* 0x4e5e50, the rating of the character subject (+0x164 / +0x166 the office rank and party bytes) as seen by viewer:
    the float tables 0x5edc90 (15 rows of 10: an int id, 9 columns) and 0x5edef0 (5 rows, an int status key, 9 columns)
-   by the rank (amt_KindColumn, 1 .. 6: viewer's for 0x5edc90, subject's for 0x5edef0) and the status bits +0x1cc
-   (0x400 .. 0x2000, 0x200 give the keys 0x24 .. 0x27, 0x23); mode (>= 2: plus the absolute value of the entry, >= 3:
-   plus 10.0); with flag the friendship value of amt_GetKind / 0x4f2720 is taken off (subject of viewer's party: added,
-   times 0.75 while the decision record 2's current value is 2) */
+   by the rank (amt_KindColumn, 1 .. 6: viewer's for 0x5edc90, subject's for 0x5edef0) and the side offices (elections:
+   AI_ELECT_SIDE_OFFICES give the keys 0x23 .. 0x27); mode (>= 2: plus the absolute value of the entry, >= 3: plus
+   10.0); with flag the friendship value of amt_GetKind / 0x4f2720 is taken off (subject of viewer's party: added, times
+   0.75 while the decision record 2's current value is 2) */
 
 float amt_Rating(AICHAR *subject, AICHAR *viewer, int mode, int flag) {
   float r, fl;
@@ -131,30 +131,30 @@ float amt_Rating(AICHAR *subject, AICHAR *viewer, int mode, int flag) {
       }
     }
   }
-  f2 = viewer->flags1cc;
-  if (f2 & 0x1000)
+  f2 = viewer->elections;
+  if (f2 & AI_ELECT_HISTEVENT)
     key = 0x26;
-  else if (f2 & 0x2000)
+  else if (f2 & AI_ELECT_HISTPERSON)
     key = 0x27;
-  else if (f2 & 0x800)
+  else if (f2 & AI_ELECT_OFFICE25)
     key = 0x25;
-  else if (f2 & 0x400)
+  else if (f2 & AI_ELECT_OFFICE24)
     key = 0x24;
   else
-    key = (f2 & 0x200) ? 0x23 : 0;
+    key = (f2 & AI_ELECT_OFFICE23) ? 0x23 : 0;
   if (key != 0) {
     /* subject's own status key: only a subject without one gets viewer's entry from amt_TabB */
-    f2 = subject->flags1cc;
-    if (f2 & 0x1000)
+    f2 = subject->elections;
+    if (f2 & AI_ELECT_HISTEVENT)
       akey = 0x26;
-    else if (f2 & 0x2000)
+    else if (f2 & AI_ELECT_HISTPERSON)
       akey = 0x27;
-    else if (f2 & 0x800)
+    else if (f2 & AI_ELECT_OFFICE25)
       akey = 0x25;
-    else if (f2 & 0x400)
+    else if (f2 & AI_ELECT_OFFICE24)
       akey = 0x24;
     else
-      akey = (f2 & 0x200) ? 0x23 : 0;
+      akey = (f2 & AI_ELECT_OFFICE23) ? 0x23 : 0;
     if (akey == 0) {
       for (n = 0; n < 5; n++) {
         if (amt_TabB[n].id == key) {
@@ -520,8 +520,8 @@ int amt_CheckOfficeMessage(AMTMSG *m) {
 }
 /* 0x4e67a0, executes the office message p (AMTMSG: +0 the office, +1 the new owner or -1, +5 the new state, +7 the second
    character; message 0x45, the only caller is cm.c's handler of the type 0x45): the old owner loses the rank / the status
-   bit of the office, the new owner takes it (officeKind +0x166, prevOffice +0x167, secondOffice +0x169, status bits
-   +0x1cc), the applicants' counts are settled; 0 when a character does not exist
+   bit of the office, the new owner takes it (officeKind +0x166, prevOffice +0x167, secondOffice +0x169, side offices
+   elections), the applicants' counts are settled; 0 when a character does not exist
    ai_ShowOfficeNews (the text 0x20bb with the challenger's id to the new owner, event 0x5fd, only for a player
    character kind 6/7): its name is a reasoned guess from this call (see its address comment). */
 
@@ -566,14 +566,14 @@ int amt_ExecuteOfficeMessage(AMTMSG *p) {
       o->secondOffice = 0;
     else {
       if (amt_Offices[i].kind == 0x23)
-        f = o->flags1cc & ~AI_CHF2_OFFICE23;
+        f = o->elections & ~AI_ELECT_OFFICE23;
       else if (amt_Offices[i].kind == 0x24)
-        f = o->flags1cc & ~AI_CHF2_OFFICE24;
+        f = o->elections & ~AI_ELECT_OFFICE24;
       else if (amt_Offices[i].kind == 0x25)
-        f = o->flags1cc & ~AI_CHF2_OFFICE25;
+        f = o->elections & ~AI_ELECT_OFFICE25;
       else
         goto next;
-      o->flags1cc = f;
+      o->elections = f;
     }
   }
 next:
@@ -598,11 +598,11 @@ next:
     if (c->appliedOffice == c->officeKind)
       c->appliedOffice = 0;
     if (amt_Offices[i].kind == 0x0f)
-      c->flags1cc |= AI_CHF2_ELECTABLE23;
+      c->elections |= AI_ELECT_ELECTABLE23;
     else if (amt_Offices[i].kind == 0x15)
-      c->flags1cc |= AI_CHF2_ELECTABLE24;
+      c->elections |= AI_ELECT_ELECTABLE24;
     else if (amt_Offices[i].kind == 0x1b)
-      c->flags1cc |= AI_CHF2_ELECTABLE25;
+      c->elections |= AI_ELECT_ELECTABLE25;
     if (amt_Kinds[amt_Offices[i].kind].twoHolders != 0) {
       for (j = 0; j < 30; j++) {
         if (amt_Offices[j].kind == amt_Offices[i].kind && j != i) {
@@ -626,19 +626,19 @@ next:
     c->secondOffice = amt_Offices[i].kind;
   } else {
     m = 0;
-    c->flags1cc &= ~(AI_CHF2_OFFICE23 | AI_CHF2_OFFICE24 | AI_CHF2_OFFICE25);
+    c->elections &= ~(AI_ELECT_OFFICE23 | AI_ELECT_OFFICE24 | AI_ELECT_OFFICE25);
     if (amt_Offices[i].kind == 0x23) {
-      c->flags1cc |= AI_CHF2_OFFICE23;
-      m = AI_CHF2_CANDIDATE23;
+      c->elections |= AI_ELECT_OFFICE23;
+      m = AI_ELECT_CANDIDATE23;
     } else if (amt_Offices[i].kind == 0x24) {
-      c->flags1cc |= AI_CHF2_OFFICE24;
-      m = AI_CHF2_CANDIDATE24;
+      c->elections |= AI_ELECT_OFFICE24;
+      m = AI_ELECT_CANDIDATE24;
     } else if (amt_Offices[i].kind == 0x25) {
-      c->flags1cc |= AI_CHF2_OFFICE25;
-      m = AI_CHF2_CANDIDATE25;
+      c->elections |= AI_ELECT_OFFICE25;
+      m = AI_ELECT_CANDIDATE25;
     }
     for (j = 0; j < 768; j++) /* the 0x300 character records */
-      ai_Chars[j].flags1cc &= ~m;
+      ai_Chars[j].elections &= ~m;
   }
 done:
   amt_Offices[i].holder = owner;
@@ -2335,7 +2335,7 @@ int amt_MayorBonusStep(AICHAR *c) {
   AICHAR *v = c;
 
   if (v->secondOffice >= 0x1e && v->secondOffice <= 0x21) {
-    if ((v->flags1c8 & AI_CHF_MAYOR_PRICE) != 0)
+    if ((v->roundDeeds & AI_DEED_MAYOR_PRICE) != 0)
       return -1;
     return (((v->actionPoints >= 3) - 1) & -3) + 1;
   }
@@ -2372,7 +2372,7 @@ int amt_CanUseMayorShare(AICHAR *c) {
     }
     it = gm_BuildQuery(1, 5, v);
     if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BldProtos[it->type].level >= 2) {
-      if ((cv->flags1c8 & AI_CHF_MAYOR_SHARE) != 0)
+      if ((cv->roundDeeds & AI_DEED_MAYOR_SHARE) != 0)
         return -1;
       return (((cv->actionPoints >= 5) - 1) & -3) + 1;
     }
@@ -2406,7 +2406,7 @@ int amt_CanUseMayorPower(AICHAR *c) {
     }
     it = gm_BuildQuery(1, 5, v);
     if (it != 0 && (it->marks & AIBLD_FL_UNBUILT) == 0 && ai_BldProtos[it->type].level >= 3) {
-      if ((cv->flags1c8 & AI_CHF_MAYOR_POWER) != 0)
+      if ((cv->roundDeeds & AI_DEED_MAYOR_POWER) != 0)
         return -1;
       return (((cv->actionPoints >= 8) - 1) & -3) + 1;
     }
@@ -2511,7 +2511,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
                   cm_SendGoodsDelta(&rec, ai_TownSlot);
                   m->good2 = id2;
                 }
-                cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_PRICE, 0);
+                cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MAYOR_PRICE, 0);
                 gm_SendApDelta(c->netId, -3);
                 r = util_Random(3);
                 if (m->b == 1) {
@@ -2585,7 +2585,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
           }
         }
         gm_SendApDelta(c->netId, -5);
-        cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_SHARE, 0);
+        cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MAYOR_SHARE, 0);
         if (ai_Chars[o->owner].kind == AICHAR_NETPLAYER || ai_Chars[o->owner].kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_AUFWIEGELN_MB_OPFER, o);
           amt_NoticeQuickjump(inPlace, ai_Chars[o->owner].netId, msg, 0x5fb, o->id);
@@ -2641,7 +2641,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
       if (rf > 0.3f)
         amt_SendOfficeMessage((char)o.number, 0, 0, 4, 0xff);
       gm_SendApDelta(c->netId, -8);
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         if (t->kind == AICHAR_NETPLAYER || t->kind == AICHAR_PLAYER) {
           txt_Format(msg, TXT_ZM_POLITIK_PARFUMEUR_MB_OPFER_FUNKTIONIERT);
@@ -2694,7 +2694,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
         }
       }
       gm_SendApDelta(c->netId, -8);
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg, TXT_ZM_POLITIK_STEINMETZ_MB_NEUTRAL_FUNKTIONIERT,
                    m->a + TXT_ZM_AUFWIEGELN_MB_OPFER);
@@ -2745,7 +2745,7 @@ int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
         n = amt_GetColumnOffices(m->a, 6, list);
       }
       gm_SendApDelta(c->netId, -8);
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MAYOR_POWER, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MAYOR_POWER, 0);
       if (rf > 0.3f) {
         txt_Format(msg,
                    TXT_ZM_POLITIK_SCHMIED_UND_TISCHLER_MB_OPFER_FUNKTIONIERT,

@@ -156,7 +156,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   if (place != 0)
     gm_AddObjekt(place->objId, m->proto.plr.id, 2);
   gm_RefreshGoodsLists(ai_TownSlot);
-  c->flags1cc |= AI_CHF2_ALCHEMIST;
+  c->standing |= AI_STANDING_ALCHEMIST;
   return c->id;
 }
 /* 0x4ec940, the message 'SsCa' (cm_SendCommand) of the character c with the id and the value v clamped to 0 .. 1; -1 when c has no object (0x4eaad0) */

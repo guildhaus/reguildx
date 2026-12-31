@@ -1538,7 +1538,7 @@ pub const Blackmail = extern struct {
     victim: i32,
     /// 0 a blackmail; 1 / 2 the interrogation's variant (trialwin.c ai_SendInterrogationRefusal), its news by it
     interrogation: i32,
-    /// 1 while the two's marks (flags1c8 AI_CHF_BLACKMAILER / AI_CHF_BLACKMAILED) are this record's: one refused
+    /// 1 while the two's marks (AI_STANDING_BLACKMAILER / AI_STANDING_BLACKMAILED) are this record's: one refused
     /// because a partner was marked already leaves those of the other blackmail
     marks: i32,
 };
@@ -1559,7 +1559,7 @@ pub const Insult = extern struct {
     occasion: u16,
     /// the letter's second text, the third value of that news
     text: u16,
-    /// 1 while the two's quarrel marks (flags1c8 AI_CHF_QUARREL) are this record's: a declined or refused insult
+    /// 1 while the two's quarrel marks (AI_STANDING_QUARREL) are this record's: a declined or refused insult
     /// leaves those of another quarrel
     marks: i32,
 };

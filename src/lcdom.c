@@ -4557,7 +4557,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n);
    characters' worth together, ai_AmountLimit against the player's goods value, in the player's currency) and the
    give button, the text 0x174e with the cancel button, the row of the player's talent 2. Give, when the player
    has the amount: it goes on the player's record (AIPLAYERREC.spyPaid) and to ch (cm_SendMoveGoods), the relation of ch
-   to the player rises by amount * (6 with the flag 0x800 of the player's flags1cc, else 4) * 500 / the two worths
+   to the player rises by amount * (6 with the player's AI_ELECT_OFFICE25, else 4) * 500 / the two worths
    (cm_SendRelations, the slot waited for), a player character ch (kind 6 / 7) gets the news 0x1751, and the
    bribe is a crime (gv_Accuse law 0x10). Returns 1 once the bribe was given, else 0.
    @original declares two more parameters a and b, never passed (the menu calls pick(ch, 0)): parameters get
@@ -4623,7 +4623,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n) {
                        amount);
       relation =
           (int)(amount *
-                ((ai_Chars[ai_PlayerId].flags1cc & AI_CHF2_OFFICE25) ? 6.0f : 4.0f) *
+                ((ai_Chars[ai_PlayerId].elections & AI_ELECT_OFFICE25) ? 6.0f : 4.0f) *
                 500.0f / (gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id)));
       slot =
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, ch->netId, relation, 1);
@@ -5046,7 +5046,7 @@ void ai_NoticeBoardWindow(void) {
 
 /* 0x5b5a20, the bard's window "special\barde" (the TRIBUENE plate of the market, ai_MarketStandListener): without
    a bard event 0x6b at its stage 2 the text 0x1e26; else the song's hmt record (HEEVENT.bard.song), the player's
-   waiting event 0x11 for it is dropped (stage -1), a player who already bought a song (flags1c8 0x20000) gets
+   waiting event 0x11 for it is dropped (stage -1), a player who already bought a song (AI_STANDING_BARD_SONG) gets
    the text 0x1e27, one too poor for it (hmt_GetPrice 0) 0x1e28. Else the offer 0x1e2a (the record's text + 1,
    the price) asks: the first button buys the song (hmt_ApplyRecord), then the window "special\barde2" shows the
    record's title and its poem (text + 2) with scroll buttons, and after a right click its effect (0x1e5c, then
@@ -5087,7 +5087,7 @@ void ai_BardWindow(void) {
   wait = he_FindEvent(3, 0, HE_MESSAGEBOX, 3, ev->id, 2, ai_PlayerId);
   if (wait != 0)
     wait->stage = -1;
-  if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) != 0) {
+  if ((ai_Chars[ai_PlayerId].standing & AI_STANDING_BARD_SONG) != 0) {
     io_PrintText(TXT_GEDICHT_EVENT_UNMOEGLICH_SCHON_GEHOERT);
     do {
       if (dm_L.rup != 0)

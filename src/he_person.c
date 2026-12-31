@@ -139,8 +139,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
-#define HE_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
     HECHILDLIST { /* the children of a scene object, collected by he_CollectChild */
   D3OBJECT *root;        /* 0x000, the object walked */
@@ -1305,10 +1303,10 @@ void he_RunCourtship(HEEVENT *e) {
   a = gm_FindChar(e->courtship.suitor);
   b = gm_FindChar(e->courtship.courted);
   if (e->stage == -1 || e->stage == -2) {
-    if (b != 0 && (b->flags1c8 & AI_CHF_COURTING) && a == 0)
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
-    else if (a != 0 && (a->flags1c8 & AI_CHF_COURTING) && b == 0)
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_COURTING);
+    if (b != 0 && (b->standing & AI_STANDING_COURTING) && a == 0)
+      cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
+    else if (a != 0 && (a->standing & AI_STANDING_COURTING) && b == 0)
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
     he_FreeEvent(e);
   } else {
     if (a == 0 || b == 0 || a->sex == b->sex) {
@@ -1441,8 +1439,8 @@ void he_RunCourtship(HEEVENT *e) {
       cm_BeginFieldBlock(a, a->netId);
       cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, relatives[0]), &b->netId); /* a->relatives[0] = b->netId */
       cm_SendFieldDeltas();
-      cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_COURTING, 0);
-      cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_COURTING, 0);
+      cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_COURTING, 0);
+      cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_COURTING, 0);
       cm_EndGroup("werbung");
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 1, 0);
@@ -2071,17 +2069,17 @@ void he_RunRaid(HEEVENT *e) {
   }
 }
 
-/* 0x546c40, a Ghidra miss (disassembled): the alloc handler of the fight event 0x45 between the blackmailer (a)
-   and the victim (b), its run handler 0x546ef0 the end: the event is due from now, stage 2. Unless it is started (opts
-   2) nothing more; with a or b gone, a already fighting (flags1c8 0x100) or b already fought (0x200) it ends in two
-   minutes. With +0xb4 set (interrogation) it runs a day and a player b hears the news 0x1e18 (code -4); else it runs
-   four days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b (at a's home, else b's: gv_Accuse), b's
-   opinion of a rises by 0x34, up to three crimes of b whose evidence a holds are dropped (gv_HeldCrimeIdsOf in a
-   random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code -2. Both get their flag (the
-   record's marks) and cm_SendApDelta(a, code).
-   The port's: a shared kind, its alloc in the events' region on every machine, where the original's active copy alone
-   ran it: its draws from the events' stream, its sends and posts in place, its news notices; a human a counts the
-   mission event, where the active copy counted its own player */
+/* 0x546c40, a Ghidra miss (disassembled): the alloc handler of the fight event 0x45 between the blackmailer (a) and the
+   victim (b), its run handler 0x546ef0 the end: the event is due from now, stage 2. Unless it is started (opts 2)
+   nothing more; with a or b gone, a already blackmailing (AI_STANDING_BLACKMAILER) or b already blackmailed
+   (AI_STANDING_BLACKMAILED) it ends in two minutes. With +0xb4 set (interrogation) it runs a day and a player b hears
+   the news 0x1e18 (code -4); else it runs four days, a player b hears 0x1d5b, a is accused of the crime 0x16 against b
+   (at a's home, else b's: gv_Accuse), b's opinion of a rises by 0x34, up to three crimes of b whose evidence a holds
+   are dropped (gv_HeldCrimeIdsOf in a random order, cm_SendDropEvidence), a player a counts the mission event 0xb, code
+   -2. Both get their flag (the record's marks) and cm_SendApDelta(a, code). The port's: a shared kind, its alloc in the
+   events' region on every machine, where the original's active copy alone ran it: its draws from the events' stream,
+   its sends and posts in place, its news notices; a human a counts the mission event, where the active copy counted its
+   own player */
 void he_AllocBlackmail(HEEVENT *e) {
   AICHAR *a, *b;
   char text[0x100];
@@ -2094,8 +2092,8 @@ void he_AllocBlackmail(HEEVENT *e) {
   e->stage = 2;
   a = gm_FindChar(e->blackmail.blackmailer);
   b = gm_FindChar(e->blackmail.victim);
-  if (a == 0 || (a->flags1c8 & AI_CHF_BLACKMAILER) != 0 || b == 0 ||
-      (b->flags1c8 & AI_CHF_BLACKMAILED) != 0) {
+  if (a == 0 || (a->standing & AI_STANDING_BLACKMAILER) != 0 || b == 0 ||
+      (b->standing & AI_STANDING_BLACKMAILED) != 0) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);
@@ -2135,14 +2133,14 @@ void he_AllocBlackmail(HEEVENT *e) {
     if (AICHAR_IS_HUMAN(a->kind))
       ai_CountMissionEvent(a, 0xb);
   }
-  cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILER, 0);
-  cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BLACKMAILED, 0);
+  cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_BLACKMAILER, 0);
+  cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_BLACKMAILED, 0);
   e->blackmail.marks = 1;
   cm_SendApDelta(a->netId, code);
 }
-/* the partners of the blackmail e lose their marks (flags1c8 0x100 / 0x200), if e set them and has not cleared them
-   yet. Fixes the original's bug: its end (0x5470fa) cleared them even when e was refused because a partner was
-   marked already, which took the marks of the blackmail still running */
+/* the partners of the blackmail e lose their marks (AI_STANDING_BLACKMAILER / _BLACKMAILED), if e set them and has not
+   cleared them yet. Fixes the original's bug: its end (0x5470fa) cleared them even when e was refused because a partner
+   was marked already, which took the marks of the blackmail still running */
 static void he_ClearBlackmailMarks(HEEVENT *e) {
   AICHAR *a, *b;
 
@@ -2151,10 +2149,10 @@ static void he_ClearBlackmailMarks(HEEVENT *e) {
   e->blackmail.marks = 0;
   a = gm_FindChar(e->blackmail.blackmailer);
   if (a != 0)
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILER);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_BLACKMAILER);
   b = gm_FindChar(e->blackmail.victim);
   if (b != 0)
-    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BLACKMAILED);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_BLACKMAILED);
 }
 /* the running blackmail 0x45 whose blackmailer is the character netId, 0 none. Fixes the original's bug:
    its partner lookups (the AI's 0x4a9a47, 0x4a9ff2, 0x4aa167, 0x4aa484, the privileges panel's 0x5c878e) took the
@@ -2170,12 +2168,11 @@ HEEVENT *he_BlackmailOf(int netId) {
   return 0;
 }
 /* 0x546ef0, a Ghidra miss (disassembled): the run handler of the fight event 0x45 (he_AllocBlackmail): at stage 2
-   (started, opts 2) both fighters lose their flag (flags1c8 0x100 / 0x200, he_ClearBlackmailMarks); with both
-   found the outcome interrogation tells: 1 / 2 a player victim (b) hears the news 0x1e19 / 0x1e20, else b's opinion of
-   a drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2 (left)
-   clears the flags (those the record still holds) and frees the event.
-   The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, its news
-   notices */
+   (started, opts 2) both fighters lose their flag (AI_STANDING_BLACKMAILER / _BLACKMAILED, he_ClearBlackmailMarks);
+   with both found the outcome interrogation tells: 1 / 2 a player victim (b) hears the news 0x1e19 / 0x1e20, else b's
+   opinion of a drops by 0x68 and b hears 0x1d5d, a player a hears 0x1d5c; the event ends in two minutes. Stage -1 / -2
+   (left) clears the flags (those the record still holds) and frees the event. The port's: a shared kind, run in the
+   events' region on every machine: its sends and posts in place, its news notices */
 void he_RunBlackmail(HEEVENT *e) {
   AICHAR *a, *b;
   char text[0x100];
@@ -2240,8 +2237,8 @@ void he_AllocDuelChallenge(HEEVENT *e) {
 void he_DuelAccepted(HEEVENT *e, AICHAR *p2, AICHAR *p3) {
   char buf[1024];
 
-  cm_SendSetField(p2->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
-  cm_SendSetField(p3->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
+  cm_SendSetField(p2->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
+  cm_SendSetField(p3->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
   e->insult.marks = 1;
   if (AICHAR_IS_HUMAN(p2->kind)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, p3->id, &e->end,
@@ -2257,7 +2254,7 @@ void he_DuelAccepted(HEEVENT *e, AICHAR *p2, AICHAR *p3) {
   cm_SendExSetHE(2, e);
 }
 
-/* the partners of the insult e lose their quarrel marks (flags1c8 0x400), if e set them and has not cleared them
+/* the partners of the insult e lose their quarrel marks (AI_STANDING_QUARREL), if e set them and has not cleared them
    yet. Fixes the original's bug: its end (0x547dff) cleared them also after a decline or a refusal, which never set
    them, and so took those of a duel challenge or an insult still running between them */
 static void he_ClearInsultMarks(HEEVENT *e) {
@@ -2268,16 +2265,16 @@ static void he_ClearInsultMarks(HEEVENT *e) {
   e->insult.marks = 0;
   a = gm_FindChar(e->insult.insulter);
   if (a != 0)
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_QUARREL);
   b = gm_FindChar(e->insult.insulted);
   if (b != 0)
-    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_QUARREL);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_QUARREL);
 }
 
 /* 0x5472d0, a Ghidra miss (disassembled): the challenge of the insult event ("Special\Beleidigung") is declined
    (the second choice, or no choice in time) by q, challenged by p (the insulter / the insulted of the
    event ev it runs for): a player p hears the news 0x1d81 (0x1d68 + 1 for a q of sex 1) and both lose the flag
-   0x400 (flags1c8, he_ClearInsultMarks); q's district (the district of its office, else a random 1 .. 3) loses
+   (AI_STANDING_QUARREL, he_ClearInsultMarks); q's district (the district of its office, else a random 1 .. 3) loses
    9 + 8 * p's skill 4 + random(8) of its opinion of q (amt_ChangeDistrictOpinion, district 0 without an office),
    q's opinion of p drops by 0x14, and ev ends now. The port's: in the events' region on every machine, its draws
    from the events' stream, its sends and post in place, its news a notice */
@@ -2379,7 +2376,7 @@ void he_RunDuelChallenge(HEEVENT *e) {
 }
 /* 0x547750, a Ghidra miss (disassembled): the alloc handler of the insult event 0x47 (its run handler 0x547ba0),
    the insulter a insults b: it is due the next day at 6:30 (no cm slot yet). Once started (opts 2): when
-   a or b is gone or already in a quarrel (flags1c8 0x400) it ends in two minutes, refused. Fixes the original's
+   a or b is gone or already in a quarrel (AI_STANDING_QUARREL) it ends in two minutes, refused. Fixes the original's
    bugs: its quarrel test (0x5477e3) was reached only when a or b was gone (0x5477dd / 0x5477e1), so it read the gone
    one's flag and home (0x547802) through the null pointer, and two who quarrel already could be insulted again. a is
    accused of the crime 4 against b (at a's home, else b's). A player b gets the long message 0x46 (to b, the
@@ -2404,7 +2401,7 @@ void he_AllocInsult(HEEVENT *e) {
   e->end.min = 0x1e;
   a = gm_FindChar(e->insult.insulter);
   b = gm_FindChar(e->insult.insulted);
-  if (a == 0 || b == 0 || (a->flags1c8 & AI_CHF_QUARREL) != 0 || (b->flags1c8 & AI_CHF_QUARREL) != 0) {
+  if (a == 0 || b == 0 || (a->standing & AI_STANDING_QUARREL) != 0 || (b->standing & AI_STANDING_QUARREL) != 0) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 2, 0);
     cm_SendExSetHE(-1, e);
@@ -2433,13 +2430,13 @@ void he_AllocInsult(HEEVENT *e) {
     e->end.min = 0x1e;
     e->insult.marks = 1;
     cm_SendExSetHE(1, e);
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
-    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
     return;
   }
   if (util_RandomF() + gm_Mix(b, a, 3) >= 1.0f) {
-    cm_SendSetField(a->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
-    cm_SendSetField(b->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_QUARREL, 0);
+    cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
+    cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
@@ -2484,7 +2481,7 @@ void he_AllocInsult(HEEVENT *e) {
 /* 0x547ba0, a Ghidra miss (disassembled): the run handler of the insult event 0x47 (he_AllocInsult), once its cm
    slot is answered: stage 2 (the insulted challenged) posts a fight party of kind 4 between the insulter (a)
    and the insulted (b) half an hour from now (CMPARTY, held by the player's character, flags 0xa2); stages 2 and 1 (a
-   player's challenge sent, he_RunDuelChallenge goes on) take the quarrel flag 0x400 (flags1c8) from both and end
+   player's challenge sent, he_RunDuelChallenge goes on) take AI_STANDING_QUARREL from both and end
    the event in two minutes; stage -1 / -2 (left) does the same when it was started and frees the event; all only
    once started (opts 2). The flags go only while the record holds them (he_ClearInsultMarks).
    The port's: a shared kind, run in the events' region on every machine: its sends and posts in place, the fight
@@ -5121,7 +5118,7 @@ void he_RunBard(HEEVENT *e) {
         d3if_SelectScene(scene, 1);
       }
       e->stage = 2;
-      if (he_View(e)->gfx != 0 && (ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) != 0) {
+      if (he_View(e)->gfx != 0 && (ai_Chars[ai_PlayerId].standing & AI_STANDING_BARD_SONG) != 0) {
         he_FreeGfxInfo(he_View(e)->gfx);
         he_View(e)->gfx = 0;
       }
@@ -5134,8 +5131,8 @@ void he_RunBard(HEEVENT *e) {
     return;
   case 3:
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].flags1c8 & AI_CHF_BARD_SONG) != 0)
-        cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_BARD_SONG);
+      if (ai_Chars[i].id != 0xffff && (ai_Chars[i].standing & AI_STANDING_BARD_SONG) != 0)
+        cm_SendSetField(ai_Chars[i].netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_BARD_SONG);
     }
     e->end = ai_Clock;
     e->end.year++;
@@ -5376,12 +5373,12 @@ void he_StartLover(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if ((lover->flags1c8 & HE_LOVER_FLAG) != 0) {
+  if ((lover->standing & AI_STANDING_KEPT) != 0) {
     cm_SendExSetHE(-1, e);
     return;
   }
   cm_BeginGroup("Alloc_Geliebte");
-  cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, HE_LOVER_FLAG, 0);
+  cm_SendSetField(lover->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_KEPT, 0);
   cm_SendRelations(keeper->netId, lover->netId, 0x32, 1);
   cm_EndGroup("Alloc_Geliebte AI");
   l->lover.days = 0;
@@ -5412,7 +5409,7 @@ void he_RunLover(HEEVENT *e) {
   }
   if (e->stage == -2) {
     if (lover != 0) {
-      cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
+      cm_SendSetField(lover->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_KEPT);
       if (keeper != 0)
         cm_SendRelations(keeper->netId, lover->netId, (-8 - l->lover.days) * 5,
                          1);
@@ -5432,7 +5429,7 @@ void he_RunLover(HEEVENT *e) {
   }
   if (keeper != 0 && keeper->lifeState != 0) {
     if (e->stage == HE_LOVER_ENDING) {
-      cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
+      cm_SendSetField(lover->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_KEPT);
       cm_SendRelations(keeper->netId, lover->netId, (-2 - l->lover.days) * 5,
                        1);
       gm_AddTime(&e->end, 0, 2, 0);
@@ -5454,7 +5451,7 @@ void he_RunLover(HEEVENT *e) {
     cm_SendExSetHE(HE_LOVER_RUNNING, e);
     return;
   }
-  cm_SendSetField(lover->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, HE_LOVER_FLAG);
+  cm_SendSetField(lover->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_KEPT);
   gm_AddTime(&e->end, 0, 2, 0);
   cm_SendExSetHE(-1, e);
 }
@@ -6613,7 +6610,7 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
   if (bld == 0) {
     if (c->scene != 0) {
       cm_SendChrDelete(s->chr);
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_WALKING);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_WALKING);
     }
     s->chr = -1;
     s->target = -1;
@@ -6635,7 +6632,7 @@ int he_StepWalkSlot(HEWALKSLOT *s) {
   s->state = 0;
   s->step = 0;
   s->bldIndex = 0;
-  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_WALKING);
+  cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_WALKING);
   return 0;
 }
 
@@ -6688,7 +6685,7 @@ int he_FillWalkSlot(HEWALKSLOT *slot, int n, int m) {
     if (bld == 0)
       return -1;
     idx = bld - ai_Buildings;
-    cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_WALKING, 0);
+    cm_SendSetField(ch->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_WALKING, 0);
     slot->chr = ch->netId;
     slot->target = tgt;
     slot->stage = 1;
@@ -6775,13 +6772,13 @@ void he_StepWalk(HEWALKSLOT *s) {
       held = 1;
       if (hour == 0xff) {
         s->holdHour = (unsigned char)ai_Clock.hour;
-        cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_SENT_TO_WORK);
+        cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, 0, AI_DEED_SENT_TO_WORK);
         return;
       }
       if (ai_Clock.hour <= hour + 1)
         return;
       s->state &= ~0x40;
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_TO_WORK, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_TO_WORK, 0);
       cm_SendCharHalt(c->netId);
       s->holdHour = 0xff;
     }

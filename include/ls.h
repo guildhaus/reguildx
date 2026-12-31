@@ -41,6 +41,7 @@ int ls_WriteMessageQueues(struct VFSFILE *f);                   /* 0x51c560 */
 int ls_WriteEnvironment(struct VFSFILE *f);                     /* 0x51c870 */
 int ls_Read(void *buf, int size, int count, struct VFSFILE *f); /* 0x51c920 */
 int ls_LoadGame(char *name); /* 0x51c950 */
+int ls_LoadCity(char *name); /* ls_LoadGame of a new game's city file, which may be of an earlier version */
 /* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
 int ls_LoadGameMemory(unsigned char *data, unsigned int size);
 /* the port's: a network game loaded from the host's save (data, size bytes) with the local trailer of this machine's
@@ -82,8 +83,9 @@ extern LSHDR
     ls_LoadedHeader; /* 0x76f920, the header of the loaded save game (ls_LoadGame) */
 extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
-/* the port's save version: the original's 0x1005a with each action's fields written by its type (docs/saves.md) */
-#define LS_VERSION 0x1005b
+/* the port's save version: the original's 0x1005a with each action's fields written by its type and the
+   characters' flags in four words by kind (docs/saves.md) */
+#define LS_VERSION 0x1005c
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

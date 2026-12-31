@@ -625,8 +625,8 @@ pub const World = struct {
 
     /// The quarrels of p end as a character's release ends them (he_c.c's events of a released character, he.c
     /// he_EndEventNow): the insults 0x47 naming p and their duel challenges 0x46, ended and due now, so that their
-    /// runs in the events' region take the quarrel marks (flags1c8 0x400) and free them, the challenge's question
-    /// with it. The count of the insults.
+    /// runs in the events' region take the quarrel marks (AI_STANDING_QUARREL) and free them, the challenge's
+    /// question with it. The count of the insults.
     pub fn endQuarrels(w: World, p: Player) i32 {
         const me: i32 = @bitCast(@backingInt(p.netId()));
         const t = w.now();

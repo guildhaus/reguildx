@@ -70,9 +70,6 @@
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
-#define CM_KEEPER_FLAG                                                                               \
-  0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
-              may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (CMPARTY.id) */
@@ -174,13 +171,13 @@ static void cm_FightStatus(char *text) {
   if (cm_Sim.shown)
     sv_SetStatusText(text);
 }
-/* the port's: a fighter's character fought (AI_CHF_FOUGHT), set in place on every machine, where the original's
+/* the port's: a fighter's character fought (AI_STANDING_FOUGHT), set in place on every machine, where the original's
    fight owner sent it */
 void cm_FightMarkFought(AICHAR *c) {
   AICHAR *k = gm_FindChar(c->netId);
 
   if (k != 0)
-    k->flags1c8 |= AI_CHF_FOUGHT;
+    k->standing |= AI_STANDING_FOUGHT;
 }
 /* the port's: a shot or a throw of the fighter c uses up one of its weapon item's uses, in place on every machine,
    where the original's fight owner sent it */
@@ -505,7 +502,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
   AICHAR *owner;
   AIWEAPON *w;
 
-  if (c != 0 && (c->flags1c8 & AI_CHF_FOUGHT) != 0) {
+  if (c != 0 && (c->standing & AI_STANDING_FOUGHT) != 0) {
     neg = c->weaponWear;
     if (cm_LossRandom(10) < (unsigned char)neg) {
       v = -neg;
@@ -528,7 +525,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
     cm_BeginFieldBlock(c, c->netId);
     cm_AddFieldValues(1, 1, (char *)&c->weaponWear - cm_FieldObject, &v);
     cm_SendFieldDeltas();
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_FOUGHT);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_FOUGHT);
   }
   return 0;
 }
@@ -5457,7 +5454,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
    The port's: it runs in the fight's simulation on every machine (cm_RunCutOrders): the hit is rolled
    from the fight's generator (cm_CutRandom, the original's rand()), the strike-back is ordered on every machine (the
    original's on the fight owner's, while that order's slot was not pending in its send ring) and the real
-   character's AI_CHF_FOUGHT is set in place (cm_FightMarkFought) */
+   character's AI_STANDING_FOUGHT is set in place (cm_FightMarkFought) */
 
 int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
   struct D3SM *h = d3_DefaultScene->hmap;

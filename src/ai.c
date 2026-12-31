@@ -324,7 +324,7 @@ void ai_MasterUpdate(AICHAR *c) {
   AISHARED region;
   int execute;
 
-  if (ai_WorksForMaster(c) && (c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
+  if (ai_WorksForMaster(c) && (c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) == 0) {
     region = ai_SharedBegin(AI_PART_CHARS);
     execute = 0;
     for (n = 0x100, b = ai_Buildings; n; n--, b++) {
@@ -1127,7 +1127,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   ai_BuySlots(b, ch, 10);
   ai_BuyCapacity(b, ch, 0x19);
   ai_BuyUpgrade(ch);
-  if (!(ch->flags1c8 & AI_CHF_DEPOSITS_ORDERED) &&
+  if (!(ch->roundDeeds & AI_DEED_DEPOSITS_ORDERED) &&
       ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind != gt_WALDSTUECK) {
     for (o = gm_Query(AI_OBJ_LINKS(a)->list, 1, 4, 0x17); o; o = gm_QueryNext()) {
       if (o->count == 1) {
@@ -1148,9 +1148,9 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
         break;
       }
     }
-    ch->flags1c8 |= AI_CHF_DEPOSITS_ORDERED;
+    ch->roundDeeds |= AI_DEED_DEPOSITS_ORDERED;
   }
-  /* @original o is never set when the message was already sent (AI_CHF_DEPOSITS_ORDERED) or for kind 11: the original
+  /* @original o is never set when the message was already sent (AI_DEED_DEPOSITS_ORDERED) or for kind 11: the original
      reads the stack slot it shares with a (mov esi, [a]), so the setting-good test below sees the workshop object */
   found = 0;
   job = he_FindEvent(2, 0, HE_NEUE_VORKOMMEN_SUCHEN, 3, ai_BuildingOf(ch->workplace)->id);
@@ -2326,7 +2326,7 @@ lauer:
   if (msg.ids[0] != -1 && k >= 2)
     cm_SendLongMessage(&msg);
 }
-/* 0x4836a0, the bank master's step (building kind 5, ai_RunSharedMasters), once a round (flags1c8 bit 3): steers
+/* 0x4836a0, the bank master's step (building kind 5, ai_RunSharedMasters), once a round (AI_DEED_MASTER_DONE): steers
    the bank's interest towards the bank rate of the decision table (record 0xe, AIDEC.cur; by 1 while it is more than
    3 off, else down by 1 .. 3 with no credit event 0x23 running, up with more than 3), then balances the bank's money
    of the three foreign currencies against the budget (3/20 .. 6/20, a 3% exchange) and its own money ("Bankmeister") */
@@ -2337,7 +2337,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   AIBLD *b;
   int i, n, v, d, m, sum;
 
-  if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+  if (ch->roundDeeds & AI_DEED_MASTER_DONE)
     return;
   if (!gv_GetTableRecord(0xe, &rate))
     return;
@@ -2406,7 +2406,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
     cm_SendMoveGoods(b->id, ai_Chars[b->owner].netId, ai_TownSlot,
                      (int)((m - sum) * 0.8));
   }
-  ch->flags1c8 |= AI_CHF_MASTER_DONE;
+  ch->roundDeeds |= AI_DEED_MASTER_DONE;
 }
 /* 0x483a60, the step of a long-distance trader (Fernhaendler) master, building kind 9 (ai_RunSharedMasters): in
    every third hour it buys slots / capacity, collects the building's carts (objects of kind 0x1d) no trade event 0xb
@@ -4037,14 +4037,14 @@ void ai_AddEquipmentNeeds(AICHAR *ch, AIOBJ *obj, int limit) {
     }
   }
 }
-/* 0x487b40, the staff update of the building ch->bld at the clock's hours 7, 12 and 18 (once each: flags1b4 bit
-   0x40, cleared at any other hour): for a building of another owner than a player (kind 6 / 7), or a player's whose
-   master's flags1b4 has AI_WORK_ORDER_STAFF, it tells the owner (message 0x32 from the building) the titled
-   characters of the building whose job days (v174) have reached 4, counts the building's titled characters plus the
-   nonzero ware counters of its kind 6 sales-tour event, and hires an apprentice (message 6 from the building,
-   arg[1] 1, arg[0] the type's apprenticeKind) when the count is below its type's staff places - the existing staff
-   (flags1c8 bit 8), the master's budget and a random 0x48 roll permitting; the hire costs gm_JobCost(owner, type, -1,
-   1), taken from the master's budget */
+/* 0x487b40, the staff update of the building ch->bld at the clock's hours 7, 12 and 18 (once each: flags1b4 bit 0x40,
+   cleared at any other hour): for a building of another owner than a player (kind 6 / 7), or a player's whose master's
+   flags1b4 has AI_WORK_ORDER_STAFF, it tells the owner (message 0x32 from the building) the titled characters of the
+   building whose job days (v174) have reached 4, counts the building's titled characters plus the nonzero ware counters
+   of its kind 6 sales-tour event, and hires an apprentice (message 6 from the building, arg[1] 1, arg[0] the type's
+   apprenticeKind) when the count is below its type's staff places - the existing staff (AI_DEED_MASTER_DONE), the
+   master's budget and a random 0x48 roll permitting; the hire costs gm_JobCost(owner, type, -1, 1), taken from the
+   master's budget */
 
 void ai_UpdateStaff(AICHAR *ch) {
   AIMSG msg;
@@ -4102,7 +4102,7 @@ void ai_UpdateStaff(AICHAR *ch) {
         oc = &ai_Chars[ai_BuildingOf(ch->workplace)->owner];
         v = (int)gm_JobCost(oc, t, -1, 1);
         if (n != 0) {
-          if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+          if (ch->roundDeeds & AI_DEED_MASTER_DONE)
             return;
           if (ch->budget < v)
             return;
@@ -4128,12 +4128,11 @@ void ai_UpdateStaff(AICHAR *ch) {
     }
   }
 }
-/* 0x487ea0, the undertaker's production step: at the clock's hours 7, 12 and 18 (once each: flags1b4 bit 0x40,
-   cleared at any other hour), for a building of another owner than a player (kind 6 / 7), or a player's whose
-   master's flags1b4 has AI_WORK_ORDER_STAFF, it offers a grave of the building (gv_SendGrave of a random grave)
-   when the building's titled characters are fewer than its type's staff places; an existing titled
-   staff (flags1c8 bit 8, unless there is none) and a random 0x48 roll against (0x12 - the count) * 2 can cancel the
-   offer */
+/* 0x487ea0, the undertaker's production step: at the clock's hours 7, 12 and 18 (once each: flags1b4 bit 0x40, cleared
+   at any other hour), for a building of another owner than a player (kind 6 / 7), or a player's whose master's flags1b4
+   has AI_WORK_ORDER_STAFF, it offers a grave of the building (gv_SendGrave of a random grave) when the building's
+   titled characters are fewer than its type's staff places; an existing titled staff (AI_DEED_MASTER_DONE, unless there
+   is none) and a random 0x48 roll against (0x12 - the count) * 2 can cancel the offer */
 
 void ai_OfferGrave(AICHAR *ch) {
   AIBLD *bld;
@@ -4156,7 +4155,7 @@ void ai_OfferGrave(AICHAR *ch) {
         }
         if (n < ai_BldProtos[bld->type].staffPlaces) {
           if (n == 0 ||
-              (!(ch->flags1c8 & AI_CHF_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
+              (!(ch->roundDeeds & AI_DEED_MASTER_DONE) && util_Random(0x48) >= (0x12 - n) * 2)) {
             gv_SendGrave(ai_BuildingOf(ch->workplace));
           }
         }
@@ -4183,7 +4182,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
 
   ret = 0;
   first = 0xfd;
-  if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+  if (ch->roundDeeds & AI_DEED_MASTER_DONE)
     return;
   if (ai_Clock.hour != 7 && ai_Clock.hour != 0xc && ai_Clock.hour != 0x12) {
     ch->flags1b4 &= ~0x400;
@@ -4280,7 +4279,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
       ch->budget -= cost;
     }
   }
-  ch->flags1c8 |= AI_CHF_MASTER_DONE;
+  ch->roundDeeds |= AI_DEED_MASTER_DONE;
 }
 /* 0x4884b0, buys more slots of the building. The port's: in the masters' region on every machine, its group applied
    in place and the owner's news, the group's last message in the original, a notice once the group is applied */
@@ -4294,7 +4293,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
   int a, d, ma, mb, x, y;
   int cnt, end;
 
-  if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE) && (int)util_Random(100) >= n) {
+  if (b && !(c->roundDeeds & AI_DEED_MASTER_DONE) && (int)util_Random(100) >= n) {
     a = b->slots.first;
     d = b->slots.second;
     for (job = he_FindEvent(2, 0, HE_LAGERSLOTS_BAUEN, 3, ai_BuildingOf(c->workplace)->id); job;
@@ -4342,7 +4341,7 @@ void ai_BuySlots(AIOBJ *b, AICHAR *ch, int n) {
                            ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, buf, 0, 0x60b,
                            ai_BuildingOf(c->workplace)->id, -1, 0, 0);
       c->budget += cnt * -8000;
-      c->flags1c8 |= AI_CHF_MASTER_DONE;
+      c->roundDeeds |= AI_DEED_MASTER_DONE;
     }
   }
 }
@@ -4352,7 +4351,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
   AICHAR *c = ch;
   AIMSG msg;
 
-  if (b && !(c->flags1c8 & AI_CHF_MASTER_DONE)) {
+  if (b && !(c->roundDeeds & AI_DEED_MASTER_DONE)) {
     if ((int)util_Random(100) >= n) {
       if (!he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, ai_BuildingOf(c->workplace)->id) && b->count < 3 &&
           c->budget >= 0x9600) {
@@ -4371,7 +4370,7 @@ void ai_BuyCapacity(AIOBJ *b, AICHAR *ch, int n) {
                          0x3200);
         c->budget += -0x3200;
         cm_EndGroup("AI-kapazit\344t");
-        c->flags1c8 |= AI_CHF_MASTER_DONE;
+        c->roundDeeds |= AI_DEED_MASTER_DONE;
       }
     }
   }
@@ -4651,17 +4650,17 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   AICHAR *c = ch;
   int i, found;
 
-  if (c->flags1c8 & AI_CHF_STAFF_CHECKED)
+  if (c->roundDeeds & AI_DEED_STAFF_CHECKED)
     return 0;
   found = 0;
-  c->flags1c8 |= AI_CHF_STAFF_CHECKED;
+  c->roundDeeds |= AI_DEED_STAFF_CHECKED;
   i = 0;
   while (1) {
     if (i >= 768)
       break;
     if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job == 0 &&
-        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
+        !(ai_Chars[i].roundDeeds & AI_DEED_STAFF_CHECKED) &&
         ((float)ai_Chars[i].skills[AI_SKILL_COMBAT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f))
       found = 1;
     i++;
@@ -4677,25 +4676,25 @@ int ai_CheckFreeThieves(AICHAR *ch) {
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff && ai_BuildingOf(ai_Chars[i].workplace) == ai_BuildingOf(c->workplace) &&
         ai_Chars[i].staffKind && ai_Chars[i].job == 0 &&
-        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
+        !(ai_Chars[i].roundDeeds & AI_DEED_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
   }
   return 1;
 }
-/* 0x489480, the three-skill master's free-character check: it marks the building's titled characters whose job is
-   none or of the kinds 4 / 0x8c (a building or a helper job) and whose skills[1], skills[2] or skills[4] are below 168 with
-   the free mark (flags1b4 bit 0x10) that the worker orders read, unless a 0x80 roll cancels it (below 0x60 when one
-   is found, above 0x20 when none is); 1 when the marks were set, 0 when the master already checked (flags1c8 bit 4)
+/* 0x489480, the three-skill master's free-character check: it marks the building's titled characters whose job is none
+   or of the kinds 4 / 0x8c (a building or a helper job) and whose skills[1], skills[2] or skills[4] are below 168 with
+   the free mark (flags1b4 bit 0x10) that the worker orders read, unless a 0x80 roll cancels it (below 0x60 when one is
+   found, above 0x20 when none is); 1 when the marks were set, 0 when the master already checked (AI_DEED_STAFF_CHECKED)
    or the roll did not pass */
 
 int ai_CheckFreeStaff(AICHAR *ch) {
   AICHAR *c = ch;
   int i, found;
 
-  if (c->flags1c8 & AI_CHF_STAFF_CHECKED)
+  if (c->roundDeeds & AI_DEED_STAFF_CHECKED)
     return 0;
   found = 0;
-  c->flags1c8 |= AI_CHF_STAFF_CHECKED;
+  c->roundDeeds |= AI_DEED_STAFF_CHECKED;
   i = 0;
   while (1) {
     if (i >= 768)
@@ -4704,7 +4703,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
         ai_Chars[i].staffKind &&
         (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
          he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
-        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED) &&
+        !(ai_Chars[i].roundDeeds & AI_DEED_STAFF_CHECKED) &&
         ((float)ai_Chars[i].skills[AI_SKILL_CRAFT] < 168.0f || (float)ai_Chars[i].skills[AI_SKILL_STEALTH] < 168.0f ||
          (float)ai_Chars[i].skills[AI_SKILL_RHETORIC] < 168.0f))
       found = 1;
@@ -4724,7 +4723,7 @@ int ai_CheckFreeStaff(AICHAR *ch) {
         ai_Chars[i].staffKind &&
         (ai_Chars[i].job == 0 || he_JobKind(ai_Chars[i].job) == HE_PRODUKTION ||
          he_JobKind(ai_Chars[i].job) == HE_MEISTER_PRODUKTION) &&
-        !(ai_Chars[i].flags1c8 & AI_CHF_STAFF_CHECKED))
+        !(ai_Chars[i].roundDeeds & AI_DEED_STAFF_CHECKED))
       ai_Chars[i].flags1b4 |= 0x10;
   }
   return 1;
@@ -4785,7 +4784,7 @@ void ai_SendFreeThieves(AICHAR *ch) {
               cm_SendLongMessage(&msg);
               n--;
             }
-            ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
+            ai_Chars[i].roundDeeds |= AI_DEED_STAFF_CHECKED;
           }
         }
       }
@@ -4795,11 +4794,11 @@ void ai_SendFreeThieves(AICHAR *ch) {
     }
   }
 }
-/* 0x489870, sends the free spies out: every character of the building with the espionage job kind 0x8f (he.c
-   0x571ac0) or marked free (flags1b4 bit 0x10) is counted; when one is free and the building's main object
-   0x211 exists, each spare character (no job, its model in this building) loses the free mark, gets the used
-   mark (flags1c8 bit 4) and one message 0x8f goes to the owner with the spy class in arg[1] (1: skills[1] < skills[2],
-   else 2, 4 when skills[2] >= skills[4]) and its netId in arg[0]. */
+/* 0x489870, sends the free spies out: every character of the building with the espionage job kind 0x8f (he.c 0x571ac0)
+   or marked free (flags1b4 bit 0x10) is counted; when one is free and the building's main object 0x211 exists, each
+   spare character (no job, its model in this building) loses the free mark, gets the used mark (AI_DEED_STAFF_CHECKED)
+   and one message 0x8f goes to the owner with the spy class in arg[1] (1: skills[1] < skills[2], else 2, 4 when
+   skills[2] >= skills[4]) and its netId in arg[0]. */
 
 void ai_SendFreeSpies(AICHAR *ch) {
   AIOBJ *o;
@@ -4853,7 +4852,7 @@ void ai_SendFreeSpies(AICHAR *ch) {
               }
               n--;
             }
-            ai_Chars[i].flags1c8 |= AI_CHF_STAFF_CHECKED;
+            ai_Chars[i].roundDeeds |= AI_DEED_STAFF_CHECKED;
           }
         }
       }
@@ -4905,7 +4904,7 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
    (building) or 15 (owner) already targets it walks the cart's +6 owner chain (gm_FindById) up to a building;
    a cart that belongs to another building gets the move message 0xf to that building. Then, for a kind-9 master,
    it buys a transporter (0x134 / 0x135 / 0x136) when the counts, the type level limit, the budget (twice the item
-   price), the 1-in-0x2ee roll and the flags1c8 bit 8 allow it, and sets flags1c8 bit 8; on an even hour the
+   price), the 1-in-0x2ee roll and AI_DEED_MASTER_DONE allow it, and sets it; on an even hour the
    flag 0x80 is cleared only. */
 
 void ai_MeisterCollectTrans(AICHAR *ch) {
@@ -4987,7 +4986,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
         return;
       }
       if (!n136) {
-        if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+        if (ch->roundDeeds & AI_DEED_MASTER_DONE)
           return;
         if (n >= bt->level)
           return;
@@ -5003,10 +5002,10 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
-        ch->flags1c8 |= AI_CHF_MASTER_DONE;
+        ch->roundDeeds |= AI_DEED_MASTER_DONE;
         return;
       } else {
-        if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+        if (ch->roundDeeds & AI_DEED_MASTER_DONE)
           return;
         if (n >= bt->level)
           return;
@@ -5023,7 +5022,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
                 "Transporter f\xfcr %s gekauft",
                 ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
-        ch->flags1c8 |= AI_CHF_MASTER_DONE;
+        ch->roundDeeds |= AI_DEED_MASTER_DONE;
         return;
       }
     } else {
@@ -5043,7 +5042,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
            ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) &&
           !(ch->flags1b4 & AI_WORK_ORDER_CARTS))
         return;
-      if (ch->flags1c8 & AI_CHF_MASTER_DONE)
+      if (ch->roundDeeds & AI_DEED_MASTER_DONE)
         return;
       if (n >= bt->level)
         return;
@@ -5059,7 +5058,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
               "ai_MeisterCollectTrans(): Um %i:%i Uhr zus\xe4tzlichen "
               "Transporter f\xfcr %s gekauft",
               ai_Clock.hour, ai_Clock.min, ai_BuildingOf(ch->workplace)->name);
-      ch->flags1c8 |= AI_CHF_MASTER_DONE;
+      ch->roundDeeds |= AI_DEED_MASTER_DONE;
     }
   } else {
     ch->flags1b4 &= ~0x80;

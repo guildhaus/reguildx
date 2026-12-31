@@ -1089,9 +1089,9 @@ int init_CreateStartCharacters(int unused) {
       sv_PumpNet();
     c = ch->officeKind;
     if (c == 0x18 || c == 0x1a || c == 0x1b) {
-      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ELECTABLE24, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, elections), 2, AI_ELECT_ELECTABLE24, 0);
     } else if (c == 0x16 || c == 0x17 || c == 0x19) {
-      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_ELECTABLE23, 0);
+      j = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, elections), 2, AI_ELECT_ELECTABLE23, 0);
     } else {
       j = -1;
     }

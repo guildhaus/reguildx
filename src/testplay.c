@@ -38,8 +38,7 @@
 #define TP_INTIMIDATE_COST 2
 /* the pamphlet's text variants (lcdom.c: util_Random(0x1d)) */
 #define TP_PAMPHLET_VARIANTS 0x1d
-/* AICHAR.flags1c8's mark of a kept lover (he.c HE_LOVER_FLAG) */
-#define TP_KEPT 0x800000
+/* AICHAR.standing's mark of a kept lover (he.c AI_STANDING_KEPT) */
 
 int tp_SetupsOn;
 static int tp_On;
@@ -811,7 +810,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
     tp_SetupSlot = pcmd_TestHistory(st->args[0]);
     return;
   case TP_PEACE:
-    netsum_Trace("testplayer: \"%s\" (flags 0x%x)", line, me->flags1c8);
+    netsum_Trace("testplayer: \"%s\" (standing 0x%x)", line, me->standing);
     tp_SetupSlot = pcmd_TestPeace();
     return;
   case TP_MONEY:
@@ -1071,8 +1070,9 @@ static int tp_Offered(const char *line, int order) {
   if (tp_OrderOffered(order))
     return 1;
   netsum_Trace("testplayer: skipped \"%s\": the panel does not offer the order %d (level %d, spouse %d, ailments "
-               "0x%x, flags 0x%x 0x%x, office %d)",
-               line, order, me->titleLevel, me->relatives[0], me->ailments, me->flags1c8, me->flags1cc, me->officeKind);
+               "0x%x, standing 0x%x, elections 0x%x, office %d)",
+               line, order, me->titleLevel, me->relatives[0], me->ailments, me->standing, me->elections,
+               me->officeKind);
   return 0;
 }
 
@@ -1406,7 +1406,7 @@ static void tp_Blackmail(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": no variant %d", line, st->args[1]);
     return;
   }
-  if (st->args[1] == 0 && (me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+  if (st->args[1] == 0 && (me->standing & AI_STANDING_BLACKMAILER) != 0) {
     netsum_Trace("testplayer: skipped \"%s\": the player blackmails already", line);
     return;
   }
@@ -1473,7 +1473,7 @@ static AICHAR *tp_LoverPick(int k) {
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
     if (c->id == AI_NO_CHAR || c->lifeState == 0 || c->kind >= AICHAR_COMPUTER || c->sex == ai_Chars[ai_PlayerId].sex ||
-        (c->flags1c8 & TP_KEPT) != 0)
+        (c->standing & AI_STANDING_KEPT) != 0)
       continue;
     if (k-- == 0)
       return c;
@@ -1999,7 +1999,7 @@ static void tp_Curse(const TPSTEP *st, const char *line) {
 
   if (c == 0)
     return;
-  cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
+  cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_CURSE_USED, 0);
   cm_SendMoveGoodsUnchecked(-1, me->netId, ai_TownSlot, (v > 1 ? v : 1) * 32000);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_ZIGEUNER_BESUCH;
@@ -2574,7 +2574,7 @@ static void tp_Order(const TPSTEP *st, const char *line) {
     if (!tp_Offered(line, LC_ORDER_INSULT))
       return;
     ch = tp_OtherPlayer(st->args[0]);
-    if (ch == 0 || (ch->flags1c8 & AI_CHF_QUARREL) != 0) {
+    if (ch == 0 || (ch->standing & AI_STANDING_QUARREL) != 0) {
       netsum_Trace("testplayer: skipped \"%s\": no player character %d out of a quarrel", line, st->args[0]);
       return;
     }
@@ -2793,7 +2793,7 @@ static void tp_SendFight(const char *line, const AICHAR *lead, const AICHAR *oth
           gm_AddHealth(c->id, (int)(gm_CharacterBaseHealth(c) * 0.05f - gm_CharacterHealth(c)));
         continue;
       }
-      cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_FOUGHT, 0);
+      cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_FOUGHT, 0);
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, weaponWear), &sure);
       cm_SendFieldValues();
@@ -2981,7 +2981,7 @@ unsigned tp_AnswerDelay(void) { return tp_DeathDelay; }
 int tp_DeathRevives(void) { return tp_Revive; }
 int tp_DeathHeir(void) { return tp_Heir; }
 
-/* DEATH: but for the heir 1, the insurance (he_grave.c's flag 1 of flags1cc); the k-th courtship candidate as the
+/* DEATH: but for the heir 1, the insurance (he_grave.c's AI_STANDING_DEATH_PACT); the k-th courtship candidate as the
    first child (relatives[3]) with the player's coat of arms, title and skills, then the death as gm_AddHealth deals
    it (the death's event, he_c.c, posts its party) */
 static void tp_Death(const TPSTEP *st, const char *line) {
@@ -2994,13 +2994,13 @@ static void tp_Death(const TPSTEP *st, const char *line) {
     netsum_Trace("testplayer: skipped \"%s\": %d candidates, health %d", line, n, me->lifeState);
     return;
   }
-  netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, flags1cc 0x%x)", line, me->netId, child->netId,
-               n, me->flags1cc);
+  netsum_Trace("testplayer: \"%s\" (%u, child %u of %d candidates, standing 0x%x)", line, me->netId, child->netId,
+               n, me->standing);
   tp_DeathDelay = (unsigned)st->args[1];
   tp_Revive = st->args[2] == 0;
   tp_Heir = st->args[2] == 1 || st->args[2] == 2 ? (int)child->netId : -1;
   if (st->args[2] != 1)
-    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DEATH_PACT, 0);
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_DEATH_PACT, 0);
   cm_BeginFieldBlock(me, me->netId);
   cm_AddFieldValue(4, 1, AI_FIELD(AICHAR, relatives[3]), &child->netId);
   cm_SendFieldValues();

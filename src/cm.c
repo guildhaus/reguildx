@@ -77,9 +77,6 @@
 #include "testplay.h" /* the port's scripted test player */
 #include "viewchaos.h"
 #include "simrng.h" /* the port's simulation generator */
-#define CM_KEEPER_FLAG                                                                               \
-  0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
-              may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (CMPARTY.id) */
@@ -2554,8 +2551,8 @@ int cm_CheckSetField(G17MSG *m) {
     base = (char *)o;
   else
     base = (char *)c;
-  if (c != 0 && base + m->setField.offset == (char *)&c->flags1c8 &&
-      (m->setField.set & CM_KEEPER_FLAG) && (c->flags1c8 & CM_KEEPER_FLAG))
+  if (c != 0 && base + m->setField.offset == (char *)&c->standing &&
+      (m->setField.set & AI_STANDING_KEPT) && (c->standing & AI_STANDING_KEPT))
     return 1;
   return 0;
 }
@@ -5209,7 +5206,7 @@ int cm_ExHandOverCrimes(G17MSG *m, G17STAT *s) {
    moves into the home, gets the building's work settings (and its budget with a job) and a fresh job.
    The port's: the applicant and the home are chosen here, as the original's sender chose them (gm_FindApplicant;
    gm_FindHome for one without a home of its own, or for the new one), so that every machine chooses them alike, in
-   the server's order: the sender's choice marked the applicant (AI_CHF_HIRED) and drew for the home on its machine
+   the server's order: the sender's choice marked the applicant (AI_DEED_HIRED) and drew for the home on its machine
    alone until the message came, and two senders could choose the same applicant */
 int cm_ExHire(G17MSG *m, G17STAT *s) {
   AIBLD *b, *home = 0;
@@ -5278,7 +5275,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   if (home != 0)
     gm_MoveIntoHome(c, home);
   c->jobDays = 0;
-  c->flags1c8 &= ~AI_CHF_HIRED;
+  c->roundDeeds &= ~AI_DEED_HIRED;
   ai_ResetJob(c);
   memcpy(&c->flags1b4, &b->workSet, sizeof(b->workSet));
   if (m->hire.job != 0)

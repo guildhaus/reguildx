@@ -127,8 +127,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "rmsg.h"
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
-#define HE_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
     HECHILDLIST { /* the children of a scene object, collected by he_CollectChild */
   D3OBJECT *root;        /* 0x000, the object walked */

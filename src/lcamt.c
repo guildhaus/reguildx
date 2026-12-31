@@ -535,12 +535,12 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
   return 0;
 }
 /* 0x5bdb60, the seat rows of the special-amount list (1633 B, ai_SpecialAmountListWindow for the kinds 1 .. 6 and 8;
-   the seats as offices is a reasoned guess): the kind places the rows on fixed seats (1 .. 3: four, 4 .. 6: six,
-   8: five; another kind shows nothing), then per row the frame picture 0x5da and for a character the pictures and
-   the liking slider as ai_ShowAmountRows, the texts the title and name ("%s %1N7") and the name ("%1N5"), or for
-   kind 8 the name ("%1N7") and the office of AICHAR.flags1cc (0x1000: 0x26, 0x2000: 0x27, 0x800: 0x25,
-   0x400: 0x24, 0x200: 0x23); a vacant row shows the picture 0x4fb and the text 0x253 + its office, its frame
-   disabled; returns 0 */
+   the seats as offices is a reasoned guess): the kind places the rows on fixed seats (1 .. 3: four, 4 .. 6: six, 8:
+   five; another kind shows nothing), then per row the frame picture 0x5da and for a character the pictures and the
+   liking slider as ai_ShowAmountRows, the texts the title and name ("%s %1N7") and the name ("%1N5"), or for kind 8 the
+   name ("%1N7") and the side office of AICHAR.elections (AI_ELECT_HISTEVENT: 0x26, AI_ELECT_HISTPERSON: 0x27,
+   AI_ELECT_OFFICE25 .. 23: 0x25 .. 0x23); a vacant row shows the picture 0x4fb and the text 0x253 + its office, its
+   frame disabled; returns 0 */
 
 int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
                       LCAMOUNTROW *rows, AICHAR *viewer) {
@@ -625,17 +625,17 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
         txt_Format(text, (intptr_t)"%1N5", rows[i].rec->id);
         ai_CentredText(text, x, rows[i].y + 0xf, 0xca, 0x56);
       } else {
-        flags = rows[i].rec->flags1cc;
-        if (flags & 0x1000)
+        flags = rows[i].rec->elections;
+        if (flags & AI_ELECT_HISTEVENT)
           office = 0x26;
-        else if (flags & 0x2000)
+        else if (flags & AI_ELECT_HISTPERSON)
           office = 0x27;
-        else if (flags & 0x800)
+        else if (flags & AI_ELECT_OFFICE25)
           office = 0x25;
-        else if (flags & 0x400)
+        else if (flags & AI_ELECT_OFFICE24)
           office = 0x24;
         else
-          office = (flags & 0x200) ? 0x23 : 0;
+          office = (flags & AI_ELECT_OFFICE23) ? 0x23 : 0;
         txt_Format(text, (intptr_t)"%1N7", rows[i].rec->id);
         ai_CentredText(text, x, rows[i].y, 0xca, 0x56);
         txt_Format(
@@ -677,11 +677,9 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
   return 0;
 }
 
-#define LC_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8 bit 23: has a keeper (he.c HE_LOVER_FLAG, cm.c CM_KEEPER_FLAG) */
 
 /* 0x5be1d0, the four corner icons of a special-amount row (477 B): the faith (0x6c9 / 0x6ca), the lover (0x6cc: a
-   kept character (LC_LOVER_FLAG) of the other sex whose pair event 0x6f the player keeps), the
+   kept character (AI_STANDING_KEPT) of the other sex whose pair event 0x6f the player keeps), the
    crimes (0x6cd: gv_HeldCrimeCount against the player, else 0x6ce: a crime event 0x18 the player was told of about
    the character), and the pair event 0x45 with the player (0x6cb) or else the health (gm_CharacterHealth below
    100 / 350 / 650: 0x6d2 / 0x6d1 / 0x6d0, else 0x6cf); returns 1, 0 for a row without a character. The blackmail
@@ -696,7 +694,7 @@ int ai_AmountRowStatus(LCAMOUNTROW *row) {
   row->icons[0] = row->rec->faith ? 0x6c9 : 0x6ca;
   row->icons[1] = 0;
   if (ai_Chars[ai_PlayerId].sex != row->rec->sex &&
-      (row->rec->flags1c8 & LC_LOVER_FLAG) != 0) {
+      (row->rec->standing & AI_STANDING_KEPT) != 0) {
     for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
       if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
           (int)row->rec->netId == ev->lover.lover) {
@@ -959,7 +957,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         rows[i].icons[0] = rows[i].rec->faith ? 0x6c9 : 0x6ca;
         rows[i].icons[1] = 0;
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
-            (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
+            (rows[i].rec->standing & AI_STANDING_KEPT) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
             if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
                 (int)rows[i].rec->netId == ev->lover.lover) {
@@ -1435,7 +1433,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   return n;
 }
 /* 0x5bfa90, the fill of the special-amount window's quarrel tab (tab 5, 428 B): while me is in a quarrel
-   (AICHAR.flags1c8 0x400) the other side of its insult event 0x47 (role 0), then the characters (spying.victim) of the
+   (AI_STANDING_QUARREL) the other side of its insult event 0x47 (role 0), then the characters (spying.victim) of the
    crime events 0x18 of me (role 1). With max 0 it only counts them; else it fills rows with them (LCAMOUNTROW.rec,
    x2c the role; the crimes up to max rows) and gives each the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count. The insult is one that holds the quarrel marks
@@ -1452,7 +1450,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
 
   count = 0;
   if (max == 0) {
-    if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
+    if ((me->standing & AI_STANDING_QUARREL) != 0) {
       for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
         if (ev->insult.marks == 0)
           continue;
@@ -1477,7 +1475,7 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
   }
   n = 0;
   c = 0;
-  if ((me->flags1c8 & AI_CHF_QUARREL) != 0) {
+  if ((me->standing & AI_STANDING_QUARREL) != 0) {
     for (ev = he_FindEvent(1, 0, HE_BELEIDIGUNG); ev != 0; ev = he_NextEvent()) {
       if (ev->insult.marks == 0)
         continue;
@@ -2308,7 +2306,7 @@ void ai_AmountListWindow(int kind) {
         rows[i].icons[0] = rows[i].rec->faith ? 0x6c9 : 0x6ca;
         rows[i].icons[1] = 0;
         if (ai_Chars[ai_PlayerId].sex != rows[i].rec->sex &&
-            (rows[i].rec->flags1c8 & LC_LOVER_FLAG) != 0) {
+            (rows[i].rec->standing & AI_STANDING_KEPT) != 0) {
           for (ev = he_FindEvent(1, 0, HE_GELIEBTE); ev != 0; ev = he_NextEvent()) {
             if (ev->lover.keeper == (int)ai_Chars[ai_PlayerId].netId &&
                 (int)rows[i].rec->netId == ev->lover.lover) {
@@ -2518,8 +2516,8 @@ void ai_OpenAgendaMenu(void) {
    0x253 + kind, 0x27b + kind for a female holder); page 3 lists, for the columns below 8 (0x13a0), every office
    open for applications (state 3: 0x13a1 with its name) with up to four characters applying for it
    (AICHAR.appliedOffice); for the column 8 (0x13a2) the pending election's office (hmt_GetElectionObjType:
-   0x13a3 with its name) and up to four of its candidates (AI_CHF2_CANDIDATE24 for 0x24,
-   AI_CHF2_CANDIDATE25 for 0x25, else AI_CHF2_CANDIDATE23). An empty page says 0x139d. A right release closes it */
+   0x13a3 with its name) and up to four of its candidates (AI_ELECT_CANDIDATE24 for 0x24,
+   AI_ELECT_CANDIDATE25 for 0x25, else AI_ELECT_CANDIDATE23). An empty page says 0x139d. A right release closes it */
 
 void ai_AgendaOfficeList(int kind) {
   int shown;
@@ -2604,15 +2602,15 @@ void ai_AgendaOfficeList(int kind) {
     mask = 0;
     if (type != 0) {
       if (type == 0x24)
-        mask = AI_CHF2_CANDIDATE24;
+        mask = AI_ELECT_CANDIDATE24;
       else
-        mask = type == 0x25 ? AI_CHF2_CANDIDATE25 : AI_CHF2_CANDIDATE23;
+        mask = type == 0x25 ? AI_ELECT_CANDIDATE25 : AI_ELECT_CANDIDATE23;
     }
     m = 0;
     for (c = ai_Chars; m < 4; c++) {
       if ((intptr_t)c >= (intptr_t)&ai_Chars[0x300])
         break;
-      if (c->flags1cc & mask)
+      if (c->elections & mask)
         group[m++] = c;
     }
     shown = m;
@@ -3223,16 +3221,16 @@ void ai_MasterLetterWindow(AIBLD *bld) {
 
 int gm_IsUnderAge(unsigned short id);
 
-/* 0x5c33c0, whether the character id passes the amount menu's partner filter cfg for the character me (982 B):
-   never me itself, an empty record, a held character or the player's own; no filter or no filter bits pass all.
-   Then a kind above 9 fails, with option14 bit 2 the ids listed in cfg->ids fail, and the bits of cfg->mode:
-   1 / 2 not a woman / not a man, 0x1000 no living first relative, 4 of me's family (the same familyId) or me's
-   relative, 8 neither, 0x40 kind 1, 0x10 a title and kind 0, 0x100 an office or the kinds 5 .. 7, 0x200 / 0x400
-   under age / not (gm_IsUnderAge), 0x2000 no model, 0x4000 not the kinds 5 .. 7, 0x8000 one of them, 0x800 an office,
-   0x10000 an own building, 0x20000 / 0x20 not the power flags 0x800000 / 0x40000000, 0x80 the word +0x1f0 set,
-   unless 0x40000 none of the flags1cc bits 0x3000; of the bits 0x100000 (kinds 6 / 7), 0x200000 (kind 5), 0x400000
-   (not 5, working for a master: ai_WorksForMaster) and 0x800000 (kind 0) one must hold. With cfg->liking id's
-   liking of me (gm_Liking) must lie in [likingMin, likingMax]. unused is never read */
+/* 0x5c33c0, whether the character id passes the amount menu's partner filter cfg for the character me (982 B): never me
+   itself, an empty record, a held character or the player's own; no filter or no filter bits pass all. Then a kind
+   above 9 fails, with option14 bit 2 the ids listed in cfg->ids fail, and the bits of cfg->mode: 1 / 2 not a woman /
+   not a man, 0x1000 no living first relative, 4 of me's family (the same familyId) or me's relative, 8 neither, 0x40
+   kind 1, 0x10 a title and kind 0, 0x100 an office or the kinds 5 .. 7, 0x200 / 0x400 under age / not (gm_IsUnderAge),
+   0x2000 no model, 0x4000 not the kinds 5 .. 7, 0x8000 one of them, 0x800 an office, 0x10000 an own building, 0x20000 /
+   0x20 not AI_STANDING_KEPT / AI_STANDING_WALKING, 0x80 the word +0x1f0 set, unless 0x40000 not AI_ELECT_HISTEVENT /
+   AI_ELECT_HISTPERSON; of the bits 0x100000 (kinds 6 / 7), 0x200000 (kind 5), 0x400000 (not 5, working for a master:
+   ai_WorksForMaster) and 0x800000 (kind 0) one must hold. With cfg->liking id's liking of me (gm_Liking) must lie in
+   [likingMin, likingMax]. unused is never read */
 
 int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
                            int unused) {
@@ -3312,13 +3310,13 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
       goto reject;
     if ((mask & 0x10000) && ai_BuildingOf(ai_Chars[id].residence) == 0)
       goto reject;
-    if ((mask & 0x20000) && (ai_Chars[id].flags1c8 & AI_CHF_KEPT))
+    if ((mask & 0x20000) && (ai_Chars[id].standing & AI_STANDING_KEPT))
       goto reject;
-    if ((mask & 0x20) && (ai_Chars[id].flags1c8 & AI_CHF_WALKING))
+    if ((mask & 0x20) && (ai_Chars[id].standing & AI_STANDING_WALKING))
       goto reject;
     if ((mask & 0x80) && ai_Chars[id].avatarId == 0)
       goto reject;
-    if (!(mask & 0x40000) && (ai_Chars[id].flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)))
+    if (!(mask & 0x40000) && (ai_Chars[id].elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)))
       goto reject;
   }
   if (mask & PF_ONE_OF) {
@@ -3594,8 +3592,8 @@ void ai_FamilyTreeWindow(int netId, unsigned char flags, intptr_t caption,
       draw = 0;
       row[2].id = ch->id;
       rel = gm_FindChar(ch->relatives[0]);
-      if (rel != 0 && (ch->flags1c8 & AI_CHF_COURTING) == 0 &&
-          (rel->flags1c8 & AI_CHF_COURTING) == 0) {
+      if (rel != 0 && (ch->standing & AI_STANDING_COURTING) == 0 &&
+          (rel->standing & AI_STANDING_COURTING) == 0) {
         partner = 1;
         row[3].id = rel->id;
       }
@@ -4167,7 +4165,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
       if (chr->professionTitle == 0) {
         if (he_FindEvent(2, 2, chr->id, 0, HE_BERUFSAUSBILDUNG) == 0 &&
             chr->adultAge <= chr->age + 4) {
-          if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
+          if ((ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_GIFT_GIVEN) == 0) {
             txt_Format(text1, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
             txt_Format(text2, TXT_CHILDREN_MENU);
             d2_SetForm(win, 4);
@@ -4178,14 +4176,14 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
               professionBtn = btns[1];
             }
           }
-        } else if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
+        } else if ((ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_GIFT_GIVEN) == 0) {
           txt_Format(text1, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
           d2_SetForm(win, 4);
           giftBtn =
               d2_GetWinObj(win, 4, io_PrintText((intptr_t)"%ia[%s]", text1));
         }
-      } else if ((chr->flags1c8 & AI_CHF_STUDY_OFFERED) == 0) {
-        if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
+      } else if ((chr->standing & AI_STANDING_STUDY_OFFERED) == 0) {
+        if ((ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_GIFT_GIVEN) == 0) {
           txt_Format(text2, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
           txt_Format(text1, TXT_CHILDREN_MENU + 1);
           d2_SetForm(win, 4);
@@ -4196,7 +4194,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
             universityBtn = btns[1];
           }
         }
-      } else if ((ai_Chars[ai_PlayerId].flags1c8 & 0x20) == 0) {
+      } else if ((ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_GIFT_GIVEN) == 0) {
         txt_Format(text1, TXT_SPIELERINFO_OPTIONSZEILE_GESCHENCK, chr->id);
         d2_SetForm(win, 4);
         giftBtn =
@@ -4247,12 +4245,12 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
   d2_CloseView(win);
 }
 /* 0x5c6050, the gift window "misc\geschenck" (1133 B): the player (giver, the player's character record) gives chr
-   money. The least gift is 0.5 % of the player's worth (gm_GetWorth), at least 0x640, the most 5 % of the worth or
-   the player's money (gm_CharCash), whichever is less, at least 0xc80 (none: returns 0). A giver whose power
-   bit 0x20 (AICHAR.flags1c8, a gift given this round) is set sees the text 0x1f4f only; else the caption
-   0x1f4c, the amount slider (text 0x1f4d with chr's name, in the player's money) and the buttons of the text 0x1f4e
-   (give, close). Give: when the player has the amount (sv_CheckGoodAmount) the group "gift" moves it from the giver
-   to chr and sets the giver's bit 0x20; the window closes and it returns 1. A right click or close returns 0 */
+   money. The least gift is 0.5 % of the player's worth (gm_GetWorth), at least 0x640, the most 5 % of the worth or the
+   player's money (gm_CharCash), whichever is less, at least 0xc80 (none: returns 0). A giver who gave a gift this round
+   (AI_DEED_GIFT_GIVEN) sees the text 0x1f4f only; else the caption 0x1f4c, the amount slider (text 0x1f4d with chr's
+   name, in the player's money) and the buttons of the text 0x1f4e (give, close). Give: when the player has the amount
+   (sv_CheckGoodAmount) the group "gift" moves it from the giver to chr and sets the giver's AI_DEED_GIFT_GIVEN; the
+   window closes and it returns 1. A right click or close returns 0 */
 
 int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
   int slider;
@@ -4275,7 +4273,7 @@ int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
                       (float)gm_CharCash(&ai_Chars[ai_PlayerId])));
   if (most <= 0)
     return 0;
-  used = (giver->flags1c8 >> 5) & 1;
+  used = (giver->roundDeeds & AI_DEED_GIFT_GIVEN) != 0;
   win = d2_OpenForm(0, 0, "misc\\geschenck");
   d2_SetPointerSprite(0, 0);
   d2_CentreViewWindows(win);
@@ -4304,12 +4302,12 @@ int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
       if (d2_PointerObj == giveBtn) {
         amount = gm_PlayerFactor(d2_GetObjValue(slider), ai_TownSlot);
         if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], amount, ai_TownSlot)) {
-          unsigned int flags = giver->flags1c8 | 0x20;
+          unsigned int deeds = giver->roundDeeds | AI_DEED_GIFT_GIVEN;
 
           cm_BeginGroup("gift");
           cm_SendMoveGoods(chr->netId, giver->netId, ai_TownSlot, amount);
           cm_BeginFieldBlock(giver, giver->netId);
-          cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, flags1c8), &flags);
+          cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, roundDeeds), &deeds);
           cm_SendFieldDeltas();
           cm_EndGroup("gift");
         }
@@ -5211,7 +5209,7 @@ void ai_PrivilegesPanel(void) {
     if (next <= d3_Time || changed) {
       next = d3_Time + 500;
       old = partner;
-      if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BLACKMAILER) != 0 || partner != 0) {
+      if ((ai_Chars[ai_PlayerId].standing & AI_STANDING_BLACKMAILER) != 0 || partner != 0) {
         job = he_BlackmailOf(ai_Chars[ai_PlayerId].netId);
         if (job != 0)
           partner = gm_FindChar(job->blackmail.victim);
@@ -5347,7 +5345,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
     txt_Format(note, (intptr_t)"%s", TXT_PA_MEDICUS_MENU_JA + 2);
     strcat(text, note);
   }
-  slot = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
+  slot = cm_SendSetField(ch->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MEDICUS, 0);
   return cm_AwaitSlot(slot, SV_FRAME_WAIT);
 }
 
@@ -5376,7 +5374,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
     heal = abs(ch->healthOffset) / 2;
     price = (int)(gm_GetWorth(ch->id) * 0.02f);
     cm_SendApDelta(ch->netId, -LC_MEDICUS_COST);
-    cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_MEDICUS, 0);
+    cm_SendSetField(ch->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_MEDICUS, 0);
     if ((short)util_Random(2) != 0) {
       cm_SendMoveGoods(-1, ch->netId, ai_TownSlot, price);
       gm_AddHealth(ch->id, heal);
@@ -5572,9 +5570,9 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
           h = cm_SendLongMessage(&msg);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
           job = (HEEVENT *)cm_GetSlotValue(h);
-          while ((me->flags1c8 & AI_CHF_BLACKMAILER) == 0 && job->stage != -1)
+          while ((me->standing & AI_STANDING_BLACKMAILER) == 0 && job->stage != -1)
             cm_AwaitStep(SV_FRAME_WAIT);
-          if ((me->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+          if ((me->standing & AI_STANDING_BLACKMAILER) != 0) {
             txt_Format(text, TXT_PA_ERPRESSUNG_MENU_GELUNGEN, victim->id, &due);
             sv_MessageBox((intptr_t)text, 0);
           }
@@ -5696,7 +5694,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
       for (i = 0; i < n; i++) {
         if (d2_PointerObj == rows[i].ctl[0]) {
           if (sv_CheckActionPoints(me, 2) != 0) {
-            if ((rows[i].rec->flags1c8 & AI_CHF_BLACKMAILED) != 0) {
+            if ((rows[i].rec->standing & AI_STANDING_BLACKMAILED) != 0) {
               txt_Format(warn, TXT_PA_ERPRESSUNG_EVENT_VERSUCH_UNMOEGLICH + 2,
                          rows[i].rec->id);
               sv_MessageBox((intptr_t)warn, 0);
@@ -5764,7 +5762,7 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
 
   (void)n;
   ret = 0;
-  if ((ch->flags1c8 & AI_CHF_QUARREL) != 0) {
+  if ((ch->standing & AI_STANDING_QUARREL) != 0) {
     txt_Format(text, TXT_PA_BELEIDIGUNG_TAETER_HAT_DUELL, ch->id);
     sv_MessageBox((intptr_t)text, 0);
     return 0;
@@ -5854,7 +5852,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
     cfg.classMask[1] = (unsigned int)(gypsyFilter >> 32);
     txt_Format(text, TXT_PA_BELEIDIGUNG_INFOZEILE);
     pick = ai_AmountMenu(&cfg, text, 0, ai_BlackmailContactWindow);
-    if (pick != 0 && (pick->flags1c8 & AI_CHF_QUARREL) != 0)
+    if (pick != 0 && (pick->standing & AI_STANDING_QUARREL) != 0)
       ret = 0x81;
   }
   return ret;
@@ -5982,9 +5980,9 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
     return 0x60;
   }
   if (m->answerFlag == 1)
-    flag = 0x80000;
+    flag = AI_DEED_LAW1_USED;
   else if (m->answerFlag == 2)
-    flag = 0x100000;
+    flag = AI_DEED_LAW2_USED;
   else
     return 0x60;
   if (me->kind != AICHAR_PLAYER) {
@@ -5998,7 +5996,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
       return 0x60;
     gv_SetTableRecord(me, rec.id, m->value);
     cm_SendApDelta(me->netId, -2);
-    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, flag, 0);
+    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, flag, 0);
   }
   if (me->kind == AICHAR_PLAYER) {
     int base = 0;
@@ -6078,7 +6076,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
             if (h != -1) {
               cm_AwaitSlot(h, SV_FRAME_WAIT);
               cm_SendApDelta(me->netId, -2);
-              cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, flag, 0);
+              cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, flag, 0);
             }
             sv_PopRequest = 1;
           }
@@ -6100,7 +6098,7 @@ int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
 
   cm_BeginGroup("absetzen");
   amt_SendOfficeCandidates(ch, owner);
-  flagSlot = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_DISMISS_USED, 0);
+  flagSlot = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISMISS_USED, 0);
   cm_SendRelations(me->netId, ch->netId, -20, 1);
   slot = cm_EndGroup("absetzen");
   state = cm_AwaitSlot(slot, SV_FRAME_WAIT);
@@ -6151,7 +6149,7 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
       return 0x60;
     cm_BeginGroup("absetzen");
     amt_SendOfficeCandidates(ch, owner);
-    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_DISMISS_USED, 0);
+    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISMISS_USED, 0);
     cm_SendRelations(me->netId, ch->netId, -40, 1);
     cm_EndGroup("absetzen");
     return 0x10;
@@ -6195,8 +6193,6 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
     return 0x20;
   }
 }
-#define LC_POWER_EMBEZZLED                                                     \
-  0x400000 /* AICHAR.flags1c8: the office's embezzlement used (ai_MisappropriationWindow) */
 
 /* the port's (lc.h) */
 int lc_EmbezzleSum(AICHAR *owner) {
@@ -6212,7 +6208,7 @@ int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
 
   cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
   cm_SendApDelta(me->netId, -LC_EMBEZZLE_COST);
-  h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
+  h = cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_EMBEZZLE_USED, 0);
   return cm_AwaitSlot(h, SV_FRAME_WAIT);
 }
 
@@ -6243,7 +6239,7 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
       return 0x20;
     cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
     cm_SendApDelta(me->netId, -LC_EMBEZZLE_COST);
-    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EMBEZZLED, 0);
+    cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_EMBEZZLE_USED, 0);
   } else {
     win = d2_OpenForm(0, 0, "privillegien\\unterschlagung");
     d2_SetPointerSprite(0, 0);
@@ -6710,10 +6706,8 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
   d2_CloseView(win);
   return done;
 }
-#define LC_POWER_HEARING                                                       \
-  0x8000 /* AICHAR.flags1c8: the office's hearing used (ai_HearingWindow) */
 /* 0x5cba90, the hearing order's ask (ord_HearingOrder, kinds 3 / 4) "privillegien\verhoer": me summons a character
-   to a hearing, once per office (LC_POWER_HEARING not yet set): me pays 2 and the character 3 (cm_SendApDelta),
+   to a hearing, once per office (AI_DEED_HEARING_USED not yet set): me pays 2 and the character 3 (cm_SendApDelta),
    the power is marked used on me's powerFlags (cm_SendSetField), and a player character summoned gets the news 0x1dda (me, the 3;
    "_NACHRICHTEN_HS_20"). The AI (not kind 6) names it in m->target: 0x10, 0x20 without the 2 or with the power used,
    0x60 for an unknown character. A player who used it gets the text 0x1ce0 and 0x81; else the amount menu (0x1dd7; none:
@@ -6735,14 +6729,14 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   if (me->kind != AICHAR_PLAYER) {
     if (me->actionPoints < 2)
       return 0x20;
-    if (me->flags1c8 & LC_POWER_HEARING)
+    if (me->roundDeeds & AI_DEED_HEARING_USED)
       return 0x20;
     target = gm_FindChar(m->target);
     if (target == 0)
       return 0x60;
     cm_SendApDelta(me->netId, -2);
     cm_SendApDelta(target->netId, -3);
-    cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
+    cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_HEARING_USED, 0);
     if (AICHAR_IS_HUMAN(target->kind)) {
       txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_EVENT_OPFER, me->id, 3);
       he_Notice(target->netId, target->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
@@ -6751,7 +6745,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   }
   ret = 2;
   memset(&cfg, 0, sizeof(cfg));
-  if (me->flags1c8 & LC_POWER_HEARING) {
+  if (me->roundDeeds & AI_DEED_HEARING_USED) {
     txt_Format(text, TXT_BEREITS_GEBRAUCHT);
     sv_MessageBox((intptr_t)text, 0);
     return 0x81;
@@ -6779,7 +6773,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
         if (sv_CheckActionPoints(me, 2) != 0) {
           cm_SendApDelta(me->netId, -2);
           cm_SendApDelta(target->netId, -3);
-          h = cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_HEARING, 0);
+          h = cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_HEARING_USED, 0);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_JA, target->id,
                      target->id, 3, target->id, 3);
@@ -6803,20 +6797,18 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   d2_CloseView(win);
   return ret;
 }
-#define LC_POWER_EXPEL                                                         \
-  0x80 /* AICHAR.flags1c8: the office's worker expulsion used (ai_ExpelWorkerWindow) */
 /* 0x5cbe00, the expel-worker order's ask (ord_ExpelWorkerOrder, kinds 3 / 4) "privillegien\arbeiter_ausweisen": the
-   office holder (me for kind 3, m->partner for kind 4; none: 0x60), once per office (LC_POWER_EXPEL not yet set), has
-   a worker of a building removed: me pays 5, the power is marked used, the building's owner, when a player, gets the
-   news 0x1ddf (me, the building, the worker; "_NACHRICHTEN_HS_20"), the player inherits the worker's estate
-   (gm_InheritEstate) and the worker is killed (cm_SendKillCharacter). The AI (not kind 6) names the worker in
-   m->target and the building in m->target2: 0x10, 0x20 without the 5, 0x60 when the power is used or one is
-   unknown. A player who used the power gets 0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no
-   owner: 0), the window (0x1ddd: the 5, the owner, the building) whose first button, when the player has the 5
-   (sv_CheckActionPoints), does it for a kind 0 worker in that building from a random start (none: only the payment) and
-   tells 0x1dde: 0x81; the second button or a right click close it with 0. The port's: every machine
-   runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag
-   applied in place, the news by he_Notice; the estate and the death too (f3gmt.c gm_InheritEstate) */
+   office holder (me for kind 3, m->partner for kind 4; none: 0x60), once per office (AI_DEED_EXPEL_USED not yet set),
+   has a worker of a building removed: me pays 5, the power is marked used, the building's owner, when a player, gets
+   the news 0x1ddf (me, the building, the worker; "_NACHRICHTEN_HS_20"), the player inherits the worker's estate
+   (gm_InheritEstate) and the worker is killed (cm_SendKillCharacter). The AI (not kind 6) names the worker in m->target
+   and the building in m->target2: 0x10, 0x20 without the 5, 0x60 when the power is used or one is unknown. A player who
+   used the power gets 0x1ce0 and 0x81; else the map pick of a building (0x1ddc; none or no owner: 0), the window
+   (0x1ddd: the 5, the owner, the building) whose first button, when the player has the 5 (sv_CheckActionPoints), does
+   it for a kind 0 worker in that building from a random start (none: only the payment) and tells 0x1dde: 0x81; the
+   second button or a right click close it with 0. The port's: every machine runs the AI's branch in the character
+   pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag applied in place, the news by he_Notice; the
+   estate and the death too (f3gmt.c gm_InheritEstate) */
 
 int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *holder;
@@ -6841,13 +6833,13 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
       return 0x20;
     /* @original the AI branch tests the bit as a signed int (0x80 in cl, test byte ptr [..],cl); the
        unsigned field gives the sign test the player branch has */
-    if (m->kind == 3 && !((int)me->flags1c8 & LC_POWER_EXPEL)) {
+    if (m->kind == 3 && !((int)me->roundDeeds & AI_DEED_EXPEL_USED)) {
       holder = me;
     } else {
       if (m->kind != 4)
         return 0x60;
       holder = m->partner;
-      if (holder == 0 || ((int)holder->flags1c8 & LC_POWER_EXPEL))
+      if (holder == 0 || ((int)holder->roundDeeds & AI_DEED_EXPEL_USED))
         return 0x60;
     }
     target = gm_FindChar(m->target);
@@ -6857,7 +6849,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
     if (bld == 0)
       return 0x60;
     cm_SendApDelta(me->netId, -5);
-    cm_SendSetField(holder->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EXPEL, 0);
+    cm_SendSetField(holder->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_EXPEL_USED, 0);
     if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
       txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
                  me->id, bld, target->id);
@@ -6878,7 +6870,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   } else {
     return 0x60;
   }
-  if (holder->flags1c8 & LC_POWER_EXPEL) {
+  if (holder->roundDeeds & AI_DEED_EXPEL_USED) {
     txt_Format(text, TXT_BEREITS_GEBRAUCHT);
     sv_MessageBox((intptr_t)text, 0);
     return 0x81;
@@ -6909,7 +6901,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
       if (d2_PointerObj == ok) {
         if (sv_CheckActionPoints(me, 5) != 0) {
           cm_SendApDelta(me->netId, -5);
-          h = cm_SendSetField(holder->netId, AI_FIELD(AICHAR, flags1c8), 4, LC_POWER_EXPEL, 0);
+          h = cm_SendSetField(holder->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_EXPEL_USED, 0);
           cm_AwaitSlot(h, SV_FRAME_WAIT);
           txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_JA);
           sv_MessageBox((intptr_t)news, 0);

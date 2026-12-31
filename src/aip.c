@@ -17,8 +17,6 @@
 #define SUITOR_FLAGS_SEX0                                                      \
   0xc0140a /* the candidate flags 0x4a91a0 passes ai_FindCandidates for a character with sex 0 (reasoned: the other sex, as PARTNER_FLAGS_SEX0) */
 #define SUITOR_FLAGS_SEX1 0xc01409 /* ditto for sex != 0 */
-#define AIPER_F1CC_DISTRUST                                                    \
-  0x400000 /* the flags1cc bit that costs a candidate 0.2 trust in 0x4aad30 (reasoned name: its only reader) */
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "cm_types.h"
 #include "ahm.h"
@@ -481,7 +479,7 @@ int ai_DecideOfficeAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->actionPoints >= 2 && (p->flags1c8 & AI_CHF_BLACKMAILER) == 0) {
+  if (p->actionPoints >= 2 && (p->standing & AI_STANDING_BLACKMAILER) == 0) {
     n = gv_RankCulprits(ids, cnt, p->id);
     if (n > 0) {
       i = 0;
@@ -489,7 +487,7 @@ int ai_DecideOfficeAcquaintance(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
       do {
         if (cnt[i] >= 4) {
           o = gm_FindChar(ids[i]);
-          if (o != 0 && (o->flags1c8 & AI_CHF_BLACKMAILED) == 0) {
+          if (o != 0 && (o->standing & AI_STANDING_BLACKMAILED) == 0) {
             if (amt_GetKind(o->officeKind, &kind) != 0 && kind.level >= 4) {
               m->kind = 7;
               m->ref = o->netId;
@@ -536,11 +534,11 @@ int ai_DecideUnflaggedChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if (p->actionPoints >= 3 && (p->flags1c8 & AI_CHF_QUARREL) == 0) {
+  if (p->actionPoints >= 3 && (p->standing & AI_STANDING_QUARREL) == 0) {
     flags = PARTNER_FLAGS_ANY;
     if (ai_PickPartnerChain(p, 1, &flags, 0, (float)util_Random(0x20) + 18.0f,
                             &id) != 0 &&
-        (ai_Chars[id].flags1c8 & AI_CHF_QUARREL) == 0 &&
+        (ai_Chars[id].standing & AI_STANDING_QUARREL) == 0 &&
         util_RandomF() + gm_Mix(p, &ai_Chars[id], 3) >= 1.0f) {
       m->kind = 7;
       m->ref = ai_Chars[id].netId;
@@ -559,7 +557,7 @@ int ai_DecideFarChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if ((p->flags1cc & AI_CHF2_INTERROGATED) != 0)
+  if ((p->roundDeeds & AI_DEED_INTERROGATED) != 0)
     return 0;
   flags = PARTNER_FLAGS_ANY_OFFICE;
   if (ai_PickPartnerChain(p, 1, &flags, 20.0f, (float)util_Random(0x20) + 32.0f,
@@ -579,7 +577,7 @@ int ai_DecideCloseChar(int a, AICHAR *p, ORDMSG *ctx, AIARG *in, AIARG *m) {
   (void)a;
   (void)ctx;
   (void)in;
-  if ((p->flags1cc & AI_CHF2_DISMISSAL_USED) != 0)
+  if ((p->roundDeeds & AI_DEED_DISMISSAL_USED) != 0)
     return 0;
   if (p->actionPoints < 8)
     return 0;
@@ -606,7 +604,7 @@ int ai_DecideColumn4Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 
   (void)a;
   (void)in;
-  if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
+  if ((p->standing & AI_STANDING_BLACKMAILER) != 0)
     return 0x20;
   if (p->actionPoints < 4)
     return 0x20;
@@ -655,7 +653,7 @@ int ai_DecideColumn5Officer(int a, AICHAR *p, ORDMSG *ctx, AIARG *in,
 
   (void)a;
   (void)in;
-  if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0)
+  if ((p->standing & AI_STANDING_BLACKMAILER) != 0)
     return 0x20;
   if (p->actionPoints < 4)
     return 0x20;
@@ -706,7 +704,7 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   memset(&ctx, 0, sizeof(ctx));
   n2 = 0;
   ctx.partner = 0;
-  if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+  if ((p->standing & AI_STANDING_BLACKMAILER) != 0) {
     j = he_BlackmailOf(p->netId);
     if (j != 0)
       ctx.partner = gm_FindChar(j->blackmail.victim);
@@ -836,7 +834,7 @@ int ai_CheckLeisureAction(AICHAR *p, AIARG *in, AIARG *out) {
   if (in->kind == 0x10) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
-    if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0 && in->arg == 4) {
+    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && in->arg == 4) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
@@ -900,7 +898,7 @@ int ai_DecideVisitAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   memset(&ctx, 0, sizeof(ctx));
   n2 = 0;
   ctx.partner = 0;
-  if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0) {
+  if ((p->standing & AI_STANDING_BLACKMAILER) != 0) {
     j = he_BlackmailOf(p->netId);
     if (j != 0)
       ctx.partner = gm_FindChar(j->blackmail.victim);
@@ -995,7 +993,7 @@ int ai_CheckVisitAction(AICHAR *p, AIARG *in, AIARG *out) {
   if (in->kind == 0x10) {
     memset(&ctx, 0, sizeof(ctx));
     ctx.partner = 0;
-    if ((p->flags1c8 & AI_CHF_BLACKMAILER) != 0 && in->arg == 4) {
+    if ((p->standing & AI_STANDING_BLACKMAILER) != 0 && in->arg == 4) {
       j = he_BlackmailOf(p->netId);
       if (j == 0)
         return 0;
@@ -1242,7 +1240,7 @@ int ai_TrustedOfTwo(AICHAR *p, AICHAR *b, AICHAR *c, int *k) {
   return 2;
 }
 /* 0x4aad30, of the four candidates ids the one character p trusts most for district k (liking + the office rating,
-   item 0x2be +0.2, flag AIPER_F1CC_DISTRUST -0.2); a tie is broken at random; -1 if none */
+   item 0x2be +0.2, flag AI_DEED_DISTRUST -0.2); a tie is broken at random; -1 if none */
 
 int ai_TrustedOfFour(unsigned char k, AICHAR *p, int *ids, int *out) {
   float sc[4];
@@ -1262,7 +1260,7 @@ int ai_TrustedOfFour(unsigned char k, AICHAR *p, int *ids, int *out) {
       sc[i] = gm_Liking(c[i]->id, p->id, 1) + f;
       if (ai_InventoryHas(c[i], ob_DUFT_DER_WILLFAEHRIGKEIT) != 0)
         sc[i] += 0.2f;
-      if ((c[i]->flags1cc & AIPER_F1CC_DISTRUST) != 0)
+      if ((c[i]->roundDeeds & AI_DEED_DISTRUST) != 0)
         sc[i] -= 0.2f;
     }
   }
@@ -1360,7 +1358,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   AIBLD *bld;
   AIOBJ *o;
 
-  if ((p->flags1cc & AI_CHF2_DARK_CORNER) == 0 && ai_Clock.hour >= 21 &&
+  if ((p->roundDeeds & AI_DEED_DARK_CORNER) == 0 && ai_Clock.hour >= 21 &&
       ai_Clock.hour % 3 == (unsigned int)p->netId % 3) {
     money = gm_CharCash(p);
     memset(shops, 0, sizeof(shops));
@@ -1481,7 +1479,7 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
   who[1] = 0;
   who[2] = 0;
   who[3] = 0;
-  if ((p->flags1cc & AI_CHF2_BLOODFEUD_USED) != 0 || p->actionPoints < 5)
+  if ((p->roundDeeds & AI_DEED_BLOODFEUD_USED) != 0 || p->actionPoints < 5)
     return 0;
   if ((a != 0x44 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
@@ -1565,7 +1563,7 @@ int ai_ExecBlutrache(AICHAR *p, AIARG *m, AIARG *m2) {
   if ((who[n] = gm_FindChar(m2->arg)) != 0)
     n++;
   gm_SendApDelta(p->netId, -cost);
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_BLOODFEUD_USED, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_BLOODFEUD_USED, 0);
   for (i = 0; i < n; i++) {
     d = 50 - (int)(gm_Mix(p, who[i], 4) * -50.0f);
     /* the port's: fixes the original's record ids (0x4ab7b6), which cm_ExRelations looks up as netIds, so the
@@ -1592,7 +1590,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   bestv = 0;
   best = 0;
   flags = (unsigned int)best;
-  if ((p->flags1cc & AI_CHF2_CURSE_USED) != 0)
+  if ((p->roundDeeds & AI_DEED_CURSE_USED) != 0)
     return 0;
   if ((a != 0x45 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
@@ -1644,7 +1642,7 @@ int ai_ExecVerfluchen(AICHAR *p, AIARG *m, AIARG *s2) {
   AIMSG msg;
 
   (void)s2;
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_CURSE_USED, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_CURSE_USED, 0);
   cm_SendMoveGoodsUnchecked(-1, p->netId, ai_TownSlot, -m->arg2);
   memset(&msg, 0, sizeof(msg));
   msg.to = p->netId;
@@ -1752,7 +1750,7 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   (void)o2;
   v = gm_TitleJob(p->id, 0xe);
   flags = 0;
-  if ((p->flags1cc & AI_CHF2_HOMAGE_USED) != 0 || p->actionPoints < 2)
+  if ((p->roundDeeds & AI_DEED_HOMAGE_USED) != 0 || p->actionPoints < 2)
     return 0;
   if ((a != 0x47 && a != 0) || c != 0 || v == 0 || p->kind == AICHAR_CITIZEN)
     return 0;
@@ -1789,7 +1787,7 @@ int ai_ExecEhrerbietung(AICHAR *p, AIARG *m, AIARG *s2) {
   o = gm_FindChar(m->ref);
   if (o == 0)
     return 0;
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_HOMAGE_USED, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_HOMAGE_USED, 0);
   gm_SendApDelta(p->netId, -m->arg2);
   cm_SendRelations(p->netId, o->netId, m->arg2 * 5, 1);
   return 0x47;

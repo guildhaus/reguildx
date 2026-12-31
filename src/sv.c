@@ -1932,7 +1932,7 @@ void sv_UpdateMemberList(AIBLD *g) {
         ai_Chars[r->chr].selected = 0;
     }
     if (r->chr != 0xffff && ai_Chars[r->chr].scene->group == g->id &&
-        (ai_Chars[r->chr].flags1c8 & AI_CHF_SENT_HOME) == 0 &&
+        (ai_Chars[r->chr].roundDeeds & AI_DEED_SENT_HOME) == 0 &&
         ai_Chars[r->chr].jobKind != HE_KRAEUTER_SAMMELN)
       d2_SetObjEnabled(r->check, 1);
     else
@@ -4783,7 +4783,7 @@ int sv_ActivityName(AICHAR *c, AIBLD *b, char *out) {
   season = gm_ClockSeason(&ai_Clock);
   for (i = 0; sv_Activities[i].kind != 0; i++) {
     if (sv_Activities[i].kind == c->jobKind) {
-      if ((c->flags1cc & (1 << 24)) == 0 && ai_BuildingOf(c->workplace) == b &&
+      if ((c->standing & AI_STANDING_PROMOTION) == 0 && ai_BuildingOf(c->workplace) == b &&
           (sv_Activities[i].dayOnly == 0 ||
            ((float)ai_Clock.hour < gm_DayEndHours[season] &&
             gm_DayStartHours[season] <= (float)ai_Clock.hour))) {
@@ -4882,11 +4882,11 @@ void sv_RunLocationScripts(AIBLD *a) {
     } else if (kind->kind == gt_WIRTSHAUS && sv_PanelShown != 0 &&
                sv_PanelShown->proto == ob_WIRTSHAUS_ARBEITSRAUM &&
                c->scene->scriptGroup == sv_PanelShown->objId &&
-               (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
+               (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0) {
       strcpy(name, "besucher");
       ok = 1;
     } else if (kind->kind == gt_PERSONALWOHNUNG && ai_BuildingOf(c->residence) == a &&
-               (c->flags1c8 & AI_CHF_SENT_TO_WORK) == 0) {
+               (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
     } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && c->scene->scriptId == -1) {

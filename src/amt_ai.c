@@ -14,7 +14,7 @@
 
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "cm_types.h"
-/* ai_DecideBuildBusiness (0x498c70, byte) tests flags1c8 & AI_CHF_BUILT: the original's
+/* ai_DecideBuildBusiness (0x498c70, byte) tests roundDeeds & AI_DEED_BUILT: the original's
    `test dword [edi+0x1c8], 0x1000000` at 0x498fc3. 0x1000000 is an absolute constant (as are
    0xffffff / 0xff0000) and must not be written as symbol arithmetic: `&txt_Keys + 0x181c0` spells
    it only while txt_Keys keeps its original address 0xfe7e40; our link puts it at 0x6d0448, so the
@@ -64,10 +64,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
   0xf00500 /* the partner-chain flags of action 0x21 "UseObject (Gemeinheit)" (ai_DecideUseMeanObject; | 0x800 for the good 0x29a, | 0x10000 for 0x177), as AI_CHAIN_BEATUP */
 #define AI_CHAIN_SPY                                                           \
   0xf00500 /* the partner-chain flags of action 0x25 (spying, 0x49c570), as AI_CHAIN_BEATUP */
-#define AI_CHF_BUILT                                                           \
-  0x1000000 /* flags1c8 bit an execute callback sets after it built a building (ai_ExecBuildBuilding); ai_DecideBuildBusiness tests it */
-#define AI_CHF_STAMMTISCH                                                      \
-  0x2000000 /* flags1c8 bit ai_ExecuteStammtisch sets after a regulars' table decision; ai_DecideStammtisch skips a character that has it */
 
 /* unit split: the declarations of am before the moved functions */
 #undef AM_WRITE

@@ -1335,9 +1335,9 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
 }
 /* 0x5d18c0, the use callback of the Domizil good 0x2b8 (the +0x14 pointer of the table entry 0x62c998): picks the
    target character, for a player (kind 6) with the special-amount menu (the gypsy filter, mode 0x400, the
-   prompt 0x9c), else the character use->target (gm_FindChar); none -> 0. Sets the bit 0x100000 of the
-   target's flags1cc (cm_SendSetField): the next round start (main_RundenBeginn) charges it 3 action points
-   (the AP event 0xf18) unless it holds the good 0x2c4, and clears the bit. Returns 1. */
+   prompt 0x9c), else the character use->target (gm_FindChar); none -> 0. Sets the target's
+   AI_STANDING_DRAIN_AP3 (cm_SendSetField): the next round start (main_RundenBeginn) charges it 3 action points
+   (the AP event 0xf18) unless it holds the good 0x2c4, and clears it. Returns 1. */
 
 int ai_UseGoodDrainActionPoints(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
@@ -1359,7 +1359,7 @@ int ai_UseGoodDrainActionPoints(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DRAIN_AP3, 0);
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_DRAIN_AP3, 0);
   return 1;
 }
 /* 0x5d1990, the use callback of the Domizil good 0x2bb (the +0x14 pointer of the table entry 0x62c9ec): picks the
@@ -1638,7 +1638,7 @@ int ai_UsePayGood(AICHAR *ch, G8USE *use) {
 }
 /* 0x5d2320, the use callback of the Domizil record 60 (0x62cab0, the text id 0x2c2): picks the target character,
    for a player (kind 6) with the special-amount menu (the gypsy filter, mode 0x400, the prompt 0x9c), else the
-   character use->target (gm_FindChar); none -> 0. Sets the bit 0x200000 of the target's flags1cc
+   character use->target (gm_FindChar); none -> 0. Sets the target's AI_STANDING_DRAIN_AP8
    (cm_SendSetField): the next round start (main_RundenBeginn) charges it 8 action points (the AP event 0xf2c)
    unless it holds the good 0x2c4, and clears the bit. Marks the use handled; a player user sees the text 0x10a7
    (the target) inside 0xfe8 in the use-object panel. Returns 1. */
@@ -1664,7 +1664,7 @@ int ai_UseGoodDrainActionPoints8(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DRAIN_AP8, 0);
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_DRAIN_AP8, 0);
   use->handled = 1;
   if (ch->kind == AICHAR_PLAYER) {
     txt_Format(text, TXT_OBJ_ANWENDUNG_LAEHMUNGSGIFT_SPIELER_ERFOLG,
@@ -2152,12 +2152,10 @@ int ai_UseGoodSkillBonus(AICHAR *ch, G8USE *use) {
   cm_SendLongMessage(&m.msg);
   return 1;
 }
-#define LC_F1CC_DISTRUST                                                       \
-  0x400000 /* AICHAR flags1cc: the distrust bit (poker.c AIPER_F1CC_DISTRUST: -0.2 trust) */
 /* 0x5d3270, the use callback of the Domizil good 0x29a (record 41 at 0x62c89c of the table 0x62c420): picks the
    target character, for a player (kind 6) with the special-amount menu (flags 1, the gypsy filter, mode 0x400,
-   the prompt 0x9c), else the character use->target (gm_FindChar); none -> 0. Sets the target's flags1cc bit
-   0x400000 (the distrust bit poker.c's AIPER_F1CC_DISTRUST reads: -0.2 trust). A player user sees, inside 0xfe8,
+   the prompt 0x9c), else the character use->target (gm_FindChar); none -> 0. Sets the target's
+   AI_DEED_DISTRUST (poker.c reads it: -0.2 trust). A player user sees, inside 0xfe8,
    the text whose id is the good's rank + 1 (formatted with the target) in the use-object panel. Marks the use
    handled and returns 1. */
 
@@ -2185,7 +2183,7 @@ int ai_UseGoodDistrust(AICHAR *ch, G8USE *use) {
   }
   if (target == 0)
     return 0;
-  cm_SendSetField(target->netId, AI_FIELD(AICHAR, flags1cc), 4, LC_F1CC_DISTRUST, 0);
+  cm_SendSetField(target->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISTRUST, 0);
   if (ch->kind == AICHAR_PLAYER) {
     found = ai_FindUsableGoodIndex(use->obj->proto, &index);
     txt_Format(line, found->rank + 1, target->id);

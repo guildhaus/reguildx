@@ -53,7 +53,7 @@ int ahm_RecipeCount(AICHAR *c) {
 int ahm_HasRecord(AICHAR *c) {
   AICHAR *ch = c;
 
-  if ((ch->flags1cc & AI_CHF2_ALCHEMIST) != 0 && ai_BuildingOf(ch->workplace) != 0) {
+  if ((ch->standing & AI_STANDING_ALCHEMIST) != 0 && ai_BuildingOf(ch->workplace) != 0) {
     if (ai_BldProtos[ai_BuildingOf(ch->workplace)->type].kind == gt_DOMIZIL)
       return ahm_Record(ai_BuildingOf(ch->workplace)) != 0;
     return 0;

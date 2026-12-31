@@ -425,7 +425,7 @@ void ai_CitizenRightWindow(AIBLD *b) {
           }
         }
         cm_SendMoveGoodsUnchecked(cash->objId, me->netId, 0, 16000);
-        cm_SendSetField(me->netId, AI_FIELD(AICHAR, flags1c8), 4, 0, AI_CHF_CITIZENSHIP_DUE);
+        cm_SendSetField(me->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_CITIZENSHIP_DUE);
         txt_Format(text, TXT_MN_RATHAUS_BUERGERRECHT_OK);
         ai_CampaignStep(0x2e, 0, 0, 0);
         bought = 1;
@@ -641,7 +641,7 @@ void ai_OfficeApplicationWindow(void) {
 }
 /* 0x5a07d0, the law book / application listener of the town hall (381 B): the pump 0x5309a0 (0x5a07d0,
    0x67fff); the flags 0x576410 (0x1000: the three "ob_GESETZBUCH_*" texts 0x13f4 / 0x13f5 / 0x13f3,
-   0x8000: "contact_BEWERBEN" text 0x1fc8, 0x2000 with the player's flags1c8 0x4000 and the byte b00d == 1:
+   0x8000: "contact_BEWERBEN" text 0x1fc8, 0x2000 with the player's AI_STANDING_CITIZENSHIP_DUE and the byte b00d == 1:
    "contact_BUERGERRECHT" text 0x1fca); the clicks open the law book (0x112 / 0x111 / 0x113), the citizen
    right 0x59fe40 (bld) or the application 0x5a0590 */
 
@@ -676,7 +676,7 @@ void ai_LawBookContact(AIBLD *bld, AIOBJ *room) {
           "contact_BEWERBEN", txt_Ptrs[TXT_HILFE_CONTACT_BEWERBEN], 0x16);
     else
       bewerben = 0;
-    if ((ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_CITIZENSHIP_DUE) == 0 ||
+    if ((ai_Chars[ai_PlayerId].standing & AI_STANDING_CITIZENSHIP_DUE) == 0 ||
         ai_Chars[ai_PlayerId].titleLevel != 1 || ai_RunAllowsContact(0x2000) != 1)
       recht = 0;
     else

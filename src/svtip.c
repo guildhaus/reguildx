@@ -702,18 +702,18 @@ int ai_OpenCharTooltip(AICHAR *ch) {
   if (c->kind != AICHAR_UNDEAD)
     io_PrintText(TXT_TOOLTIP_PERSONEN_ALTER, (int)gm_CharAge(c->id));
   if (c->officeKind == 0 && c->secondOffice == 0 &&
-      (c->flags1cc & 0xe00) == 0) {
-    if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0) {
-      if (c->flags1cc & AI_CHF2_HISTEVENT)
+      (c->elections & AI_ELECT_OFFICES) == 0) {
+    if ((c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) != 0) {
+      if (c->elections & AI_ELECT_HISTEVENT)
         rank = 0x26;
-      else if (c->flags1cc & AI_CHF2_HISTPERSON)
+      else if (c->elections & AI_ELECT_HISTPERSON)
         rank = 0x27;
-      else if (c->flags1cc & AI_CHF2_OFFICE25)
+      else if (c->elections & AI_ELECT_OFFICE25)
         rank = 0x25;
-      else if (c->flags1cc & AI_CHF2_OFFICE24)
+      else if (c->elections & AI_ELECT_OFFICE24)
         rank = 0x24;
       else
-        rank = (c->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
+        rank = (c->elections & AI_ELECT_OFFICE23) ? 0x23 : 0;
       io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
       io_PrintText((intptr_t)"$3>%s$A",
                    (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
@@ -726,22 +726,22 @@ int ai_OpenCharTooltip(AICHAR *ch) {
                    gm_TitleRank(c->professionTitle));
     }
   } else {
-    if (c->flags1cc & AI_CHF2_HISTEVENT)
+    if (c->elections & AI_ELECT_HISTEVENT)
       rank = 0x26;
-    else if (c->flags1cc & AI_CHF2_HISTPERSON)
+    else if (c->elections & AI_ELECT_HISTPERSON)
       rank = 0x27;
-    else if (c->flags1cc & AI_CHF2_OFFICE25)
+    else if (c->elections & AI_ELECT_OFFICE25)
       rank = 0x25;
-    else if (c->flags1cc & AI_CHF2_OFFICE24)
+    else if (c->elections & AI_ELECT_OFFICE24)
       rank = 0x24;
     else
-      rank = (c->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
+      rank = (c->elections & AI_ELECT_OFFICE23) ? 0x23 : 0;
     io_PrintText(TXT_TOOLTIP_PERSONEN_BERUF,
                  (c->sex ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +
                      c->professionTitle,
                  gm_TitleRank(c->professionTitle));
     io_PrintText(TXT_TOOLTIP_PERSONEN_AMT);
-    if (c->flags1cc & 0xe00)
+    if (c->elections & AI_ELECT_OFFICES)
       io_PrintText((intptr_t)"$3>%s$A",
                    (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
                        rank);
@@ -754,12 +754,12 @@ int ai_OpenCharTooltip(AICHAR *ch) {
                    (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) +
                        c->secondOffice);
   }
-  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0)
+  if ((c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) == 0)
     io_PrintText(TXT_TOOLTIP_PERSONEN_TITEL,
                  (c->sex ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
                      c->titleLevel);
   io_PrintText(TXT_TOOLTIP_PERSONEN_VERMOEGEN, gm_GetWorth(c->id));
-  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
+  if ((c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) == 0) {
     io_PrintText(TXT_TOOLTIP_PERSONEN_STAND);
     p = gm_FindChar(c->relatives[0]);
     if (p != 0 && p->lifeState > 0) {
@@ -776,7 +776,7 @@ int ai_OpenCharTooltip(AICHAR *ch) {
     }
   }
   io_PrintText(TXT_TOOLTIP_PERSONEN_RELIGION, c->faith + TXT_RELIGION);
-  if ((c->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) == 0) {
+  if ((c->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) == 0) {
     any = 0;
     io_PrintText(TXT_TOOLTIP_PERSONEN_KINDER);
     for (i = 0; i < 5; i++) {

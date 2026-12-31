@@ -1342,7 +1342,7 @@ void gv_CheckRankUp(unsigned i) {
     item = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 0, ob_RATHAUS_SEKRETARIAT);
     if (item == 0)
       return;
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_CITIZENSHIP_DUE, 0);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_CITIZENSHIP_DUE, 0);
     if (AICHAR_IS_HUMAN(c->kind)) {
       txt_Format(text, TXT_VERLEIHUNG_TITEL_BUERGERRECHT_KAUFEN, c->id);
       he_NoticeQuickjump(c->netId, -1, text, 0, 0x5fd, bld->id, item->objId, 0, "_NACHRICHTEN_HS_25");

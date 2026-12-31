@@ -3697,7 +3697,7 @@ float gm_Mix2(float u, float v) {
    float +0xb0 when the byte +0xac is the skill, +0xb4 for the second byte +0xad; halved when 0x5ba6b0 (c, 0x2c4)
    is 1), plus 0x5ba6b0 (c, 0x15a) / 6 for the skill 3, minus a penalty from the six counters of the word +0x2c
    (a jump table over the skills: fields at bits 4 / 8 / 12 / 17 / 20 / 25 times 0.0333 / 0.0555 / 0.1667), plus
-   0.5 when the skill's privilege bit of flags1cc (0x800 / 0x200 / 0x400 for the skills 2 / 3 / 4) is set;
+   0.5 when the skill's side office (AI_ELECT_OFFICE25 / 23 / 24 for the skills 2 / 3 / 4) is set;
    clamped to 0 .. 1 and scaled by 0.5 (0.75) when 0x56f3b0 (c) is 0 and 0x5ba6b0 (c, 0x2c4) is 0 (else).
    The port's: the bonuses are added by the records' ids, which every machine shares, where the original's order of
    their slots, outside a shared region each machine's own, could round a sum of three or more otherwise */
@@ -3755,13 +3755,13 @@ float gm_GetSkill(AICHAR *c, int skill) {
   }
   s = s - r;
   if (skill == 4) {
-    if (ch->flags1cc & AI_CHF2_OFFICE24)
+    if (ch->elections & AI_ELECT_OFFICE24)
       s = s + 0.5f;
   } else if (skill == 3) {
-    if (ch->flags1cc & AI_CHF2_OFFICE23)
+    if (ch->elections & AI_ELECT_OFFICE23)
       s = s + 0.5f;
   } else if (skill == 2) {
-    if (ch->flags1cc & AI_CHF2_OFFICE25)
+    if (ch->elections & AI_ELECT_OFFICE25)
       s = s + 0.5f;
   }
   s = (1.0f < s ? 1.0f : s) > 0.0f ? (1.0f < s ? 1.0f : s)
@@ -4630,15 +4630,22 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   }
   ai_Chars[sa].inheritance = worth;
   ai_Chars[sa].actionPoints = 4;
-  ai_Chars[sa].flags1c8 = 0;
+  /* @original clears the word flags1c8, which held these */
+  ai_Chars[sa].roundDeeds &= ~(AI_DEED_STAFF_CHECKED | AI_DEED_MASTER_DONE | AI_DEED_DEPOSITS_ORDERED | AI_DEED_HIRED |
+                               AI_DEED_SENT_HOME | AI_DEED_SENT_TO_WORK | AI_DEED_GIFT_GIVEN | AI_DEED_MEDICUS |
+                               AI_DEED_BUILT | AI_DEED_STAMMTISCH | AI_DEED_EXPEL_USED | AI_DEED_HEARING_USED |
+                               AI_DEED_LAW1_USED | AI_DEED_LAW2_USED | AI_DEED_DISMISS_USED | AI_DEED_EMBEZZLE_USED |
+                               AI_DEED_MAYOR_PRICE | AI_DEED_MAYOR_SHARE | AI_DEED_MAYOR_POWER);
+  ai_Chars[sa].standing &= ~(AI_STANDING_BLACKMAILER | AI_STANDING_BLACKMAILED | AI_STANDING_QUARREL |
+                             AI_STANDING_CITIZENSHIP_DUE | AI_STANDING_STUDY_OFFERED | AI_STANDING_BARD_SONG |
+                             AI_STANDING_COURTING | AI_STANDING_KEPT | AI_STANDING_FOUGHT | AI_STANDING_WALKING |
+                             AI_STANDING_TITLE_TOLD);
   gm_KillSpieler(oldA.id, 0);
   return sa;
 }
 
 int gm_CharSumAmounts(struct AICHAR *c);           /* 0x509eb0 */
 int cm_SendMoveObject(int a, int b, int c);        /* 0x4c5010 */
-#define ORD_F1C8_ANEW                                                          \
-  0x800000 /* flags1c8 bit 23, set for a character that starts anew (gm_ForfeitEstate) */
 
 /* the port's: a death's inheritance runs in a shared region on every machine (he_c.c he_RunKillPlayer, lcamt.c
    ai_ExpelWorkerWindow's computer branch), where its news are notices (seam A); a player's expulsion is his window's */
@@ -4892,7 +4899,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_AddFieldDelta(4, 1, (char *)&c->inheritance - cm_FieldObject, &inheritance);
     cm_AddFieldDelta(1, 1, (char *)&c->collectionChance - cm_FieldObject, &collectionChance);
     cm_AddFieldDelta(1, 1, (char *)&c->heldRounds - cm_FieldObject, &heldRounds);
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, ORD_F1C8_ANEW, 0);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_KEPT, 0);
     cm_SendFieldDeltas();
     cm_BeginFieldBlock(c, c->netId);
     for (i = 0; i < 8; i++)
@@ -5079,7 +5086,6 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->actionPoints = 0;
   c->titleLevel = 1;
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_NEW_AVATAR || c->kind == AICHAR_NEW_APPLICANT) {
-    c->flags1e8 = AI_CHF3_ROLLED;
     c->titleLevel = 2;
   }
   if (c->kind == AICHAR_NEW_AVATAR) {
@@ -7490,7 +7496,7 @@ float gm_Liking(unsigned subject, unsigned viewer, int c) {
   if (ai_InventoryHas(&ai_Chars[subject], ob_GOLDGEWIRKTE_SCHAERPE) != 0) {
     if (ai_Chars[viewer].officeKind != 0)
       sum += 5.0f;
-    if ((ai_Chars[viewer].flags1cc & 0x3e00) != 0)
+    if ((ai_Chars[viewer].elections & AI_ELECT_SIDE_OFFICES) != 0)
       sum += 5.0f;
   }
   if (ai_BuildingOf(ai_Chars[viewer].workplace) != 0 && ai_BuildingOf(ai_Chars[viewer].workplace)->owner == subject)

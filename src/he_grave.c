@@ -129,8 +129,6 @@ typedef union HESOLDMSG { /* the data of the sys message 4 he_RunObjectUpgrade s
 #include "aishared.h" /* the graveyard workers' home */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
-#define HE_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
     HECHILDLIST { /* the children of a scene object, collected by he_CollectChild */
   D3OBJECT *root;        /* 0x000, the object walked */
@@ -681,21 +679,20 @@ void he_AllocPlunder(HEEVENT *e) {
 void he_PlunderTakePrice(int *a, AICHAR *c);      /* 0x570bf0 */
 void he_PlunderFailNews(int *a, AICHAR *c);       /* 0x570c70 */
 
-/* 0x5707a0, the run handler of the plunder event 0x8a ("PAKT MIT DEM TOD"; alloc he_AllocPlunder): stage -1 / -2,
-   a missing agent (plunder.agent) or one without health take the agent out of the event's group
-   (sv_MoveToGroup) and free the event. Stage 0 puts the agent in the group; stage 1 sends it to the building
-   bld[at] (stage 2), none ends the event; stage 2 waits 10 minutes while the agent is busy, else picks a
-   victim near the event's character (ai_PickPartnerRandomWalk, liking up to 100, not one of victims[]), notes
-   it in victims[at] and, when the victim's worth (gm_GetWorth / gm_ConvertMoney) is above its protection price
-   (gv_ProtectionPrice) and its pact with death (AI_CHF2_DEATH_PACT) is not bought, asks a player victim (kind 6 / 7)
-   with the message 0x8b, else takes the price (he_PlunderTakePrice) or tells of the failure (he_PlunderFailNews) by a
-   coin throw; then the next building (stage 1 again) up to 5, else stage 3; stage 3 sends the agent home (stage 4),
-   stage 4 waits 4 minutes while it is busy there; a missing agent or home ends the event.
-   @original case 1 ends with break where the other cases return: VC6 then merges case 2's closing stage++ into
-   case 3's copy as the original does (with return it takes case 1's, and case 2's jumps become near jumps).
-   The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every machine: its draws
-   from the events' stream, its sends in place, the offer 0x8b's too (a shared kind), its news notices
-   (he_PlunderNews) */
+/* 0x5707a0, the run handler of the plunder event 0x8a ("PAKT MIT DEM TOD"; alloc he_AllocPlunder): stage -1 / -2, a
+   missing agent (plunder.agent) or one without health take the agent out of the event's group (sv_MoveToGroup) and free
+   the event. Stage 0 puts the agent in the group; stage 1 sends it to the building bld[at] (stage 2), none ends the
+   event; stage 2 waits 10 minutes while the agent is busy, else picks a victim near the event's character
+   (ai_PickPartnerRandomWalk, liking up to 100, not one of victims[]), notes it in victims[at] and, when the victim's
+   worth (gm_GetWorth / gm_ConvertMoney) is above its protection price (gv_ProtectionPrice) and its pact with death
+   (AI_STANDING_DEATH_PACT) is not bought, asks a player victim (kind 6 / 7) with the message 0x8b, else takes the price
+   (he_PlunderTakePrice) or tells of the failure (he_PlunderFailNews) by a coin throw; then the next building (stage 1
+   again) up to 5, else stage 3; stage 3 sends the agent home (stage 4), stage 4 waits 4 minutes while it is busy there;
+   a missing agent or home ends the event. @original case 1 ends with break where the other cases return: VC6 then
+   merges case 2's closing stage++ into case 3's copy as the original does (with return it takes case 1's, and case 2's
+   jumps become near jumps). The port's: a shared kind (he_errand.h), its alloc and runs in the events' region on every
+   machine: its draws from the events' stream, its sends in place, the offer 0x8b's too (a shared kind), its news
+   notices (he_PlunderNews) */
 void he_RunPlunder(HEEVENT *e) {
   unsigned short idx;
   int deal[4];
@@ -744,7 +741,7 @@ void he_RunPlunder(HEEVENT *e) {
       price = gv_ProtectionPrice(&ai_Chars[idx]);
       worth = gm_ConvertMoney(gm_GetWorth(idx), ai_TownSlot);
       p->plunder.victims[p->plunder.at] = idx;
-      if (worth > price && !(ai_Chars[idx].flags1cc & AI_CHF2_DEATH_PACT)) {
+      if (worth > price && !(ai_Chars[idx].standing & AI_STANDING_DEATH_PACT)) {
         if (AICHAR_IS_HUMAN(ai_Chars[idx].kind)) {
           msg.type = HE_PAKT_ANGEBOT;
           msg.to = ai_Chars[idx].netId;
@@ -809,7 +806,7 @@ void he_PlunderTakePrice(int *a, AICHAR *c) {
   char text[0x400];
 
   cm_SendMoveGoodsUnchecked(a[0], c->netId, ai_TownSlot, a[3]);
-  cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, AI_CHF2_DEATH_PACT, 0);
+  cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_DEATH_PACT, 0);
   txt_Format(text, TXT_MN_EVT_VERSICHERUNG, c->id, a[3]);
   he_PlunderNews(a[0], text);
 }
@@ -822,12 +819,12 @@ void he_PlunderFailNews(int *a, AICHAR *c) {
   he_PlunderNews(a[0], text);
 }
 
-/* the plunder offer's question as it still holds: its client there and its victim not yet paying (AI_CHF2_DEATH_PACT,
-   he_PlunderTakePrice) */
+/* the plunder offer's question as it still holds: its client there and its victim not yet paying
+   (AI_STANDING_DEATH_PACT, he_PlunderTakePrice) */
 static int he_PlunderOfferHolds(HEEVENT *e) {
   HEEVENT *d = e;
 
-  return gm_FindChar(d->plunderOffer.deal[0]) != 0 && !(ai_Chars[e->charId].flags1cc & AI_CHF2_DEATH_PACT);
+  return gm_FindChar(d->plunderOffer.deal[0]) != 0 && !(ai_Chars[e->charId].standing & AI_STANDING_DEATH_PACT);
 }
 /* the port's alloc handler of the plunder offer 0x8b: he_AllocPlunderOfferLease's due clock, until which its human
    is asked (the original's stage 0, which the window's per-frame run took at once); one that no longer holds ends at
@@ -859,16 +856,16 @@ static void he_PlunderOfferWindow(HEEVENT *e) {
 }
 /* 0x570cc0, the run handler of the plunder offer 0x8b (he_RunPlunder sends it to a player victim; its words over
    HEEVENT's union are the plunder deal HEEVENT.plunderOffer): a missing client (the deal's netId) or a player whose
-   AI_CHF2_DEATH_PACT is set (he_RunPlunder skips such a victim) end it (stage -2: the event bar slot is released, the
-   event freed). Stage 0 opens the offer window ("Berufe\Messagebox_Meisterpruefung") with the text 0x40fd (the
+   AI_STANDING_DEATH_PACT is set (he_RunPlunder skips such a victim) end it (stage -2: the event bar slot is released,
+   the event freed). Stage 0 opens the offer window ("Berufe\Messagebox_Meisterpruefung") with the text 0x40fd (the
    client, the price) and the voice "_NACHRICHTEN_FRIEDHOF_09", stage 1; a window that could not be opened frees the
-   event. Stage 1: past the due time the offer counts as refused (he_PlunderFailNews); without the window back to
-   stage 0; a click on its button 0 pays the price (he_PlunderTakePrice), on button 1 refuses; either ends the event.
-   The port's: a shared question (he.h HE_QUESTION_ASKING) until the due time, where the original's record was its
-   victim's machine's. The window is he_PlunderOfferWindow, its click the command event_answer; this handler runs in
-   the events' region on every machine, the payment and the news in place, the victim the record's character, where
-   the original read its machine's player. Another click refuses at once, as the due time would: the original's
-   window stayed open for it */
+   event. Stage 1: past the due time the offer counts as refused (he_PlunderFailNews); without the window back to stage
+   0; a click on its button 0 pays the price (he_PlunderTakePrice), on button 1 refuses; either ends the event. The
+   port's: a shared question (he.h HE_QUESTION_ASKING) until the due time, where the original's record was its victim's
+   machine's. The window is he_PlunderOfferWindow, its click the command event_answer; this handler runs in the events'
+   region on every machine, the payment and the news in place, the victim the record's character, where the original
+   read its machine's player. Another click refuses at once, as the due time would: the original's window stayed open
+   for it */
 void he_RunPlunderOffer(HEEVENT *e) {
   HEEVENT *d = e;
 

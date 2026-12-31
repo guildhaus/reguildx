@@ -78,87 +78,93 @@ typedef struct
 #define AI_AILMENTS_DISEASES 0xfffffff0u
 #define AI_AILMENT_DISEASE2 0x10
 
-/* AICHAR.flags1c8 bits; 1, 2 and 0x20 are not named yet. main_BeginPlayerRound clears the round ones
-   (all but 0xe0874703) */
-#define AI_CHF_STAFF_CHECKED 4     /* a master looked for free thieves / staff this round (ai_CheckFreeThieves) */
-#define AI_CHF_MASTER_DONE 8       /* a master's once-a-round buy or step is done (ai_BuySlots, ai_CalcMeisterBank) */
-#define AI_CHF_DEPOSITS_ORDERED 0x10 /* a mine's or quarry's master looked for new deposits this round
-                                        (ai_EvaluateProductionCategory2) */
-#define AI_CHF_MEDICUS 0x40        /* paid the medicus (ai_MedicusHandler, ord_MedicusOrder) */
-#define AI_CHF_EXPEL_USED 0x80     /* the office's worker expulsion used (ai_ExpelWorkerWindow) */
-#define AI_CHF_BLACKMAILER 0x100   /* runs a blackmail (he_AllocBlackmail, its blackmailer) */
-#define AI_CHF_BLACKMAILED 0x200   /* is blackmailed (he_AllocBlackmail, its victim) */
-#define AI_CHF_QUARREL 0x400       /* in a quarrel: insulted / challenged to a duel (he_AllocInsult) */
-#define AI_CHF_SENT_HOME 0x800     /* sent home this evening (he_RunRoutine) */
-#define AI_CHF_SENT_TO_WORK 0x1000 /* sent to work this morning (he_RunRoutine; he_StepWalk holds one by clearing it) */
-#define AI_CHF_HIRED 0x2000        /* an applicant already taken (gm_FindApplicant; the port's: within cm_ExHire) */
-#define AI_CHF_CITIZENSHIP_DUE 0x4000 /* the next rank needs the citizenship (gv_CheckRankUp, ai_DecideCitizenship) */
-#define AI_CHF_HEARING_USED 0x8000    /* the office's hearing used (ai_HearingWindow) */
-#define AI_CHF_STUDY_OFFERED 0x10000  /* a child with a study offered (ai_ExecuteStudy, ai_UniversityWindow) */
-#define AI_CHF_BARD_SONG 0x20000      /* heard the bard's song (hmt_ApplyRecord; he_RunBard clears it) */
-#define AI_CHF_COURTING 0x40000       /* in a courtship (he_RunCourtship; the wedding clears it) */
-#define AI_CHF_LAW1_USED 0x80000      /* the office's first law change used (ord_LawOrder) */
-#define AI_CHF_LAW2_USED 0x100000     /* the office's second law change used (ord_LawOrder2) */
-#define AI_CHF_DISMISS_USED 0x200000  /* the office's dismissal used (ai_DismissOfficeAsk) */
-#define AI_CHF_EMBEZZLE_USED 0x400000 /* the office's misappropriation used (ai_MisappropriationWindow) */
-#define AI_CHF_KEPT 0x800000          /* has a keeper (he_StartLover / he_RunLover); also set on starting anew */
-#define AI_CHF_BUILT 0x1000000        /* built a building (ai_ExecBuildBuilding; ai_DecideBuildBusiness) */
-#define AI_CHF_STAMMTISCH 0x2000000   /* made a regulars' table decision (ai_ExecuteStammtisch) */
-#define AI_CHF_MAYOR_PRICE 0x4000000  /* the mayor's price power used (amt_ExecutePriceMessage) */
-#define AI_CHF_MAYOR_SHARE 0x8000000  /* the mayor's share power used (amt_ExecuteShareMessage) */
-#define AI_CHF_MAYOR_POWER 0x10000000 /* the mayor's third power used (amt_ExecuteMayorPowerMessage) */
-#define AI_CHF_FOUGHT 0x20000000      /* fought (cm_Attack, cm_RunCutOrders; cm_FightWeaponLoss clears it) */
-#define AI_CHF_WALKING 0x40000000     /* on a walk through town (he_FillWalkSlot / he_StepWalkSlot) */
-#define AI_CHF_TITLE_TOLD 0x80000000  /* told that the title period is served (he_RunTitleDue) */
+/* AICHAR.roundDeeds: what a character did this round, each at most once a round; main_BeginPlayerRound clears the
+   word at every round start */
+#define AI_DEED_STAFF_CHECKED 1        /* a master looked for free thieves / staff (ai_CheckFreeThieves) */
+#define AI_DEED_MASTER_DONE 2          /* a master's buy or step is done (ai_BuySlots, ai_CalcMeisterBank) */
+#define AI_DEED_DEPOSITS_ORDERED 4     /* a mine's or quarry's master looked for new deposits
+                                          (ai_EvaluateProductionCategory2) */
+#define AI_DEED_HIRED 8                /* an applicant already taken (gm_FindApplicant; the port's: within cm_ExHire) */
+#define AI_DEED_SENT_HOME 0x10         /* sent home this evening (he_RunRoutine) */
+#define AI_DEED_SENT_TO_WORK 0x20      /* sent to work this morning (he_RunRoutine; he_StepWalk holds one by clearing
+                                          it) */
+#define AI_DEED_GIFT_GIVEN 0x40        /* gave a child a gift (ai_GiftWindow); the child's menu offers none then */
+#define AI_DEED_MEDICUS 0x80           /* paid the medicus (ai_MedicusHandler, ord_MedicusOrder) */
+#define AI_DEED_BUILT 0x100            /* built a building (ai_ExecBuildBuilding; ai_DecideBuildBusiness) */
+#define AI_DEED_STAMMTISCH 0x200       /* made a regulars' table decision (ai_ExecuteStammtisch) */
+#define AI_DEED_EXPEL_USED 0x400       /* the office's worker expulsion used (ai_ExpelWorkerWindow) */
+#define AI_DEED_HEARING_USED 0x800     /* the office's hearing used (ai_HearingWindow) */
+#define AI_DEED_LAW1_USED 0x1000       /* the office's first law change used (ord_LawOrder) */
+#define AI_DEED_LAW2_USED 0x2000       /* the office's second law change used (ord_LawOrder2) */
+#define AI_DEED_DISMISS_USED 0x4000    /* the office's dismissal used (ai_DismissOfficeAsk) */
+#define AI_DEED_EMBEZZLE_USED 0x8000   /* the office's misappropriation used (ai_MisappropriationWindow) */
+#define AI_DEED_MAYOR_PRICE 0x10000    /* the mayor's price power used (amt_ExecutePriceMessage) */
+#define AI_DEED_MAYOR_SHARE 0x20000    /* the mayor's share power used (amt_ExecuteShareMessage) */
+#define AI_DEED_MAYOR_POWER 0x40000    /* the mayor's third power used (amt_ExecuteMayorPowerMessage) */
+#define AI_DEED_BLOODFEUD_USED 0x80000 /* called a blood feud (ai_ExecBlutrache, ai_BloodRevengeWindow) */
+#define AI_DEED_CURSE_USED 0x100000    /* cursed somebody (ai_ExecVerfluchen, ai_CurseWindow) */
+#define AI_DEED_HOMAGE_USED 0x200000   /* paid homage (ai_ExecEhrerbietung, ai_HomageWindow) */
+#define AI_DEED_CHAT_HELD 0x400000     /* held a chat at the tailor's (ai_TailorChatWindow) */
+#define AI_DEED_DISMISSAL_USED 0x800000 /* had an office holder dismissed (ai_DismissalHandler) */
+#define AI_DEED_INTERROGATED 0x1000000 /* held an interrogation (ai_Interrogate) */
+#define AI_DEED_DISTRUST 0x2000000     /* costs a candidate 0.2 trust (ai_UseGoodDistrust; aip.c) */
+#define AI_DEED_DARK_CORNER 0x4000000  /* bought the dark corner (ai_ExecuteDarkCorner) */
+#define AI_DEED_ALCHEMY_USED 0x8000000 /* used the alchemy items (ai_ExecUseAlchemyItems) */
 
-/* AICHAR.flags1cc bits; main_BeginPlayerRound clears the round ones (all but 0x3d31ffc7). Nothing sets 0x80000000:
-   ai_DecideCannonTower reads it */
-#define AI_CHF2_DEATH_PACT 1 /* bought the pact with death, an insurance ("Pakt mit dem Tod", he_PlunderTakePrice):
-                                saved from death once (gm_DailyCharacterStep; a human: cm_RunDeath) */
-#define AI_CHF2_PACT_USED 2  /* the pact saved it: from then on its vitality wastes away daily
-                                (gm_DailyCharacterStep) */
-#define AI_CHF2_ALCHEMIST 4             /* an alchemist (ahm_CreateAlchemist; ahm_HasRecord) */
-#define AI_CHF2_BLOODFEUD_USED 8        /* called a blood feud (ai_ExecBlutrache, ai_BloodRevengeWindow) */
-#define AI_CHF2_CURSE_USED 0x10         /* cursed somebody (ai_ExecVerfluchen, ai_CurseWindow) */
-#define AI_CHF2_HOMAGE_USED 0x20        /* paid homage (ai_ExecEhrerbietung, ai_HomageWindow) */
-/* may stand in the yearly election for the office kind 0x23 / 0x24 / 0x25 (hmt_ElectionGroupBits): holding the
-   office 0x0f / 0x15 / 0x1b sets it (amt.c), as do the start's office holders and the citizens hmt.c adds */
-#define AI_CHF2_ELECTABLE23 0x40
-#define AI_CHF2_ELECTABLE24 0x80
-#define AI_CHF2_ELECTABLE25 0x100
-#define AI_CHF2_OFFICE23 0x200          /* holds the office kind 0x23 (amt_ExecuteOfficeMessage; +0.5 on skill 3) */
-#define AI_CHF2_OFFICE24 0x400          /* holds the office kind 0x24 (+0.5 on skill 4) */
-#define AI_CHF2_OFFICE25 0x800          /* holds the office kind 0x25 (+0.5 on skill 2) */
-#define AI_CHF2_HISTEVENT 0x1000        /* the historical event character (hmt_Create) */
-#define AI_CHF2_HISTPERSON 0x2000       /* the historical person character (hmt_Create) */
-/* a character of the history (hmt_Create), which the original's gate 0x47e7f0 left out */
-#define AI_IS_HISTORY_CHAR(c) (((c)->flags1cc & (AI_CHF2_HISTEVENT | AI_CHF2_HISTPERSON)) != 0)
+/* AICHAR.standing: the character's lasting states, which outlive the round */
+#define AI_STANDING_BLACKMAILER 1      /* runs a blackmail (he_AllocBlackmail, its blackmailer) */
+#define AI_STANDING_BLACKMAILED 2      /* is blackmailed (he_AllocBlackmail, its victim) */
+#define AI_STANDING_QUARREL 4          /* in a quarrel: insulted / challenged to a duel (he_AllocInsult) */
+#define AI_STANDING_CITIZENSHIP_DUE 8  /* the next rank needs the citizenship (gv_CheckRankUp, ai_DecideCitizenship) */
+#define AI_STANDING_STUDY_OFFERED 0x10 /* a child with a study offered (ai_ExecuteStudy, ai_UniversityWindow) */
+#define AI_STANDING_BARD_SONG 0x20     /* heard the bard's song (hmt_ApplyRecord; he_RunBard clears it) */
+#define AI_STANDING_COURTING 0x40      /* in a courtship (he_RunCourtship; the wedding clears it) */
+/* has a keeper (he_StartLover / he_RunLover); also set on starting anew (gm_ForfeitEstate). Message 0x19 may not set
+   it on a character that has it (cm_CheckSetField) */
+#define AI_STANDING_KEPT 0x80
+#define AI_STANDING_FOUGHT 0x100       /* fought (cm_Attack, cm_RunCutOrders; cm_FightWeaponLoss clears it) */
+#define AI_STANDING_WALKING 0x200      /* on a walk through town (he_FillWalkSlot / he_StepWalkSlot) */
+#define AI_STANDING_TITLE_TOLD 0x400   /* told that the title period is served (he_RunTitleDue) */
+#define AI_STANDING_DEATH_PACT 0x800   /* bought the pact with death, an insurance ("Pakt mit dem Tod",
+                                          he_PlunderTakePrice): saved from death once (gm_DailyCharacterStep; a
+                                          human: cm_RunDeath) */
+#define AI_STANDING_PACT_USED 0x1000   /* the pact saved it: from then on its vitality wastes away daily
+                                          (gm_DailyCharacterStep) */
+#define AI_STANDING_ALCHEMIST 0x2000   /* an alchemist (ahm_CreateAlchemist; ahm_HasRecord) */
+#define AI_STANDING_DRAIN_AP3 0x4000   /* loses 3 action points at the next round start (ai_UseGoodDrainActionPoints) */
+#define AI_STANDING_DRAIN_AP8 0x8000   /* the same of ai_UseGoodDrainActionPoints8 */
+#define AI_STANDING_PROMOTION 0x10000  /* a promotion event runs (he_AllocPromotion / he_RunPromotion); the person
+                                          tooltip names no activity then (sv.c) */
+
+/* AICHAR.elections: the side offices 0x23 .. 0x27 and the yearly elections to the first three. May stand in the
+   election for the office kind 0x23 / 0x24 / 0x25 (hmt_ElectionGroupBits): holding the office 0x0f / 0x15 / 0x1b sets
+   it (amt.c), as do the start's office holders and the citizens hmt.c adds */
+#define AI_ELECT_ELECTABLE23 1
+#define AI_ELECT_ELECTABLE24 2
+#define AI_ELECT_ELECTABLE25 4
+#define AI_ELECT_OFFICE23 8          /* holds the side office 0x23 (amt_ExecuteOfficeMessage; +0.5 on skill 3) */
+#define AI_ELECT_OFFICE24 0x10       /* holds the side office 0x24 (+0.5 on skill 4) */
+#define AI_ELECT_OFFICE25 0x20       /* holds the side office 0x25 (+0.5 on skill 2) */
+#define AI_ELECT_HISTEVENT 0x40      /* the historical event character, the side office 0x26 (hmt_Create) */
+#define AI_ELECT_HISTPERSON 0x80     /* the historical person character, the side office 0x27 (hmt_Create) */
 /* one of the four the yearly election picked for the office kind 0x23 / 0x24 / 0x25 (hmt_ElectionOfficeBits);
    cleared at every character when the office is filled (amt.c) */
-#define AI_CHF2_CANDIDATE23 0x4000
-#define AI_CHF2_CANDIDATE24 0x8000
-#define AI_CHF2_CANDIDATE25 0x10000
-#define AI_CHF2_CHAT_HELD 0x20000       /* held a chat at the tailor's (ai_TailorChatWindow) */
-#define AI_CHF2_DISMISSAL_USED 0x40000  /* had an office holder dismissed (ai_DismissalHandler) */
-#define AI_CHF2_INTERROGATED 0x80000    /* held an interrogation (ai_Interrogate) */
-#define AI_CHF2_DRAIN_AP3 0x100000      /* loses 3 action points next round (ai_UseGoodDrainActionPoints) */
-#define AI_CHF2_DRAIN_AP8 0x200000      /* the same of ai_UseGoodDrainActionPoints8 */
-#define AI_CHF2_DISTRUST 0x400000       /* costs a candidate 0.2 trust (ai_UseGoodDistrust; aip.c) */
-#define AI_CHF2_SEANCE_HELD 0x800000    /* held a seance (ai_GraveSeance) */
-#define AI_CHF2_PROMOTION 0x1000000     /* a promotion event runs (he_AllocPromotion / he_RunPromotion) */
-#define AI_CHF2_DARK_CORNER 0x2000000   /* bought the dark corner (ai_ExecuteDarkCorner) */
-#define AI_CHF2_ALCHEMY_USED 0x40000000 /* used the alchemy items (ai_ExecUseAlchemyItems) */
+#define AI_ELECT_CANDIDATE23 0x100
+#define AI_ELECT_CANDIDATE24 0x200
+#define AI_ELECT_CANDIDATE25 0x400
+#define AI_ELECT_OFFICES (AI_ELECT_OFFICE23 | AI_ELECT_OFFICE24 | AI_ELECT_OFFICE25)
+#define AI_ELECT_SIDE_OFFICES (AI_ELECT_OFFICES | AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)
+/* a character of the history (hmt_Create), which the original's gate 0x47e7f0 left out */
+#define AI_IS_HISTORY_CHAR(c) (((c)->elections & (AI_ELECT_HISTEVENT | AI_ELECT_HISTPERSON)) != 0)
 
-/* AICHAR.flags1e8 bits. ai_RollCharFlags draws 2 / 4 / 8 / 0x10 every day for the citizens (kind 3): a citizen
-   without the bit leaves the actions it gates alone */
-#define AI_CHF3_ROLLED 1               /* always set by the roll (and at creation for the kinds 3 / 0x10 / 0x13) */
-#define AI_CHF3_MAY_FOUL 2             /* the bribe, sabotage, beat-up and the training of skill 2 */
-#define AI_CHF3_MAY_DEFAME 4           /* the threat, pamphlets, denunciation and the training of skill 4 */
-#define AI_CHF3_MAY_TRAIN3 8           /* the training of skill 3 */
-#define AI_CHF3_PAMPHLETS 0x100        /* spread pamphlets (ai_ExecutePamphlets): ai_DecidePamphlets 1 in 4 */
-#define AI_CHF3_DENOUNCED 0x200        /* denounced somebody (ai_ExecuteDenounce): ai_DecideDenounce 1 in 8 */
-#define AI_CHF3_BRIBED 0x400           /* bribed somebody (ai_ExecuteBribe): ai_DecideBribe 1 in 8 */
-#define AI_CHF3_EFFECT_ASKED 0x80000000 /* asked for the cannon tower's effect (ai_DecideCannonTower) */
+/* AICHAR.aiConduct: ai_RollCharFlags draws 2 / 4 / 8 every day for the citizens (kind 3): a citizen without the bit
+   leaves the actions it gates alone */
+#define AI_CONDUCT_MAY_FOUL 2          /* the bribe, sabotage, beat-up and the training of skill 2 */
+#define AI_CONDUCT_MAY_DEFAME 4        /* the threat, pamphlets, denunciation and the training of skill 4 */
+#define AI_CONDUCT_MAY_TRAIN3 8        /* the training of skill 3 */
+#define AI_CONDUCT_PAMPHLETS 0x100     /* spread pamphlets (ai_ExecutePamphlets): ai_DecidePamphlets 1 in 4 */
+#define AI_CONDUCT_DENOUNCED 0x200     /* denounced somebody (ai_ExecuteDenounce): ai_DecideDenounce 1 in 8 */
+#define AI_CONDUCT_BRIBED 0x400        /* bribed somebody (ai_ExecuteBribe): ai_DecideBribe 1 in 8 */
 
 /* AICHAR.skills: the talents 0 .. 252 in the order of their names (TXT_TALENTE + skill) */
 #define AI_SKILL_NEGOTIATION 0 /* "Verhandeln": price advantages in trade (gm_NegotiationFactor) */
@@ -332,9 +338,9 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char
       weaponWear; /* 0x1c5, the chance in 10 that a fight takes the weapons (cm_FightWeaponLoss): each fight kept
                      adds 1, a loss clears it, the whetstone ob_SCHLEIFSTEIN halves it (ai_UseGoodWhetstone) */
-  char pad1c6[2];
-  unsigned int flags1c8; /* 0x1c8, AI_CHF_* */
-  unsigned int flags1cc; /* 0x1cc, AI_CHF2_* */
+  unsigned short elections; /* 0x1c6, AI_ELECT_* */
+  unsigned int roundDeeds;  /* 0x1c8, AI_DEED_* */
+  unsigned int standing;    /* 0x1cc, AI_STANDING_* */
   float
       loyalty; /* 0x1d0, 0 .. 1, starts at 0.25 .. 0.75; gm_ShiftLoyalty / gm_TakeChurchCollection move it
                   (reasoned guess: the loyalty) */
@@ -343,8 +349,7 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
               (gm_UpdateWorthDesire shifts it); saved and loaded as one block (ls_WriteCharacters) */
   float
       moneyDesireRate; /* 0x1e4, scales the base growth of desire 3 (GELD, money); message 0x1a keeps it in sync */
-  unsigned int
-      flags1e8; /* 0x1e8, AI_CHF3_*; 1 at creation for the kinds 3 / 0x10 / 0x13 (gm_CreateCharacter) */
+  unsigned int aiConduct; /* 0x1e8, AI_CONDUCT_* */
   unsigned int
       goodsMask; /* 0x1ec, the classes of the Domizil goods in use (am.h / lc.c goodsMask: ai_UseGood sets them), cleared for every character at the round start (main_BeginPlayerRound) */
   int avatarId;  /* 0x1f0, the avatar record the character came from (gv_AllocAvatar's GVAVATAR.id), 0 none: a

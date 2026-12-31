@@ -244,8 +244,8 @@ static void ns_Arg(NSROW *r, const char *kind, const char *ref, const char *arg,
 /* NS_CHF_STAFF: the round's "staff checked" of a master and his workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a
    crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike where the master runs on every machine.
    NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
-#define NS_CHF_STAFF AI_CHF_STAFF_CHECKED
-#define NS_CHF_MASTER (AI_CHF_MASTER_DONE | AI_CHF_DEPOSITS_ORDERED)
+#define NS_CHF_STAFF AI_DEED_STAFF_CHECKED
+#define NS_CHF_MASTER (AI_DEED_MASTER_DONE | AI_DEED_DEPOSITS_ORDERED)
 
 /* a body's shared place (docs/simulation.md, interiors): its scene by its key (a building's or a room's interior,
    whose slot is each machine's), its shared queue by each action's type, count and stop, whose head is what the body
@@ -365,12 +365,13 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "heldRounds", c->heldRounds);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "weaponWear", c->weaponWear);
-  ns_Hex(r, "flags1c8", c->flags1c8 & ~(NS_CHF_STAFF | NS_CHF_MASTER));
-  ns_Hex(r, "flags1cc", c->flags1cc);
+  ns_Hex(r, "roundDeeds", c->roundDeeds & ~(NS_CHF_STAFF | NS_CHF_MASTER));
+  ns_Hex(r, "standing", c->standing);
+  ns_Hex(r, "elections", c->elections);
   ns_Float(r, "loyalty", -1, c->loyalty);
   ns_Ints(r, "worthHistory", c->worthHistory, 4);
   ns_Float(r, "moneyDesireRate", -1, c->moneyDesireRate);
-  ns_Hex(r, "flags1e8", c->flags1e8);
+  ns_Hex(r, "aiConduct", c->aiConduct);
   ns_Hex(r, "goodsMask", c->goodsMask);
   ns_Int(r, "avatarId", c->avatarId);
   ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
@@ -401,11 +402,11 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
   ns_Hex(r, "flags1b4", c->flags1b4);
-  ns_Hex(r, "flags1c8.staff", c->flags1c8 & NS_CHF_STAFF);
+  ns_Hex(r, "roundDeeds.staff", c->roundDeeds & NS_CHF_STAFF);
   ns_Int(r, "budget", c->budget);
   ns_Int(r, "prod", c->workSet.prod);
   ns_Int(r, "target", c->target);
-  ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
+  ns_Hex(r, "roundDeeds.master", c->roundDeeds & NS_CHF_MASTER);
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
      workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */

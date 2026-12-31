@@ -3143,7 +3143,12 @@ void main_EndGame(void) {
   ai_PlayerBuilding = 0;
   ai_FallbackBuilding = 0;
 }
-/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a network game only those 0x47e7f0 allows, not kind 7) the one-shot message texts are queued as AP events (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, the flags 0x100000 / 0x200000 of flags1cc (sent back cleared), the guild house (residence) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 + the sum of the AP events of the character) */
+/* 0x538140, "main_RundenBeginn": the start of a game round (main_Round): for every active character (kind 1 .. 8; in a
+   network game only those 0x47e7f0 allows, not kind 7) the one-shot message texts are queued as AP events
+   (he_AddApEvent decrements the counter byte of an existing entry): the outstanding bills of the title groups of the
+   kinds 6 / 5, the items 0x2c1 / 0x15b / 0x2c4, AI_STANDING_DRAIN_AP3 / _AP8 (sent back cleared), the guild house
+   (residence) and the buildings of the character; finally the money delta (the free capacity of what it carries + 4 +
+   the sum of the AP events of the character) */
 
 void main_RundenBeginn(void) {
   GMCARRY carry;
@@ -3203,23 +3208,23 @@ void main_RundenBeginn(void) {
           *e = *e - 1;
       }
       m = ai_InventoryHas(ch, ob_ANTIDOT) != 0;
-      if ((ch->flags1cc & AI_CHF2_DRAIN_AP3) != 0) {
+      if ((ch->standing & AI_STANDING_DRAIN_AP3) != 0) {
         if (m == 0) {
           txt_Format(b3, TXT_RB_AP_ANSCHLAG, TXT_OBJ_TRAUMGIFT_NAME);
           e = (char *)he_AddApEvent(ch->id, b3, -3, 0);
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, AI_CHF2_DRAIN_AP3);
+        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_DRAIN_AP3);
       }
-      if ((ch->flags1cc & AI_CHF2_DRAIN_AP8) != 0) {
+      if ((ch->standing & AI_STANDING_DRAIN_AP8) != 0) {
         if (m == 0) {
           txt_Format(b0, TXT_RB_AP_ANSCHLAG, TXT_OBJ_LAEHMUNGSGIFT_NAME);
           e = (char *)he_AddApEvent(ch->id, b0, -8, 0);
           if (e != 0)
             *e = *e - 1;
         }
-        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, AI_CHF2_DRAIN_AP8);
+        cm_SendSetField(ch->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_DRAIN_AP8);
       }
       gm_CollectCarried(ch->id, &carry);
       if (ai_BuildingOf(ch->residence) != 0 && (k = gm_BuildingSkill(ai_BuildingOf(ch->residence), 3, 1)) != 0) {
@@ -3692,7 +3697,7 @@ void main_EndRound(void) {
   ai_SharedEnd(region);
   for (k = 0; k < 0x300; k++) {
     if (ai_Chars[k].id != 0xffff) {
-      ai_Chars[k].flags1c8 &= ~(AI_CHF_SENT_HOME | AI_CHF_SENT_TO_WORK);
+      ai_Chars[k].roundDeeds &= ~(AI_DEED_SENT_HOME | AI_DEED_SENT_TO_WORK);
       /* the port's: every master of an owned business (ai.c ai_MasterRuns), as it runs on every machine */
       if (ai_MasterRuns(&ai_Chars[k]))
         ai_Chars[k].budget = ai_BuildingOf(ai_Chars[k].workplace)->budget;
@@ -4413,8 +4418,7 @@ void main_BeginPlayerRound(void) {
   ord_CountGridObjects();
   for (i = 0; i < 0x300; i++) {
     ai_DebugDumpPerson(&ai_Chars[i]);
-    ai_Chars[i].flags1c8 &= 0xe0874703;
-    ai_Chars[i].flags1cc &= 0x3d31ffc7;
+    ai_Chars[i].roundDeeds = 0;
     if (ai_Chars[i].kind == AICHAR_PLAYER)
       cur = i;
   }
@@ -4813,7 +4817,7 @@ void main_GameLoop(int ctl) {
   if ((ai_GameFlags & (GAME_NEW | GAME_NETSAVED)) != 0) {
     if ((ai_GameFlags & GAME_NETWORK) == 0) {
       sprintf(ap, "%s/%s.cty", main_CitiesDir, ai_CityName);
-      if (ls_LoadGame(ap) == 0) {
+      if (ls_LoadCity(ap) == 0) {
         main_Exit();
         return;
       }

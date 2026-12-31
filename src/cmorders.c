@@ -65,9 +65,6 @@ struct D3SKY;
 #include "poker.h"
 #include "gfx.h"
 #include "rng.h"
-#define CM_KEEPER_FLAG                                                                               \
-  0x800000 /* flags1c8 bit 23 (he.c HE_LOVER_FLAG: has a keeper; f3gm.c ORD_F1C8_ANEW): message 0x19 \
-              may not set it on a character that has it */
 typedef struct
     CMCUTTYPEMSG { /* 0x7c bytes, the data of the system message 0x11 the original's 0x4e3830 sent */
   int party;       /* 0x00, the party's id (CMPARTY.id) */
@@ -95,22 +92,21 @@ extern int cm_CharInfoWindows[32];
 
 /* declarations of cmfight between its functions that the moved functions read */
 
-/* 0x4d76a0, runs the orders of the fighters of the member state rec (its 16 entries; until the fight has a winner):
-   an entry takes its next step by its state:
-   5 stop (command 7), 1 / 7 walk to a cell ("cmb_<netId>" placed near it, command 6 on arrival), 2 attack the fighter
-   stateArg (in range the hit is rolled as in cm_Attack, with cm_DefenseFactor for the defender's side; the pot 0x174
-   and the bomb 0x176 have their own ranges; ranged weapons first walk to a free cell in reach; the stunning weapons
-   0x16e / 0x172 step back after a landing blow), 3 walk to a cell and stand (command 1), 6 carry goods: to the
-   dummy (step 0, command 4), to the goods store "dummy_sp_OFF_WARENSAVE" / "dummy_sp_DEF_WARENSAVE" of the side (step
-   1) and back (step 2, command 5), 4 follow the owner of a dummy (command 3, or cm_Attack on an enemy in reach),
-   8 hold (command 6). A finished order sends the entry back to state 0 (cm_SendFightOrder). A dead fighter with a
-   weapon frees its entry and ends the run.
-   The port's: it runs in the fight's simulation on every machine (cm_FightTick); the original ran it in the fight
-   owner's frames, which sent its effects as messages. Its messages are applied at the step's end (cm_FightLocal), so
-   an entry no longer waits for its last order's slot (the original's orderSlot not pending, which read this machine's
-   send ring); the hit is rolled from the fight's generator (cm_CutRandom, the original's rand()) and the real
-   characters' AI_CHF_FOUGHT is set in place (cm_FightMarkFought). An attack ends on a target gone or one the shadow
-   dagger hides (cm_Gone, cm_Unseen), where the original read the target's model, hidden by this machine's display */
+/* 0x4d76a0, runs the orders of the fighters of the member state rec (its 16 entries; until the fight has a winner): an
+   entry takes its next step by its state: 5 stop (command 7), 1 / 7 walk to a cell ("cmb_<netId>" placed near it,
+   command 6 on arrival), 2 attack the fighter stateArg (in range the hit is rolled as in cm_Attack, with
+   cm_DefenseFactor for the defender's side; the pot 0x174 and the bomb 0x176 have their own ranges; ranged weapons
+   first walk to a free cell in reach; the stunning weapons 0x16e / 0x172 step back after a landing blow), 3 walk to a
+   cell and stand (command 1), 6 carry goods: to the dummy (step 0, command 4), to the goods store
+   "dummy_sp_OFF_WARENSAVE" / "dummy_sp_DEF_WARENSAVE" of the side (step 1) and back (step 2, command 5), 4 follow the
+   owner of a dummy (command 3, or cm_Attack on an enemy in reach), 8 hold (command 6). A finished order sends the entry
+   back to state 0 (cm_SendFightOrder). A dead fighter with a weapon frees its entry and ends the run. The port's: it
+   runs in the fight's simulation on every machine (cm_FightTick); the original ran it in the fight owner's frames,
+   which sent its effects as messages. Its messages are applied at the step's end (cm_FightLocal), so an entry no longer
+   waits for its last order's slot (the original's orderSlot not pending, which read this machine's send ring); the hit
+   is rolled from the fight's generator (cm_CutRandom, the original's rand()) and the real characters'
+   AI_STANDING_FOUGHT is set in place (cm_FightMarkFought). An attack ends on a target gone or one the shadow dagger
+   hides (cm_Gone, cm_Unseen), where the original read the target's model, hidden by this machine's display */
 void cm_RunCutOrders(CMMEMBERSTATE *rec) {
   AICHAR *tgt = 0;
   D3SM *h = d3_DefaultScene->hmap;

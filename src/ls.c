@@ -210,7 +210,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   ls_IdsToRefs();
   return 1;
 }
-/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005b (kept in ls_Version), the
+/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005c (kept in ls_Version), the
    flags (the argument), the home town's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
    the clock, then the player's character (its texts +0x30 / +0x40, the bytes +0xc, the word +0x54, the bytes +0x164 /
    +0x166 / +0xd, its worth through gm_GetWorth / gm_ConvertMoney and the byte +9) or, without one (ai_PlayerId
@@ -714,12 +714,13 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->collectionChance, 1)
       LS_W(&c->heldRounds, 1)
       LS_W(&c->workSet, sizeof(c->workSet))
-      LS_W(&c->flags1c8, 4)
-      LS_W(&c->flags1cc, 4)
+      LS_W(&c->roundDeeds, 4)
+      LS_W(&c->standing, 4)
+      LS_W(&c->elections, 2)
       LS_W(&c->loyalty, 4)
       LS_W(c->worthHistory, 0x10)
       LS_W(&c->moneyDesireRate, 4)
-      LS_W(&c->flags1e8, 4)
+      LS_W(&c->aiConduct, 4)
       LS_W(&c->goodsMask, 4)
       LS_W(&c->avatarId, 4)
       LS_W(&c->weaponWear, 1)
@@ -1800,10 +1801,11 @@ static void ls_ReadGameState(VFSFILE *h) {
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
-/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005b)
-   and the fixed globals, then the readers of the subsystems in the writer's order (a map-only save, header flag 2,
-   stops after the scene); a failed reader closes the file (the late ones also free cm_LoadBuf) and returns 0. At the
-   end the town scene is prepared and the save path kept in ls_stPathSave. Returns 1 */
+/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005c; an
+   earlier one than LS_VERSION only of a city, ls_LoadCity) and the fixed globals, then the readers of the subsystems in
+   the writer's order (a map-only save, header flag 2, stops after the scene); a failed reader closes the file (the late
+   ones also free cm_LoadBuf) and returns 0. At the end the town scene is prepared and the save path kept in
+   ls_stPathSave. Returns 1 */
 static int ls_LoadGameFrom(VFSFILE *h);
 
 static int ls_LoadGameFile(VFSFILE *f);
@@ -1815,6 +1817,18 @@ int ls_LoadGame(char *name) {
   if (h == 0)
     return 0;
   return ls_LoadGameFile(h);
+}
+
+/* 1 while ls_LoadCity reads a city file, which may be of an earlier version than a save */
+static int ls_City;
+
+int ls_LoadCity(char *name) {
+  int ok;
+
+  ls_City = 1;
+  ok = ls_LoadGame(name);
+  ls_City = 0;
+  return ok;
 }
 
 int ls_LoadGameMemory(unsigned char *data, unsigned int size) {
@@ -1980,6 +1994,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
       ls_LoadedHeader.version > LS_VERSION || ls_LoadedHeader.version < 0x10026 ||
+      (ls_LoadedHeader.version < LS_VERSION && !ls_City) ||
       !LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
@@ -2392,7 +2407,13 @@ int ls_ReadPlayerRecords(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51de70, reads the characters (the counterpart of the header writer 0x5194c0 and the character writer 0x51a4b0): ai_PlayerId, ai_CharCount, the two judge pointers ai_JudgeCatholic / ai_JudgeProtestant and the eight slots of ai_KindBChars (from 0x10016), then ai_CharCount records of the 0x21c bytes of ai_Chars (the id word first, it picks the record): each field from its version (the reference fields +0x54 / +0x18c get their base 0x59a / 0x639 added, +0x174 is 2 instead of 4 below 0x10020), some fields with their defaults for older versions (+0x20c = -1 and +0x190 = 4 below 0x1003e, +0x1cc = 0 below 0x10049); the last chunk +0x210 .. +0x218 from 0x10036. Returns 1, 0 when a read fails. */
+/* 0x51de70, reads the characters (the counterpart of the header writer 0x5194c0 and the character writer 0x51a4b0):
+   ai_PlayerId, ai_CharCount, the two judge pointers ai_JudgeCatholic / ai_JudgeProtestant and the eight slots of
+   ai_KindBChars (from 0x10016), then ai_CharCount records of the 0x21c bytes of ai_Chars (the id word first, it picks
+   the record): each field from its version (the reference fields +0x54 / +0x18c get their base 0x59a / 0x639 added,
+   +0x174 is 2 instead of 4 below 0x10020), some fields with their defaults for older versions (+0x20c = -1 and +0x190 =
+   4 below 0x1003e, the earlier flag words skipped below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036.
+   Returns 1, 0 when a read fails. */
 
 int ls_ReadCharacters(VFSFILE *f) {
   int cnt;
@@ -2482,16 +2503,22 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->collectionChance, 1)
     LS_R(&c->heldRounds, 1)
     LS_R(&c->workSet, sizeof(c->workSet))
-    LS_R(&c->flags1c8, 4)
-    if (ls_Version >= 0x10049) {
-      LS_R(&c->flags1cc, 4)
+    if (ls_Version >= 0x1005c) {
+      LS_R(&c->roundDeeds, 4)
+      LS_R(&c->standing, 4)
+      LS_R(&c->elections, 2)
     } else {
-      c->flags1cc = 0;
+      /* a city's (ls_LoadCity, a network game's city sent): its characters start without flags */
+      unsigned int words;
+
+      LS_R(&words, 4)
+      if (ls_Version >= 0x10049)
+        LS_R(&words, 4)
     }
     LS_R(&c->loyalty, 4)
     LS_R(c->worthHistory, 0x10)
     LS_R(&c->moneyDesireRate, 4)
-    LS_R(&c->flags1e8, 4)
+    LS_R(&c->aiConduct, 4)
     LS_R(&c->goodsMask, 4)
     if (ls_Version >= 0x1002a)
       LS_R(&c->avatarId, 4)
@@ -2690,7 +2717,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
     a->type = type;
     LS_R(&a->count, 4)
     LS_R(&bodyIdx[i], 4)
-    if (ls_Version < LS_VERSION) {
+    if (ls_Version < 0x1005b) {
       /* the earlier layout: a city's records, all free, load; a save's running actions are refused */
       if (type != 0) {
         netsum_Trace("load: a save of version 0x%x holds actions of the earlier layout", ls_Version);
@@ -3433,7 +3460,7 @@ int ls_SendGame(char *name) {
 
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
-   (header flag bit 1) of a version up to 0x1005b, the globals as ls_LoadGame does (the id counters, the clock, the
+   (header flag bit 1) of a version up to 0x1005c, the globals as ls_LoadGame does (the id counters, the clock, the
    own player and its character, the counters, the update block, the party / crime ids
    by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
    5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the

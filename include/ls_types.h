@@ -34,7 +34,7 @@ typedef struct
     LSHDR { /* 0xfc bytes, the save game header: ls_WriteSaveHeader 0x5194c0 writes it
                field by field, ls_ReadSaveHeader 0x51cee0 reads it (each field from the
                version its reader names); "char" means the player's character */
-  int version; /* 0x00, 0x1005b now (ls_Version) */
+  int version; /* 0x00, 0x1005c now (ls_Version) */
   unsigned char
       flags; /* 0x04, the writer's argument: 2 a map-only save (the save list skips it), 4 no
                 scene follows (ls_ReceiveGame) */

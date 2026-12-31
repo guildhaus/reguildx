@@ -67,7 +67,7 @@ int io_TrailingDigits(char *s, int n, char *out) {
 /* 0x5143d0, writes the name of the character id (0xfffe: the empty record with the default first name
    TXT_TITEL_MAENNLICH + 2) into out in the form kind: 1 the first name, 2 the level title + first + family name,
    3 the profession title + names, 4 the job / rank title + first name, 5 the profession title, 6 the family
-   (else the first) name, 7 first + family name, 8 / 9 the profession (9: the privilege's office from flags1cc)
+   (else the first) name, 7 first + family name, 8 / 9 the profession (9: the side office from elections)
    or level title + first name; c 2 makes it a genitive ("'" after s / z / ss / x, else "s"), c is also the
    case txt_Field picks for 8 / 9. The player's own character is the town slot's name. Returns 0 for no
    character (the text TXT_MN_PERSONALBUCH_NIEMAND) */
@@ -242,17 +242,17 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
       sprintf(out, "%s %s", C, A);
     break;
   case 9:
-    if (((AICHAR *)rec)->flags1cc & 0x3e00) {
-      if (((AICHAR *)rec)->flags1cc & AI_CHF2_HISTEVENT)
+    if (((AICHAR *)rec)->elections & AI_ELECT_SIDE_OFFICES) {
+      if (((AICHAR *)rec)->elections & AI_ELECT_HISTEVENT)
         v = 0x26;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_HISTPERSON)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_HISTPERSON)
         v = 0x27;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE25)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_OFFICE25)
         v = 0x25;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE24)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_OFFICE24)
         v = 0x24;
       else
-        v = (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
+        v = (((AICHAR *)rec)->elections & AI_ELECT_OFFICE23) ? 0x23 : 0;
     } else {
       v = rec[0x166];
     }
@@ -459,17 +459,17 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
       sprintf(out, "%s$A%s", C, A);
     break;
   case 9:
-    if (((AICHAR *)rec)->flags1cc & 0x3e00) {
-      if (((AICHAR *)rec)->flags1cc & AI_CHF2_HISTEVENT)
+    if (((AICHAR *)rec)->elections & AI_ELECT_SIDE_OFFICES) {
+      if (((AICHAR *)rec)->elections & AI_ELECT_HISTEVENT)
         v = 0x26;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_HISTPERSON)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_HISTPERSON)
         v = 0x27;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE25)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_OFFICE25)
         v = 0x25;
-      else if (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE24)
+      else if (((AICHAR *)rec)->elections & AI_ELECT_OFFICE24)
         v = 0x24;
       else
-        v = (((AICHAR *)rec)->flags1cc & AI_CHF2_OFFICE23) ? 0x23 : 0;
+        v = (((AICHAR *)rec)->elections & AI_ELECT_OFFICE23) ? 0x23 : 0;
     } else {
       v = rec[0x166];
     }

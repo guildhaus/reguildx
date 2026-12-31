@@ -114,7 +114,7 @@ void hmt_ApplyRecord(AICHAR *p, int d, unsigned short k) {
   unsigned char v;
 
   cm_SendMoveGoods(-1, p->netId, ai_TownSlot, d);
-  cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_BARD_SONG, 0);
+  cm_SendSetField(p->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_BARD_SONG, 0);
   e = hmt_GetSong(k);
   if (e != 0) {
     if (e->kind == 0 && e->id <= 4) {
@@ -487,7 +487,7 @@ void hmt_Election(void) {
         n = 0;
         for (i = 0; i < 768; i++) {
           c = &ai_Chars[i];
-          if ((excl & c->flags1cc) == 0 && (mask & c->flags1cc) != 0 &&
+          if ((excl & c->elections) == 0 && (mask & c->elections) != 0 &&
               c->titleLevel >= 7 &&
               (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_FOUNDER ||
                c->kind == AICHAR_CITIZEN || c->kind == AICHAR_MASTER)) {
@@ -512,7 +512,7 @@ void hmt_Election(void) {
           c = best[i].c;
           if (c == 0)
             return;
-          cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1cc), 4, office, 0);
+          cm_SendSetField(c->netId, AI_FIELD(AICHAR, elections), 2, office, 0);
           if (AICHAR_IS_HUMAN(c->kind)) {
             txt_Format(text, TXT_NEW_AMT_ANNOUNCE,
                        (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + type);
@@ -592,7 +592,7 @@ void hmt_DecideElection(void) {
       for (i = 0; i < 768; i++) {
         if (n >= 4)
           break;
-        if (ai_Chars[i].flags1cc & bit) {
+        if (ai_Chars[i].elections & bit) {
           cand[n].c = &ai_Chars[i];
           n++;
         }
@@ -603,7 +603,7 @@ void hmt_DecideElection(void) {
         for (i = 0; i < n; i++) {
           if (cand[i].c == 0)
             break;
-          cm_SendSetField(cand[i].c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, bit);
+          cm_SendSetField(cand[i].c->netId, AI_FIELD(AICHAR, elections), 2, 0, bit);
         }
       } else {
         win = 0;
@@ -692,8 +692,8 @@ void hmt_FillCouncils(void) {
                           p->kind == AICHAR_FOUNDER || p->kind == AICHAR_CITIZEN || p->kind == AICHAR_MASTER)) {
       for (n = 3; n != 0; n--) {
         i = n - 1;
-        if ((p->flags1cc & hmt_ElectionExcludedBits[i]) == 0 &&
-            (hmt_ElectionGroupBits[i] & p->flags1cc) != 0) {
+        if ((p->elections & hmt_ElectionExcludedBits[i]) == 0 &&
+            (hmt_ElectionGroupBits[i] & p->elections) != 0) {
           if ((int)p->netId != last[(i + 1) % 3] && (int)p->netId != last[(i + 2) % 3]) {
             last[i] = p->netId;
             cnt[i] += 0.67f;
@@ -724,7 +724,7 @@ void hmt_FillCouncils(void) {
       bits = hmt_ElectionGroupBits[i];
       if (i == 2)
         bits |= hmt_ElectionGroupBits[util_Random(i)];
-      cm_SendSetField(p->netId, AI_FIELD(AICHAR, flags1cc), 4, bits, 0);
+      cm_SendSetField(p->netId, AI_FIELD(AICHAR, elections), 2, bits, 0);
     }
   }
 }
@@ -765,9 +765,9 @@ int hmt_Save(VFSFILE *f) {
 #define HMT_START_MONEY                                                        \
   16000000 /* the money a historical character starts with (0xf42400, pushed as an immediate) */
 
-/* 0x4adbb0, makes c the historical event (type 0x15, bit 0x1000) or person (bit 0x2000) hmt_Event / hmt_Person:
-   new relations to everybody, default values, skills 210..251, age 9, the names of the record; tells the human
-   players and moves on to the next record */
+/* 0x4adbb0, makes c the historical event (type 0x15, AI_ELECT_HISTEVENT) or person (AI_ELECT_HISTPERSON) hmt_Event /
+   hmt_Person: new relations to everybody, default values, skills 210..251, age 9, the names of the record; tells the
+   human players and moves on to the next record */
 void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   char text[256];
   int kind;
@@ -776,10 +776,10 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
 
   (void)unk;
   if (type == 0x15) {
-    c->flags1cc |= AI_CHF2_HISTEVENT;
+    c->elections |= AI_ELECT_HISTEVENT;
     amt_SetEventOwner(c->netId);
   } else {
-    c->flags1cc |= AI_CHF2_HISTPERSON;
+    c->elections |= AI_ELECT_HISTPERSON;
     amt_SetPersonOwner(c->netId);
   }
   c->age = v;
@@ -922,10 +922,10 @@ const HMTSONG hmt_Records[51] = {
     {2, 0, 0, 0, 0x1ef6, "LEBENSLAUF"}}; /* 0x5ed1e8 */
 const int hmt_ElectionObjTypes[3] = {
     35, 36, 37}; /* 0x5edb78, .rdata: object type per election */
-const unsigned int hmt_ElectionGroupBits[3] = {AI_CHF2_ELECTABLE23, AI_CHF2_ELECTABLE24,
-                                               AI_CHF2_ELECTABLE25}; /* 0x5edb84, .rdata */
-const unsigned int hmt_ElectionExcludedBits[3] = {
-    15872, 15872, 15872}; /* 0x5edb90, .rdata */
-const int hmt_ElectionOfficeBits[3] = {AI_CHF2_CANDIDATE23, AI_CHF2_CANDIDATE24,
-                                       AI_CHF2_CANDIDATE25}; /* 0x5edb9c, .rdata */
+const unsigned int hmt_ElectionGroupBits[3] = {AI_ELECT_ELECTABLE23, AI_ELECT_ELECTABLE24,
+                                               AI_ELECT_ELECTABLE25}; /* 0x5edb84, .rdata */
+const unsigned int hmt_ElectionExcludedBits[3] = {AI_ELECT_SIDE_OFFICES, AI_ELECT_SIDE_OFFICES,
+                                                  AI_ELECT_SIDE_OFFICES}; /* 0x5edb90, .rdata */
+const int hmt_ElectionOfficeBits[3] = {AI_ELECT_CANDIDATE23, AI_ELECT_CANDIDATE24,
+                                       AI_ELECT_CANDIDATE25}; /* 0x5edb9c, .rdata */
 HMTFILE hmt_File = {-1, -1, 0, 0}; /* 0x600f60, {-1, -1, 0, 0} */

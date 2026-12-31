@@ -16,8 +16,6 @@
 #define SUITOR_FLAGS_SEX0                                                      \
   0xc0140a /* the candidate flags 0x4a91a0 passes ai_FindCandidates for a character with sex 0 (reasoned: the other sex, as PARTNER_FLAGS_SEX0) */
 #define SUITOR_FLAGS_SEX1 0xc01409 /* ditto for sex != 0 */
-#define AIPER_F1CC_DISTRUST                                                    \
-  0x400000 /* the flags1cc bit that costs a candidate 0.2 trust in 0x4aad30 (reasoned name: its only reader) */
 /* full rebuild: the symbols whose original addresses the code above spells literally */
 #include "cm_types.h"
 #include "ahm.h"

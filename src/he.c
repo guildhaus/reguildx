@@ -149,8 +149,6 @@ int gm_SumListMoney(
         list); /* f3gmt.c, folded into gm_SumListAmounts 0x509e30: he_AllocBuildingSale pushes only the list */
 #define HE_BARD_MARK                                                           \
   'hBrD' /* he_RunBard's mark of the bard's script (EVTSCRIPT.tag[0]) */
-#define HE_LOVER_FLAG                                                          \
-  0x800000 /* AICHAR.flags1c8: has a keeper (he_StartLover sets it, he_RunLover clears it) */
 typedef struct
     HECHILDLIST { /* the children of a scene object, collected by he_CollectChild */
   D3OBJECT *root;        /* 0x000, the object walked */
@@ -1765,7 +1763,7 @@ void he_FreeGfxInfo(HEGFXINFO *g) {
 /* 0x53e8b0, adds the gfx info of the event `ev` by its kind when it has none (3D option only): 0x1b a coin, 0x1c / 0x1e
    a gold (saw) hammer, 0x1f / 2 a plus hammer, 0x40 binoculars (the player's), 0x1a blows over the event's building;
    an exclamation mark over the notice board (0x35, the pamphlet's victim, scene 0), the tribune (0x6b at stage
-   2, scene 0, unless the player's flags1c8 has 0x20000) or the building of a kind 4 event of the player with
+   2, scene 0, unless the player has AI_STANDING_BARD_SONG) or the building of a kind 4 event of the player with
    production.lacking */
 void he_AddEventGfxInfo(HEEVENT *ev) {
   AIBLD *b;
@@ -1817,7 +1815,7 @@ void he_AddEventGfxInfo(HEEVENT *ev) {
     break;
   case HE_BARDE:
     if (ev->stage == 2 && d3_CurrentScene == 0 &&
-        (ai_Chars[ai_PlayerId].flags1c8 & AI_CHF_BARD_SONG) == 0) {
+        (ai_Chars[ai_PlayerId].standing & AI_STANDING_BARD_SONG) == 0) {
       o = d3_FindObject(0, 0x40, 0, "ob_TRIBUENE");
       if (o != 0)
         he_CreateGfxInfo(ev, "he_ausrufezeichen", o);
@@ -2156,16 +2154,16 @@ static void he_DropLoadedBlackmail(const HEEVENT *e) {
   AICHAR *b = gm_FindChar(e->blackmail.victim);
 
   if (a != 0)
-    a->flags1c8 &= ~AI_CHF_BLACKMAILER;
+    a->standing &= ~AI_STANDING_BLACKMAILER;
   if (b != 0)
-    b->flags1c8 &= ~AI_CHF_BLACKMAILED;
+    b->standing &= ~AI_STANDING_BLACKMAILED;
 }
 
 /* a network game's older university 0x5f, dropped: its child loses the mark of the study offered, so that he may be
    sent again */
 static void he_DropLoadedUniversity(const HEEVENT *e) {
   if (e->charId != AI_NO_CHAR)
-    ai_Chars[e->charId].flags1c8 &= ~AI_CHF_STUDY_OFFERED;
+    ai_Chars[e->charId].standing &= ~AI_STANDING_STUDY_OFFERED;
 }
 
 /* a network game's older healing 0x6c or show 0xa1, dropped: its workers, whose jobs still hold the loaded event id
@@ -2385,7 +2383,7 @@ void he_RemakeLoadedTownDay(void) {
   he_TownDayDropped = 0;
   /* the routine's "sent to work" was the day master's own bit, set on his machine alone */
   for (i = 0; i < AI_MAX_CHARS; i++)
-    ai_Chars[i].flags1c8 &= ~AI_CHF_SENT_TO_WORK;
+    ai_Chars[i].roundDeeds &= ~AI_DEED_SENT_TO_WORK;
   he_MakeTownRoutines();
   /* the supervisor trades the minutes since its last run: from now, not from the morning's 5:00 */
   market = he_FindEvent(1, 0, HE_MARKT_SUPERVISOR);
@@ -3843,7 +3841,7 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     he_LeaveJob(c);
     if (c->scene->scriptId != -1)
       evt_Stop(evt_FindById(c->scene->scriptId));
-    cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, AI_CHF_SENT_HOME, 0);
+    cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME, 0);
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else
