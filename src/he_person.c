@@ -4157,19 +4157,19 @@ void he_RunProtection(HEEVENT *e) {
   }
 }
 /* 0x54b9b0, the alloc handler of the audit event 0x64 (he_RunAudit): the due clock is the clock now, two minutes
-   on; the audited building (HEEVENT.auditBld), when it is still there, gets its field 0x5a (size 2) set to 0x800
+   on; the audited building (HEEVENT.audit.building), when it is still there, gets its field 0x5a (size 2) set to 0x800
    (cm_SendSetField) */
 
 void he_StartAudit(HEEVENT *e) {
   HEEVENT *a = e;
-  AIBLD *b = gm_BuildQuery(1, 1, a->auditBld);
+  AIBLD *b = gm_BuildQuery(1, 1, a->audit.building);
 
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 2, 0);
   if (b != 0)
     cm_SendSetField(b->id, AI_FIELD(AIBLD, marks), 2, AIBLD_FL_AUDITED, 0);
 }
-/* 0x54ba20, a Ghidra miss: the run handler of the audit event 0x64 ("BetriebsPr\xfc" "fung", HEEVENT.audit*: the
+/* 0x54ba20, a Ghidra miss: the run handler of the audit event 0x64 ("BetriebsPr\xfc" "fung", HEEVENT.audit: the
    inspector +0xac checks the building +0xb0 for the character HEEVENT.chr). A freed event, a gone inspector or
    building or a building without an owner frees it. Stage 0 sends the inspector to the building (stage 1 in ten
    minutes); stage 1 waits (four minutes) while the inspector is busy, then judges: the shortfall is
@@ -4188,8 +4188,8 @@ void he_RunAudit(HEEVENT *e) {
   float shortfall;
   char text[0x400];
 
-  b = gm_BuildQuery(1, 1, a->auditBld);
-  c = gm_FindChar(a->auditInspector);
+  b = gm_BuildQuery(1, 1, a->audit.building);
+  c = gm_FindChar(a->audit.inspector);
   if (e->stage == -2 || c == 0 || b == 0 || b->owner == 0xffff) {
     /* the port's: fixes the original's cancel and missing building or owner, which freed the event with the
        inspector on it (0x54ba59 .. 0x54ba75 to the free at 0x54be06; only stage 2 moves him out): he would have
@@ -4253,7 +4253,7 @@ void he_RunAudit(HEEVENT *e) {
   case 2:
     he_ErrandMoveOut(e, c);
     cm_SendChrStop(c->netId);
-    cm_SendChrGotoBuilding(c->netId, a->auditHome, a->auditHomeRoom, 0, 0,
+    cm_SendChrGotoBuilding(c->netId, a->audit.home, a->audit.homeRoom, 0, 0,
                            "BetriebsPr\xfc"
                            "fung");
     he_FreeEvent(e);
@@ -4261,20 +4261,19 @@ void he_RunAudit(HEEVENT *e) {
   }
 }
 /* 0x54be20, the allocation handler of the patrol gathering event 0x65: unless the event is paused (opts 4) it clears
-   the fight party (-1) and the gathering's dc, sets the start and due clocks to now, makes it due a minute later and
-   posts it at once (cm_SendExSetHE 0, state 0, the slot in exSlot) */
+   the fight party (-1), sets the start and due clocks to now, makes it due a minute later and posts it at once
+   (cm_SendExSetHE 0, state 0, the slot in exSlot). The original also cleared a byte at +0x30, which nothing reads */
 
 void he_StartCountryPatrol(HEEVENT *e) {
   HEEVENT *g = e;
 
-  g->gatheringParty = -1;
-  g->gatheringDc = 0;
+  g->countryPatrol.party = -1;
   e->start = ai_Clock;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0, 1, 0);
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
 }
-/* 0x54bec0, a Ghidra miss: the run handler of the patrol gathering event 0x65 ("Patrol", HEEVENT.gathering*: the
+/* 0x54bec0, a Ghidra miss: the run handler of the patrol gathering event 0x65 ("Patrol", HEEVENT.countryPatrol: the
    figures ids[0..5] gather at the scene object named place). Freed (stage -2) it frees a not yet started event, else it
    sends the figures home once (stage 5) and then frees it; stage -1 frees it. Each step is due from now. Stage 0
    sends the figures there (stage 1 in five minutes); stage 1 waits (four minutes) while one is busy, then starts
@@ -4316,7 +4315,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
       if (c != 0 && c->scene != 0) {
         he_ErrandJoin(e, c);
         cm_SendChrStop(c->netId);
-        cm_SendChrGotoBuilding(c->netId, -1, -1, g->gatheringPlace, 1,
+        cm_SendChrGotoBuilding(c->netId, -1, -1, g->countryPatrol.place, 1,
                                "Patrol");
       }
     }
@@ -4348,7 +4347,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
     p = q;
     if (q != 0) {
       do {
-        if (strcmp(g->gatheringPlace, q->gatheringPlace) == 0 &&
+        if (strcmp(g->countryPatrol.place, q->countryPatrol.place) == 0 &&
             e->charId != q->charId)
           break;
         q = he_NextEvent();
@@ -4383,12 +4382,11 @@ void he_RunCountryPatrol(HEEVENT *e) {
         party.fight.carts[0] = -1;
         party.fight.carts[1] = -1;
         party.fight.carts[2] = -1;
-        party.fight.attackerBld = g->gatheringHome;
+        party.fight.attackerBld = g->countryPatrol.home;
         party.time = ai_Clock;
         gm_AddTime(&party.time, 0, 0x1e, 0);
         made = (CMPARTY *)cm_GetSlotValue(cm_SendNewParty(&party));
-        g->gatheringPartySlot = -1;
-        g->gatheringParty = made != 0 ? made->id : -1;
+        g->countryPatrol.party = made != 0 ? made->id : -1;
         e->stage = 3;
         gm_AddTime(&e->end, 0, 10, 0);
         he_View(e)->exSlot = cm_SendExSetHE(3, e);
@@ -4400,7 +4398,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
        on a machine showing the town (he_CharacterBehavior) */
     scene = d3_CurrentScene;
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    if ((o = d3_FindObject(0, 0x140, 0, g->gatheringPlace)) != 0) {
+    if ((o = d3_FindObject(0, 0x140, 0, g->countryPatrol.place)) != 0) {
       d3_PointToWorld(o, &o->pos, &pos.v);
       he_CharacterBehavior(e, &pos.v);
     }
@@ -4409,11 +4407,11 @@ void he_RunCountryPatrol(HEEVENT *e) {
     return;
   case 3:
     gm_AddTime(&e->end, 0, 1, 0);
-    he_View(e)->exSlot = cm_SendExSetHE(g->gatheringParty == -1 ? 5 : 4, e);
+    he_View(e)->exSlot = cm_SendExSetHE(g->countryPatrol.party == -1 ? 5 : 4, e);
     return;
   case 4:
     gm_AddTime(&e->end, 0, 5, 0);
-    if (cm_PartyById(g->gatheringParty) != 0) {
+    if (cm_PartyById(g->countryPatrol.party) != 0) {
       he_View(e)->exSlot = cm_SendExSetHE(4, e);
       return;
     }
@@ -4425,7 +4423,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
       if (c != 0 && c->scene != 0) {
         he_ErrandMoveOut(e, c);
         cm_SendChrStop(c->netId);
-        cm_SendChrGotoBuilding(c->netId, g->gatheringHome, g->gatheringHomeRoom,
+        cm_SendChrGotoBuilding(c->netId, g->countryPatrol.home, g->countryPatrol.homeRoom,
                                0, 0, "Patrol");
       }
     }
@@ -4558,8 +4556,8 @@ void he_StartLeaseAuction(HEEVENT *e) {
   e->end.min = 0;
   cm_SendExSetHE(0, e);
 }
-/* 0x54c8e0, a Ghidra miss: the run handler of the auction event 0x67 (HEEVENT.auction*: the building +0xac, the start
-   price +0xb0). Stage -1 frees it; a not yet started event waits. Stage 0 announces the auction (the news 0x11be
+/* 0x54c8e0, a Ghidra miss: the run handler of the auction event 0x67 (HEEVENT.leaseAuction: the building +0xac, the
+   start price +0xb0). Stage -1 frees it; a not yet started event waits. Stage 0 announces the auction (the news 0x11be
    with the building and the price, 0x601, to every living player character; no building: the event ends) and
    is due the next day at 13:30 (stage 1). Stage 1 invites as bidders up to 8 living player characters (kind 6 /
    7, not held, worth at least the price), then the 8 worthiest such characters of the kinds 3 .. 5, and posts the
@@ -4582,12 +4580,12 @@ void he_RunLeaseAuction(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    b = gm_BuildQuery(1, 1, a->auctionBld);
+    b = gm_BuildQuery(1, 1, a->leaseAuction.building);
     if (b == 0) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    txt_Format(text, TXT_CUTSCENES_MB_PACHT, b, a->auctionPrice);
+    txt_Format(text, TXT_CUTSCENES_MB_PACHT, b, a->leaseAuction.price);
     for (k = 0; k < 0x300; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
           ai_Chars[k].lifeState > 0)
@@ -4606,7 +4604,7 @@ void he_RunLeaseAuction(HEEVENT *e) {
     for (k = 0; k < 0x300 && n < 8; k++) {
       if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
           ai_Chars[k].lifeState > 0 && ai_Chars[k].heldRounds == 0 &&
-          gm_CharCash(&ai_Chars[k]) >= a->auctionPrice)
+          gm_CharCash(&ai_Chars[k]) >= a->leaseAuction.price)
         party.members[n++] = ai_Chars[k].netId;
     }
     for (k = 0; k < 0x300; k++) {
@@ -4614,7 +4612,7 @@ void he_RunLeaseAuction(HEEVENT *e) {
           (ai_Chars[k].kind == AICHAR_COMPUTER || ai_Chars[k].kind == AICHAR_CITIZEN ||
            ai_Chars[k].kind == AICHAR_FOUNDER)) {
         v = gm_CharCash(&ai_Chars[k]);
-        if (v < a->auctionPrice)
+        if (v < a->leaseAuction.price)
           continue;
         found = 0;
         for (i = 0; i < 8; i++) {
@@ -4644,12 +4642,12 @@ void he_RunLeaseAuction(HEEVENT *e) {
     if (n != 0) {
       host = ai_FirstHomePlayer();
       party.host = host != 0 ? host->netId : -1;
-      party.auction.price = a->auctionPrice;
+      party.auction.price = a->leaseAuction.price;
       party.kind = 0xa;
       party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
       party.targetId = -1;
       party.used = n;
-      party.auction.building = a->auctionBld;
+      party.auction.building = a->leaseAuction.building;
       party.time = ai_Clock;
       gm_AddTime(&party.time, 0, 0x1e, 0);
       cm_SendNewParty(&party);
@@ -4668,7 +4666,7 @@ void he_StartTitleCeremony(HEEVENT *e) {
 
   e->end = e->start;
   e->stage = 0;
-  t->titleSent = 0;
+  t->titleCeremony.sent = 0;
 }
 /* the ceremony e still holds: its character a human still in the game, the titled character there */
 static int he_TitleCeremonyHolds(HEEVENT *e) {
@@ -4676,7 +4674,7 @@ static int he_TitleCeremonyHolds(HEEVENT *e) {
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
   return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
-         gm_FindChar(t->titleCh) != 0;
+         gm_FindChar(t->titleCeremony.character) != 0;
 }
 
 /* 0x54cc50's stage 0, the window of the title ceremony 0x69 (he.h HEWINDOW): "SPECIAL\TITEL" for the asked
@@ -4688,7 +4686,7 @@ static void he_TitleCeremonyWindow(HEEVENT *e) {
   int text;
 
   own = &ai_Chars[e->charId];
-  c = gm_FindChar(t->titleCh);
+  c = gm_FindChar(t->titleCeremony.character);
   if (c == 0)
     return;
   if (c == own)
@@ -4700,17 +4698,17 @@ static void he_TitleCeremonyWindow(HEEVENT *e) {
   d2_CentreViewWindows(he_View(e)->slot->win);
   d2_SetForm(he_View(e)->slot->win, 1);
   if (c == own) {
-    if (t->titleTitle == 9)
+    if (t->titleCeremony.title == 9)
       io_PrintText(TXT_NEW_TITEL_REICHSFUERST, &e->start);
-    else if (t->titleTitle == 8)
+    else if (t->titleCeremony.title == 8)
       io_PrintText(TXT_NEW_TITEL_FUERST, &e->start);
-    else if (t->titleTitle == 7)
+    else if (t->titleCeremony.title == 7)
       io_PrintText(TXT_NEW_TITEL_HERZOG, &e->start);
-    else if (t->titleTitle != 2)
+    else if (t->titleCeremony.title != 2)
       io_PrintText(
           TXT_VERLEIHUNG_TITEL_ERHALTEN,
           ai_Towns[ai_TownSlot].townName, &e->start, c->id,
-          (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH : t->titleTitle + TXT_TITEL_WEIBLICH));
+          (c->sex == 0 ? t->titleCeremony.title + TXT_TITEL_MAENNLICH : t->titleCeremony.title + TXT_TITEL_WEIBLICH));
     else {
       if (c->sex != 0)
         text = TXT_TITEL_WEIBLICH + 2;
@@ -4720,80 +4718,80 @@ static void he_TitleCeremonyWindow(HEEVENT *e) {
                    ai_Towns[ai_TownSlot].townName, &e->start, c->id,
                    text);
     }
-    if (t->titleTitle == 2) {
+    if (t->titleCeremony.title == 2) {
       snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
       snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT", 0, 0xfa);
       snd_QueueVoice(-8, 0,
                      c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                     t->titleTitle, 100);
+                     t->titleCeremony.title, 100);
       snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
     } else {
-      if (t->titleTitle <= 3)
+      if (t->titleCeremony.title <= 3)
         snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftKurz", 0, 100);
-      else if (t->titleTitle < 6)
+      else if (t->titleCeremony.title < 6)
         snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftMittel", 0, 100);
       else
         snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
-      if (t->titleTitle < 7) {
+      if (t->titleCeremony.title < 7) {
         snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL", 0, 0xfa);
         snd_QueueVoice(-8, 0,
                        c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                       t->titleTitle, 100);
-      } else if (t->titleTitle == 7)
+                       t->titleCeremony.title, 100);
+      } else if (t->titleCeremony.title == 7)
         snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_02", -1, 100);
-      else if (t->titleTitle == 8)
+      else if (t->titleCeremony.title == 8)
         snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_03", -1, 100);
-      else if (t->titleTitle == 9)
+      else if (t->titleCeremony.title == 9)
         snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_ERHALTEN_HS_04", -1, 100);
       snd_QueueVoice(-7, 0, "MausclickLinks_s_01", -1, 0);
     }
   } else {
-    if (t->titleTitle == 9) {
+    if (t->titleCeremony.title == 9) {
       if (c->sex != 0)
         text = TXT_TITEL_WEIBLICH + 9;
       else
         text = TXT_TITEL_MAENNLICH + 9;
       io_PrintText(TXT_NEW_TITEL_REICHSFUERST_FB, c->id, text, c->id);
-    } else if (t->titleTitle == 8) {
+    } else if (t->titleCeremony.title == 8) {
       if (c->sex != 0)
         text = TXT_TITEL_WEIBLICH + 8;
       else
         text = TXT_TITEL_MAENNLICH + 8;
       io_PrintText(TXT_NEW_TITEL_FUERST_FB, c->id, text, c->id);
-    } else if (t->titleTitle == 7) {
+    } else if (t->titleCeremony.title == 7) {
       if (c->sex != 0)
         text = TXT_TITEL_WEIBLICH + 7;
       else
         text = TXT_TITEL_MAENNLICH + 7;
       io_PrintText(TXT_NEW_TITEL_HERZOG_FB, c->id, text, c->id);
-    } else if (t->titleTitle != 2)
+    } else if (t->titleCeremony.title != 2)
       io_PrintText(TXT_VERLEIHUNG_TITEL_FB, c->id, c->id,
-                   (c->sex == 0 ? t->titleTitle + TXT_TITEL_MAENNLICH
-                                : t->titleTitle + TXT_TITEL_WEIBLICH),
+                   (c->sex == 0 ? t->titleCeremony.title + TXT_TITEL_MAENNLICH
+                                : t->titleCeremony.title + TXT_TITEL_WEIBLICH),
                    c->id);
     else
       io_PrintText(TXT_VERLEIHUNG_TITEL_FB + 1, c->id);
-    if (t->titleTitle == 2)
+    if (t->titleCeremony.title == 2)
       snd_QueueVoice(-8, 0, "_VERLEIHUNG_BUERGERRECHT_KONKURENT", 0, 100);
-    else if (t->titleTitle < 7) {
+    else if (t->titleCeremony.title < 7) {
       snd_QueueVoice(-8, 0, "_VERLEIHUNG_TITEL_KONKURENT", 0, 100);
       snd_QueueVoice(-8, 0,
                      c->sex == 0 ? "_TITEL_MAENNLICH" : "_TITEL_WEIBLICH",
-                     t->titleTitle, 100);
-    } else if (t->titleTitle == 7)
+                     t->titleCeremony.title, 100);
+    } else if (t->titleCeremony.title == 7)
       snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_02", -1, 100);
-    else if (t->titleTitle == 8)
+    else if (t->titleCeremony.title == 8)
       snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_03", -1, 100);
-    else if (t->titleTitle == 9)
+    else if (t->titleCeremony.title == 9)
       snd_QueueVoice(-7, 0, "_VERLEIHUNG_TITEL_FB_HS_04", -1, 100);
   }
   d2_SetForm(he_View(e)->slot->win, 2);
   io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
 }
 
-/* 0x54cc50, a Ghidra miss: the run handler of the title ceremony event 0x69 (HEEVENT.title*: the character +0xb0 gets
-   the title +0xac), run only on the game of its player (HEEVENT.chr is ai_PlayerId) in a running game once it is due.
-   Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
+/* 0x54cc50, a Ghidra miss: the run handler of the title ceremony event 0x69 (HEEVENT.titleCeremony: the character +0xb0
+   gets the title +0xac), run only on the game of its player (HEEVENT.chr is ai_PlayerId) in a running game once it is
+   due. Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
    ("SPECIAL\TITEL" when the character is the player's own, "SPECIAL\TITEL_ANDERE" for another one): for the own
    character it sends the title once (field 0xd) and shows the news 0x42a3 / 0x42a1 / 0x429f (titles 9 / 8 / 7),
    0x1618 (the citizenship, 2) or 0x1617 (with the player's name, the end clock, the character and the title's
@@ -4811,16 +4809,16 @@ void he_RunTitleCeremony(HEEVENT *e) {
 
   switch (e->stage) {
   case 0:
-    c = gm_FindChar(t->titleCh);
+    c = gm_FindChar(t->titleCeremony.character);
     if (!he_TitleCeremonyHolds(e)) {
       he_FreeEvent(e);
       return;
     }
-    if (c == &ai_Chars[e->charId] && t->titleSent == 0) {
+    if (c == &ai_Chars[e->charId] && t->titleCeremony.sent == 0) {
       cm_BeginFieldBlock(c, c->netId);
-      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &t->titleTitle);
+      cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &t->titleCeremony.title);
       cm_SendFieldDeltas();
-      t->titleSent = 1;
+      t->titleCeremony.sent = 1;
     }
     he_AskQuestion(e, 0);
     return;
@@ -7031,9 +7029,9 @@ void he_RunExamQuestion(HEEVENT *e) {
   HEEVENT *offer;
 
   if (e->stage == HE_QUESTION_ANSWERED + HE_ANSWER_YES) {
-    offer = he_EventById(e->examBoxExamId);
+    offer = he_EventById(e->examQuestion.offer);
     if (offer != 0 && offer->kind == HE_MEISTER_PRUEFUNG_ANGEBOT && offer->charId == e->charId)
-      offer->examOfferAccepted = 1;
+      offer->examOffer.accepted = 1;
   }
   he_FreeEvent(e);
 }
@@ -7048,7 +7046,7 @@ void he_StartExamOffer(HEEVENT *e) {
   e->end = ai_Clock;
   e->end.hour = (unsigned short)(util_Random(3) + 9);
   r = util_Random(4);
-  o->examOfferAccepted = 0;
+  o->examOffer.accepted = 0;
   e->end.min = r * 15;
 }
 /* 0x552270, the run handler of the exam offer event 0x7f (its alloc handler he_StartExamOffer): stage 0 asks the
@@ -7074,8 +7072,8 @@ void he_RunExamOffer(HEEVENT *e) {
     m.type = HE_MEISTER_PRUEFUNG_FRAGE;
     m.fromId = -1;
     m.time = ai_Clock;
-    m.to = e->examOfferChr;
-    m.exam.chr = e->examOfferChr;
+    m.to = e->examOffer.character;
+    m.exam.chr = e->examOffer.character;
     m.flags = 9;
     m.exam.examId = e->id;
     m.exam.due = ai_Clock;
@@ -7085,7 +7083,7 @@ void he_RunExamOffer(HEEVENT *e) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 8, 0, 0);
   } else if (e->stage == 1) {
-    if (e->examOfferAccepted != 0) {
+    if (e->examOffer.accepted != 0) {
       c = &ai_Chars[e->charId];
       if (gm_GetSkill(c, 3) > 0.1f)
         skill = gm_GetSkill(c, 3);
@@ -7095,12 +7093,12 @@ void he_RunExamOffer(HEEVENT *e) {
       gm_AddHealth(
           c->id, -(int)((int)gm_CharacterHealth(c) * ((1.0f - skill) * 0.5f)));
       pay = (int)(worth * skill * 0.06f);
-      cm_SendMoveGoodsUnchecked(e->examOfferChr, -1, ai_TownSlot, pay);
+      cm_SendMoveGoodsUnchecked(e->examOffer.character, -1, ai_TownSlot, pay);
       txt_Format(text, TXT_H2_BELAGERUNG_START + 1, pay);
-      he_Notice(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
+      he_Notice(e->examOffer.character, -1, text, 0x20, 0x5fd, "");
     } else {
       txt_Format(text, TXT_H2_BELAGERUNG_START + 2);
-      he_Notice(e->examOfferChr, -1, text, 0x20, 0x5fd, "");
+      he_Notice(e->examOffer.character, -1, text, 0x20, 0x5fd, "");
     }
     he_FreeEvent(e);
   }
@@ -7116,16 +7114,16 @@ void he_StartDue(HEEVENT *e) {
 }
 
 /* 0x552520, the run handler of the delay event 0x80 (its start handler he_StartDue): a negative stage or no day
-   left (HEEVENT.delayDays) frees the record; a record with the option 4 does nothing; else a day is counted off and the
-   event is posted a day later (its cm slot kept in exSlot) */
+   left (HEEVENT.delay.days) frees the record; a record with the option 4 does nothing; else a day is counted off and
+   the event is posted a day later (its cm slot kept in exSlot) */
 void he_RunDelay(HEEVENT *e) {
   HEEVENT *d = e;
 
-  if (e->stage < 0 || d->delayDays <= 0) {
+  if (e->stage < 0 || d->delay.days <= 0) {
     he_FreeEvent(e);
     return;
   }
-  d->delayDays = d->delayDays - 1;
+  d->delay.days = d->delay.days - 1;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
@@ -7140,22 +7138,22 @@ void he_RunDelay(HEEVENT *e) {
 void he_RunConversion(HEEVENT *e) {
   HEEVENT *cv = e;
   int cnt = 0;
-  int to = 1 - cv->convertFrom;
+  int to = 1 - cv->conversion.from;
   int n, ring, left;
   AICHAR *c;
 
-  if (e->stage < 0 || cv->convertRounds <= 0 || cv->convertLeft <= 0) {
+  if (e->stage < 0 || cv->conversion.rounds <= 0 || cv->conversion.left <= 0) {
     he_FreeEvent(e);
     return;
   }
-  n = (cv->convertLeft + cv->convertRounds - 1) / cv->convertRounds;
+  n = (cv->conversion.left + cv->conversion.rounds - 1) / cv->conversion.rounds;
   ring = util_Random(0x300);
   left = 0x300;
   while (left != 0) {
     if (cnt >= n)
       break;
     if (ai_Chars[ring].id != 0xffff && ai_Chars[ring].kind <= 4 &&
-        ai_Chars[ring].faith == cv->convertFrom) {
+        ai_Chars[ring].faith == cv->conversion.from) {
       c = &ai_Chars[ring];
       cm_BeginFieldBlock(c, c->netId);
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &to);
@@ -7165,14 +7163,14 @@ void he_RunConversion(HEEVENT *e) {
     left--;
     ring = (ring + 1) % 0x300;
   }
-  cv->convertLeft -= cnt;
+  cv->conversion.left -= cnt;
   if (cnt < n) {
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 5, 0);
     he_View(e)->exSlot = cm_SendExSetHE(-1, e);
     return;
   }
-  cv->convertRounds--;
+  cv->conversion.rounds--;
   e->end = ai_Clock;
   gm_AddTime(&e->end, 0x18, 0, 0);
   he_View(e)->exSlot = cm_SendExSetHE(0, e);
@@ -7218,10 +7216,10 @@ void he_StartApplicants(HEEVENT *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
   e->end.hour = 0x11;
   e->end.min = 0;
-  a->applicantsOffice = 0;
-  a->applicantsMaxKind = 0x1b;
-  a->applicantsApplicant[0] = -1;
-  a->applicantsApplicant[1] = -1;
+  a->applicants.office = 0;
+  a->applicants.maxKind = 0x1b;
+  a->applicants.applicants[0] = -1;
+  a->applicants.applicants[1] = -1;
   cm_SendExSetHE(0, e);
 }
 
@@ -7238,11 +7236,11 @@ static int he_ApplicantMade(int slot) {
 /* the applicant of the netId made at stage 0 is set up for the office (-1 none); the original's stage 1 did it once
    his creation had arrived, or let go of a refused one */
 static void he_InitApplicant(HEEVENT *ap, int k) {
-  AICHAR *c = gm_FindChar(ap->applicantsApplicant[k]);
+  AICHAR *c = gm_FindChar(ap->applicants.applicants[k]);
 
   if (c != 0)
-    amt_InitApplicant(c, ap->applicantsOffice);
-  ap->applicantsApplicant[k] = -1;
+    amt_InitApplicant(c, ap->applicants.office);
+  ap->applicants.applicants[k] = -1;
 }
 
 /* 0x552920, the run handler of the applicants event 0x86 (its alloc handler he_StartApplicants): stage -1 / -2 free it,
@@ -7263,32 +7261,32 @@ void he_RunApplicants(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    if (ap->applicantsMaxKind == 0) {
+    if (ap->applicants.maxKind == 0) {
       gm_AddTime(&e->end, 0x18, 0, 0);
       e->end.hour = 0x11;
       e->end.min = 0;
-      ap->applicantsOffice = 0;
-      ap->applicantsMaxKind = 0x1b;
-      ap->applicantsApplicant[0] = -1;
-      ap->applicantsApplicant[1] = -1;
+      ap->applicants.office = 0;
+      ap->applicants.maxKind = 0x1b;
+      ap->applicants.applicants[0] = -1;
+      ap->applicants.applicants[1] = -1;
       cm_SendExSetHE(0, e);
       return;
     }
-    ap->applicantsOffice = amt_GetOpenOffice(ap->applicantsMaxKind);
-    if (ap->applicantsOffice == 0) {
+    ap->applicants.office = amt_GetOpenOffice(ap->applicants.maxKind);
+    if (ap->applicants.office == 0) {
       gm_AddTime(&e->end, 0x18, 0, 0);
       e->end.hour = 0x11;
       e->end.min = 0;
-      ap->applicantsOffice = 0;
-      ap->applicantsMaxKind = 0x1b;
-      ap->applicantsApplicant[0] = -1;
-      ap->applicantsApplicant[1] = -1;
+      ap->applicants.office = 0;
+      ap->applicants.maxKind = 0x1b;
+      ap->applicants.applicants[0] = -1;
+      ap->applicants.applicants[1] = -1;
       cm_SendExSetHE(0, e);
       return;
     }
-    ap->applicantsApplicant[0] = he_ApplicantMade(amt_CreateApplicant(ap->applicantsOffice));
-    ap->applicantsApplicant[1] =
-        util_Random(3) != 0 ? he_ApplicantMade(amt_CreateApplicant(ap->applicantsOffice)) : -1;
+    ap->applicants.applicants[0] = he_ApplicantMade(amt_CreateApplicant(ap->applicants.office));
+    ap->applicants.applicants[1] =
+        util_Random(3) != 0 ? he_ApplicantMade(amt_CreateApplicant(ap->applicants.office)) : -1;
     break;
   case 1:
     he_InitApplicant(ap, 0);
@@ -7338,7 +7336,7 @@ void he_RunTutorialIntro(HEEVENT *ev) {
     break;
   }
 }
-/* 0x552c30, the alloc handler of the imperial office award event 0xa5 (HEEVENT.award*): the due clock HEEVENT.end
+/* 0x552c30, the alloc handler of the imperial office award event 0xa5 (HEEVENT.officeAward): the due clock HEEVENT.end
    and the award's clock (0xac) are now, stage 0. The port's: a shared question (he.h HE_QUESTION_ASKING) that asks a
    human from its start, without an end, as the original's window waited for its click */
 
@@ -7346,7 +7344,7 @@ void he_StartOfficeAward(HEEVENT *e) {
   HEEVENT *a = e;
 
   e->end = ai_Clock;
-  a->awardWhen = ai_Clock;
+  a->officeAward.when = ai_Clock;
   e->stage = 0;
   if (e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
     he_AskQuestion(e, 0);
@@ -7357,23 +7355,23 @@ static int he_OfficeAwardHolds(HEEVENT *e) {
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
   return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
-         gm_FindChar(e->awardCh) != 0;
+         gm_FindChar(e->officeAward.character) != 0;
 }
 
 /* 0x552ca0's stage 0, the window of the imperial office award 0xa5 (he.h HEWINDOW): "SPECIAL\TITEL" when the
-   awarded character HEEVENT.awardCh is the asked one, "SPECIAL\TITEL_ANDERE" for another one; for the own character
-   it plays the fanfare, the herald's address by the character's title (9 / 8 / other: _02 / _01 / _00) and sex, the
-   office's voice (the voice buffer keeps the address for another office kind) and the click sound and shows the
-   news 0x42ab / 0x42af / 0x42ad (offices 0x25 / 0x24 / 0x23) with the address text 0x42a5 .. 0x42aa, the award's
-   clock and the office's text by sex; for another character the news 0x42ac / 0x42b0 / 0x42ae with the character;
-   then the news 0x161c below */
+   awarded character HEEVENT.officeAward.character is the asked one, "SPECIAL\TITEL_ANDERE" for another one; for the
+   own character it plays the fanfare, the herald's address by the character's title (9 / 8 / other: _02 / _01 / _00)
+   and sex, the office's voice (the voice buffer keeps the address for another office kind) and the click sound and
+   shows the news 0x42ab / 0x42af / 0x42ad (offices 0x25 / 0x24 / 0x23) with the address text 0x42a5 .. 0x42aa, the
+   award's clock and the office's text by sex; for another character the news 0x42ac / 0x42b0 / 0x42ae with the
+   character; then the news 0x161c below */
 static void he_OfficeAwardWindow(HEEVENT *e) {
   HEEVENT *a = e;
   AICHAR *own, *c;
   int addrNews, officeNews;
 
   own = &ai_Chars[e->charId];
-  c = gm_FindChar(a->awardCh);
+  c = gm_FindChar(a->officeAward.character);
   if (c == 0)
     return;
   if (c == own)
@@ -7411,19 +7409,19 @@ static void he_OfficeAwardWindow(HEEVENT *e) {
       addrNews++;
     snd_QueueVoice(-7, 0, "FanfarePositivHeldenhaftLang", 0, 100);
     snd_QueueVoice(-7, 0, voice, 0, 100);
-    if (a->awardOffice == 0x25) {
+    if (a->officeAward.office == 0x25) {
       officeNews = TXT_NEW_AMT_REICHSKANZLER;
       if (c->sex == 1)
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_00");
       else
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_00");
-    } else if (a->awardOffice == 0x24) {
+    } else if (a->officeAward.office == 0x24) {
       officeNews = TXT_NEW_AMT_GRAUE_EMINENZ;
       if (c->sex == 1)
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_02");
       else
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_MAENNLICH_HS_02");
-    } else if (a->awardOffice == 0x23) {
+    } else if (a->officeAward.office == 0x23) {
       officeNews = TXT_NEW_AMT_REICHSMARSCHALL;
       if (c->sex == 1)
         strcpy(voice, "_VERLEIHUNG_REICHSAMT_WEIBLICH_HS_01");
@@ -7435,23 +7433,23 @@ static void he_OfficeAwardWindow(HEEVENT *e) {
     /* the news' tokens take the award's clock (%D), the address (%s) and the office (%2s) in this order; the
        decompiled call passed the address first, which %D read as a clock's address, and the male office as
        "(Ohne Amt)" (amt.c amt_OfficeNewsText: the sex's table plus the office) */
-    io_PrintText(officeNews, &a->awardWhen, addrNews,
-                 (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->awardOffice);
+    io_PrintText(officeNews, &a->officeAward.when, addrNews,
+                 (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->officeAward.office);
   } else {
     officeNews = 0;
-    if (a->awardOffice == 0x25)
+    if (a->officeAward.office == 0x25)
       officeNews = TXT_NEW_AMT_REICHSKANZLER + 1;
-    else if (a->awardOffice == 0x24)
+    else if (a->officeAward.office == 0x24)
       officeNews = TXT_NEW_AMT_GRAUE_EMINENZ + 1;
-    else if (a->awardOffice == 0x23)
+    else if (a->officeAward.office == 0x23)
       officeNews = TXT_NEW_AMT_REICHSMARSCHALL + 1;
-    io_PrintText(officeNews, c->id, (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->awardOffice);
+    io_PrintText(officeNews, c->id, (c->sex == 0 ? TXT_AEMTER_MAENNLICH : TXT_AEMTER_WEIBLICH) + a->officeAward.office);
   }
   d2_SetForm(he_View(e)->slot->win, 2);
   io_PrintText(TXT_VERLEIHUNG_TITEL_CMD);
 }
 
-/* 0x552ca0, the run handler of the imperial office award event 0xa5 (HEEVENT.award*: the character +0xbc gets the
+/* 0x552ca0, the run handler of the imperial office award event 0xa5 (HEEVENT.officeAward: the character +0xbc gets the
    office +0xc0, 0x23 .. 0x25), run only on the game of its player (HEEVENT.chr is ai_PlayerId) in a running game once
    it is due. Freed, ended, without its player or its character it frees the event. Stage 0 opens the window
    (he_OfficeAwardWindow; none: the event is freed). Stage 1 frees the event when the window is answered (button 0,

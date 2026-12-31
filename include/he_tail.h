@@ -48,38 +48,6 @@
     char pad46
         [0x5a]; /* +0x46..+0x9f: the rest of the message's words */
   };
-  struct {          /* of the master exam question 0x7e (from AIMSG.exam) */
-    int examBoxChr; /* +0x00, the netId of the character asked */
-    int examBoxExamId; /* +0x04, the id of the exam offer event 0x7f that asks (HEEVENT.examOffer*) */
-  };
-  struct {            /* of the exam offer event 0x7f (he_RunExamOffer) */
-    int examOfferChr; /* +0x00, the netId of the character it is for */
-    int examOfferAccepted; /* +0x04, 0 at the start (he_StartExamOffer), 1 when the player said yes
-                              (he_RunExamQuestion) */
-  };
-  struct {             /* of the conversion event 0x81 (he_RunConversion) */
-    int convertLeft;   /* +0x00, the characters still to turn */
-    int convertRounds; /* +0x04, the rounds (days) left */
-    int convertFrom; /* +0x08, the AICHAR.faith kind turned (0 / 1) into the other */
-  };
-  struct { /* of the delay event 0x80 (he_StartDue starts it,
-              he_RunDelay counts the days down) */
-    int delayDays; /* +0x00, the days still to wait, one counted off per day, 0 frees the event */
-  };
-  struct { /* of the applicants event 0x86 (he_RunApplicants) */
-    int applicantsOffice; /* +0x00, the office kind applied for (amt_GetOpenOffice), 0 none */
-    int applicantsMaxKind; /* +0x04, the highest office kind looked at (0x1b at a restart) */
-    int applicantsApplicant
-        [2]; /* +0x08, the handles of the two created characters (amt_CreateApplicant), -1 none */
-  };
-  struct { /* of the imperial office award event 0xa5 (he_StartOfficeAward /
-              he_RunOfficeAward) */
-    AITIME
-    awardWhen; /* +0x00, the clock of the award (now, he_StartOfficeAward), shown in the news */
-    char awardPad0e[2];
-    int awardCh; /* +0x10, the netId of the character who gets the office (gm_FindChar) */
-    int awardOffice; /* +0x14, the office kind 0x23 .. 0x25 (the voice and news by it) */
-  };
   struct { /* of the "RndGeselle" (a random journeyman) event (event 0x4a:
               its init 0x547ee0, run handler he_RunGeselle) */
     int geselleChrId; /* +0x00, the character the news goes to (gm_FindById's character) */
@@ -135,37 +103,6 @@
   };
   struct { /* of the protection question event 0x63 (he_RunProtectionAsk) */
     int protectionAskEvent; /* +0x00, the id of the protection money event 0x62 it answers (he_FindEvent(1, 1, id)) */
-  };
-  struct { /* of the audit event 0x64 (he_StartAudit / he_RunAudit);
-              the one who ordered it is HEEVENT.chr */
-    int auditInspector; /* +0x00, the inspector figure's netId */
-    int auditBld;       /* +0x04, the audited building's id */
-    int auditHome;      /* +0x08, the building the inspector goes back to */
-    int auditHomeRoom;  /* +0x0c, the room object there */
-  };
-  struct { /* of the patrol gathering event 0x65 (he_StartCountryPatrol /
-              he_RunCountryPatrol; its figures are HEEVENT.ids[0..5]) */
-    char gatheringPlace
-        [0x20]; /* +0x00, the name of the scene object the figures gather at; an event 0x48 of
-               another character at the same place is its opponent */
-    int gatheringHome; /* +0x20, the building the figures go back to (the fight party's fight.attackerBld) */
-    int gatheringHomeRoom; /* +0x24, the room object there */
-    int gatheringParty; /* +0x28, the id of the fight party (cm_GetSlotValue), -1 at the start */
-    int gatheringPartySlot; /* +0x2c, the cm send slot of the fight party (cm_SendNewParty) */
-    unsigned char gatheringDc; /* +0x30, 0 at the start (no reader known) */
-  };
-  struct {          /* of the auction event 0x67 (he_StartLeaseAuction /
-                       he_RunLeaseAuction) */
-    int auctionBld; /* +0x00, the id of the building auctioned */
-    int auctionPrice; /* +0x04, the start price; a bidder must be worth at least as much */
-  };
-  struct { /* of the title ceremony event 0x69 (he_StartTitleCeremony /
-              he_RunTitleCeremony; the player is HEEVENT.chr) */
-    unsigned char
-        titleTitle; /* +0x00, the title given: 2 the citizenship, 7 .. 9 the highest ones */
-    char titlePad01[3];
-    int titleCh;   /* +0x04, the netId of the character who gets it */
-    int titleSent; /* +0x08, 1 once the title was sent as the character's field 0xd, 0 at the start */
   };
   struct
   { /* of the search events 0x14 / 0x15 (the two trade search windows count them) */

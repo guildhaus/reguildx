@@ -1117,6 +1117,54 @@ static void he_TakeKindData(HEEVENT *ev, const AIMSG *msg) {
   case HE_AUFRUHR:
     HE_TAKE(riot.mode);
     break;
+  case HE_BETRIEBS_PRUEFUNG:
+    HE_TAKE(audit.inspector);
+    HE_TAKE(audit.building);
+    HE_TAKE(audit.home);
+    HE_TAKE(audit.homeRoom);
+    break;
+  case HE_UMLAND_PATROL:
+    HE_TAKE(countryPatrol.place);
+    HE_TAKE(countryPatrol.home);
+    HE_TAKE(countryPatrol.homeRoom);
+    break;
+  case HE_PACHT:
+    HE_TAKE(leaseAuction.building);
+    HE_TAKE(leaseAuction.price);
+    break;
+  case HE_TITEL_VERGABE:
+    ev->titleCeremony.title = msg->rankUp.rank;
+    ev->titleCeremony.character = msg->rankUp.ch;
+    break;
+  case HE_MEISTER_PRUEFUNG_FRAGE:
+    ev->examQuestion.offer = msg->exam.examId;
+    break;
+  case HE_MEISTER_PRUEFUNG_ANGEBOT:
+    HE_TAKE(examOffer.character);
+    break;
+  case HE_VERZOEGERUNG:
+    HE_TAKE(delay.days);
+    break;
+  case HE_BEKEHRUNG:
+    HE_TAKE(conversion.left);
+    HE_TAKE(conversion.rounds);
+    HE_TAKE(conversion.from);
+    break;
+  case HE_SITZUNG:
+  case HE_STAMMTISCH_MSG:
+  case HE_GOTTESDIENST:
+  case HE_DROHEN_MSG:
+  case HE_BUCH_SCHREIBEN:
+  case HE_RANGLISTE:
+  case HE_DUMMY_7B:
+  case HE_TUTORIAL_RUNDGANG:
+  case HE_TUTORIAL_INTRO:
+  case HE_BEWERBER:
+    break;
+  case HE_REICHSAMT_VERGABE:
+    HE_TAKE(officeAward.character);
+    HE_TAKE(officeAward.office);
+    break;
   case HE_TALENT_BONUS:
     ev->skillBonus.skill1 = msg->skillBonus.skill1;
     ev->skillBonus.skill2 = msg->skillBonus.skill2;
@@ -1947,8 +1995,8 @@ static void he_ShareLoadedDaily(HEEVENT *e) {
   if (e->kind == HE_HANSE_POLITIK)
     he_ShareLoadedCouncil(e);
   if (e->kind == HE_BEWERBER && e->stage == 1) {
-    e->applicantsApplicant[0] = -1;
-    e->applicantsApplicant[1] = -1;
+    e->applicants.applicants[0] = -1;
+    e->applicants.applicants[1] = -1;
   }
 }
 
@@ -1971,9 +2019,6 @@ static void he_ShareLoadedErrand(HEEVENT *e) {
       e->ambush.party = -1;
       e->stage = 3;
     }
-    break;
-  case HE_UMLAND_PATROL:
-    e->gatheringPartySlot = -1;
     break;
   case HE_EINBRUCH:
     if (e->stage == 3)

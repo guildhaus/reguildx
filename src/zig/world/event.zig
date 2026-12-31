@@ -165,6 +165,16 @@ pub const Event = extern struct {
             kinds.walk => "walk",
             kinds.riot => "riot",
             kinds.accident_sim, kinds.inn_sim, kinds.disease_sim => "town_sim",
+            kinds.audit => "audit",
+            kinds.country_patrol => "country_patrol",
+            kinds.lease_auction => "lease_auction",
+            kinds.title_ceremony => "title_ceremony",
+            kinds.exam_question => "exam_question",
+            kinds.exam_offer => "exam_offer",
+            kinds.delay => "delay",
+            kinds.conversion => "conversion",
+            kinds.applicants => "applicants",
+            kinds.office_award => "office_award",
             kinds.history,
             kinds.hanse_politics,
             kinds.gypsy_slowdown,
@@ -184,6 +194,15 @@ pub const Event = extern struct {
             kinds.mercenary_plunder,
             kinds.mercenary_marauding,
             kinds.prevent_escort,
+            kinds.council_session,
+            kinds.inn_meeting_notice,
+            kinds.church_service,
+            kinds.threat_notice,
+            kinds.book,
+            kinds.ranking,
+            kinds.dummy_7b,
+            kinds.building_tour,
+            kinds.tutorial_intro,
             => null,
             else => "tail",
         };
@@ -224,16 +243,21 @@ pub const kinds = struct {
     pub const room_upgrade = 0x1f;
     pub const demolition = 0x20;
     pub const purchase_offer = 0x21;
+    pub const council_session = 0x22;
     pub const loan = 0x23;
     pub const master_exam = 0x24;
     pub const exam_notice = 0x25;
     pub const exam_passed = 0x26;
     pub const money_messenger = 0x27;
     pub const harvest = 0x28;
+    pub const inn_meeting_notice = 0x29;
     pub const inn_meeting = 0x2a;
+    pub const church_service = 0x2b;
     pub const trial = 0x2c;
+    pub const threat_notice = 0x2d;
     pub const threat = 0x2e;
     pub const denunciation = 0x2f;
+    pub const book = 0x30;
     pub const dismissal = 0x31;
     pub const promotion = 0x32;
     pub const worker_quits = 0x33;
@@ -277,8 +301,12 @@ pub const kinds = struct {
     pub const apprenticeship = 0x5e;
     pub const university = 0x5f;
     pub const talent_training = 0x60;
+    pub const audit = 0x64;
+    pub const country_patrol = 0x65;
     pub const accident_sim = 0x66;
+    pub const lease_auction = 0x67;
     pub const inn_sim = 0x68;
+    pub const title_ceremony = 0x69;
     pub const skill_up = 0x6a;
     pub const bard = 0x6b;
     pub const healing = 0x6c;
@@ -293,12 +321,21 @@ pub const kinds = struct {
     pub const effect = 0x76;
     pub const send_home = 0x77;
     pub const reaper = 0x78;
+    pub const ranking = 0x79;
     pub const walk = 0x7a;
+    pub const dummy_7b = 0x7b;
     pub const title_due = 0x7c;
     pub const riot = 0x7d;
+    pub const exam_question = 0x7e;
+    pub const exam_offer = 0x7f;
+    pub const delay = 0x80;
+    pub const conversion = 0x81;
     pub const skill_bonus = 0x82;
     pub const hint = 0x83;
     pub const tip = 0x84;
+    pub const building_tour = 0x85;
+    pub const applicants = 0x86;
+    pub const tutorial_intro = 0x87;
     pub const haunting = 0x88;
     pub const decay = 0x89;
     pub const plunder = 0x8a;
@@ -327,6 +364,7 @@ pub const kinds = struct {
     pub const hanse_politics = 0xa2;
     pub const petty_loss = 0xa3;
     pub const event_good = 0xa4;
+    pub const office_award = 0xa5;
     pub const town_patrol = 0xa6;
 };
 
@@ -473,6 +511,16 @@ pub const KindData = extern union {
     walk: Walk,
     riot: Riot,
     town_sim: TownSim,
+    audit: Audit,
+    country_patrol: CountryPatrol,
+    lease_auction: LeaseAuction,
+    title_ceremony: TitleCeremony,
+    exam_question: ExamQuestion,
+    exam_offer: ExamOffer,
+    delay: Delay,
+    conversion: Conversion,
+    applicants: Applicants,
+    office_award: OfficeAward,
 };
 
 /// a mine's extraction of a good from a deposit (he_b.c he_RunExtraction)
@@ -1857,4 +1905,101 @@ pub const Riot = extern struct {
     mode: i32,
     /// the six figure groups, a shuffle of 1 .. 6
     groups: [6]i32,
+};
+
+/// a business audit by an inspector (he_person.c he_RunAudit); the one who ordered it is the event's character
+pub const Audit = extern struct {
+    /// the inspector figure's netId
+    inspector: i32,
+    /// the audited building's id
+    building: i32,
+    /// the building the inspector goes back to
+    home: i32,
+    /// the room object there
+    home_room: i32,
+};
+
+/// a patrol of the surroundings gathering at a place (he_person.c he_RunCountryPatrol); its figures are the
+/// event's ids
+pub const CountryPatrol = extern struct {
+    /// the name of the scene object the figures gather at; an ambush of another character at the same place is its
+    /// opponent
+    place: [0x20]c_char,
+    /// the building the figures go back to (the fight party's attacker building)
+    home: i32,
+    /// the room object there
+    home_room: i32,
+    /// the id of the fight party, -1 none
+    party: i32,
+};
+
+/// a lease auction of a building (he_person.c he_RunLeaseAuction)
+pub const LeaseAuction = extern struct {
+    /// the id of the building auctioned
+    building: i32,
+    /// the start price; a bidder must be worth at least as much
+    price: i32,
+};
+
+/// a title's ceremony (he_person.c he_RunTitleCeremony)
+pub const TitleCeremony = extern struct {
+    /// the title given: 2 the citizenship, 7 .. 9 the highest ones
+    title: u8,
+    pad01: [3]u8,
+    /// the netId of the character who gets it
+    character: i32,
+    /// 1 once the title was sent as the character's field
+    sent: i32,
+};
+
+/// the master exam's question to a character (he_person.c he_RunExamQuestion)
+pub const ExamQuestion = extern struct {
+    pad00: [4]u8,
+    /// the id of the exam offer that asks
+    offer: i32,
+};
+
+/// the master exam's offer (he_person.c he_RunExamOffer)
+pub const ExamOffer = extern struct {
+    /// the netId of the character it is for
+    character: i32,
+    /// 1 when the player said yes to the question
+    accepted: i32,
+};
+
+/// a delay of some days (he_person.c he_RunDelay)
+pub const Delay = extern struct {
+    /// the days still to wait, one counted off per day, 0 frees the event
+    days: i32,
+};
+
+/// a conversion of the town's faith (he_person.c he_RunConversion)
+pub const Conversion = extern struct {
+    /// the characters still to turn
+    left: i32,
+    /// the rounds (days) left
+    rounds: i32,
+    /// the faith (AICHAR.faith, 0 / 1) turned into the other
+    from: i32,
+};
+
+/// the applicants for an open office (he_person.c he_RunApplicants)
+pub const Applicants = extern struct {
+    /// the office kind applied for (amt_GetOpenOffice), 0 none
+    office: i32,
+    /// the highest office kind looked at
+    max_kind: i32,
+    /// the netIds of the two created applicants, -1 none
+    applicants: [2]i32,
+};
+
+/// the award of an imperial office (he_person.c he_RunOfficeAward)
+pub const OfficeAward = extern struct {
+    /// the clock of the award, shown in the news
+    when: Clock,
+    pad0e: [2]u8,
+    /// the netId of the character who gets the office
+    character: i32,
+    /// the office kind 0x23 .. 0x25 (the voice and the news by it)
+    office: i32,
 };

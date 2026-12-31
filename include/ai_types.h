@@ -1448,9 +1448,9 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
     } letter;
     struct
     { /* the master exam question 0x7e (he_RunExamOffer); the question event keeps
-         the words 0x54 further on (he.c HEEVENT.examBox*) */
+         the words 0x54 further on (HEEVENT.examQuestion) */
       int chr;    /* 0x58, the netId of the character asked */
-      int examId; /* 0x5c, the id of the exam offer event 0x7f that asks (he.c HEEVENT.examOffer*) */
+      int examId; /* 0x5c, the id of the exam offer event 0x7f that asks (HEEVENT.examOffer) */
       AITIME due; /* 0x60, the answer is due: now + 2 hours */
     } exam;
     struct
