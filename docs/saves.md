@@ -1,7 +1,10 @@
 # Saves
 
-A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version stays
-0x1005a: the port appends its blocks to a full save, and the original reads up to the routes and ignores them.
+A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
+0x1005b: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), and the port's
+blocks appended to a full save (`LS_VERSION`). A network game of an earlier version is refused at its start (f3init.c
+`init_JoinNetworkGame`); any other earlier file loads only while its actions are all free, as a city's are, and one
+with running actions is refused. A refused save shows the box of a wrong version and the game ends.
 
 ## The port's blocks
 

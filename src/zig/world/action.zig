@@ -72,9 +72,9 @@ pub const Action = extern struct {
     /// the index into ch_ActDefinitionsTbl
     type: u8,
     /// the body's queue it is in, CH_LIST_*
-    list: u8,
-    /// a parked walk's scene changes queued before it (0x33, 0x34)
-    moves: u8,
+    queue: u8,
+    /// a parked walk's scene changes (0x33, 0x34) still ahead of it in the shared queue
+    moves_ahead: u8,
     /// CH_CB_*, called when the animation reaches callback_frame
     callback: u8,
     callback_frame: u8,
@@ -89,7 +89,8 @@ pub const Action = extern struct {
     next_slot: Slot,
     /// a presentation action's scene: it is dropped once the body left it
     pres_scene: i32,
-    anim: [0x88]c_char,
+    /// the animation it plays
+    anim_name: [0x88]c_char,
     kind_data: KindData,
     callback_data: CallbackData,
 
@@ -170,6 +171,8 @@ pub const KindData = extern union {
         /// pos holds the place
         has_pos: i8,
         pos: Vector,
+        /// else the dummy it arrives at, "dummy_EINGANG" when empty or not found
+        spot: [0x80]c_char,
     },
     /// a gate's use, which queues the move through it
     gate: extern struct {
@@ -178,6 +181,8 @@ pub const KindData = extern union {
         scene: i32,
         group: i32,
         script_group: i32,
+        /// the move's spot
+        spot: [0x80]c_char,
     },
     visibility: extern struct {
         shown: i32,

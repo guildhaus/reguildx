@@ -82,6 +82,8 @@ extern LSHDR
     ls_LoadedHeader; /* 0x76f920, the header of the loaded save game (ls_LoadGame) */
 extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
+/* the port's save version: the original's 0x1005a with each action's fields written by its type (docs/saves.md) */
+#define LS_VERSION 0x1005b
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

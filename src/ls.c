@@ -26,7 +26,7 @@ extern int gm_QueryDepth_gxu7;
 
 #include "cm.h"
 int ls_Language = 65535; /* 0x62364c, the language number ( */
-int ls_Version = 65626;  /* 0x623650 */
+int ls_Version = LS_VERSION; /* 0x623650 */
 const char ls_LanguageNames[][0x40] = {
     "GERMAN", "ENGLISH", "FRENCH", "ITALIAN",
     "SPANISH"};                /* 0x5ee978, the language names (5 of */
@@ -210,7 +210,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   ls_IdsToRefs();
   return 1;
 }
-/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005a (kept in ls_Version), the
+/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005b (kept in ls_Version), the
    flags (the argument), the home town's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
    the clock, then the player's character (its texts +0x30 / +0x40, the bytes +0xc, the word +0x54, the bytes +0x164 /
    +0x166 / +0xd, its worth through gm_GetWorth / gm_ConvertMoney and the byte +9) or, without one (ai_PlayerId
@@ -239,8 +239,8 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
   memset(&hdr, 0, sizeof(hdr)); /* the port's: the player name is written as 0x20 bytes, the stack's after its end;
                                     the network save's acknowledgement hashes them (ai_SaveNetworkGame), so a replay's
                                     differed from the recording's */
-  version = 0x1005a;
-  ls_Version = 0x1005a;
+  version = LS_VERSION;
+  ls_Version = LS_VERSION;
   if (vfs_fwrite(&version, sizeof(version), 1, f) <= 0)
     return 0;
   if (vfs_fwrite(&flags, 1, 1, f) <= 0)
@@ -871,12 +871,14 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     X(&(a)->move.scriptGroup, 4)                                                                                       \
     X(&(a)->move.hasPos, 1)                                                                                            \
     X(&(a)->move.pos, 0xc)                                                                                             \
+    X((a)->move.spot, 0x80)                                                                                            \
     break;                                                                                                             \
   case 0x34:                                                                                                           \
     X((a)->gate.name, 0x40)                                                                                            \
     X(&(a)->gate.scene, 4)                                                                                             \
     X(&(a)->gate.group, 4)                                                                                             \
     X(&(a)->gate.scriptGroup, 4)                                                                                       \
+    X((a)->gate.spot, 0x80)                                                                                            \
     break;                                                                                                             \
   case 0x37:                                                                                                           \
     X(&(a)->visibility.shown, 4)                                                                                       \
@@ -992,7 +994,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         LS_W(&bodyIdx, 4)
         /* a free record, and one of type 0 (which the reader takes for free, as the original did), holds no more */
         if (flag != 0) {
-          LS_W(rec.anim, sizeof(rec.anim))
+          LS_W(rec.animName, sizeof(rec.animName))
           LS_ACTION_FIELDS(LS_W, &rec)
         }
         LS_W(&rec.stop, 1)
@@ -1796,7 +1798,7 @@ static void ls_ReadGameState(VFSFILE *h) {
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
-/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005a)
+/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005b)
    and the fixed globals, then the readers of the subsystems in the writer's order (a map-only save, header flag 2,
    stops after the scene); a failed reader closes the file (the late ones also free cm_LoadBuf) and returns 0. At the
    end the town scene is prepared and the save path kept in ls_stPathSave. Returns 1 */
@@ -1975,7 +1977,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   ai_JudgeProtestant = 0;
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
-      ls_LoadedHeader.version > 0x1005a || ls_LoadedHeader.version < 0x10026 ||
+      ls_LoadedHeader.version > LS_VERSION || ls_LoadedHeader.version < 0x10026 ||
       !LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
@@ -2564,6 +2566,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   D3OBJECT *cart;
   unsigned char colour;
   unsigned char type;
+  unsigned char old[0x140]; /* an action's data in the earlier layout, past its body */
   CHACTION *a, *w;
   static int bodyIdx[CH_QUEUE], prevIdx[CH_QUEUE], nextIdx[CH_QUEUE];
   int linked;
@@ -2686,8 +2689,15 @@ int ls_ReadSceneRecords(VFSFILE *f) {
     a->type = type;
     LS_R(&a->count, 4)
     LS_R(&bodyIdx[i], 4)
-    if (type != 0) {
-      LS_R(a->anim, sizeof(a->anim))
+    if (ls_Version < LS_VERSION) {
+      /* the earlier layout: a city's records, all free, load; a save's running actions are refused */
+      if (type != 0) {
+        netsum_Trace("load: a save of version 0x%x holds actions of the earlier layout", ls_Version);
+        return 0;
+      }
+      LS_R(&old, sizeof(old))
+    } else if (type != 0) {
+      LS_R(a->animName, sizeof(a->animName))
       LS_ACTION_FIELDS(LS_R, a)
     }
     LS_R(&a->stop, 1)
@@ -3416,7 +3426,7 @@ int ls_SendGame(char *name) {
 
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
-   (header flag bit 1) of a version up to 0x1005a, the globals as ls_LoadGame does (the id counters, the clock, the
+   (header flag bit 1) of a version up to 0x1005b, the globals as ls_LoadGame does (the id counters, the clock, the
    own player and its character, the counters, the update block, the party / crime ids
    by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
    5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
@@ -3452,7 +3462,7 @@ int ls_ReceiveGame(void) {
   }
   ai_TownChar = 0;
   ls_ReadSaveHeader(h, &hdr);
-  if ((hdr.flags & 2) == 0 || hdr.version > 0x1005a)
+  if ((hdr.flags & 2) == 0 || hdr.version > LS_VERSION)
     LS_LOADFAIL
   if (!LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||

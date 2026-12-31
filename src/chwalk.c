@@ -398,7 +398,7 @@ void ch_WalkRotate(CHACTION *a) {
     }
   }
 }
-/* 0x4097d0, action callback 0x2d: walks along the path to the cell args[0], args[1] in scene args[2] */
+/* 0x4097d0, action callback 0x2d: walks along the path to the cell walk.x, walk.z in scene walk.scene */
 
 void ch_ActWalk(CHACTION *a) {
   D3SM *h = ch_GetHMap(ch_ActBody(a));
@@ -517,7 +517,7 @@ void ch_ActWalk(CHACTION *a) {
   }
 }
 /* 0x409bd0, action callback 0x3a: walks along the cells of CH_WALK_PATH(a) (0x100 cells, filled by the caller;
-   empty cells are skipped) to the cell args[0], args[1] in scene args[2]; both turn branches scale by
+   empty cells are skipped) to the cell walk.x, walk.z in scene walk.scene; both turn branches scale by
    0.19999999f (the original's constant is 0x3e4ccccc, not 0.2f) */
 
 void ch_ActWalkCells(CHACTION *a) {
@@ -884,7 +884,7 @@ CHACTION *ch_WalkToObject(CHARACTER *ch, D3OBJECT *obj) {
   }
   return a;
 }
-/* 0x40a9c0, action callback 0x39: walks to a random dummy object if the character is in scene args[0] */
+/* 0x40a9c0, action callback 0x39: walks to a random dummy object if the character is in scene walkToDummy.scene */
 
 void ch_ActWalk2RndDummy(CHACTION *a) {
   struct D3SM *h;
@@ -945,7 +945,7 @@ void ch_WalkToObjectTurn(CHARACTER *ch, D3OBJECT *obj) {
     ch_AddAction(ch, 7, (int)(-ang * 180.0 / 3.1415927f), 1);
   }
 }
-/* 0x40abd0, action callback 0x37: shows (args[0] != 0) or hides the character */
+/* 0x40abd0, action callback 0x37: shows (visibility.shown != 0) or hides the character */
 
 void ch_ActSetVisible(CHACTION *a) {
   if (!a->count) {
@@ -953,7 +953,7 @@ void ch_ActSetVisible(CHACTION *a) {
     ch_RemoveAction(a);
   }
 }
-/* 0x40ac00, action callback 0x38: fades the character in (args[0] != 0) or out over 50 time units. The port's: a
+/* 0x40ac00, action callback 0x38: fades the character in (fade.fadeIn != 0) or out over 50 time units. The port's: a
    character in the town fades over its time whatever this machine shows; the original's ended at once where the
    town was not on screen (another group current), so its walk went on earlier there than on the machines that
    showed the town, and its wait for a neighbour (0x3b) looked at the shown scene only. A model this machine has not
@@ -1044,7 +1044,7 @@ void ch_ActFade(CHACTION *a) {
     ch_RemoveAction(a);
   }
 }
-/* 0x40af50, action callback 0x3b: waits args[0] milliseconds */
+/* 0x40af50, action callback 0x3b: waits wait.length milliseconds */
 
 void ch_ActWait(CHACTION *a) {
   if (!a->count)

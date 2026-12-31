@@ -4562,7 +4562,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (k != 0) {
       r = ch_AddAction(p, 0x33, k, x, v);
       if (r != 0)
-        strcpy(r->anim, m->place.name);
+        strcpy(r->move.spot, m->place.name);
     } else if (AI_BLD_VIEW(b)->object != 0) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       if (r != 0) {
@@ -4573,7 +4573,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
           d3_PointToWorld(o, &o->pos, d3_WorldVec(&r->move.pos));
           r->move.hasPos = 1;
         } else
-          strcpy(r->anim, m->place.name);
+          strcpy(r->move.spot, m->place.name);
         d3if_SelectScene(save, 1);
       }
     }
@@ -4715,7 +4715,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       ch_AddAction(p, 0x38, 1);
       if (r != 0) {
-        strcpy(r->anim, "dummy_TUER");
+        strcpy(r->move.spot, "dummy_TUER");
         if (cb != 0) {
           o = d3_FindObject(AI_BLD_VIEW(cb)->object, 0x100, 0, "dummy_TUER");
           if (o != 0)
@@ -4849,7 +4849,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           ch_AddAction(p, 0x38, 0);
           r = ch_AddAction(p, 0x33, i, to->id, -1);
           if (r != 0) {
-            strcpy(r->anim, "dummy_TRANSPORTER");
+            strcpy(r->move.spot, "dummy_TRANSPORTER");
           }
           ch_AddAction(p, 0x38, 1);
         }
@@ -4861,7 +4861,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           ch_AddAction(p, 0x38, 0);
           r = ch_AddAction(p, 0x33, k, to->id, q->objId);
           if (r != 0) {
-            strcpy(r->anim, "dummy_TRANSPORTER_ENTRY");
+            strcpy(r->move.spot, "dummy_TRANSPORTER_ENTRY");
           }
           ch_AddAction(p, 0x38, 1);
           d3if_SelectScene(k, 1);

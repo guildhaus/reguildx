@@ -7930,7 +7930,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
       if (p->scene != 0) {
         ch_StopActions(p->scene);
         a = ch_AddAction(p->scene, 0x36, 1);
-        strcpy(a->anim, "bewegung/zu_boden_sinken");
+        strcpy(a->animName, "bewegung/zu_boden_sinken");
       }
       ev->end = ai_Clock;
       gm_AddTime(&ev->end, 1, 0, 0);
@@ -8048,7 +8048,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
       ch_StopActions(p->scene);
       a = ch_AddAction(p->scene, 0x36, 1);
       if (a != 0)
-        strcpy(a->anim, "bewegung/zu_boden_sinken");
+        strcpy(a->animName, "bewegung/zu_boden_sinken");
     }
     ev->end = ai_Clock;
     gm_AddTime(&ev->end, 0, 0x1e, 0);

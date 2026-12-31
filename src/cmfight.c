@@ -3208,7 +3208,7 @@ int cm_CheckDeath(AICHAR *c) {
     d3t_CreateBlood(c->scene->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
     ch_StopActions(c->scene);
     a = ch_AddActionCB(c->scene, CH_CB_FALL_DOWN, 0x14, 0x36, 1);
-    strcpy(a->anim, "kampf/todumfallen");
+    strcpy(a->animName, "kampf/todumfallen");
     c->lifeState = 0;
     c->scene->obj->kind = 0;
     cm_FightSample(0, "Schmerzschrei", 1, 0x3f, 0x7f, 0, 0);
@@ -5270,7 +5270,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
         ev->hit.hitter = c->netId;
         ev->hit.damage = dmg;
         ev->hit.sideId = side->netId;
-        for (s = k->anim, d = ev->anim; (*d++ = *s++) != 0;)
+        for (s = k->anim, d = ev->animName; (*d++ = *s++) != 0;)
           ;
         if ((k->id == ob_GIFTDOLCH || k->id == ob_SCHATTENDOLCH) && lands != 0) {
           f->charId = -1;
@@ -5285,7 +5285,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     ev->pot.thrower = c->netId;
     ev->pot.x = f->x;
     ev->pot.y = f->z;
-    strcpy(ev->anim, "spezial/einhaendig_vom_boden_nehmen");
+    strcpy(ev->animName, "spezial/einhaendig_vom_boden_nehmen");
     if (!d3_GetHeightAt(h, &c->scene->obj->pos, &d2_HelpX, &d2_HelpY, &py))
       return;
     cm_BestCellNear(c, d2_HelpX, d2_HelpY, 8, &ox, &oy);
@@ -5298,7 +5298,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     ev->bomb.thrower = c->netId;
     ev->bomb.x = f->x;
     ev->bomb.y = f->z;
-    for (s = k->anim, d = ev->anim; (*d++ = *s++) != 0;)
+    for (s = k->anim, d = ev->animName; (*d++ = *s++) != 0;)
       ;
     ch_AddAction(c->scene, 0x3b, cm_CutRandom(0x1e) + 0x8c);
     cm_FightSample(cm_BombSounds, "topfwerfen_s", 1, 0x3f, 0x7f, 0, 0);
@@ -5327,7 +5327,7 @@ void cm_FightSlotCheer(CMFIGHTORDER *f) {
     c = cm_FindFighter(f->charId);
     ev = ch_AddActionCB(c->scene, CH_CB_CHEER, 5, 0x2e, 1);
     ev->cheer.fighter = c->netId;
-    strcpy(ev->anim, "gestik/jubeln");
+    strcpy(ev->animName, "gestik/jubeln");
   }
 }
 /* 0x4d7000, the fighter slot f picks up the object lying at its place (dummy): the object (0x449690) is marked as
@@ -5348,7 +5348,7 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
       ev = ch_AddActionCB(c->scene, CH_CB_PICK_UP, 5, 0x2e, 1);
       ev->pickUp.fighter = c->netId;
       CH_ACTION_OBJECT(ev) = o;
-      strcpy(ev->anim, "spezial/einhaendig_vom_boden_nehmen");
+      strcpy(ev->animName, "spezial/einhaendig_vom_boden_nehmen");
     }
   }
 }
@@ -5371,7 +5371,7 @@ void cm_FightSlotPutDown(CMFIGHTORDER *f) {
       c->fightWare = 0;
     }
     a = ch_AddAction(c->scene, 0x2e, 1);
-    strcpy(a->anim, "spezial/einhaendig_vom_boden_nehmen");
+    strcpy(a->animName, "spezial/einhaendig_vom_boden_nehmen");
   }
 }
 /* 0x4d7150, the character in the fight slot f is the winner so far (cm_FightWinner): text 0x11b7 */

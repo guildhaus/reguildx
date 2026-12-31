@@ -232,7 +232,7 @@ int chc_PlayAnimationSound(CHARACTER **ch, char **name, int *n, int *frame,
   }
   a = ch_AddActionCB(*ch, CH_CB_ANI_SOUND, *frame, 0x2e, *n);
   if (a) {
-    strcpy(a->anim, *name);
+    strcpy(a->animName, *name);
     strcpy(a->sound.sample, *sound);
   }
   if (evt_Cur->mode == 1)
@@ -275,7 +275,7 @@ int chc_PlayAnimationScript(CHARACTER **ch, char **name, int *n, int *frame,
                 "PlayCharacterAniScript(): script name too long");
       return 1;
     }
-    strncpy(a->anim, *name, 0x3f);
+    strncpy(a->animName, *name, 0x3f);
     strncpy(a->script.name, *script, sizeof(a->script.name));
     a->script.group = evt_NoGroup;
   }
@@ -318,7 +318,7 @@ int chc_PlayAnimationScriptInt(CHARACTER **ch, char **name, int *n, int *frame,
       err_Message("PlayCharacterAniScript(): script name too long");
       return 1;
     }
-    strncpy(a->anim, *name, 0x3f);
+    strncpy(a->animName, *name, 0x3f);
     strncpy(a->script.name, *script, sizeof(a->script.name));
     a->script.group = evt_NoGroup;
     a->script.arg = *arg;
@@ -389,7 +389,7 @@ int chc_TakeObjectLeft(CHARACTER **ch, char **name, int *frame,
   return 0;
 }
 /* 0x40c4f0, TakeObjectScript(ch, name, n, obj, frame, script): takes the object with the named
-   animation at frame, stores the object's model name in the action (name2) and runs script through
+   animation at frame, stores the object's model name in the action (handObject.object) and runs script through
    chc_AniScriptCB; 1 after an error, else 0 */
 
 int chc_TakeObjectScript(CHARACTER **ch, char **name, int *n, D3OBJECT **obj,
@@ -413,7 +413,7 @@ int chc_TakeObjectScript(CHARACTER **ch, char **name, int *n, D3OBJECT **obj,
   }
   a = ch_AddActionCB(*ch, CH_CB_ANI_SCRIPT, *frame, 0x31, *n);
   if (a) {
-    strcpy(a->anim, *name);
+    strcpy(a->animName, *name);
     if (*obj && (*obj)->material && (*obj)->material->surf[0].mesh)
       strcpy(a->handObject.object, (*obj)->material->surf[0].mesh->name);
     strcpy(a->script.name, *script);

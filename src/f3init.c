@@ -2888,8 +2888,8 @@ int init_StartNetworkGame(char *name) {
    it and the local data. The original's host sent its .SRV and every machine loaded its own .SAV, and nothing made
    them alike; the port's host uploads its .SAV, which the server sends on to every game, the host's too, and every
    machine loads it (ls_LoadNetworkGame) with its own save's player and view (the local trailer). Returns 1 when
-   the own save has no player of this machine's (no local trailer, docs/saves.md) or the host's cannot be read,
-   else 0 */
+   the own save has no player of this machine's (no local trailer, docs/saves.md) or the host's cannot be read, 2
+   when the own save is of an earlier version (LS_VERSION), else 0 */
 int init_JoinNetworkGame(int saveName) {
   char a[0x104];
   LSHDR own;
@@ -2899,6 +2899,9 @@ int init_JoinNetworkGame(int saveName) {
   player = ls_ReadOwnSave(a, &own);
   if (player < 0)
     return 1;
+  /* the port's: a save of an earlier version holds its actions in the earlier layout */
+  if (own.version < LS_VERSION)
+    return 2;
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
   /* the port's: as init_StartNetworkGame (a saved game sends no seed: the generator keeps this one) */
   simrng_Seed(0);

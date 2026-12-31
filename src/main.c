@@ -4634,6 +4634,15 @@ static void main_FindDirectGame(const char *host, int port) {
   netsum_Trace("join: took %d (%s, %d players)", pick, pick >= 0 ? recs[pick].ip : "-", cm_GameNet.info.game.players);
 }
 
+/* a save that cannot be loaded, an earlier version's among them: the box, and the game ends */
+static void main_RefuseSave(void) {
+  sv_FrameMask = 0x46086;
+  sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_FALSCHE_VERSION], 0);
+  ai_GameOver = 1;
+  main_EndGame();
+  main_CloseLoadingScreen();
+}
+
 /* 0x53bb20, the main game loop of the process (the dialog callback of the process level, `ctl` = 0 on the first
    call): the start-up / load of the game by the mode flags ai_GameFlags (1 new game, 2 load, 4 network, 0x10 the
    network host with the CD check and the server (srv_Start), 0x40 join, 0x80 the tutorial),
@@ -4816,7 +4825,10 @@ void main_GameLoop(int ctl) {
         init_GiveFirstPlayerBuildings();
     } else if (NET_ONLINE()) {
       if ((ai_GameFlags & GAME_NETSAVED) != 0) {
-        init_JoinNetworkGame((int)ls_stPathSave.net.save);
+        if (init_JoinNetworkGame((int)ls_stPathSave.net.save) == 2) {
+          main_RefuseSave();
+          return;
+        }
         ai_Difficulty = 2;
       } else {
         init_StartNetworkGame(main_NetSaveName_str);
@@ -4831,9 +4843,12 @@ void main_GameLoop(int ctl) {
     }
   } else if ((ai_GameFlags & GAME_NETSAVED) != 0) {
     ai_Difficulty = 2;
-    if (NET_ONLINE())
-      init_JoinNetworkGame((int)main_NetSaveName_str);
-    else {
+    if (NET_ONLINE()) {
+      if (init_JoinNetworkGame((int)main_NetSaveName_str) == 2) {
+        main_RefuseSave();
+        return;
+      }
+    } else {
       sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_KEIN_SERVER + 1],
                     0);
       main_EndGame();
@@ -4847,12 +4862,7 @@ void main_GameLoop(int ctl) {
     ai_Difficulty = ai_GamePanel.byte[2];
     recorded = netrec_Save(&len); /* the port's: a replay loads the recorded save (netrec.h) */
     if ((recorded != 0 ? ls_LoadGameMemory(recorded, len) : ls_LoadGame(main_NetSaveName_str)) == 0) {
-      sv_FrameMask = 0x46086;
-      sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_FALSCHE_VERSION],
-                    0);
-      ai_GameOver = 1;
-      main_EndGame();
-      main_CloseLoadingScreen();
+      main_RefuseSave();
       return;
     }
     sv_FillDayPhases(&ai_Clock);
