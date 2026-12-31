@@ -370,8 +370,7 @@ struct CHACTION { /* 0x194 bytes, 2000 of them in ch_Queue; func == 0: free */
     } scene;
     struct {
       int pathLen; /* 0xf0, number of cells in path (2 bytes each) */
-      CHPATHPT
-      *path;        /* 0xf4, walk actions: the allocated path, pathLen cells */
+      char pad0f4[4];
       int cur;      /* 0xf8, next path cell (from here: worker ch4) */
       int prevCell; /* 0xfc, reasoned: set to -1 with cur at every new path (the cell walked from, -1
                        before the first); no reader in the image */
@@ -491,6 +490,14 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 #define CH_LIST_PARKED 2 /* CHARACTER.parked */
 #define CH_PRES_QUEUE 2000
 extern CHACTION *ch_PresQueue; /* the pool of the presentation's actions and the local characters' */
+/* the port's: a walk's path cells (pathLen of them), beside the action by its slot (ch_ActionSlot: the shared pool's,
+   then the presentation's): Derived from the World at the path search, which a load makes again; the walk steps
+   along them and the other walkers' searches go round them */
+extern CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
+int ch_ActionSlot(const CHACTION *a);
+#define CH_WALK_PATH(a) (ch_WalkPaths[ch_ActionSlot(a)])
+/* frees the action's walk path */
+void ch_DropWalkPath(const CHACTION *a);
 /* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
 int ch_IsInterior(int slot);
 /* the running code is this machine's display: a script that is not shared, or ch_PresBegin's */

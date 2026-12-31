@@ -130,9 +130,9 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
   if (!(ch->slot = s)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(a->ch, CH_WALKING, 1);
-    if (a->u.walk.path) {
-      mem_Free(a->u.walk.path);
-      a->u.walk.path = 0;
+    if (CH_WALK_PATH(a)) {
+      mem_Free(CH_WALK_PATH(a));
+      CH_WALK_PATH(a) = 0;
     }
     ch_RemoveAction(a);
     return 0;
@@ -205,9 +205,9 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         ch_StopAnim(ch);
         if (ch_MarkWalkErrors)
           ch_SetFlag(a->ch, CH_WALKING, 1);
-        if (a->u.walk.path) {
-          mem_Free(a->u.walk.path);
-          a->u.walk.path = 0;
+        if (CH_WALK_PATH(a)) {
+          mem_Free(CH_WALK_PATH(a));
+          CH_WALK_PATH(a) = 0;
         }
         ch_RemoveAction(a);
         return 0;
@@ -222,9 +222,9 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
     if (ch->contactSteps > 0 && !--ch->contactSteps)
       memset(ch->contacts, 0, sizeof ch->contacts);
     if (a->u.walk.cur >= a->u.walk.pathLen) {
-      if (a->u.walk.path) {
-        mem_Free(a->u.walk.path);
-        a->u.walk.path = 0;
+      if (CH_WALK_PATH(a)) {
+        mem_Free(CH_WALK_PATH(a));
+        CH_WALK_PATH(a) = 0;
       }
       if (a->u.walk.flags & CH_WALK_DEST) {
         if (ch->scene == d3_Scenes_afa5 && a->u.walk.retries > 4)
@@ -259,8 +259,8 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       ch_RemoveAction(a);
       return 0;
     }
-    d3sm_GetVertex(h, a->u.walk.path[a->u.walk.cur].x,
-                   a->u.walk.path[a->u.walk.cur].z, &a->u.walk.end);
+    d3sm_GetVertex(h, CH_WALK_PATH(a)[a->u.walk.cur].x,
+                   CH_WALK_PATH(a)[a->u.walk.cur].z, &a->u.walk.end);
     a->u.walk.end.x += ch_PathOffset.x;
     a->u.walk.end.y += ch_PathOffset.y;
     a->u.walk.end.z += ch_PathOffset.z;
@@ -421,9 +421,9 @@ void ch_ActWalk(CHACTION *a) {
     ch_FollowGround(a);
     if (ch_MarkWalkErrors)
       ch_SetFlag(a->ch, CH_WALKING, 1);
-    if (a->u.walk.path) {
-      mem_Free(a->u.walk.path);
-      a->u.walk.path = 0;
+    if (CH_WALK_PATH(a)) {
+      mem_Free(CH_WALK_PATH(a));
+      CH_WALK_PATH(a) = 0;
     }
     ch_RemoveAction(a);
     return;
@@ -471,9 +471,9 @@ void ch_ActWalk(CHACTION *a) {
   if (!a->u.walk.started && !ch->slot) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(a->ch, CH_WALKING, 1);
-    if (a->u.walk.path) {
-      mem_Free(a->u.walk.path);
-      a->u.walk.path = 0;
+    if (CH_WALK_PATH(a)) {
+      mem_Free(CH_WALK_PATH(a));
+      CH_WALK_PATH(a) = 0;
     }
     ch_RemoveAction(a);
     return;
@@ -484,9 +484,9 @@ void ch_ActWalk(CHACTION *a) {
   ch_WalkSound(a, ground);
   if (ch->speedScale < 1.0)
     ch->speedScale += 0.01f;
-  if (a->u.walk.path && !ch_NextWaypoint(a, h))
+  if (CH_WALK_PATH(a) && !ch_NextWaypoint(a, h))
     return;
-  if (!a->u.walk.path && (a->u.walk.flags & CH_WALK_DEST) && ch->slot &&
+  if (!CH_WALK_PATH(a) && (a->u.walk.flags & CH_WALK_DEST) && ch->slot &&
       ch->slot->stopped) {
     ch_StopAnim(ch);
     if (ch_MarkWalkErrors)
@@ -516,7 +516,7 @@ void ch_ActWalk(CHACTION *a) {
     }
   }
 }
-/* 0x409bd0, action callback 0x3a: walks along the cells of a->u.walk.path (0x100 cells, filled by the caller;
+/* 0x409bd0, action callback 0x3a: walks along the cells of CH_WALK_PATH(a) (0x100 cells, filled by the caller;
    empty cells are skipped) to the cell args[0], args[1] in scene args[2]; both turn branches scale by
    0.19999999f (the original's constant is 0x3e4ccccc, not 0.2f) */
 
@@ -557,7 +557,7 @@ void ch_ActWalkCells(CHACTION *a) {
         ch->morph = 0;
         ch->slot = 0;
         ch_SetFlag(a->ch, CH_WALKING, 0);
-        a->u.walk.path = 0;
+        CH_WALK_PATH(a) = 0;
         memset(ch->contacts, 0, sizeof ch->contacts);
         x = a->args[0];
         z = a->args[1];
@@ -565,17 +565,17 @@ void ch_ActWalkCells(CHACTION *a) {
             ch_RemoveAction(a);
             return;
         }
-        a->u.walk.path = mem_Alloc(0x100 * sizeof(CHPATHPT), "ch_t:waypoints");
-        if (!a->u.walk.path)
+        CH_WALK_PATH(a) = mem_Alloc(0x100 * sizeof(CHPATHPT), "ch_t:waypoints");
+        if (!CH_WALK_PATH(a))
             __debugbreak();
         a->u.walk.pathLen = 0x100;
         a->u.walk.cur = 0;
         a->u.walk.prevCell = -1;
         for (i = 0; i < 0x100; i++) {
-            a->u.walk.path[i].x = 0;
-            a->u.walk.path[i].z = 0;
+            CH_WALK_PATH(a)[i].x = 0;
+            CH_WALK_PATH(a)[i].z = 0;
         }
-        d3sm_GetVertex(h, a->u.walk.path[0].x, a->u.walk.path[0].z, &a->u.walk.end);
+        d3sm_GetVertex(h, CH_WALK_PATH(a)[0].x, CH_WALK_PATH(a)[0].z, &a->u.walk.end);
         d3sm_GetVertex(h, x, z, &a->u.walk.end);
         a->u.walk.started = 0;
         return;
@@ -607,9 +607,9 @@ void ch_ActWalkCells(CHACTION *a) {
             if (!(ch->slot = s)) {
                 if (ch_MarkWalkErrors)
                     ch_SetFlag(a->ch, CH_WALKING, 1);
-                if (a->u.walk.path) {
-                    mem_Free(a->u.walk.path);
-                    a->u.walk.path = 0;
+                if (CH_WALK_PATH(a)) {
+                    mem_Free(CH_WALK_PATH(a));
+                    CH_WALK_PATH(a) = 0;
                 }
                 ch_RemoveAction(a);
                 return;
@@ -643,9 +643,9 @@ void ch_ActWalkCells(CHACTION *a) {
         ch_FollowGround(a);
         if (ch_MarkWalkErrors)
             ch_SetFlag(a->ch, CH_WALKING, 1);
-        if (a->u.walk.path) {
-            mem_Free(a->u.walk.path);
-            a->u.walk.path = 0;
+        if (CH_WALK_PATH(a)) {
+            mem_Free(CH_WALK_PATH(a));
+            CH_WALK_PATH(a) = 0;
         }
         ch_RemoveAction(a);
         return;
@@ -653,9 +653,9 @@ void ch_ActWalkCells(CHACTION *a) {
     if (!a->u.walk.started && !ch->slot) {
         if (ch_MarkWalkErrors)
             ch_SetFlag(a->ch, CH_WALKING, 1);
-        if (a->u.walk.path) {
-            mem_Free(a->u.walk.path);
-            a->u.walk.path = 0;
+        if (CH_WALK_PATH(a)) {
+            mem_Free(CH_WALK_PATH(a));
+            CH_WALK_PATH(a) = 0;
         }
         ch_RemoveAction(a);
         return;
@@ -694,7 +694,7 @@ void ch_ActWalkCells(CHACTION *a) {
     if (ch->speedScale < 1.0)
         ch->speedScale += 0.01f;
     if (!a->u.walk.cur || (ch->slot && ch->slot->stopped)) {
-        pts = a->u.walk.path;
+        pts = CH_WALK_PATH(a);
         n = a->u.walk.cur + 1;
         if (!pts[n].x && !pts[n].z && n < a->u.walk.pathLen) {
             for (i = n, pt = &pts[n]; i < min(0x100, n + 32); i++, pt++) {
@@ -716,9 +716,9 @@ next:
             ch_StopAnim(ch);
             if (ch_MarkWalkErrors)
                 ch_SetFlag(a->ch, CH_WALKING, 1);
-            if (a->u.walk.path) {
-                mem_Free(a->u.walk.path);
-                a->u.walk.path = 0;
+            if (CH_WALK_PATH(a)) {
+                mem_Free(CH_WALK_PATH(a));
+                CH_WALK_PATH(a) = 0;
             }
             ch_RemoveAction(a);
             return;
@@ -1104,8 +1104,8 @@ void ch_Close(void) {
     ch_MapFree(ch_PathMap);
   if (ch_Queue) {
     for (i = 0; i < CH_QUEUE; i++) {
-      if (ch_Queue[i].type == '-' && ch_Queue[i].u.walk.path) {
-        CHPATHPT **p = &ch_Queue[i].u.walk.path;
+      if (ch_Queue[i].type == '-' && CH_WALK_PATH(&ch_Queue[i])) {
+        CHPATHPT **p = &CH_WALK_PATH(&ch_Queue[i]);
 
         mem_Free(*p);
         *p = 0;
@@ -1113,9 +1113,9 @@ void ch_Close(void) {
     }
   }
   for (i = 0; ch_PresQueue && i < CH_PRES_QUEUE; i++)
-    if ((ch_PresQueue[i].type == '-' || ch_PresQueue[i].type == 0x3a) && ch_PresQueue[i].u.walk.path) {
-      mem_Free(ch_PresQueue[i].u.walk.path);
-      ch_PresQueue[i].u.walk.path = 0;
+    if ((ch_PresQueue[i].type == '-' || ch_PresQueue[i].type == 0x3a) && CH_WALK_PATH(&ch_PresQueue[i])) {
+      mem_Free(CH_WALK_PATH(&ch_PresQueue[i]));
+      CH_WALK_PATH(&ch_PresQueue[i]) = 0;
     }
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i])

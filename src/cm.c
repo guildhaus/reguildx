@@ -5794,12 +5794,12 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
   if (a == 0 || a->type != 0x3a)
     return 2;
   i = 0;
-  if (a->u.walk.path != 0) {
+  if (CH_WALK_PATH(a) != 0) {
     a->u.walk.pathLen = m->walkPath.to;
     idx = m->walkPath.from;
     for (; i < 2 && idx < a->u.walk.pathLen; i++, idx++) {
-      a->u.walk.path[idx].x = m->walkPath.cells[i * 2];
-      a->u.walk.path[idx].z = m->walkPath.cells[i * 2 + 1];
+      CH_WALK_PATH(a)[idx].x = m->walkPath.cells[i * 2];
+      CH_WALK_PATH(a)[idx].z = m->walkPath.cells[i * 2 + 1];
     }
   }
   if (s != 0) {

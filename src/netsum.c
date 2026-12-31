@@ -729,6 +729,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const CHACTION *a = CH_ACTIONS(ch);
   const D3ANIMSLOT *s = ch->slot;
   const D3PATH *p = o->path;
+  const CHPATHPT *path;
   int ids[16], flags[16], k;
 
   ns_Int(r, "rx", ns_Step(o->rotation.x));
@@ -753,7 +754,8 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   }
   if (a != 0 && (a->type == 0x2d || a->type == 0x3a)) {
     ns_Int(r, "w.pathLen", a->u.walk.pathLen);
-    ns_Hex(r, "w.path", a->u.walk.path != 0 ? ns_Fnv32(a->u.walk.path, a->u.walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
+    path = CH_WALK_PATH(a);
+    ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->u.walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
     ns_Int(r, "w.cur", a->u.walk.cur);
     ns_Float(r, "w.endX", -1, a->u.walk.end.x);
     ns_Float(r, "w.endY", -1, a->u.walk.end.y);

@@ -824,7 +824,6 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
   case 0x3a:
-    rec->u.walk.path = 0;
     rec->u.walk.target = 0;
     rec->u.walk.retryAt = -1;
     break;
@@ -2591,6 +2590,8 @@ int ls_ReadSceneRecords(VFSFILE *f) {
     n = 0x300;
   else
     n = ls_Version < 0x10058 ? 0x500 : CH_QUEUE;
+  for (j = 0; j < CH_QUEUE; j++)
+    ch_DropWalkPath(&ch_Queue[j]);
   do {
     a = &ch_Queue[i];
     memset(a, 0, sizeof(CHACTION));
@@ -2654,7 +2655,6 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->u.walk.retryAt = -1;
-        a->u.walk.path = 0;
       }
     }
     if (a->prevIdx == -1 || a->nextIdx == -1) {
