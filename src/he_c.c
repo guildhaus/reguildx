@@ -5584,7 +5584,6 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
     if (f != 0.0f && 1.0f > f)
       f = 1.0f;
     if (inStore < s.stock * 0.5) {
-      s.daily[0] = (int)(s.daily[0] + f);
       if (s.currentDemand > s.demand * 0.5)
         cm_SendExSellObject(o->objId, -1, s.item, (int)f, ai_TownSlot, 0);
       s.currentDemand += (float)(s.stock * (1.0f / 14) * (minutes * (1.0 / 60))) * 0.8f;
@@ -5597,7 +5596,6 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
       if (1.0f > f)
         f = 1.0f;
       cm_SendExSellObject(-1, o->objId, s.item, (int)f, ai_TownSlot, 0);
-      s.daily[1] = (int)(s.daily[1] + f);
     }
     if (s.demand * 1.5f < s.currentDemand) {
       if (util_RandomF() > (s.demand * 1.5f) / s.currentDemand)
@@ -5643,7 +5641,6 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
     amount = min(k, n);
     if (amount != 0) {
       s.currentDemand = s.currentDemand - g * 0.6f;
-      s.daily[1] += amount;
       s.currentDemand = (float)(s.currentDemand > 1.0 ? s.currentDemand : 1.0);
       k = (int)(amount * 0.33);
       if (k < 1)

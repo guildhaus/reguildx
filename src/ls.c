@@ -931,9 +931,11 @@ int ls_WriteSceneRecords(VFSFILE *f) {
    +0x4c, +0x50, the currency +0x54 (2), +0x58 (8), +0x60, +0x61, the ten pairs +0x64 and the ten pairs +0xb4 (8
    bytes each), +0x104, +0x105, the four words +0x108 and +0x118, +0x128, the eleven privilege bytes +0x12c, +0x137,
    the seven bytes +0x138, +0x13f .. +0x142, the eight 0x12-byte entries +0x144, +0x1d4, +0x1d8, the 0xd0 bytes
-   +0x1dc and the map offset +0x2ec (8). Returns 1, 0 when a write fails. */
+   +0x1dc and the map offset +0x2ec (8). Returns 1, 0 when a write fails. The port's: zeros where a market's
+   splendour and its factor and a goods record's +0xc were, which nothing read */
 
 int ls_WritePlayerSlots(VFSFILE *f) {
+  int zero = 0;
   int n;
   int j;
   GMTOWN *t;
@@ -946,15 +948,15 @@ int ls_WritePlayerSlots(VFSFILE *f) {
     b = &gm_Markets[n];
     LS_W(&b->inhabitants, 4)
     LS_W(&b->inhabitantsFactor, 4)
-    LS_W(&b->splendour, 4)
-    LS_W(&b->splendourFactor, 4)
+    LS_W(&zero, 4)
+    LS_W(&zero, 4)
     for (j = 0; j < 0x55; j++) {
       GMSTOCK *s = &b->goods[j];
 
       LS_W(&s->item, 2)
       LS_W(&s->traded, 4)
       LS_W(&s->rate, 4)
-      LS_W(&s->v00c, 4)
+      LS_W(&zero, 4)
       LS_W(&s->demand, 4)
       LS_W(&s->currentDemand, 4)
       LS_W(&s->baseStock, 4)
@@ -2671,11 +2673,13 @@ int ls_ReadSceneRecords(VFSFILE *f) {
 /* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the town markets (from version 0x10048, else
    0x3e), the five markets of gm_Markets (four header words, then that many goods records with the fields +0 (2
    bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of
-   ai_Towns field by field (the map offset +0x2ec from version 0x10037). Finally the town text of the first
+   ai_Towns field by field (the map offset +0x2ec from version 0x10037); a market's splendour and its factor and a
+   goods record's +0xc, which nothing reads, are skipped. Finally the town text of the first
    slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its +0x20, the slot's own name when
    there is none. Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerSlots(VFSFILE *f) {
+  int skip;
   int n;
   int b, j, k;
   GMMARKET *blk;
@@ -2689,15 +2693,15 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     blk = &gm_Markets[b];
     LS_R(&blk->inhabitants, 4)
     LS_R(&blk->inhabitantsFactor, 4)
-    LS_R(&blk->splendour, 4)
-    LS_R(&blk->splendourFactor, 4)
+    LS_R(&skip, 4)
+    LS_R(&skip, 4)
     for (j = 0; j < n; j++) {
       GMSTOCK *s = &blk->goods[j];
 
       LS_R(&s->item, 2)
       LS_R(&s->traded, 4)
       LS_R(&s->rate, 4)
-      LS_R(&s->v00c, 4)
+      LS_R(&skip, 4)
       LS_R(&s->demand, 4)
       LS_R(&s->currentDemand, 4)
       LS_R(&s->baseStock, 4)

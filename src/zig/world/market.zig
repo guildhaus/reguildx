@@ -27,10 +27,7 @@ pub const Stock = extern struct {
     traded: i32,
     /// the demand per unit of the rating (town 0) or of the market's inhabitants (gm_GoodsDemand)
     rate: f32,
-    v00c: i32,
-    /// the goods made and the goods used, cleared every day
-    daily: [2]i32,
-    pad18: [8]u8,
+    pad0c: [0x14]u8,
     /// the amount the market wants (gm_GoodsDemand)
     demand: f32,
     /// the demand of the day: the price follows current_demand / demand (gm_StockPrice), a raw material's stock too
@@ -57,9 +54,5 @@ pub const Market = extern struct {
     inhabitants: i32,
     /// permille
     inhabitants_factor: i32,
-    /// the town's splendour at the date, as the inhabitants
-    splendour: i32,
-    /// permille
-    splendour_factor: i32,
     goods: [goods_count]Stock,
 };

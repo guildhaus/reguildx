@@ -115,15 +115,14 @@ typedef struct
 } G17BUILDMSG;
 
 typedef struct
-    G17GOODSMSG { /* 0x1b bytes, the data of message 0x40 (cm_SendGoodsDelta, its handler 0x4cb730
+    G17GOODSMSG { /* 0x13 bytes, the data of message 0x40 (cm_SendGoodsDelta, its handler 0x4cb730
                      adds the deltas to the goods record gm_FindGoods(town, item)) */
   unsigned char town; /* 0x00 (reguild: player), the town slot (ai_Towns) whose goods record it is */
   unsigned short item;  /* 0x01, GMSTOCK.item */
-  int daily[2];         /* 0x03, the deltas of GMSTOCK.daily */
-  float demand;         /* 0x0b, the deltas of the floats of GMSTOCK */
-  float currentDemand;  /* 0x0f */
-  float demandCarry;            /* 0x13 */
-  float price;          /* 0x17 */
+  float demand;         /* 0x03, the deltas of the floats of GMSTOCK */
+  float currentDemand;  /* 0x07 */
+  float demandCarry;    /* 0x0b */
+  float price;          /* 0x0f */
 } G17GOODSMSG;
 
 typedef struct

@@ -1890,12 +1890,8 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   t.currentDemand -= o->currentDemand;
   t.demandCarry -= o->demandCarry;
   t.price -= o->price;
-  t.daily[0] -= o->daily[0];
-  t.daily[1] -= o->daily[1];
   m.goods.town = town;
   m.goods.item = p->item;
-  m.goods.daily[0] = t.daily[0];
-  m.goods.daily[1] = t.daily[1];
   m.goods.demand = t.demand;
   m.goods.currentDemand = t.currentDemand;
   m.goods.demandCarry = t.demandCarry;
@@ -3083,10 +3079,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
 }
 /* 0x4c78c0, handler of type 0x12: the workshop object y (kind 0x2a / 0x116, its building's owner r) makes up to
    m->make.runs runs of the item: as many as each input (AIGOOD.in, AIGOOD.need of it per run) in y's list and the
-   room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed) and are
-   booked as used (GMSTOCK.daily[1]), the output joins it (a new object: kind 6 of the state when that fails; one
-   more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7) and is booked as
-   made (GMSTOCK.daily[0]); its price value goes to the building's round sum and the owner's AIPLAYERREC.madeValue */
+   room for the output allow (state kind 8: none); the inputs leave y's list (an emptied one is removed), the
+   output joins it (a new object: kind 6 of the state when that fails; one
+   more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7);
+   its price value goes to the building's round sum and the owner's AIPLAYERREC.madeValue */
 
 int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIOBJ *y;
@@ -3095,7 +3091,6 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AICHAR *r;
   unsigned short *pp;
   AIOBJ *o;
-  GMSTOCK *st;
   AIBLD *b;
   AIPLAYERREC *f;
   int i, v;
@@ -3141,9 +3136,6 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         return 1;
       }
       o->count -= g->need[i] * n;
-      st = gm_FindGoods(ai_TownSlot, g->in[i]);
-      if (st != 0)
-        st->daily[1] += g->batch * n;
       if (o->count == 0)
         gm_RemoveObject(&AI_OBJ_LINKS(y)->list, g->in[i]);
     }
@@ -3169,9 +3161,6 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   b = gm_ObjectBuilding(y);
   if (b != 0)
     b->roundIncome += v;
-  st = gm_FindGoods(ai_TownSlot, m->make.item);
-  if (st != 0)
-    st->daily[0] += g->batch * n;
   f = gm_PlayerRecord(r);
   if (f != 0)
     f->madeValue += v;
@@ -5345,7 +5334,7 @@ int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4cb730, message 0x40 (cm_SendGoodsDelta): adds the three daily counters and the four floats of the message to
+/* 0x4cb730, message 0x40 (cm_SendGoodsDelta): adds the four floats of the message to
    the goods record (gm_FindGoods) of its player and item */
 
 int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
@@ -5354,8 +5343,6 @@ int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
   g = gm_FindGoods(m->goods.town, m->goods.item);
   if (g == 0)
     return 1;
-  g->daily[0] += m->goods.daily[0];
-  g->daily[1] += m->goods.daily[1];
   g->demand += m->goods.demand;
   g->currentDemand += m->goods.currentDemand;
   g->demandCarry += m->goods.demandCarry;

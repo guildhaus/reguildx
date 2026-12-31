@@ -24,8 +24,6 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* clang-format on */
 #define GM_INHABITANTS_TABLE(p)                                                          \
   (ai_Towns[p].inhabitants) /* the town slot's yearly inhabitants */
-#define GM_SPLENDOUR_TABLE(p)                                                          \
-  (ai_Towns[p].splendour) /* its yearly splendour */
 #define GM_OBJ_PROTO_MASK                                                      \
   0xffffff /* the prototype reference's index bits of a scene object's pickId (D3OBJECT +0x48) */
 
@@ -246,7 +244,7 @@ void gm_InitBuildingTables(void) {
 static GMMARKET gm_MarketsLoaded[5];
 
 /* the port's: a game's start gives every market back the state of a fresh process. A save and the city file leave
-   the day's counters (daily) and the other towns' offer counters (offer) out, so a game loaded or begun after another
+   the other towns' offer counters (offer) out, so a game loaded or begun after another
    in the same process would start from that game's, and a machine that played before would differ from one that
    did not */
 void gm_ResetMarkets(void) { memcpy(gm_Markets, gm_MarketsLoaded, sizeof(gm_MarketsLoaded)); }
@@ -261,14 +259,12 @@ int gm_LoadTables(char *root) {
   AIGOOD *g;
   unsigned char *ext;
 
-  /* every market: its inhabitants and splendour from the town slot (+0x68, +0xb8) and the factors 1000, its records
+  /* every market: its inhabitants from the town slot (+0x68) and the factor 1000, its records
      from the template
      @original 0x4fe570: the fifth market's town is past the four, the first character's record, still zero here */
   for (i = 0; i < 5; i++) {
     gm_Markets[i].inhabitants = i < GM_TOWNS ? GM_INHABITANTS_TABLE(i)[0].value : 0;
     gm_Markets[i].inhabitantsFactor = 1000;
-    gm_Markets[i].splendour = i < GM_TOWNS ? GM_SPLENDOUR_TABLE(i)[0].value : 0;
-    gm_Markets[i].splendourFactor = 1000;
     memcpy(gm_Markets[i].goods, gm_DefaultStock,
            sizeof(gm_Markets[i].goods));
   }
@@ -506,7 +502,9 @@ void gm_UpdateMarkets(void) {
     i++;
   } while ((intptr_t)p < (intptr_t)&ai_Towns[4]);
 }
-/* 0x4feb60, resets the 0x55 goods records of the town p from the template gm_DefaultStock: copies v00c and the base stock, sets the stock (gm_GoodsStock) of the goods of the kinds 0x17 / 0x25 or else the demand (gm_GoodsDemand), the price (gm_ItemPrice of the item, 100), and the mean to the demand */
+/* 0x4feb60, resets the 0x55 goods records of the town p from the template gm_DefaultStock: copies the base stock, sets
+   the stock (gm_GoodsStock) of the goods of the kinds 0x17 / 0x25 or else the demand (gm_GoodsDemand), the price
+   (gm_ItemPrice of the item, 100), and the mean to the demand */
 
 void gm_InitMarket(int p) {
   int i;
@@ -518,7 +516,6 @@ void gm_InitMarket(int p) {
     g = &gm_Markets[p].goods[i];
     t = &gm_DefaultStock[i];
     pc = &ai_Goods[g->item];
-    g->v00c = t->v00c;
     g->baseStock = t->baseStock;
     if (pc->type == 0x17 || pc->type == 0x25)
       g->stock = gm_GoodsStock(p, i);
@@ -763,7 +760,12 @@ void gm_RandomMarketShake(int unused) {
     }
   }
 }
-/* 0x4ff550, the daily price update of the town p at the clock t: the date's year and month are interpolated in the town slot's two yearly tables (GMPOINT, at +0x64 and +0xb4) into the market's inhabitants and splendour, each scaled by its factor / 1000; then for the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is gm_GoodsStock for the home town and the base stock for the others, the price is gm_StockPrice, a record with the byte +0x40 set takes its stock as demand, and the four counters +0x10 .. +0x1c are cleared; without a network game the market syncs (gm_SyncMarket) and shakes (gm_RandomMarketShake) */
+/* 0x4ff550, the daily price update of the town p at the clock t: the date's year and month are interpolated in the town
+   slot's yearly inhabitants (GMPOINT, at +0x64) into the market's inhabitants, scaled by its factor / 1000; then for
+   the 0x55 goods records the demand moves halfway to gm_GoodsDemand (not for the kinds 0x17 / 0x25), the stock is
+   gm_GoodsStock for the home town and the base stock for the others, the price is gm_StockPrice, a record with the byte
+   +0x40 set takes its stock as demand; without a network game the market syncs (gm_SyncMarket) and shakes
+   (gm_RandomMarketShake) */
 void gm_UpdateMarket(unsigned p, void *t) {
   GMDATE d;
   int year, n, k, a;
@@ -798,33 +800,6 @@ void gm_UpdateMarket(unsigned p, void *t) {
     gm_Markets[p].inhabitants = GM_INHABITANTS_TABLE(p)[0].value;
   gm_Markets[p].inhabitants =
       gm_Markets[p].inhabitantsFactor * gm_Markets[p].inhabitants / 1000;
-  for (n = 0; n < 9; n++)
-    if (GM_SPLENDOUR_TABLE(p)[n].year >= GM_SPLENDOUR_TABLE(p)[n + 1].year)
-      break;
-  if (n >= 9)
-    n = 9;
-  for (k = 0; k < n; k++)
-    if (GM_SPLENDOUR_TABLE(p)[k].year >= year)
-      break;
-  if (k >= n - 1)
-    gm_Markets[p].splendour = GM_SPLENDOUR_TABLE(p)[n - 1].value;
-  else {
-    if (year == GM_SPLENDOUR_TABLE(p)[k].year)
-      a = (d.month + (year - GM_SPLENDOUR_TABLE(p)[k].year) * 12) *
-              (GM_SPLENDOUR_TABLE(p)[k + 1].value - GM_SPLENDOUR_TABLE(p)[k].value) /
-              ((GM_SPLENDOUR_TABLE(p)[k + 1].year - GM_SPLENDOUR_TABLE(p)[k].year) * 12) +
-          GM_SPLENDOUR_TABLE(p)[k].value;
-    else if (k > 0)
-      a = (d.month + (year - GM_SPLENDOUR_TABLE(p)[k - 1].year) * 12) *
-              (GM_SPLENDOUR_TABLE(p)[k].value - GM_SPLENDOUR_TABLE(p)[k - 1].value) /
-              ((GM_SPLENDOUR_TABLE(p)[k].year - GM_SPLENDOUR_TABLE(p)[k - 1].year) * 12) +
-          GM_SPLENDOUR_TABLE(p)[k - 1].value;
-    else
-      a = GM_SPLENDOUR_TABLE(p)[0].value;
-    gm_Markets[p].splendour = a;
-  }
-  gm_Markets[p].splendour =
-      gm_Markets[p].splendourFactor * gm_Markets[p].splendour / 1000;
   for (i = 0; i < 0x55; i++) {
     g = (&ai_Goods[gm_Markets[p].goods[i].item]);
     if (g->type != 0x17 && g->type != 0x25) {
@@ -841,8 +816,6 @@ void gm_UpdateMarket(unsigned p, void *t) {
     if (gm_Markets[p].goods[i].groups[0].group != 0)
       gm_Markets[p].goods[i].demand =
           (float)gm_Markets[p].goods[i].stock;
-    gm_Markets[p].goods[i].daily[0] = 0;
-    gm_Markets[p].goods[i].daily[1] = 0;
   }
   /* single player's market syncs and shakes every day, a network game's not: the port's GAME_SOLO keeps it so on
      single player's in-process session */
@@ -7820,51 +7793,51 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
       .groups = { { 18, 12.0f }, { 21, 12.0f }, { 7, 6.0f } } },
     { .item = ob_SILBERRING, .rate = 6.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_RAPIER, .rate = 3.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_SILBERKETTE, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_GROSSSCHWERT, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_GOLDKETTE, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_GUERTEL_DER_METAPHYSIK, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_SILBERKETTE, .rate = 2.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_GROSSSCHWERT, .rate = 1.5f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_GOLDKETTE, .rate = 1.2f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_GUERTEL_DER_METAPHYSIK, .rate = 1.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_ZAPFEN, .rate = 20.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE,
       .groups = { { 21, 0.0f }, { 14, 6.0f }, { 8, 12.0f }, { 22, 6.0f } } },
     { .item = ob_GEHSTOCK, .rate = 6.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_SCHUTZKREUZ, .rate = 3.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_KAMM, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_PISTOLE, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_STAB_DES_EDELMANNS, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
-    { .item = ob_ARMBRUST, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_KAMM, .rate = 2.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_PISTOLE, .rate = 1.5f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_STAB_DES_EDELMANNS, .rate = 1.2f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
+    { .item = ob_ARMBRUST, .rate = 1.0f, .marketKind = ob_MARKTSTAND_TISCHLER_SCHMIEDE },
     { .item = ob_SCHLEIFPAPIER, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT,
       .groups = { { 18, 6.0f }, { 21, 6.0f }, { 20, 6.0f }, { 7, 6.0f } } },
     { .item = ob_SCHLEIFSTEIN, .rate = 6.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_STEINKREISEL, .rate = 3.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_STEINSOLDAT, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_SCHIEFERTAFEL, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_DIAMANT, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_GLUECKSSTEIN, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_STEINSOLDAT, .rate = 2.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_SCHIEFERTAFEL, .rate = 1.5f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_DIAMANT, .rate = 1.2f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_GLUECKSSTEIN, .rate = 1.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_POLITUR, .rate = 20.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER,
       .groups = { { 18, 6.0f }, { 21, 6.0f }, { 20, 6.0f }, { 7, 6.0f } } },
     { .item = ob_BLUME_DER_ZWIETRACHT, .rate = 6.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_GIFTDOLCH, .rate = 3.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_DARTAGNANS_DUFT, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_MOSCHUSDUFT, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_HEILGENDUFT, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_SCHATTENDOLCH, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_DARTAGNANS_DUFT, .rate = 2.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_MOSCHUSDUFT, .rate = 1.5f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_HEILGENDUFT, .rate = 1.2f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_SCHATTENDOLCH, .rate = 1.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_FARBE, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER,
       .groups = { { 18, 7.0f }, { 20, 6.0f }, { 7, 5.0f }, { 14, 6.0f } } },
     { .item = ob_AUSDAUERTRANK, .rate = 6.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_BOMBE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_LEBENSELEXIR, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_TOPFGRANATE, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_KROETENSCHLEIM, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
-    { .item = ob_UNKENDUNK, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_LEBENSELEXIR, .rate = 2.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_TOPFGRANATE, .rate = 1.5f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_KROETENSCHLEIM, .rate = 1.2f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
+    { .item = ob_UNKENDUNK, .rate = 1.0f, .marketKind = ob_MARKTSTAND_PARFUM_KRAEUTER },
     { .item = ob_WEINGEIST, .rate = 10.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT,
       .groups = { { 14, 7.0f }, { 8, 7.0f }, { 22, 7.0f } } },
     { .item = ob_KOERNERMAHZEIT, .rate = 12.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
     { .item = ob_DUENNBIER, .rate = 6.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_STARKBIER, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_FAHNENBRAEU_PILSENER, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_SCHAEDELBRAND, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_KRAEUTERSCHNAPPS, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
-    { .item = ob_EISEN, .rate = 50.0f, .v00c = -1, .baseStock = 15, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
+    { .item = ob_STARKBIER, .rate = 2.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_FAHNENBRAEU_PILSENER, .rate = 1.5f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_SCHAEDELBRAND, .rate = 1.2f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_KRAEUTERSCHNAPPS, .rate = 1.0f, .marketKind = ob_MARKTSTAND_STEINMETZ_WIRT },
+    { .item = ob_EISEN, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
       .groups = { { 18, 26.0f }, { 21, 8.0f }, { 14, 4.0f }, { 8, 6.0f } } },
     { .item = ob_SILBER, .rate = 30.0f, .baseStock = 10, .marketKind = ob_MARKTSTAND_ROHSTOFFE,
       .groups = { { 18, 10.0f }, { 21, 10.0f } } },
@@ -7888,10 +7861,10 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
       .groups = { { 7, 12.0f } } },
     { .item = ob_GEDICHT, .rate = 6.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_UEBER_TALENTE_I, .rate = 3.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
-    { .item = ob_HASSTIRADE, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_KIRCHE },
-    { .item = ob_BRIEF_AUS_ROM, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_KIRCHE },
-    { .item = ob_LAGERPLAN, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_KIRCHE },
-    { .item = ob_UEBER_TALENTE_II, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_KIRCHE },
+    { .item = ob_HASSTIRADE, .rate = 2.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
+    { .item = ob_BRIEF_AUS_ROM, .rate = 1.5f, .marketKind = ob_MARKTSTAND_KIRCHE },
+    { .item = ob_LAGERPLAN, .rate = 1.2f, .marketKind = ob_MARKTSTAND_KIRCHE },
+    { .item = ob_UEBER_TALENTE_II, .rate = 1.0f, .marketKind = ob_MARKTSTAND_KIRCHE },
     { .item = ob_MOSCHUS, .rate = 50.0f, .baseStock = 40, .marketKind = ob_MARKTSTAND_IMPORTEUR,
       .groups = { { 14, 13.0f }, { 8, 13.0f } } },
     { .item = ob_GERSTE, .rate = 10.0f, .baseStock = 30, .marketKind = ob_MARKTSTAND_IMPORTEUR,
@@ -7906,26 +7879,26 @@ GMSTOCK gm_DefaultStock[0x55] = {  /* 0x6178c8, the template of the 0x55 goods r
       .groups = { { 29, 12.0f } } },
     { .item = ob_KNOCHENARMREIF, .rate = 6.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_SCHAEDELKERZE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_HEXERDOKUMENT_I, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_DUNKLER_VERFALL, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_HEXERDOKUMENT_II, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_NEKROMANTENROBE, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_HEXERDOKUMENT_I, .rate = 2.0f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_DUNKLER_VERFALL, .rate = 1.5f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_HEXERDOKUMENT_II, .rate = 1.2f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_NEKROMANTENROBE, .rate = 1.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_TUCH, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_IMPORTEUR,
       .groups = { { 32, 12.0f } } },
     { .item = ob_WARME_SOCKEN, .rate = 6.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_WOLLUMHANG, .rate = 3.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
-    { .item = ob_LEDERWAMS, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_IMPORTEUR },
-    { .item = ob_WAFFENROCK, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_IMPORTEUR },
-    { .item = ob_GOLDGEWIRKTE_SCHAERPE, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_IMPORTEUR },
-    { .item = ob_ZAUBERHUT, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_IMPORTEUR },
+    { .item = ob_LEDERWAMS, .rate = 2.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
+    { .item = ob_WAFFENROCK, .rate = 1.5f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
+    { .item = ob_GOLDGEWIRKTE_SCHAERPE, .rate = 1.2f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
+    { .item = ob_ZAUBERHUT, .rate = 1.0f, .marketKind = ob_MARKTSTAND_IMPORTEUR },
     { .item = ob_LEDER, .rate = 50.0f, .baseStock = 15, .marketKind = ob_MARKTSTAND_OKKULT,
       .groups = { { 32, 12.0f }, { 31, 12.0f } } },
     { .item = ob_FLOETE, .rate = 6.0f, .marketKind = ob_MARKTSTAND_OKKULT },
     { .item = ob_WEIDENRUTE, .rate = 3.0f, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_HYPNOSEPENDEL, .rate = 2.0f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_DORNROESCHENSPINDEL, .rate = 1.5f, .v00c = 40, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_KRISTALLKUGEL_OBJEKT, .rate = 1.2f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT },
-    { .item = ob_VOODOOPUPPE, .rate = 1.0f, .v00c = 80, .marketKind = ob_MARKTSTAND_OKKULT }
+    { .item = ob_HYPNOSEPENDEL, .rate = 2.0f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_DORNROESCHENSPINDEL, .rate = 1.5f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_KRISTALLKUGEL_OBJEKT, .rate = 1.2f, .marketKind = ob_MARKTSTAND_OKKULT },
+    { .item = ob_VOODOOPUPPE, .rate = 1.0f, .marketKind = ob_MARKTSTAND_OKKULT }
 };
 /* clang-format on */
 /* clang-format off */

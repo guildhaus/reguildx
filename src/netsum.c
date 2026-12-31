@@ -1206,7 +1206,7 @@ static void ns_EvtRow(NSROW *r, const HEEVENT *e) {
 #define NS_STOCK_GOODS ((int)(sizeof(gm_Markets[0].goods) / sizeof(GMSTOCK)))
 #define NS_STOCK_GROUPS ((int)(sizeof(gm_Markets[0].goods[0].groups) / sizeof(GMSTOCKGROUP)))
 
-/* entry i of the market table: per market its inhabitants and splendour, then its goods records that are in use */
+/* entry i of the market table: per market its inhabitants, then its goods records that are in use */
 static int ns_FillMarket(NSROW *r, int i) {
   const GMMARKET *b = &gm_Markets[i / (1 + NS_STOCK_GOODS)];
   const GMSTOCK *g;
@@ -1217,8 +1217,6 @@ static int ns_FillMarket(NSROW *r, int i) {
   if (k == 0) {
     ns_Int(r, "inhabitants", b->inhabitants);
     ns_Int(r, "inhabitantsFactor", b->inhabitantsFactor);
-    ns_Int(r, "splendour", b->splendour);
-    ns_Int(r, "splendourFactor", b->splendourFactor);
     return 1;
   }
   g = &b->goods[k - 1];
@@ -1227,8 +1225,6 @@ static int ns_FillMarket(NSROW *r, int i) {
   ns_Uint(r, "item", g->item);
   ns_Int(r, "traded", g->traded);
   ns_Float(r, "rate", -1, g->rate);
-  ns_Int(r, "v00c", g->v00c);
-  ns_Ints(r, "daily", g->daily, (int)(sizeof(g->daily) / sizeof(g->daily[0])));
   ns_Float(r, "demand", -1, g->demand);
   ns_Float(r, "currentDemand", -1, g->currentDemand);
   ns_Uint(r, "offer", g->offer);

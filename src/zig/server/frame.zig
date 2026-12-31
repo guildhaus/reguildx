@@ -522,7 +522,7 @@ const fixed_sizes = [_]struct { Type, u16 }{
     .{ .chr_walk_to, 0x20 },          .{ .hand_over_crimes, 0x20 },       .{ .chr_walk_to_dummy, 0x3c },
     .{ .chr_move_to_universe, 0x3c }, .{ .chr_set_pos, 0x30 },            .{ .chr_goto_building, 0x5d },
     .{ .chr_anim, 0x45 },             .{ .char_model, 0x34 },             .{ .walk_path, 0x34 },
-    .{ .spy_report, 0x34 },           .{ .create_alchemist, 0x34 },       .{ .goods_delta, 0x2b },
+    .{ .spy_report, 0x34 },           .{ .create_alchemist, 0x34 },       .{ .goods_delta, 0x23 },
     .{ .grave_order, 0x2f },          .{ .load_statistics, 0x4a },        .{ .application, 0x17 },
     .{ .decision_value, 0x19 },       .{ .set_job, 0x15 },                .{ .spawn_character, 0x36 },
     .{ .chat, 0x90 },                 .{ .shots, 0x90 },                  .{ .create_geb, 0x35 },
