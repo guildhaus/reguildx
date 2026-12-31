@@ -403,7 +403,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "flags1b4", c->flags1b4);
   ns_Hex(r, "flags1c8.staff", c->flags1c8 & NS_CHF_STAFF);
   ns_Int(r, "budget", c->budget);
-  ns_Int(r, "prod", c->prodAll);
+  ns_Int(r, "prod", c->workSet.prod);
   ns_Int(r, "target", c->target);
   ns_Hex(r, "flags1c8.master", c->flags1c8 & NS_CHF_MASTER);
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle

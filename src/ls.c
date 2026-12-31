@@ -2397,7 +2397,7 @@ int ls_ReadCharacters(VFSFILE *f) {
   int i;
   unsigned short
       id;    /* the id word at the start of a record: it picks the record */
-  int model; /* the model record's id (+0x184), resolved after the load */
+  int model; /* the body's place in the save's order: not kept, the bodies name their owners (ls_ReadSceneRecords) */
   AICHAR *c;
 
   LS_R(&ai_PlayerId, 2)
@@ -2496,7 +2496,6 @@ int ls_ReadCharacters(VFSFILE *f) {
     if (ls_Version >= 0x10021)
       LS_R(&c->weaponWear, 1)
     LS_R(&model, 4)
-    c->sceneId = model;
     if (ls_Version >= 0x10021)
       LS_R(c->ownName, 0x18)
     if (ls_Version >= 0x10036) {

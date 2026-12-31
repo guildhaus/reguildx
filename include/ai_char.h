@@ -273,13 +273,9 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
   unsigned char
       jobKind; /* 0x180, the kind (first byte) of job, refreshed on load */
   char pad181[3];
-  union {
-    struct CHARACTER *
-        scene; /* 0x184, the scene character (ch.h): its group is the building the character
-                  was sent to (f3gm.c 0x4fbd10), its obj the body */
-    int sceneId; /* 0x184, the scene character's id as loaded (ls_ReadCharacters), until the
-                    fix-up sets the pointer */
-  };
+  struct CHARACTER *
+      scene; /* 0x184, the scene character (ch.h): its group is the building the character
+                was sent to (f3gm.c 0x4fbd10), its obj the body */
   unsigned char
       selected; /* 0x188, nonzero: the character is in the player's selection (sv_ClearSelection clears it, sv_HandleObjects sets it) */
   char pad189[3];
@@ -325,10 +321,8 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
     struct {
       unsigned int flags1b4; /* 0x1b4, the order flags */
       int budget;            /* 0x1b8, money */
-      union {
-        int prodAll;         /* 0x1bc, prod read as the whole int */
-        unsigned short prod; /* 0x1bc, the item the workshop makes */
-      };
+      unsigned short prod; /* 0x1bc, the item the workshop makes */
+      char pad1be[2];
       int target; /* 0x1c0, a building id or -1 */
     };
   };
