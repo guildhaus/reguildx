@@ -1330,12 +1330,12 @@ int gm_FindRichest(short *id, int *worth) {
 }
 /* 0x4fae50, the collection of the church b's service (he_person.c he_RunChurchService, its only caller): every other
    character in use (of kind < 10 but no player, net player or child, not of the owner's netId) gives with the chance
-   handoutChance * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 / 0.7 / 0.6 when its faith differs from the
-   owner's (the decision 2's value 2 / the owner's faith / else), (max(its worth / the richest worth * 160, 0) + 160) *
-   that chance; its loyalty moves by +0.05 (the owner's faith) or -0.05 while inside 0.05 .. 0.95, and with a sermon's
-   target in out->target its opinion of the target falls by 1 .. 11 (gm_Mix of the owner and it, skill 4).
-   out->count = the number of donors, out->sum = what they gave (the caller gives it to the owner). Returns 1, or 0
-   when b has no owner.
+   collectionChance * 0.25 * (1 + 0.0125 * the building's skill 9), times 0.8 / 0.7 / 0.6 when its faith differs from
+   the owner's (the decision 2's value 2 / the owner's faith / else), (max(its worth / the richest worth * 160, 0) +
+   160) * that chance; its loyalty moves by +0.05 (the owner's faith) or -0.05 while inside 0.05 .. 0.95, and with a
+   sermon's target in out->target its opinion of the target falls by 1 .. 11 (gm_Mix of the owner and it, skill 4).
+   out->count = the number of donors, out->sum = what they gave (the caller gives it to the owner). Returns 1, or 0 when
+   b has no owner.
    The port's: the opinion falls, as the sermon's news says (0x20c1, "Es wird gegen Euch gepredigt"); the original
    raised it by as much. In a shared region the richest character is searched afresh, as gm_FindRichest's cache is
    each machine's */
@@ -1363,7 +1363,7 @@ int gm_TakeChurchCollection(AIBLD *b, GMCOLLECTION *out) {
     donor = &ai_Chars[i];
     if (donor->id != 0xffff && donor->kind != AICHAR_PLAYER && donor->kind != AICHAR_NETPLAYER &&
         donor->kind != AICHAR_CHILD && donor->kind < AICHAR_FIRST_SPECIAL && donor->netId != owner->netId) {
-      p = (float)donor->handoutChance * 0.25f;
+      p = (float)donor->collectionChance * 0.25f;
       if (donor->faith == owner->faith) {
         p *= f;
         lo = 0.05f;

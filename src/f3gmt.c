@@ -4886,7 +4886,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   cm_SendMoveGoods(c->netId, -1, ai_TownSlot,
                    gm_PlayerFactor(0x5dc, ai_TownSlot));
   if (flag != 0) {
-    char health, skill, handoutChance, heldRounds;
+    char health, skill, collectionChance, heldRounds;
     int none, age, actionPoints, goodsBought, earnings, kontorTrade, kontorTradeReverse, inheritance;
     int healthOffset, deathYear;
 
@@ -4898,7 +4898,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     kontorTrade = 0;
     kontorTradeReverse = 0;
     inheritance = 0;
-    handoutChance = 0;
+    collectionChance = 0;
     heldRounds = 0;
     none = -1;
     healthOffset = 0;
@@ -4912,7 +4912,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_AddFieldDelta(4, 1, (char *)&c->kontorTrade - cm_FieldObject, &kontorTrade);
     cm_AddFieldDelta(4, 1, (char *)&c->kontorTradeReverse - cm_FieldObject, &kontorTradeReverse);
     cm_AddFieldDelta(4, 1, (char *)&c->inheritance - cm_FieldObject, &inheritance);
-    cm_AddFieldDelta(1, 1, (char *)&c->handoutChance - cm_FieldObject, &handoutChance);
+    cm_AddFieldDelta(1, 1, (char *)&c->collectionChance - cm_FieldObject, &collectionChance);
     cm_AddFieldDelta(1, 1, (char *)&c->heldRounds - cm_FieldObject, &heldRounds);
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, flags1c8), 4, ORD_F1C8_ANEW, 0);
     cm_SendFieldDeltas();
@@ -5165,7 +5165,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   }
   c->titleLevel = (c->officeKind != 0) + 1;
   if (type != 6 && type != 7 && type < 10)
-    c->handoutChance = (unsigned char)util_Random(8);
+    c->collectionChance = (unsigned char)util_Random(8);
   if (a8 == 2)
     c->sex = (unsigned char)util_Random(2);
   else

@@ -364,7 +364,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "kontorTradeReverse", c->kontorTradeReverse);
   ns_Int(r, "inheritance", c->inheritance);
   ns_Int(r, "donated", c->donated);
-  ns_Uint(r, "handoutChance", c->handoutChance);
+  ns_Uint(r, "collectionChance", c->collectionChance);
   ns_Uint(r, "heldRounds", c->heldRounds);
   ns_Uint(r, "formation", c->formation);
   ns_Uint(r, "weaponWear", c->weaponWear);
