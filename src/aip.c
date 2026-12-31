@@ -824,8 +824,8 @@ int ai_DecideLeisureAction(int a, AICHAR *p, int c, AIARG *in, AIARG *m) {
   }
   return r;
 }
-/* 0x4a9fa0, check callback of the leisure actions: whether p may still do the action in (kind 0x10) with the
-   targets of out (0x4f81c0 without flags 0x60) */
+/* 0x4a9fa0, check callback of the leisure actions: whether p may still give the order to its target (0x4f81c0
+   without flags 0x60) */
 
 int ai_CheckLeisureAction(AICHAR *p, const AILEAFORDER *o) {
   ORDMSG ctx;
@@ -1121,7 +1121,7 @@ int ai_DecideCharPair(AICHAR *p, AIARG *in, AIARG *m) {
   m->arg = ai_Chars[id2].netId;
   return 1;
 }
-/* 0x4aa940, execute callback "aip_ExecPamphlet": p spreads a pamphlet about the character of m (message 0x35). The
+/* 0x4aa940, execute callback "aip_ExecPamphlet": p spreads a pamphlet about its target (message 0x35). The
    port's: every machine runs it in the character pass's region (the variant from its stream); the
    pamphlet (an event) applies in place */
 
@@ -1149,7 +1149,7 @@ int aip_ExecPamphlet(AICHAR *p, const AILEAFCHAR *t) {
   cm_EndGroup("aip_ExecPamphlet");
   return 1;
 }
-/* 0x4aaa10, execute callback "aip_ExecDrohen": p threatens the character of m (message 0x2e, by chance after
+/* 0x4aaa10, execute callback "aip_ExecDrohen": p threatens its target (message 0x2e, by chance after
    0x504e20). The port's: every machine runs it in the character pass's region (the chance from its
    stream); the group, the threat (an event) with its cost, applies in place whole */
 
@@ -1178,7 +1178,7 @@ int aip_ExecDrohen(AICHAR *p, const AILEAFCHAR *t) {
   cm_EndGroup("aip_ExecDrohen");
   return 1;
 }
-/* 0x4aaae0, execute callback "aip_ExecAnschwaerzen": p denounces the character of m to the one at m + 8
+/* 0x4aaae0, execute callback "aip_ExecAnschwaerzen": p denounces its target to the second character
    (message 0x2f). The port's: every machine runs it in the character pass's region; the group, the
    denunciation (an event) with its cost, applies in place whole */
 
@@ -1313,8 +1313,8 @@ int ai_FindDarkCornerTarget(AICHAR *p, AIARG *a, AIARG *b) {
   }
   return 0;
 }
-/* 0x4aafb0, execute callback of 0x49ee20 (a of kind 4, b of kind 1): message 0x74 to p from the character
-   a->ref (arg[1]) about b->ref (arg[2]); p pays 1 (gm_SendApDelta -1). The port's: the robbery (an
+/* 0x4aafb0, execute callback of 0x49ee20 (AI_DARK_ROB): message 0x74 to p from the tavern (arg[1]) about its
+   workroom object (arg[2]); p pays 1 (gm_SendApDelta -1). The port's: the robbery (an
    event, flag 2) and the payment, no group with it in the original, are applied in place */
 
 int ai_ExecMessage74(AICHAR *p, const AILEAFDARK *dk) {
@@ -1403,7 +1403,7 @@ int ai_DecideBuyDunkleEcke(AICHAR *p, AIARG *a, AIARG *b) {
   }
   return 0;
 }
-/* 0x4ab2c0, execute callback "buy dunkle ecke": p buys the record a->ref for a->arg2 in the shop b->ref if its
+/* 0x4ab2c0, execute callback "buy dunkle ecke": p buys the evidence record at its price in the shop if its
    kind 300 object still holds it: the script message 'buy ' (shop, p, record, price), the proof executed, the
    price to the shop's owner */
 
@@ -1528,8 +1528,8 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
   m->kind = 7;
   return 0x44;
 }
-/* 0x4ab6b0, execute callback of action 0x44 "Blutrache": p pays the cost, is flagged (0x1cc bit 3), the victim
-   loses standing with every helper by their relation (0x504e20), and 0x5a9470 starts the feud. The port's:
+/* 0x4ab6b0, execute callback of action 0x44 "Blutrache": p pays the cost, is marked AI_DEED_BLOODFEUD_USED, the
+   victim loses standing with every helper by their relation (0x504e20), and 0x5a9470 starts the feud. The port's:
    every machine runs it in the character pass's region (aishared.h), so the news are he_Notice */
 
 int ai_ExecBlutrache(AICHAR *p, const AILEAF *v) {
@@ -1628,7 +1628,7 @@ int ai_DecideVerfluchen(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   m->kind = 7;
   return 0x45;
 }
-/* 0x4ab9f0, execute callback of action 0x45 "Verfluchen": p is flagged (0x1cc bit 4), pays, and the curse goes
+/* 0x4ab9f0, execute callback of action 0x45 "Verfluchen": p is marked AI_DEED_CURSE_USED, pays, and the curse goes
    out (message 0x9d: strength, victim). The port's: every machine runs it in the character pass's
    region (aishared.h); the curse's event applies in place */
 
@@ -1708,8 +1708,8 @@ int ai_DecideTheater(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4abc60, execute callback of action 0x46 "Theater": p pays m->arg2 and puts on the play in building m->ref
-   (message 0xa0, length m->ref2). The port's: every machine runs it in the character pass's region
+/* 0x4abc60, execute callback of action 0x46 "Theater": p pays the action points and puts on the play in the
+   theatre (message 0xa0, the roll in arg[0]). The port's: every machine runs it in the character pass's region
    (aishared.h); the play's event applies in place */
 
 int ai_ExecTheater(AICHAR *p, const AILEAF *v) {
@@ -1765,8 +1765,8 @@ int ai_DecideEhrerbietung(int a, AICHAR *p, int c, AIARG *m, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4abe60, execute callback of action 0x47 "Ehrerbietung": p is flagged (0x1cc bit 5), pays m->arg2 and wins
-   five times that in standing with the character of m->ref. The port's: the relation by the characters' netIds, as
+/* 0x4abe60, execute callback of action 0x47 "Ehrerbietung": p is marked AI_DEED_HOMAGE_USED, pays the action points
+   and wins five times that in standing with the target. The port's: the relation by the characters' netIds, as
    the players' window (contacts2.c ai_HomageWindow) and cm_ExRelations take them; the original (0x4abea8) passed
    the records' ids, which named other characters or none, unreached while its decide returned 0x45 */
 

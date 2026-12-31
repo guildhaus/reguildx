@@ -128,7 +128,8 @@ int ai_DecideGraveyardOwner0(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o2->arg2 = 4;
   return 1;
 }
-/* 0x4900c0, way 0 of the "Graveyard Owner" execute: sends message 0x88 (flags 2) from the building to the character with the way's AIARG (ref2, ref, arg2, arg) */
+/* 0x4900c0, way 0 of the "Graveyard Owner" execute: sends message 0x88 (flags 2) from the building to the
+   character with the way's haunt (victim, partner, place, level) */
 
 int ai_ExecGraveyardOwner0(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
@@ -182,7 +183,8 @@ done:
   o2->ref2 = x;
   return 1;
 }
-/* 0x4902b0, way 1 of the "Graveyard Owner" execute: sends message 0x90 (flags 2) from the building to the character with the way's AIARG (ref2, ref, arg) */
+/* 0x4902b0, way 1 of the "Graveyard Owner" execute: sends message 0x90 (flags 2) from the building to the
+   character with the way's meeting (factor1, factor2, place) */
 
 int ai_ExecGraveyardOwner1(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
@@ -247,7 +249,8 @@ int ai_DecideGraveyardOwner2(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   }
   return 1;
 }
-/* 0x4904c0, way 2 of the "Graveyard Owner" execute: sends message 0x89 (flags 1) from the building to the character with the way's AIARG (ref2, ref, arg2, arg) */
+/* 0x4904c0, way 2 of the "Graveyard Owner" execute: sends message 0x89 (flags 1) from the building to the
+   character with the way's haunt (victim, partner, place, level) */
 
 int ai_ExecGraveyardOwner2(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
@@ -283,7 +286,8 @@ int ai_DecideGraveyardOwner3(AICHAR *p, AIBLD *b, AIARG *o1, AIARG *o2) {
   o2->ref = c->netId;
   return util_Random(3) == 0;
 }
-/* 0x490600, way 3 of the "Graveyard Owner" execute: sends message 0x8a (flag 1) from the building to the character with the way's AIARG (ref) */
+/* 0x490600, way 3 of the "Graveyard Owner" execute: sends message 0x8a (flag 1) from the building to the
+   character with the way's pact (target) */
 
 int ai_ExecGraveyardOwner3(AICHAR *p, AIBLD *b, const AILEAFGRAVEYARD *g) {
   AIMSG msg;
@@ -441,8 +445,8 @@ int ai_DecideHandleGrave(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
   o1->arg = v;
   return 0x3e;
 }
-/* 0x490b90, the execute callback of "Handle Grave": reserves the grave ai_DecideHandleGrave picked (kind 4), or moves
-   the grave with its second entry (kind 5). The port's: every machine runs it in the character pass's
+/* 0x490b90, the execute callback of "Handle Grave": reserves the grave ai_DecideHandleGrave picked (AI_GRAVE_RESERVE),
+   or moves the grave with its second entry (AI_GRAVE_MOVE). The port's: every machine runs it in the character pass's
    region; the grave order or move applies in place */
 
 int ai_ExecHandleGrave(AICHAR *p, const AILEAF *v) {

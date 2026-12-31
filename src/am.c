@@ -149,8 +149,8 @@ int ai_DecideBuildDomizil(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
 ok:
   return 0x40;
 }
-/* 0x48e370, execute of action 0x40 "Build Domizil": on a building (kind 4) pays 0.3 of the value of the building
-   kind s1->ref for the upgrade with message 0x1e, else builds (ai_ExecBuildBuilding). The port's: every
+/* 0x48e370, execute of action 0x40 "Build Domizil": AI_BUILD_UPGRADE pays 0.3 of the value of the type upgraded to
+   with message 0x1e, else builds (ai_ExecBuildBuilding). The port's: every
    machine runs it in the character pass's region; the upgrade's group and the construction apply in place */
 
 int ai_ExecBuildDomizil(AICHAR *p, const AILEAF *v) {
@@ -363,8 +363,8 @@ int ai_DecideSecretRoom3(AICHAR *p, AIARGX *s1, AIARGX *s2) {
   s2->arg = a[sel];
   return 1;
 }
-/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay in s1->arg2 picks ai_ExecSecretRoom0..3. The ways
-   0..2 take the partner the decide put in s2->ref2; @original looked him up by s1->ref2, the domizil's building id,
+/* 0x48eab0, execute of "UseSecretRoom" (0x41): the way to pay picks ai_ExecSecretRoom0..3. The ways 0..2 take the
+   partner the decide picked; @original looked him up by s1->ref2, the domizil's building id,
    found no character and never ran them. The port's:
    every machine runs it in the character pass's region (the building's walk from its stream), the
    payments and the secret room's event (flag 2) applied in place, no group with them in the original */
@@ -382,8 +382,8 @@ int ai_ExecSecretRoom(AICHAR *p, const AILEAF *v) {
   }
   return 0;
 }
-/* 0x48eb50, execute of "UseSecretRoom" (0x41), way 0: pays 16 and the amount of s2, message 0x99 to the partner of
-   s2 */
+/* 0x48eb50, execute of "UseSecretRoom" (0x41), way 0: pays the money and 16 action points, message 0x99 to the
+   partner */
 
 int ai_ExecSecretRoom0(AICHAR *p, const AILEAFSECRET *s) {
   union {
@@ -425,8 +425,7 @@ int ai_ExecSecretRoom0(AICHAR *p, const AILEAFSECRET *s) {
   cm_SendLongMessage(&msg);
   return 1;
 }
-/* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the amount of s1 in money, message 0x99 to the partner
-   of s2 */
+/* 0x48ec90, execute of "UseSecretRoom" (0x41), way 1: pays the action points, message 0x99 to the partner */
 
 int ai_ExecSecretRoom1(AICHAR *p, const AILEAFSECRET *s) {
   union {
@@ -468,8 +467,8 @@ int ai_ExecSecretRoom1(AICHAR *p, const AILEAFSECRET *s) {
   cm_SendLongMessage(&msg);
   return 1;
 }
-/* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the goods amount of s2 and the money of s1, message 0x99
-   to the partner of s2 */
+/* 0x48edc0, execute of "UseSecretRoom" (0x41), way 2: pays the money and the action points, message 0x99 to the
+   partner */
 
 int ai_ExecSecretRoom2(AICHAR *p, const AILEAFSECRET *s) {
   union {
@@ -512,7 +511,8 @@ int ai_ExecSecretRoom2(AICHAR *p, const AILEAFSECRET *s) {
   cm_SendLongMessage(&msg);
   return 1;
 }
-/* 0x48ef10, execute of "UseSecretRoom" (0x41), way 3: pays the goods amount of s2, message 0x99 to no character (ch -1), building by ai_PickActionBuilding */
+/* 0x48ef10, execute of "UseSecretRoom" (0x41), way 3: pays the money, message 0x99 to no character (ch -1),
+   building by ai_PickActionBuilding */
 
 int ai_ExecSecretRoom3(AICHAR *p, const AILEAFSECRET *s) {
   union {
@@ -603,7 +603,7 @@ int ai_DecideCannonTower(int a, AICHAR *p, int b, AIARGX *o1, AIARGX *o2) {
   o2->ref = b2->id;
   return 0x42;
 }
-/* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the building of s1->ref at the one of s2->ref.
+/* 0x48f1e0, execute of "UseCannonTower" (0x42): fires the shot from the own tower, when the target still stands.
    The port's: every machine runs it in the character pass's region (the scatter from its stream), the
    payment and the accusation applied in place, the balls started in place (gv.c gv_FireShots) */
 
@@ -830,9 +830,10 @@ int ai_DecideUseAlchemyItems(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
 fail:
   return 0;
 }
-/* 0x48f990, execute of "UseAlchemistryItems" (0x48): sells the item, or uses it on s2->ref; when it took
-   effect, the action's short-term weight w3[0] becomes w1[0] times the good's effect weight (g[3], the
-   Domizil record's +0xc), minus half when it backfired; 0x48 when sold, 0x1c (the mood change) when used, else 0 */
+/* 0x48f990, execute of "UseAlchemistryItems" (0x48): buys the item (AI_USE_BUY) or one from the residence's store
+   (AI_USE_STORE), or uses it on its target (AI_USE_ITEM); when it took effect, the action's short-term weight w3[0]
+   becomes w1[0] times the good's effect weight (g[3], the Domizil record's +0xc), minus half when it backfired; 0x48
+   when bought, 0x1c (the mood change) when used, else 0 */
 
 int ai_ExecUseAlchemyItems(AICHAR *p, const AILEAF *v) {
   AIBLD *bl;

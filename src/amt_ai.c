@@ -645,7 +645,7 @@ int ai_CanBuildType(int a, AICHAR *p, int b, AIARG *s1, AIARG *s2, int f) {
   s2->arg = 1;
   return 1;
 }
-/* 0x4a5320, amt_ExecGebaeudeBauen: builds the building type s1->unk04 (kind 5) on the site s2->site (kind 0xc):
+/* 0x4a5320, amt_ExecGebaeudeBauen: builds the leaf's type on its site (AI_BUILD_NEW):
    finds its model group "gb_<NAME>" (with a "_A" variant), message 0xd with the price, place and group path */
 
 int ai_ExecBuildBuilding(AICHAR *p, const AILEAFBUILD *req) {

@@ -1292,9 +1292,9 @@ int ai_DecideProduceGood(int a, AICHAR *p, int b, AIARG *o1, AIARG *o2) {
     v = (int)(v * o1->fvalue);
   return v < (int)gm_GoodsPrice(o1->ref, ai_TownSlot) ? 0 : 11;
 }
-/* 0x4979d0, execute of action 11 (ai_DecideProduceGood): orders the good from the object / building / character o2
-   names at its price (action 0x39: pays the object s1->ref2 first). The port's: every machine runs it in
-   the character pass's region, the payment and the purchase applied in place */
+/* 0x4979d0, execute of action 11 (ai_DecideProduceGood): orders the good for the object, building or character it
+   goes to at its price (action 0x39, AI_GOODS_TREASURY: the treasury object pays first). The port's: every machine
+   runs it in the character pass's region, the payment and the purchase applied in place */
 
 int ai_ExecuteProduceGood(AICHAR *p, const AILEAF *v) {
   AIOBJ *o, *it;
@@ -1611,7 +1611,8 @@ found:
   }
   return 16;
 }
-/* 0x498470, execute of action 16 (ai_DecideBuyBuilding): buys the building s1->ref at the price of its offer (event 0x1b) through gm_SellBuilding, 16; 0 without an offer */
+/* 0x498470, execute of action 16 (ai_DecideBuyBuilding): buys the building at the price of its offer (event 0x1b)
+   through gm_SellBuilding, 16; 0 without an offer */
 
 int ai_ExecuteBuyBuilding(AICHAR *p, const AILEAF *v) {
   HEEVENT *j;
@@ -2633,7 +2634,7 @@ int ai_DecideUseMilitaryObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   *o2 = s2;
   return 0x1b;
 }
-/* 0x49a5b0, execute callback 0x1b: uses the object s1->unk04 of the character's list */
+/* 0x49a5b0, execute callback 0x1b: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseMilitaryObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -2771,7 +2772,7 @@ int ai_DecideUseReputationObject(int a, AICHAR *p, int f, AIARG *o1,
   *o2 = s1;
   return 0x1c;
 }
-/* 0x49aa80, execute callback 0x1c: uses the object s1->unk04 of the character's list */
+/* 0x49aa80, execute callback 0x1c: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseReputationObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -2867,7 +2868,7 @@ int ai_DecideUseApsObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49ad80, execute callback 0x1d: uses the object s1->unk04 of the character's list */
+/* 0x49ad80, execute callback 0x1d: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseApsObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -2957,7 +2958,7 @@ int ai_DecideUseEducationObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49b050, execute callback 0x1e: uses the object s1->unk04 of the character's list */
+/* 0x49b050, execute callback 0x1e: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseEducationObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3046,7 +3047,7 @@ int ai_DecideUseHealthObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49b2b0, execute callback 0x1f: uses the object s1->unk04 of the character's list */
+/* 0x49b2b0, execute callback 0x1f: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseHealthObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3200,8 +3201,8 @@ int ai_DecideUseDynastyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49b6f0, execute callback of "UseObject (Dynastie)" (0x20): uses the good s1->ref of the character's inventory
-   on the target s2->ref (ai_UseGood); when it took effect, the action's short-term weight w3[0] becomes w1[0]
+/* 0x49b6f0, execute callback of "UseObject (Dynastie)" (0x20): uses the good of the character's inventory
+   on its target (ai_UseGood); when it took effect, the action's short-term weight w3[0] becomes w1[0]
    times the good's effect weight, when it backfired minus half of that; 0x20 when used, else 0 */
 
 int ai_ExecuteUseDynastyObject(AICHAR *p, const AILEAF *v) {
@@ -3377,7 +3378,7 @@ int ai_DecideUseMeanObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49bc50, execute callback 0x21: uses the object s1->unk04 of the character's list, scales four needs */
+/* 0x49bc50, execute callback 0x21: uses the good of the character's inventory on its target, scales four needs */
 
 int ai_ExecuteUseMeanObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3500,7 +3501,7 @@ int ai_DecideUseSafetyObject(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49c000, execute callback 0x22: uses the object s1->unk04 of the character's list */
+/* 0x49c000, execute callback 0x22: uses the good of the character's inventory on its target */
 
 int ai_ExecuteUseSafetyObject(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3554,7 +3555,7 @@ int ai_DecideUsePerfume(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x23;
   return 0;
 }
-/* 0x49c190, execute callback 0x23: uses the object, the desire weights of action s2->unk10 scale those of 0x23 */
+/* 0x49c190, execute callback 0x23: uses the good, the desire weights of the parent action scale those of 0x23 */
 
 int ai_ExecuteUsePerfume(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3618,7 +3619,7 @@ int ai_DecideUseTrank(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x24;
   return 0;
 }
-/* 0x49c3e0, execute callback 0x24: uses the object, the desire weights of action s2->unk10 scale those of 0x24 */
+/* 0x49c3e0, execute callback 0x24: uses the good, the desire weights of the parent action scale those of 0x24 */
 
 int ai_ExecuteUseTrank(AICHAR *p, const AILEAF *v) {
   G8USE u;
@@ -3745,7 +3746,7 @@ int ai_DecideBuyMarketObject(int a, AICHAR *p, int f, AIARG *s1, AIARG *o) {
   }
   return 0;
 }
-/* 0x49c880, execute callback 0x0c: the character buys the good s1->unk04 from s2->unk04 at its price. The port's:
+/* 0x49c880, execute callback 0x0c: the character buys the good from the market's seller at its price. The port's:
    every machine runs it in the character pass's region, the purchase applied in place */
 
 int ai_ExecuteBuyMarketObject(AICHAR *p, const AILEAF *v) {
@@ -3821,9 +3822,10 @@ int ai_DecideBuyIndulgence(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49cb60, execute callback 0x26: pays the rent (s2->kind 0x12, with a message) or takes over the rooms
-   (s2->kind 0xf) of the building s1->unk04. The port's: every machine runs it in the character pass's
-   region, its payments and the crimes retired applied in place, its news notices where the told player plays */
+/* 0x49cb60, execute callback 0x26: buys the indulgence in the church with money (a donation, part of it to the
+   church's owner) or, with a confessional there, with action points (one to the owner); either retires crimes. The
+   port's: every machine runs it in the character pass's region, its payments and the crimes retired applied in
+   place, its news notices where the told player plays */
 
 int ai_ExecuteBuyIndulgence(AICHAR *p, const AILEAF *v) {
   AIBLD *b;
@@ -4385,7 +4387,7 @@ int ai_DecideMayor(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return v;
   }
 }
-/* 0x49dc10, execute callback 0x2e: upgrades ("upgr_arbeiter_unterk", s2->kind 4) or builds
+/* 0x49dc10, execute callback 0x2e: upgrades ("upgr_arbeiter_unterk", AI_BUILD_UPGRADE) or builds
    ("bau_arbeiter_unterk") the workers' lodging, paid to 0x504a80(1). The port's: every machine runs it
    in the character pass's region; either group (the treasury's payment with the upgrade errand or with the town's
    construction) applies in place whole */
@@ -4814,10 +4816,10 @@ int ai_DecideMasterBuilder(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     return 0x2f;
   }
 }
-/* 0x49ea90, execute callback of "Baumeister" (0x2f): upgrades the well ("upgr_brunnen", s2->kind 4: pays 0.3
+/* 0x49ea90, execute callback of "Baumeister" (0x2f): upgrades the well ("upgr_brunnen", AI_BUILD_UPGRADE: pays 0.3
    of the new type's value, sends the upgrade message 0x1e) or builds it ("bau_brunnen"), paid from the seat
-   object of player 1; then doubles weight s1->arg2 (1..3) of the action's second weight set. The port's:
-   every machine runs it in the character pass's region; either group (the treasury's payment with the upgrade
+   object of player 1; then the short-term weight of the leaf's slot (1..3) becomes twice the action's first. The
+   port's: every machine runs it in the character pass's region; either group (the treasury's payment with the upgrade
    errand or with the town's construction) applies in place whole */
 
 int ai_ExecuteMasterBuilder(AICHAR *p, const AILEAF *v) {
@@ -4919,9 +4921,9 @@ int ai_DecideDarkCorner(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x49ee20, execute callback of "Dunkle Ecke" (0x32): s1 kind 4 with s2 kind 1 runs the message 0x74 on that
-   building (ai_ExecMessage74); s1 kind 0x13 with s2 kind 4 sets bit 0x2000000 of field 0x1cc and buys the dark
-   corner (ai_ExecBuyDunkleEcke); s1 kind 0 only sets that bit. The port's: every machine runs it in
+/* 0x49ee20, execute callback of "Dunkle Ecke" (0x32): AI_DARK_ROB runs the message 0x74 on the tavern
+   (ai_ExecMessage74); AI_DARK_EVIDENCE marks AI_DEED_DARK_CORNER and buys the evidence (ai_ExecBuyDunkleEcke);
+   AI_DARK_LOOK only marks it. The port's: every machine runs it in
    the character pass's region, the flag and the purchase applied in place, the robbery's event from p's home */
 
 int ai_ExecuteDarkCorner(AICHAR *p, const AILEAF *v) {
@@ -5078,8 +5080,9 @@ int ai_DecideTakeCredit(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = rec[best].interest;
   return 0x33;
 }
-/* 0x49f370, execute callback 0x33: the AI credit ("AI Kredit"): message 0x23 from the lender's building s1->unk04
-   to the owner of s1->unk08, the offer s2 (0x14) attached; the money is paid; always returns 0. The port's:
+/* 0x49f370, execute callback 0x33: the AI credit ("AI Kredit"): message 0x23 from the lender's building to its
+   owner with the offer's amount, term and interest; the money is paid and the own building's budget raised by it;
+   always returns 0. The port's:
    every machine runs it in the character pass's region; the group (the money, the credit event and the
    building's budget) applies in place whole */
 
@@ -5214,8 +5217,8 @@ int ai_DecideChangeProfession(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   return 0x34;
 }
 /* 0x49f7f0, execute callback of "Change Profession" (0x34): builds the building ai_DecideChangeProfession
-   chose, marks the character AI_DEED_BUILT, makes the chosen title class (s1->arg2) its job and books the
-   money delta 8. The port's: every machine runs it in the character pass's region (aishared.h), the
+   chose, marks the character AI_DEED_BUILT, makes the job taken with the building its job and gives it 8
+   action points. The port's: every machine runs it in the character pass's region (aishared.h), the
    flag, the job, the money and the construction applied in place */
 
 int ai_ExecuteChangeProfession(AICHAR *p, const AILEAF *v) {
@@ -5470,8 +5473,8 @@ int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   }
   return 0;
 }
-/* 0x4a0040, execute callback 0x36: hands the request (3, s1->unk04, s1->unk10) of s1 (kind 0x15) to 0x4e9660. The
-   port's: every machine runs it in the character pass's region (aishared.h), so in place */
+/* 0x4a0040, execute callback 0x36: hands the mayor's request to amt_ExecutePriceMessage (0x4e9660). The port's:
+   every machine runs it in the character pass's region (aishared.h), so in place */
 
 int ai_ExecutePriceManipulation(AICHAR *p, const AILEAF *v) {
   G8REQ r;
@@ -5524,8 +5527,8 @@ int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o1->ref = b;
   return 0x37;
 }
-/* 0x4a01f0, execute callback 0x37: hands the request (2, s1->unk04, s1->unk10) of s1 (kind 4) to 0x4e9a00. The
-   port's: as ai_ExecutePriceManipulation */
+/* 0x4a01f0, execute callback 0x37: hands the mayor's request to amt_ExecuteShareMessage (0x4e9a00). The port's:
+   as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildRiot(AICHAR *p, const AILEAF *v) {
   G8REQ r;
@@ -5769,8 +5772,8 @@ int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o1->arg2 = 4;
   return 0x38;
 }
-/* 0x4a0940, execute callback 0x38: hands the request (s1->unk10, s1->unk04, 0) of s1 (kind 7 / 0x16) to
-   0x4e9ce0. The port's: as ai_ExecutePriceManipulation */
+/* 0x4a0940, execute callback 0x38: hands the mayor's request, its b 0, to amt_ExecuteMayorPowerMessage (0x4e9ce0).
+   The port's: as ai_ExecutePriceManipulation */
 
 int ai_ExecuteGuildLevel3(AICHAR *p, const AILEAF *v) {
   G8REQ r;
@@ -5949,9 +5952,9 @@ int ai_DecideUpgradeGuild(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->kind = 0x12;
   return 0x39;
 }
-/* 0x4a0e60, execute callback 0x39: pays the credit (s1 kind 1, s2 kind 0x12) into the treasury s1->unk04, or
-   upgrades the guild hall ("upgr_ai_zunfthaus", s1 kind 4, s2 kind 1) for 30 % of the price of type s1->unk04. The
-   port's: every machine runs it in the character pass's region; the credit's payment is applied in
+/* 0x4a0e60, execute callback 0x39: AI_BUILD_CREDIT pays the amount out of the treasury object to the character;
+   AI_BUILD_UPGRADE upgrades the guild hall ("upgr_ai_zunfthaus"), the treasury paying 30 % of the new type's value.
+   The port's: every machine runs it in the character pass's region; the credit's payment is applied in
    place, the upgrade's group (the payment and the errand) whole */
 
 int ai_ExecuteUpgradeGuild(AICHAR *p, const AILEAF *v) {
@@ -6087,9 +6090,8 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = price;
   return 0x3a;
 }
-/* 0x4a1360, execute callback 0x3a: message 0x5e to the child s1->unk04 (kind 7): the building class s2->unk04
-   (kind 0x17) and the price s2->unk10. The port's: every machine runs it in the character pass's region
-   (aishared.h); the apprenticeship applies in place */
+/* 0x4a1360, execute callback 0x3a: message 0x5e to the child: the apprenticeship's building class and price. The
+   port's: every machine runs it in the character pass's region (aishared.h); the apprenticeship applies in place */
 
 int ai_ExecuteApprenticeship(AICHAR *p, const AILEAF *v) {
   AIMSG m;
@@ -6175,8 +6177,8 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
   o2->arg2 = rec[m].level;
   return 0x3b;
 }
-/* 0x4a1640, execute callback of "Studium" (0x3b): sends the study message 0x5f (AIMSG.study: the offer s2,
-   kind 0xe, paid by p) to the child s1 (kind 7, its netId) and sets flag 0x10000 of the child's field 0x1c8 (the
+/* 0x4a1640, execute callback of "Studium" (0x3b): sends the study message 0x5f (AIMSG.study: the offer's
+   subject, level and price, paid by p) to the child and sets flag 0x10000 of the child's field 0x1c8 (the
    decide callback skips a child that has it). The port's: fixes the original's lookup of the netId 0 (0x4a1665:
    push 0; call gm_FindChar), which no character has, so a computer's child never studied; it is the child, as the
    players' window (trialwin.c ai_UniversityWindow) sends it. The port's: every machine runs it in the
