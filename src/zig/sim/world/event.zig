@@ -9,7 +9,7 @@ const BuildingId = @import("values.zig").BuildingId;
 const CFieldType = @import("c_fields.zig").CFieldType;
 const HireRow = @import("building.zig").HireRow;
 const NetId = @import("values.zig").NetId;
-const TestWorld = @import("../world.zig").TestWorld;
+const TestWorld = @import("test_world.zig").TestWorld;
 const World = @import("../world.zig").World;
 const cField = @import("c_fields.zig").cField;
 

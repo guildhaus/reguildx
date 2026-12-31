@@ -11,16 +11,16 @@ const Crest = @import("values.zig").Crest;
 const NetId = @import("values.zig").NetId;
 const Spending = @import("values.zig").Spending;
 const Spent = @import("values.zig").Spent;
-const TestWorld = @import("../world.zig").TestWorld;
+const TestWorld = @import("test_world.zig").TestWorld;
 const Title = @import("values.zig").Title;
 const World = @import("../world.zig").World;
 const cField = @import("c_fields.zig").cField;
 const fromC = @import("building.zig").fromC;
-const group_a = @import("../world.zig").group_a;
-const group_b = @import("../world.zig").group_b;
-const job_a = @import("../world.zig").job_a;
-const job_a2 = @import("../world.zig").job_a2;
-const job_b = @import("../world.zig").job_b;
+const group_a = @import("test_world.zig").group_a;
+const group_b = @import("test_world.zig").group_b;
+const job_a = @import("test_world.zig").job_a;
+const job_a2 = @import("test_world.zig").job_a2;
+const job_b = @import("test_world.zig").job_b;
 
 /// A profession the profession window offers: a title group (lcamt.c ai_ChangeProfessionWindow).
 pub const Profession = struct {

@@ -4,7 +4,7 @@ const std = @import("std");
 const c = @import("game_c");
 
 const NetId = @import("values.zig").NetId;
-const TestWorld = @import("../world.zig").TestWorld;
+const TestWorld = @import("test_world.zig").TestWorld;
 
 /// A news box's picture, he_ShowNews' news id (HEEVENT.msgBoxPic), by the names he.h gives them.
 pub const NewsPicture = enum(c_int) {
