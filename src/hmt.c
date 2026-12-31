@@ -603,7 +603,7 @@ void hmt_DecideElection(void) {
         for (i = 0; i < n; i++) {
           if (cand[i].c == 0)
             break;
-          cm_SendSetField(cand[i].c->netId, 0x1cc, 4, 0, bit);
+          cm_SendSetField(cand[i].c->netId, AI_FIELD(AICHAR, flags1cc), 4, 0, bit);
         }
       } else {
         win = 0;

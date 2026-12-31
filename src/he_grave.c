@@ -328,14 +328,14 @@ void he_SetLifeByAge(AICHAR *c, unsigned short num) {
     return;
   fnum = (float)num;
   if (fnum <= c->adultAge) {
-    cm_SendFloatDelta(c->netId, 0x1c, c->adultVitality - c->vitality);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), c->adultVitality - c->vitality);
     return;
   }
   v = c->adultVitality;
   f = c->vitalityLoss;
   for (n = (int)(fnum - c->adultAge); n > 0; n--)
     v = v - f + (f / v);
-  cm_SendFloatDelta(c->netId, 0x1c, v - c->vitality);
+  cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), v - c->vitality);
 }
 /* 0x56fc50, the alloc of the event 0x88 (a work at the victim (haunting.victim) of the player +8): paused -> nothing;
    with a running event 0x88 of the same player and building the text 0x4096 and state -1; else the due clock now + 1

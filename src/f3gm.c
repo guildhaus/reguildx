@@ -1195,7 +1195,7 @@ void gm_UpdateWorthDesire(void) {
     q = 1.0f - (float)a / top;
     cm_SendFieldDeltas();
     gm_NetMsgCount++;
-    cm_SendFloatDelta(c->netId, 0x1e4,
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, moneyDesireRate),
                       -(c->moneyDesireRate - (float)((lim + q) * 0.5)));
     q = -(c->desires[AI_DESIRE_GELD].value - c->desires[AI_DESIRE_GELD].value * 0.95);
     ai_BeginDesireBlock(c);
@@ -1365,7 +1365,7 @@ int gm_TakeChurchCollection(AIBLD *b, GMCOLLECTION *out) {
         cm_SendMoveGoodsUnchecked(-1, donor->netId, ai_TownSlot, v);
         n++;
         if (donor->loyalty < 0.95f && donor->loyalty > 0.05f)
-          cm_SendFloatDelta(donor->netId, 0x1d0, lo);
+          cm_SendFloatDelta(donor->netId, AI_FIELD(AICHAR, loyalty), lo);
         if (out->target != 0) {
           fall = (int)(gm_Mix(owner, donor, 4) * 10.0f + 1.0f);
           cm_SendRelations(out->target->netId, donor->netId, -fall, 1);
@@ -1399,7 +1399,7 @@ void gm_ShiftLoyalty(void) {
           c->kind != AICHAR_NETPLAYER && c->kind != AICHAR_CHILD && c->age >= 12 &&
           util_RandomF() * 0.2f > c->loyalty) {
         flip = c->faith == 0;
-        cm_SendFloatDelta(c->netId, 0x1d0, util_RandomF() * 0.5f + 0.25f);
+        cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, loyalty), util_RandomF() * 0.5f + 0.25f);
         gm_NetMsgCount++;
         cm_BeginFieldBlock(c, c->netId);
         cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, faith), &flip);
@@ -1433,7 +1433,7 @@ void gm_ShiftLoyalty(void) {
       if (m != -1)
         gm_NetMsgCount++;
       if (c->loyalty > 0.1f)
-        cm_SendFloatDelta(c->netId, 0x1d0, -0.1f);
+        cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, loyalty), -0.1f);
       gm_NetMsgCount++;
       if (gm_NetMsgCount > 0x40) {
         cm_PumpSends();
@@ -2136,7 +2136,7 @@ void gm_AgeCharacter(AICHAR *c, unsigned short age) {
     a = (float)age;
     if (a <= ch->adultAge) {
       v = ch->adultVitality;
-      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->vitality);
+      cm_SendFloatDelta(ch->netId, AI_FIELD(AICHAR, vitality), v - ch->vitality);
     } else {
       v = ch->adultVitality;
       k = ch->vitalityLoss;
@@ -2147,7 +2147,7 @@ void gm_AgeCharacter(AICHAR *c, unsigned short age) {
           v = v - k + (k / v);
         } while (n != 0);
       }
-      cm_SendFloatDelta(ch->netId, 0x1c, v - ch->vitality);
+      cm_SendFloatDelta(ch->netId, AI_FIELD(AICHAR, vitality), v - ch->vitality);
     }
     cm_BeginFieldBlock(c, ch->netId);
     cm_AddFieldDelta(2, 1, AI_FIELD(AICHAR, age), &age);
@@ -2349,7 +2349,7 @@ float gm_AddHealth(unsigned short id, int d) {
     gm_SendDeathOf(c);
     return 0.0f;
   }
-  cm_SendFloatDelta(c->netId, 0x1c, a);
+  cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), a);
   return f;
 }
 
@@ -2381,7 +2381,7 @@ void gm_PartnerStep(AICHAR *c) {
     AITIME clk;
     int arg;
 
-    cm_SendFloatDelta(c->netId, 0x7c, util_RandomF() * -0.5f - c->pregnancy);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, pregnancy), util_RandomF() * -0.5f - c->pregnancy);
     gm_NetMsgCount++;
     mate = 0;
     if (o == 0)
@@ -2479,7 +2479,7 @@ void gm_PartnerStep(AICHAR *c) {
       return;
   }
   fv = (util_RandomF() + 1.0f) * gm_BirthChance[n];
-  cm_SendFloatDelta(c->netId, 0x7c, fv);
+  cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, pregnancy), fv);
   gm_NetMsgCount++;
 }
 /* 0x4fd090, 1 when the character c may be removed: it is no player (kind 6 / 7), no other player has it as one

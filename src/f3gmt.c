@@ -4901,11 +4901,11 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
     cm_AddFieldDelta(4, 1, (char *)&c->ailments - cm_FieldObject, &none);
     cm_AddFieldDelta(2, 1, (char *)&c->deathYear - cm_FieldObject, &deathYear);
     cm_SendFieldDeltas();
-    cm_SendFloatDelta(c->netId, 0x7c, -c->pregnancy);
-    cm_SendFloatDelta(c->netId, 0x14, util_RandomSq() * 7.0f + 30.0f - c->vitalityLoss);
-    cm_SendFloatDelta(c->netId, 0x1c, 1000.0f - c->vitality);
-    cm_SendFloatDelta(c->netId, 0x18, 1000.0f - c->adultVitality);
-    cm_SendFloatDelta(c->netId, 0x20, 12.0f - c->adultAge);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, pregnancy), -c->pregnancy);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitalityLoss), util_RandomSq() * 7.0f + 30.0f - c->vitalityLoss);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), 1000.0f - c->vitality);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, adultVitality), 1000.0f - c->adultVitality);
+    cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, adultAge), 12.0f - c->adultAge);
     cm_BeginFieldBlock(c, c->netId);
     for (i = 0; i < 5; i++) {
       skill = 0;

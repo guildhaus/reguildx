@@ -1500,7 +1500,7 @@ void he_RunCourtship(HEEVENT *e) {
             who = b;
           txt_Format(news, TXT_PA_WERBUNG_EVENT_ZUSAGE, b->id);
           he_Notice(a->netId, a->netId, news, 0, 0x5f4, 0);
-          cm_SendFloatDelta(who->netId, 0x7c, 1.1f - who->pregnancy);
+          cm_SendFloatDelta(who->netId, AI_FIELD(AICHAR, pregnancy), 1.1f - who->pregnancy);
         }
         if (gv_FindReservedEntry(b, &yard, &entry) != 0)
           gv_OrderSetGraveHolder(0, yard, entry->size, gv_EntryIndex(gv_Yard(yard), entry));

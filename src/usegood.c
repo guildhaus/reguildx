@@ -375,7 +375,7 @@ int ai_UseGoodHeal(AICHAR *ch, G8USE *use) {
   char text[0x800];
 
   if (use->effect == 1) {
-    cm_SendFloatDelta(ch->netId, 0x1c, ch->vitality * 0.1f);
+    cm_SendFloatDelta(ch->netId, AI_FIELD(AICHAR, vitality), ch->vitality * 0.1f);
   } else if (use->effect == 0 && ch->kind == AICHAR_PLAYER) {
     use->handled = 1;
     txt_Format(text, TXT_OBJ_SUB_MB_LEBENSELEXIR_ERFOLGLOS);

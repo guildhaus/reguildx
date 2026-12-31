@@ -1247,11 +1247,11 @@ int gv_DecayRaisedDead(AICHAR *c) {
   if (c != 0 && c->kind == AICHAR_UNDEAD && c->lifeState != 0) {
     bld = ai_BuildingOf(c->workplace);
     if (bld == 0 || bld->owner == 0xffff || bld->owner == ai_TownChar->id) {
-      cm_SendFloatDelta(c->netId, 0x1c, -1000.0f);
+      cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), -1000.0f);
     } else {
       loss = c->vitalityLoss - gv_PreserveRate(bld) * 50.0f;
       rest = c->vitality - loss;
-      cm_SendFloatDelta(c->netId, 0x1c, -loss);
+      cm_SendFloatDelta(c->netId, AI_FIELD(AICHAR, vitality), -loss);
       if (rest <= 0.0f)
         return 1;
       return 0;
