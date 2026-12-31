@@ -10,7 +10,7 @@ const CFieldType = @import("c_fields.zig").CFieldType;
 const HireRow = @import("building.zig").HireRow;
 const NetId = @import("values.zig").NetId;
 const TestWorld = @import("test_world.zig").TestWorld;
-const World = @import("../world.zig").World;
+const World = @import("seam.zig").World;
 const cField = @import("c_fields.zig").cField;
 
 pub const EventId = enum(i32) { _ };

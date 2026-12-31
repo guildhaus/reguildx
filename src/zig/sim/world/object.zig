@@ -15,7 +15,7 @@ const Money = @import("values.zig").Money;
 const ObjectId = @import("values.zig").ObjectId;
 const Player = @import("player.zig").Player;
 const TestWorld = @import("test_world.zig").TestWorld;
-const World = @import("../world.zig").World;
+const World = @import("seam.zig").World;
 const cField = @import("c_fields.zig").cField;
 const object_types = @import("values.zig").object_types;
 
