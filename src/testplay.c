@@ -812,10 +812,13 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
 
 void tp_RunHistory(int command) {
   /* the commands' arguments after their names: a fifth of the faith KATHOLISCH names, in two groups; the number
-     ai_CommandBreakGuildSeats reads and drops; the siege's, the donation's and the participation's read none */
+     ai_CommandBreakGuildSeats reads and drops; the siege's, the donation's and the participation's read none; the
+     robber knights for three rounds from the north; the plague's count, 4, which its runs count down */
   char faith[] = "-KATHOLISCH_20_2";
   char seats[] = "-0";
   char none[] = "";
+  char raider[] = "-N3";
+  char plague[] = "-4";
   AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
 
   if (command == HST_FAITH_CHANGE)
@@ -828,6 +831,10 @@ void tp_RunHistory(int command) {
     ai_CommandViewDonation(0, 0, none);
   else if (command == HST_PARTICIPATION)
     ai_CommandParticipation(0, 0, none);
+  else if (command == HST_REMOTE_TRADE_RAIDER)
+    ai_CommandRemoteTradeRaider(0, 0, raider);
+  else if (command == HST_PLAGUE)
+    ai_CommandPlague(0, 0, plague);
   ai_SharedEnd(region);
 }
 

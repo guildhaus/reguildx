@@ -324,6 +324,8 @@ pub const HistoryCommand = enum(u8) {
     break_guild_seats = c.HST_BREAK_GUILD_SEATS,
     donation = c.HST_DONATION,
     participation = c.HST_PARTICIPATION,
+    remote_trade_raider = c.HST_REMOTE_TRADE_RAIDER,
+    plague = c.HST_PLAGUE,
 };
 
 /// One of the order flags of the work settings that the master letter's checkboxes set (AIWORKSET.flags).

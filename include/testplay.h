@@ -50,12 +50,15 @@ extern int tp_SetupsOn;
 
 /* the yearly history's text commands a test setup runs (hst.c hst_CommandCallbacks' indexes): BELAGERUNG_START
    (ai_CommandSiegeStart), GLAUBENSWECHSEL (ai_CommandFaithChange), GILDENSITZE_BRACH (ai_CommandBreakGuildSeats),
-   SPENDE_ANSEHEN (ai_CommandViewDonation) and BETEILIGUNG (ai_CommandParticipation) */
+   SPENDE_ANSEHEN (ai_CommandViewDonation), BETEILIGUNG (ai_CommandParticipation), FERNHANDEL_RAUBRITTER
+   (ai_CommandRemoteTradeRaider) and PEST (ai_CommandPlague) */
 #define HST_SIEGE_START 1
 #define HST_FAITH_CHANGE 15
 #define HST_BREAK_GUILD_SEATS 17
 #define HST_DONATION 22
 #define HST_PARTICIPATION 23
+#define HST_REMOTE_TRADE_RAIDER 21
+#define HST_PLAGUE 25
 /* the test setup's run of the history text command (HST_*) on every machine, in the events' region: the events of
    the shared kinds it makes apply in place, as their messages do there (include/aishared.h) */
 void tp_RunHistory(int command);

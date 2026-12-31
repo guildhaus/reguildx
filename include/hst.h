@@ -69,6 +69,8 @@ int ai_CommandRiot(HSTLIST *row, int slot, char *fmt);            /* 0x4b0fd0 */
 int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt); /* 0x4b1060 */
 int ai_CommandViewDonation(HSTLIST *row, int slot, char *fmt);    /* 0x4b1880 */
 int ai_CommandParticipation(HSTLIST *row, int slot, char *fmt);   /* 0x4b1950 */
+int ai_CommandRemoteTradeRaider(HSTLIST *row, int slot, char *fmt);
+int ai_CommandPlague(HSTLIST *row, int slot, char *fmt);
 void hst_ResetLists(void);                                       /* 0x4b1f30 */
 
 /* declared in other units' headers before (moved to the owner) */

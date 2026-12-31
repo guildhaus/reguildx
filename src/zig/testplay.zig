@@ -182,7 +182,9 @@
 //!                                  HST_BREAK_GUILD_SEATS (17: the guild seats' holders out, the delay 0x80),
 //!                                  SPENDE_ANSEHEN HST_DONATION (22: the donation's question 0x54 to the first eight
 //!                                  humans from 12 o'clock) or BETEILIGUNG HST_PARTICIPATION (23: the investment's
-//!                                  question 0x55 to them from 10 o'clock, its return 0x56 on a yes)
+//!                                  question 0x55 to them from 10 o'clock, its return 0x56 on a yes),
+//!                                  FERNHANDEL_RAUBRITTER HST_REMOTE_TRADE_RAIDER (21: the robber knights 0x51 for
+//!                                  three rounds) or PEST HST_PLAGUE (25: the plague 0x59 at 11 o'clock)
 //!   PEACE                          the player's quarrels end: the insults 0x47 naming it and their duel challenges
 //!                                  0x46, at the next minute, as a character's release ends them; a computer's insult
 //!                                  the run brings would keep the insult order from the panel for a day
