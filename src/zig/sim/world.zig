@@ -8,6 +8,9 @@ const c = @import("game_c");
 const aishared = @import("aishared");
 const the_world = @import("world");
 
+pub const NewsPicture = @import("world/notice.zig").NewsPicture;
+pub const NoticeText = @import("world/notice.zig").NoticeText;
+pub const NoticeLog = @import("world/notice.zig").NoticeLog;
 pub const BuildingId = @import("world/values.zig").BuildingId;
 pub const ObjectId = @import("world/values.zig").ObjectId;
 pub const NetId = @import("world/values.zig").NetId;
@@ -1201,36 +1204,6 @@ pub const Office = struct {
 
     /// Office.holder's none (amt_InitTable)
     const no_owner: c_int = -1;
-};
-
-/// A news box's picture, he_ShowNews' news id (HEEVENT.msgBoxPic), by the names he.h gives them.
-pub const NewsPicture = enum(c_int) {
-    office = c.HE_NEWS_OFFICE,
-};
-
-/// A notice's text: he.c's buffer holds it with its NUL, and the C copies it up to its first NUL.
-pub const NoticeText = struct {
-    bytes: []const u8,
-
-    pub const max_len = c.HE_NEWS_TEXT_MAX - 1;
-
-    pub fn fromBytes(s: []const u8) ?NoticeText {
-        if (s.len > max_len or std.mem.indexOfScalar(u8, s, 0) != null) return null;
-        return .{ .bytes = s };
-    }
-};
-
-/// What a test world keeps of World.notice: the event ids he_Notice counts and the last notice.
-pub const NoticeLog = struct {
-    event_id: i32 = 0,
-    player: ?NetId = null,
-    picture: ?NewsPicture = null,
-    text: [NoticeText.max_len]u8 = undefined,
-    text_len: usize = 0,
-
-    pub fn lastText(l: *const NoticeLog) []const u8 {
-        return l.text[0..l.text_len];
-    }
 };
 
 /// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory,
@@ -2979,27 +2952,6 @@ test "inventory: a used character's of any kind; town; assignBuilding" {
     try std.testing.expectEqual(@as(?CharId, town), b.master());
 }
 
-test "notice: the test world counts an event id per notice and keeps the last" {
-    var t: TestWorld = .{};
-    const p = t.addPlayer(1, 77);
-    const q = t.addPlayer(2, 78);
-    const w = t.world();
-    w.notice(p, .office, NoticeText.fromBytes("first").?);
-    w.notice(q, .office, NoticeText.fromBytes("second").?);
-    try std.testing.expectEqual(2, t.notices.event_id);
-    try std.testing.expectEqual(@as(?NetId, q.netId()), t.notices.player);
-    try std.testing.expectEqual(@as(?NewsPicture, .office), t.notices.picture);
-    try std.testing.expectEqualStrings("second", t.notices.lastText());
-}
-
-test "NoticeText: up to max_len bytes, no NUL" {
-    const long: [NoticeText.max_len + 1]u8 = @splat('a');
-    try std.testing.expect(NoticeText.fromBytes(long[0..NoticeText.max_len]) != null);
-    try std.testing.expectEqual(null, NoticeText.fromBytes(&long));
-    try std.testing.expectEqual(null, NoticeText.fromBytes("a\x00b"));
-    try std.testing.expect(NoticeText.fromBytes("") != null);
-}
-
 test "BankInterest: clamp into AI_BANK_INTEREST_MIN .. AI_BANK_INTEREST_MAX" {
     try std.testing.expectEqual(@as(u8, c.AI_BANK_INTEREST_MIN), BankInterest.min.percent);
     try std.testing.expectEqual(@as(u8, c.AI_BANK_INTEREST_MAX), BankInterest.max.percent);
@@ -3581,5 +3533,6 @@ test "moveMoney: refusals change nothing" {
 }
 
 test {
+    _ = @import("world/notice.zig");
     _ = @import("world/values.zig");
 }
