@@ -1,0 +1,351 @@
+//! A body's animation clock (body.zig AnimClock) stepped by one tick, as the engine steps a slot of a model
+//! (d3_anim.c d3anim_Step): the weight's fade, the frames' walk with its loops, reversals and end, and the test that
+//! stops a walk's animation at its place. The root motion is the engine's: the step calls motion's functions where
+//! the engine's step moves the object, so that the float operations and their order stay the engine's.
+//!
+//! shape is the animation's data: `first`, `last` and `nframes` (i32), `relative` (bool) and `count(i32) i32`, a
+//! frame's ticks. motion moves the body's object:
+//! - `rootMotion(c, from, to)`: the move from key frame from to to (a wrap or an end of an animation not relative);
+//! - `rootPosAt(c, frame, sub) Vector`: the root's place at frame and sub;
+//! - `motionTo(c, sub, frame)`: a relative animation's move from c's last place to frame and sub, which it sets as
+//!   the last place.
+
+const std = @import("std");
+const body = @import("body.zig");
+pub const Vector = @import("vector.zig").Vector;
+
+const AnimClock = body.AnimClock;
+
+/// what a step leaves the animation at
+pub const Outcome = enum(c_int) {
+    playing = 0,
+    /// at its end: the engine moves the root to the end frame (end_frame) and frees the slot
+    released = 1,
+    /// at its end, kept in its slot with its finished bit
+    held = 2,
+};
+
+fn byte(word: u32, comptime k: u5) u8 {
+    return @truncate(word >> (8 * k));
+}
+
+fn setByte(word: *u32, comptime k: u5, v: u8) void {
+    word.* = (word.* & ~(@as(u32, 0xff) << (8 * k))) | (@as(u32, v) << (8 * k));
+}
+
+/// the loop bits of the flags' second byte
+const reverse = 2;
+const ping_pong = 1;
+const hold = 8;
+const once = 0x10;
+const finished = 0x20;
+/// the play bits of the third word's first byte
+const plays = 2;
+const stop_at_place = 4;
+const stopped = 8;
+const started = 0x10;
+
+/// the frame after frame (the engine's d3anim_NextFrame), a to b the animation's range, c its frames
+pub fn nextFrame(flags: u32, frame: i32, a: i32, b: i32, c: i32) i32 {
+    const f = byte(flags, 1);
+    if (f & reverse != 0) {
+        if (frame > a) return frame -% 1;
+        return a +% 1;
+    }
+    if (frame >= b) {
+        if (f & once != 0) {
+            if (frame +% 1 <= c -% 1) return frame +% 1;
+            return c -% 1;
+        }
+        if (f & ping_pong != 0) return frame -% 1;
+        return a;
+    }
+    return frame +% 1;
+}
+
+/// one loop done: the count in the flags' first byte down, and at the last loop the animation plays once
+fn loopDone(c: *AnimClock) void {
+    const loops = byte(c.flags, 0);
+    if (loops > 0) {
+        setByte(&c.flags, 0, loops - 1);
+        if (loops - 1 == 1) setByte(&c.flags, 1, byte(c.flags, 1) | once);
+    }
+}
+
+/// Steps c by dt ticks at the engine's time now (ms, the fades' clock). end_frame is the key frame an ended
+/// animation's root goes to: the engine's step keeps it from one slot of a model to the next, and an end that does not
+/// set it leaves it as it was.
+pub fn step(c: *AnimClock, shape: anytype, now: u32, dt: u32, end_frame: *i32, motion: anytype) Outcome {
+    const last = shape.first;
+    var limit: i32 = undefined;
+    if (byte(c.flags, 1) & once != 0) {
+        limit = shape.nframes -% 1;
+        if (!shape.relative) c.last_frame = 0;
+    } else limit = shape.last;
+    const nframes = shape.nframes;
+    setByte(&c.flags, 1, byte(c.flags, 1) & ~@as(u8, finished));
+    var done = false;
+    if (c.fade_start != c.fade_end) {
+        if (@as(u32, @bitCast(c.fade_end)) <= now) {
+            c.fade_end = 0;
+            c.fade_start = 0;
+            c.weight = c.fade_to;
+            if (c.weight == 0.0) done = true;
+        } else {
+            const since: f32 = @floatFromInt(now -% @as(u32, @bitCast(c.fade_start)));
+            const span: f32 = @floatFromInt(@as(u32, @bitCast(c.fade_end -% c.fade_start)));
+            c.weight = since / span * (c.fade_to - c.fade_from) + c.fade_from;
+        }
+    }
+    const playing: f32 = @floatFromInt((byte(c.play_flags, 0) >> 1) & 1);
+    const acc = playing * c.speed * @as(f32, @floatFromInt(dt)) + c.frame_time;
+    const ticks: i32 = @intFromFloat(acc);
+    if (byte(c.flags, 1) & reverse != 0)
+        c.sub_frame -%= ticks
+    else
+        c.sub_frame +%= ticks;
+    c.frame_time = acc - @as(f32, @floatFromInt(ticks));
+    while (true) {
+        if (byte(c.flags, 1) & reverse != 0) {
+            const n = c.sub_frame;
+            if (n < 0) {
+                if (c.next_frame <= last) {
+                    if (byte(c.flags, 1) & ping_pong != 0) {
+                        setByte(&c.flags, 1, byte(c.flags, 1) & ~@as(u8, reverse));
+                        setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                        c.sub_frame = -%n;
+                        c.frame = last;
+                        c.next_frame = nextFrame(c.flags, last, last, limit, nframes);
+                        loopDone(c);
+                    } else {
+                        setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                        loopDone(c);
+                        c.frame = limit;
+                        c.sub_frame = shape.count(limit) +% n;
+                        c.next_frame = nextFrame(c.flags, limit, last, limit, nframes);
+                    }
+                } else {
+                    c.frame -%= 1;
+                    c.next_frame = nextFrame(c.flags, c.frame, last, limit, nframes);
+                    c.sub_frame = shape.count(c.next_frame) +% n;
+                }
+            }
+        } else if (c.sub_frame >= shape.count(c.frame)) {
+            if (c.frame +% 1 >= limit) {
+                if (byte(c.flags, 1) & once != 0) {
+                    done = true;
+                    end_frame.* = limit;
+                    c.sub_frame = shape.count(c.frame) -% 1;
+                } else if (byte(c.flags, 1) & ping_pong != 0) {
+                    setByte(&c.flags, 1, byte(c.flags, 1) | reverse);
+                    const play: i32 = (byte(c.play_flags, 0) >> 1) & 1;
+                    c.sub_frame = shape.count(c.frame) -% play -% 1;
+                    c.frame = c.next_frame;
+                    loopDone(c);
+                } else {
+                    setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                    loopDone(c);
+                    c.sub_frame -%= shape.count(c.frame);
+                    c.frame = last;
+                    if (!shape.relative) motion.rootMotion(c, c.last_frame, limit);
+                }
+            } else {
+                c.sub_frame -%= shape.count(c.frame);
+                c.frame +%= 1;
+            }
+            c.next_frame = nextFrame(c.flags, c.frame, last, limit, nframes);
+        }
+        if (byte(c.play_flags, 0) & stop_at_place != 0) {
+            const n = shape.count(c.frame);
+            var half = @divTrunc(n, 2);
+            if (c.sub_frame >= 0 and c.sub_frame < n) half = c.sub_frame;
+            const at: Vector = motion.rootPosAt(c, c.frame, half);
+            if (@abs(at.x - c.stop_pos.x) < c.stop_radius and @abs(at.z - c.stop_pos.z) < c.stop_radius) {
+                c.sub_frame = half;
+                setByte(&c.play_flags, 0, byte(c.play_flags, 0) | stopped);
+                done = true;
+            }
+        }
+        if (done) break;
+        if (c.sub_frame < 0) continue;
+        const rev = byte(c.flags, 1) & reverse != 0;
+        if (c.sub_frame >= shape.count(c.frame) and !rev) continue;
+        if (c.sub_frame >= shape.count(c.next_frame) and rev) continue;
+        break;
+    }
+    if (shape.relative) motion.motionTo(c, c.sub_frame, c.frame);
+    if (!done) return .playing;
+    setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, plays));
+    if (byte(c.flags, 1) & hold == 0) return .released;
+    setByte(&c.flags, 1, byte(c.flags, 1) | finished);
+    return .held;
+}
+
+const TestShape = struct {
+    first: i32 = 0,
+    last: i32,
+    nframes: i32,
+    relative: bool = false,
+    counts: []const i32,
+
+    fn count(s: TestShape, i: i32) i32 {
+        return s.counts[@intCast(i)];
+    }
+};
+
+/// the root motion a test's step asks for
+const TestMotion = struct {
+    moves: [4][2]i32 = undefined,
+    n_moves: usize = 0,
+    to: u32 = 0,
+    place: Vector = .{ .x = 0, .y = 0, .z = 0 },
+
+    fn rootMotion(m: *TestMotion, _: *AnimClock, from: i32, to: i32) void {
+        m.moves[m.n_moves] = .{ from, to };
+        m.n_moves += 1;
+    }
+    fn rootPosAt(m: *TestMotion, _: *const AnimClock, frame: i32, sub: i32) Vector {
+        return .{ .x = m.place.x + @as(f32, @floatFromInt(frame * 10 + sub)), .y = 0, .z = m.place.z };
+    }
+    fn motionTo(m: *TestMotion, c: *AnimClock, sub: i32, frame: i32) void {
+        m.to += 1;
+        c.last_frame = frame;
+        c.last_sub = sub;
+    }
+};
+
+fn testClock(flags: u32) AnimClock {
+    var c = std.mem.zeroes(AnimClock);
+    c.next_frame = 1;
+    c.speed = 1;
+    c.weight = 1;
+    c.fade_from = 1;
+    c.fade_to = 1;
+    c.flags = flags;
+    c.play_flags = plays | started;
+    return c;
+}
+
+test "a step moves the sub-frame by the speed and keeps the fraction" {
+    const shape: TestShape = .{ .last = 3, .nframes = 4, .counts = &.{ 3, 3, 3, 3 } };
+    var c = testClock(0);
+    c.speed = 0.75;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    try std.testing.expectEqual(Outcome.playing, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 0), c.sub_frame);
+    try std.testing.expectEqual(@as(f32, 0.75), c.frame_time);
+    _ = step(&c, shape, 0, 1, &end, &m);
+    try std.testing.expectEqual(@as(i32, 1), c.sub_frame);
+    try std.testing.expectEqual(@as(f32, 0.5), c.frame_time);
+}
+
+test "a looping animation wraps to its first frame with the root's move, counting its loops down" {
+    const shape: TestShape = .{ .last = 2, .nframes = 3, .counts = &.{ 1, 1, 1 } };
+    var c = testClock(3);
+    c.frame = 1;
+    c.next_frame = 2;
+    c.last_frame = 0;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    try std.testing.expectEqual(Outcome.playing, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 0), c.frame);
+    try std.testing.expectEqual(@as(i32, 1), c.next_frame);
+    try std.testing.expectEqual(@as(usize, 1), m.n_moves);
+    try std.testing.expectEqual([2]i32{ 0, 2 }, m.moves[0]);
+    try std.testing.expectEqual(@as(u8, 2), byte(c.flags, 0));
+    try std.testing.expectEqual(@as(u8, 0), byte(c.play_flags, 0) & started);
+}
+
+test "the loop before the last plays once, and its end releases the slot at the last frame" {
+    const shape: TestShape = .{ .last = 2, .nframes = 3, .counts = &.{ 1, 1, 1 } };
+    var c = testClock(2);
+    c.frame = 1;
+    c.next_frame = 2;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    _ = step(&c, shape, 0, 1, &end, &m);
+    try std.testing.expect(byte(c.flags, 1) & once != 0);
+    try std.testing.expectEqual(Outcome.playing, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 1), c.frame);
+    try std.testing.expectEqual(Outcome.released, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 2), end);
+    try std.testing.expectEqual(@as(i32, 0), c.sub_frame);
+    try std.testing.expectEqual(@as(u8, 0), byte(c.play_flags, 0) & plays);
+}
+
+test "a held animation keeps its slot with its finished bit" {
+    const shape: TestShape = .{ .last = 1, .nframes = 2, .counts = &.{ 1, 1 } };
+    var c = testClock(@as(u32, once | hold) << 8);
+    var m: TestMotion = .{};
+    var end: i32 = 7;
+    try std.testing.expectEqual(Outcome.held, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 1), end);
+    try std.testing.expect(byte(c.flags, 1) & finished != 0);
+}
+
+test "a ping-pong animation turns at its end and walks back" {
+    const shape: TestShape = .{ .last = 2, .nframes = 3, .counts = &.{ 2, 2, 2 } };
+    var c = testClock(@as(u32, ping_pong) << 8);
+    c.frame = 1;
+    c.next_frame = 2;
+    c.sub_frame = 1;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    _ = step(&c, shape, 0, 1, &end, &m);
+    try std.testing.expect(byte(c.flags, 1) & reverse != 0);
+    try std.testing.expectEqual(@as(i32, 2), c.frame);
+    try std.testing.expectEqual(@as(i32, 0), c.sub_frame);
+    try std.testing.expectEqual(@as(i32, 1), c.next_frame);
+    _ = step(&c, shape, 0, 1, &end, &m);
+    try std.testing.expectEqual(@as(i32, 1), c.frame);
+    try std.testing.expectEqual(@as(i32, 1), c.sub_frame);
+    try std.testing.expectEqual(@as(i32, 0), c.next_frame);
+}
+
+test "a fade moves the weight by the time and ends the animation when it fades to nothing" {
+    const shape: TestShape = .{ .last = 3, .nframes = 4, .counts = &.{ 5, 5, 5, 5 } };
+    var c = testClock(0);
+    c.speed = 0;
+    c.fade_start = 100;
+    c.fade_end = 200;
+    c.fade_from = 1;
+    c.fade_to = 0;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    try std.testing.expectEqual(Outcome.playing, step(&c, shape, 150, 1, &end, &m));
+    try std.testing.expectEqual(@as(f32, 0.5), c.weight);
+    try std.testing.expectEqual(Outcome.released, step(&c, shape, 200, 1, &end, &m));
+    try std.testing.expectEqual(@as(f32, 0), c.weight);
+    try std.testing.expectEqual(c.fade_start, c.fade_end);
+    try std.testing.expectEqual(@as(i32, 0), end);
+}
+
+test "a walk's animation stops where its root reaches the stop place" {
+    const shape: TestShape = .{ .last = 3, .nframes = 4, .counts = &.{ 4, 4, 4, 4 } };
+    var c = testClock(0);
+    c.play_flags |= stop_at_place;
+    c.frame = 1;
+    c.next_frame = 2;
+    c.stop_pos = .{ .x = 12, .y = 0, .z = 0 };
+    c.stop_radius = 0.5;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    try std.testing.expectEqual(Outcome.playing, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(Outcome.released, step(&c, shape, 0, 1, &end, &m));
+    try std.testing.expectEqual(@as(i32, 2), c.sub_frame);
+    try std.testing.expect(byte(c.play_flags, 0) & stopped != 0);
+}
+
+test "a relative animation moves its root to each step's place" {
+    const shape: TestShape = .{ .last = 3, .nframes = 4, .relative = true, .counts = &.{ 2, 2, 2, 2 } };
+    var c = testClock(0);
+    c.flags |= @as(u32, once) << 8;
+    c.last_frame = 5;
+    var m: TestMotion = .{};
+    var end: i32 = 0;
+    _ = step(&c, shape, 0, 1, &end, &m);
+    try std.testing.expectEqual(@as(u32, 1), m.to);
+    try std.testing.expectEqual(@as(i32, 0), c.last_frame);
+    try std.testing.expectEqual(@as(i32, 1), c.last_sub);
+}

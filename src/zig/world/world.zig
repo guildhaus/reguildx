@@ -59,6 +59,7 @@ pub const Action = action.Action;
 pub const fight = @import("fight.zig");
 pub const body = @import("body.zig");
 pub const Body = body.Body;
+pub const anim_clock = @import("anim_clock.zig");
 /// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
 
@@ -219,6 +220,7 @@ test {
     _ = proto;
     _ = action;
     _ = body;
+    _ = anim_clock;
     _ = character;
     _ = fight;
 }

@@ -602,7 +602,8 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o = CH_OBJ(ch);
   const CHACTION *act = CH_ACTIONS(ch);
   const CHANIMATION *a = &ch->anim;
-  const CHANIMCLOCK *m = &a->main;
+  static const CHANIMCLOCK none;
+  const CHANIMCLOCK *m = a->main != 0 ? &a->slots[a->main - 1] : &none;
   const CHPATHPT *path;
   int ids[16], flags[16], k;
 
@@ -646,10 +647,10 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Hex(r, "animFlags", m->flags);
     ns_Hex(r, "rootFlags", m->rootFlags);
   }
-  ns_Int(r, "morph", a->morphing);
-  if (a->morphing) {
-    ns_Int(r, "morphFrame", a->morphFrame);
-    ns_Int(r, "morphSub", a->morphSubFrame);
+  ns_Int(r, "morph", a->morph != 0);
+  if (a->morph != 0) {
+    ns_Int(r, "morphFrame", a->slots[a->morph - 1].frame);
+    ns_Int(r, "morphSub", a->slots[a->morph - 1].subFrame);
   }
   if (a->next[0] != 0)
     ns_Str(r, "next", a->next, sizeof(a->next));
@@ -670,6 +671,21 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Float(r, "cartLastY", -1, a->cart.bodyPos.y);
     ns_Float(r, "cartLastZ", -1, a->cart.bodyPos.z);
   }
+  ns_Int(r, "animMain", a->main);
+  ns_Int(r, "animMorph", a->morph);
+  ns_Int(r, "animSit", a->sit);
+  /* as many values whatever the slots hold: the detail file writes a row as long as the last by its changed values */
+  ns_Int(r, "lastFrame", m->lastFrame);
+  ns_Int(r, "lastSub", m->lastSub);
+  ns_Int(r, "fadeStart", m->fadeStart);
+  ns_Int(r, "fadeEnd", m->fadeEnd);
+  ns_Float(r, "fadeFrom", -1, m->fadeFrom);
+  ns_Float(r, "fadeTo", -1, m->fadeTo);
+  ns_Hex(r, "playFlags", m->playFlags);
+  /* every slot's clock whole, by its bits */
+  for (k = 0; k < CH_ANIM_SLOTS; k++)
+    ids[k] = (int)ns_Fnv32(&a->slots[k], sizeof(a->slots[k]));
+  ns_Ints(r, "slotClock", ids, CH_ANIM_SLOTS);
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch->flags);
   /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a

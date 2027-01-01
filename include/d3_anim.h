@@ -89,7 +89,13 @@ void d3anim_ApplyRootMotion(D3OBJECT *obj, D3ANIMSLOT *s, int from, int to,
 void d3anim_PauseAnim(D3SURF *ctl, char *name);                /* 0x435810 */
 void d3anim_PlayAnim(D3SURF *ctl, char *name, char on);        /* 0x435870 */
 void d3anim_SetFrame(D3OBJECT *obj, D3ANIMSLOT *s, int frame); /* 0x435950 */
+void d3anim_ApplyMotionTo(D3OBJECT *obj, D3ANIMSLOT *s, int sub, int frame, int flags); /* tl:0x42aa40 */
+void d3anim_RootPosAt(D3OBJECT *obj, D3ANIMSLOT *s, int frame, int sub, D3VECTOR *out); /* tl:0x42b480 */
 char d3anim_TickObject(D3OBJECT *obj, void *ctx);      /* the port's (the fixed sim tick) */
+/* the port's: steps slot j of the first surface of obj, whose clockOwner is set, by dt ticks at now (ch.c
+   ch_StepClock); *endFrame as the engine's step keeps it. 0 playing, 1 ended (the root to *endFrame, the slot to
+   free), 2 ended and kept */
+extern int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
 void d3anim_StepCamera(D3OBJECT *obj, float dt);       /* the port's: the camera by the frame's time */
 char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx); /* the port's */
 

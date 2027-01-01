@@ -479,6 +479,7 @@ char tex_Animate(D3OBJECT *obj, unsigned int time); /* 0x460b90 */
    (hermite through the keys). The TL's has no relighting at the end (the exe's d3_RelightObjectFrame of the shown
    frame when a slot or the path ran past the light time). */
 static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second);
+int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
 static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth);
 
 /* the port's (the fixed sim tick, docs/simulation.md): one tick's step (ctx = d3_Time), by one tick whatever
@@ -782,7 +783,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
 static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second) {
   D3ANIMSLOT *s;
   D3ANIMDATA *data;
-  int i, j, n, last, limit, nframes, half, endFrame;
+  int i, j, n, last, limit, nframes, half, endFrame, clock;
   char done;
   float acc;
 
@@ -801,6 +802,15 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
         data = s->data;
         /* @original: the play bit tested as an unsigned "> 0" (jbe, not je) */
         if (data && (s->flags.b[8] & 2u) > 0) {
+          /* the port's: a shared body's clock is its record's (ch.c ch_StepClock), its root still moved here */
+          if (i == 0 && obj->clockOwner && (obj->clockSlots >> j & 1)) {
+            data->lastuse = d3_FrameCount;
+            d3_UpdateObject(obj, 1);
+            done = 0;
+            clock = d3anim_ClockStep(obj, j, now, dt, &endFrame);
+            goto attach;
+          }
+          clock = 0;
           last = data->first;
           if (s->flags.b[1] & 0x10) {
             limit = data->nframes - 1;
@@ -936,6 +946,7 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
           }
           if (data->relative)
             d3anim_ApplyMotionTo(obj, s, s->subFrame, s->frame, s->turn);
+        attach:
           if (s->attachFirst != -1 && s->attachLast != -1 &&
               s->attachBone != -1 && s->attached) {
             if (s->frame >= s->attachFirst) {
@@ -985,6 +996,10 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
               d3_ReleaseTexture(&obj->material->surf[i], (char *)data);
             } else
               s->flags.b[1] |= 0x20;
+          } else if (clock == 1) {
+            if (!data->relative)
+              d3anim_ApplyRootMotion(obj, s, s->lastFrame, endFrame, s->turn);
+            d3_ReleaseTexture(&obj->material->surf[i], (char *)data);
           }
         }
       }

@@ -12,6 +12,10 @@ const PatrolStep = @import("cmd/patrol_step.zig");
 const Lover = @import("cmd/lover.zig");
 const proto = @import("world").proto;
 
+comptime {
+    _ = @import("anim_c.zig");
+}
+
 // the sim's object holds the World's globals, which C and the game's other objects read by their names
 comptime {
     @import("world").exportGlobals();

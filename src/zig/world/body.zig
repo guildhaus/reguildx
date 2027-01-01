@@ -49,7 +49,9 @@ pub const WalkState = extern struct {
 /// An animation's name as the engine's cache knows it, "" none.
 pub const AnimName = [0x40]c_char;
 
-/// Where an animation stands: its key frame, the one it blends to and the ticks into the key frame.
+/// Where an animation stands: its key frame, the one it blends to and the ticks into the key frame, its blend
+/// weight's fade and the flags that loop, reverse, stop and play it. The engine's slot holds the same (D3ANIMSLOT),
+/// the animation's data by the name.
 pub const AnimClock = extern struct {
     pub const c_name = "CHANIMCLOCK";
     pub const c_by_value = true;
@@ -58,11 +60,20 @@ pub const AnimClock = extern struct {
     frame: i32,
     next_frame: i32,
     sub_frame: i32,
+    /// the frame and sub-frame the root motion was last applied at
+    last_frame: i32,
+    last_sub: i32,
     /// the fraction of a tick the last step carried over
     frame_time: f32,
     /// the ticks a step moves on
     speed: f32,
     weight: f32,
+    /// the weight's fade from fade_from at fade_start to fade_to at fade_end, in the engine's ms (d3_Time); none
+    /// while the two times are equal
+    fade_start: i32,
+    fade_end: i32,
+    fade_from: f32,
+    fade_to: f32,
     /// the root's place within stop_radius of which a walk's animation stops
     stop_pos: Vector,
     stop_radius: f32,
@@ -70,7 +81,12 @@ pub const AnimClock = extern struct {
     flags: u32,
     /// the root motion it applies (D3ANIMFLAGS' second word)
     root_flags: u32,
+    /// whether it plays, stops at stop_pos and has stopped there (D3ANIMFLAGS' third word)
+    play_flags: u32,
 };
+
+/// the animation slots of a body's model: the engine starts an animation in the first free one
+pub const anim_slot_count = 3;
 
 /// Where a turn's path stands: the key it left, the one it goes to and the ticks since the key.
 pub const TurnClock = extern struct {
@@ -101,11 +117,14 @@ pub const Animation = extern struct {
     pub const c_name = "CHANIMATION";
     pub const c_by_value = true;
 
-    main: AnimClock,
-    /// the blend from the last animation into main
-    morphing: bool,
-    morph_frame: i32,
-    morph_sub_frame: i32,
+    /// the model's slots by their index, a free one's name ""
+    slots: [anim_slot_count]AnimClock,
+    /// the slot + 1 of the animation that moves the body, 0 none
+    main: u8,
+    /// the slot + 1 of the blend from the last animation into main, 0 none
+    morph: u8,
+    /// the slot + 1 of the sitting animation, 0 none
+    sit: u8,
     /// the animation to start when main ends
     next: AnimName,
     turning: bool,

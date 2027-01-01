@@ -21,6 +21,8 @@ struct PATHOUT;
 #define CH_SHARED_MAX 768
 #define CH_LOCAL_MAX 256
 #define CH_MAX (CH_SHARED_MAX + CH_LOCAL_MAX)
+/* a model's animation slots (D3SURF.slots), which a body's record holds by their index (CHANIMATION.slots) */
+#define CH_ANIM_SLOTS 3
 
 struct CHACTION;
 
@@ -29,6 +31,7 @@ struct CHACTION;
 #ifndef WORLD_OPAQUE
 _Static_assert(sizeof(ch_Bodies) / sizeof(ch_Bodies[0]) == CH_SHARED_MAX, "ch_Bodies");
 _Static_assert(sizeof(ch_LocalBodies) / sizeof(ch_LocalBodies[0]) == CH_LOCAL_MAX, "ch_LocalBodies");
+_Static_assert(sizeof(((CHANIMATION *)0)->slots) / sizeof(CHANIMCLOCK) == CH_ANIM_SLOTS, "CHANIMATION.slots");
 #endif
 /* a body of this machine's own (ch_LocalBegin, ch_MakeLocal): its slot is after the shared ones. Its actions are its
    own */
@@ -88,6 +91,9 @@ void ch_TakeMotion(void);
 /* the shared bodies take where their engine objects' animations stand (CHARACTER.anim) where the shared code places
    them, else none: after each tick's step and at the minute, before its hash */
 void ch_TakeAnims(void);
+/* on: the shared bodies whose place the shared code keeps have their models' clocks stepped in their records by the
+   objects' step that follows (d3anim_ClockStep); off after it */
+void ch_MarkClocks(int on);
 /* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
    a fight), else its engine object's */
 D3VECTOR *ch_Pos(const CHARACTER *ch);

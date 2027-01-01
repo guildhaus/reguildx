@@ -258,6 +258,11 @@ struct D3OBJECT {
      (d3anim_StepPath) or another replaces it: a save's shared part writes it (d3_wr_io.c) */
   D3VECTOR basePos, baseRot;
   unsigned char hasBase;
+  /* the port's: while the objects step (d3_StepObjects), the shared body whose record holds the clocks of the
+     first surface's slots of the bits of clockSlots (ch.c ch_MarkClocks), which d3anim_ClockStep steps in place of
+     the engine; 0 none */
+  void *clockOwner;
+  unsigned char clockSlots;
 };
 typedef char d3_chk_drawprev[offsetof(D3OBJECT, drawPrev) == offsetof(D3OBJECT, mask) + 4 ? 1 : -1];
 typedef char d3_chk_drawprev_size[sizeof(void *) != 4 || sizeof(D3DRAWPREV) == 48 ? 1 : -1]; /* drawprev.zig's */
