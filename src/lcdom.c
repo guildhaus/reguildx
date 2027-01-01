@@ -3751,8 +3751,8 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
    the building's own 0x2a. Each frame it shows the store's two slot levels (slots.first / slots.second) against the
    type's limits (storeLevelMax[0] / storeLevelMax[1], generalStoreLevelMax for a 0x116 store) with the slot orders
    running (event 0x12: slotOrder.first / slotOrder.second), the price 0x1f40 and the store's capacity level (count,
-   text 0x107 + it, the price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40, cm_SendMoveGoods with
-   the slot wait) counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1:
+   text 0x107 + it, the price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40,
+   cm_SendMoveGoods with the slot wait) counts into the player record (+0x50) and the running order, or posts the order message 0x12 (n = 1:
    the first slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200, message 0x13) after the
    confirmation 0x113. The buttons grey out at the limits; at capacity 3 with both slots full the text 0x112 replaces
    them. The tutorial steps 0x1d frame the window */
