@@ -230,8 +230,12 @@ The rules:
   body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`), the engine's objects
   and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph, the next animation,
   the turn's path, the cart, the low-poly body): View. Its flags are written in the body's flags word, where the
-  original kept them; the rest is not written. netsum's walk row hashes a town body's place, cart and animations
-  through the engine's objects; the rest is not hashed.
+  original kept them; the rest is not written. netsum's walk row hashes a town body's cart and animations through the
+  engine's objects; the rest is not hashed.
+- CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves
+  (ch.c `ch_TakePlace` after each) and the engine's root motion after its step (`ch_TakeMotion`). A machine's own
+  body and one inside a building read its engine object's instead (`ch_Pos`, `ch_Rot`), which the presentation moves
+  there. Saved by the body's record in the town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in `pos`.
 
 ## The heap blocks of the World
 

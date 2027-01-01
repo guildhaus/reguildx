@@ -71,6 +71,7 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
     d3_SetObjectRot(CH_OBJ(ch), &rot);
     d3_SetObjectPos(CH_OBJ(ch), &pos.v);
+    ch_TakePlace(ch);
     ch->scriptGroup = evt_Cur->group;
     ch->local = ch_Display();
   } else
@@ -666,7 +667,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   for (; i < CH_MAX; i++) {
     if (ch_List[i] && ch_Scene(ch_List[i]) == d3_DefaultScene &&
         ch_List[i]->group == group) {
-      if (d3_VecEqual(&CH_OBJ(ch_List[i])->pos, &pos.v, (float)*dist)) {
+      if (d3_VecEqual(ch_Pos(ch_List[i]), &pos.v, (float)*dist)) {
         found = ch_List[i];
         break;
       }
@@ -701,14 +702,14 @@ int chc_LookAtCharacter(CHARACTER **ch, CHARACTER **target) {
   float angle;
 
   if (*ch && *target) {
-    angle = d3_YawTo(CH_OBJ((*ch)), &CH_OBJ((*target))->pos);
+    angle = d3_YawTo(CH_OBJ((*ch)), ch_Pos((*target)));
     rot.x = 0.0f;
     rot.y = angle;
     rot.z = 0.0f;
-    d3_UnwrapAngles(&rot, &CH_OBJ((*ch))->rotation, &a, &b);
-    rot.x += CH_OBJ((*ch))->rotation.x;
-    rot.y += CH_OBJ((*ch))->rotation.y;
-    rot.z += CH_OBJ((*ch))->rotation.z;
+    d3_UnwrapAngles(&rot, ch_Rot((*ch)), &a, &b);
+    rot.x += ch_Rot((*ch))->x;
+    rot.y += ch_Rot((*ch))->y;
+    rot.z += ch_Rot((*ch))->z;
     ch_AddAction(*ch, 7, (int)(angle * 57.295776f), 0);
     return 0;
   }
@@ -748,6 +749,7 @@ int chc_SetCharacterToDummy(CHARACTER **ch, D3OBJECT **dummy) {
     d3_DirToWorld(*dummy, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
     d3_SetObjectRot(CH_OBJ((*ch)), &rot);
+    ch_TakePlace(*ch);
     return 0;
   }
   evt_Error(evt_Cur, evt_Cur->pc,

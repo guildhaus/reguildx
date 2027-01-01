@@ -166,7 +166,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         break;
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 30.0f))
+      if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 30.0f))
         break;
       m.charId = c->netId;
       m.state = 0;
@@ -236,7 +236,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           p->stepSent = 1;
         } else if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->stepSent != 0) {
           d3sm_GetVertex(h, p->x, p->z, &q.v);
-          if (d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 120.0f) != 0)
+          if (d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 120.0f) != 0)
             b = 1;
           else
             b = 0;
@@ -298,7 +298,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         if (p->turn != 0)
           goto strike;
         if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->held == 0) {
-          if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(x))->pos, &ix, &iz, &py))
+          if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(x)), &ix, &iz, &py))
             break;
           p->x = ix;
           p->z = iz;
@@ -309,10 +309,10 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         if (p->turn != 0)
           goto strike;
         if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->held == 0) {
-          if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &cx, &cz, &py))
+          if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(c)), &cx, &cz, &py))
             break;
           if (x != 0 &&
-              !d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(x))->pos, &p->x, &p->z, &py))
+              !d3_GetHeightAt(h, ch_Pos(AI_SCENE(x)), &p->x, &p->z, &py))
             break;
           if (cm_BestCellNear(c, p->x, p->z, (int)(k->range / h->cell.x * 0.9),
                               &ix, &iz) != 0)
@@ -327,7 +327,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
             m.state = 0;
-            if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &d2_HelpX,
+            if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(c)), &d2_HelpX,
                                 &d2_HelpY, &py))
               break;
             if (cm_BestCellNear(c, d2_HelpX, d2_HelpY, 0xc, &ix, &iz) !=
@@ -341,7 +341,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         }
       }
       if ((k->id == ob_GIFTDOLCH || k->id == ob_SCHATTENDOLCH) && p->hit != 0) {
-        if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &d2_HelpX,
+        if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(c)), &d2_HelpX,
                             &d2_HelpY, &py))
           break;
         if (cm_BestCellNear(c, d2_HelpX, d2_HelpY, 0xc, &ix, &iz) != 0)
@@ -354,7 +354,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       break;
     case 3:
       p->orderSlot = -1;
-      if (p->stepSent == 0 && !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f) &&
+      if (p->stepSent == 0 && !d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 50.0f) &&
           cm_FindNearCell(p->stateArg, p->x, &ix, &iz) != 0) {
         sprintf(name3, "cmb_%i", c->netId);
         p->stepSent = 1;
@@ -362,7 +362,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         p->orderSlot = cm_SendObjCell(name3, ix, iz, 0);
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
+      if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 50.0f))
         break;
       cm_SendFightCommand(c, 1, &m);
       m.charId = c->netId;
@@ -389,7 +389,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           break;
         }
         d3sm_GetVertex(h, p->storeX, p->storeZ, &q.v);
-        if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
+        if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 50.0f))
           break;
         cm_SendFightCommand(c, 4, &m);
         m.storeStep = 1;
@@ -415,7 +415,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         break;
       } else if (p->storeStep == 2) {
         d3sm_GetVertex(h, p->storeX, p->storeZ, &q.v);
-        if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
+        if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 50.0f))
           break;
         cm_SendFightCommand(c, 5, &m);
         m.charId = c->netId;
@@ -433,8 +433,8 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         d3_PointToWorld(o, &o->pos, &q.v);
         if (tgt == 0 || (cm_OtherSide(c, tgt) != 0 &&
                          (tgt->lifeState == 0 ||
-                          !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(tgt))->pos, 49.5f)))) {
-          if (p->stepSent == 0 && !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f) &&
+                          !d3_VecEqual(&q.v, ch_Pos(AI_SCENE(tgt)), 49.5f)))) {
+          if (p->stepSent == 0 && !d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 49.5f) &&
               cm_FindNearCell(p->cellX, p->cellZ, &ix, &iz) != 0) {
             p->stepSent = 1;
             p->cellX = ix;
@@ -444,11 +444,11 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             break;
           }
           if (p->stepSent == 1 && CH_ACTIONS(AI_SCENE(c)) == 0 &&
-              !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f)) {
+              !d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 49.5f)) {
             p->stepSent = 0;
             break;
           }
-          if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f))
+          if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 49.5f))
             break;
           cm_SendFightCommand(c, 3, &m);
           m.charId = c->netId;
@@ -459,7 +459,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       }
       d3_PointToWorld(o, &o->pos, &q.v);
       if (cm_OtherSide(c, o->owner) != 0 && tgt->lifeState > 0 &&
-          d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(tgt))->pos, 49.5f)) {
+          d3_VecEqual(&q.v, ch_Pos(AI_SCENE(tgt)), 49.5f)) {
         p->orderSlot = cm_Attack(rec, c, o->owner);
         break;
       }
@@ -481,7 +481,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         break;
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 30.0f))
+      if (!d3_VecEqual(&q.v, ch_Pos(AI_SCENE(c)), 30.0f))
         break;
       m.charId = c->netId;
       m.state = 0;

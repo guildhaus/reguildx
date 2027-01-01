@@ -793,12 +793,12 @@ int he_SecretRoomCatchSpy(AICHAR *agent, HEEVENT *ev, HEEVENT *spy) {
   spyChr = gm_FindChar(sp->spying.spy);
   if (spyChr == 0 || AI_SCENE(spyChr) == 0)
     return -1;
-  d.x = (CH_OBJ(AI_SCENE(agent))->pos.x);
-  d.y = (CH_OBJ(AI_SCENE(agent))->pos.y);
-  d.z = (CH_OBJ(AI_SCENE(agent))->pos.z);
-  there.x = (CH_OBJ(AI_SCENE(spyChr))->pos.x);
-  there.y = (CH_OBJ(AI_SCENE(spyChr))->pos.y);
-  there.z = (CH_OBJ(AI_SCENE(spyChr))->pos.z);
+  d.x = (ch_Pos(AI_SCENE(agent))->x);
+  d.y = (ch_Pos(AI_SCENE(agent))->y);
+  d.z = (ch_Pos(AI_SCENE(agent))->z);
+  there.x = (ch_Pos(AI_SCENE(spyChr))->x);
+  there.y = (ch_Pos(AI_SCENE(spyChr))->y);
+  there.z = (ch_Pos(AI_SCENE(spyChr))->z);
   d.x -= there.x;
   d.y -= there.y;
   d.z -= there.z;

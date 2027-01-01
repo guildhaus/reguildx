@@ -217,7 +217,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   }
   if (!a->walk.cur || (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->stopped)) {
     if ((a->walk.flags & CH_WALK_TARGET) && a->walk.cur % 4 == 0 &&
-        !d3_VecEqual(d3_WorldVec(&a->walk.tpos), &CH_OBJ(ch_BodyOf(a->walk.target))->pos, 70.0f))
+        !d3_VecEqual(d3_WorldVec(&a->walk.tpos), ch_Pos(ch_BodyOf(a->walk.target)), 70.0f))
       ch_PathToTarget(a);
     a->walk.cur++;
     if (ch_Walk(ch)->contactSteps > 0 && !--ch_Walk(ch)->contactSteps)
@@ -230,7 +230,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       if (a->walk.flags & CH_WALK_DEST) {
         if (ch_Scene(ch) == d3_Scenes_afa5 && a->walk.retries > 4)
           a->walk.flags &= ~CH_WALK_DEST;
-        if (!d3_VecEqual(&CH_OBJ(ch)->pos, d3_WorldVec(&a->walk.dest), 5.0f)) {
+        if (!d3_VecEqual(ch_Pos(ch), d3_WorldVec(&a->walk.dest), 5.0f)) {
           a->walk.end.x = a->walk.dest.x;
           a->walk.end.y = a->walk.dest.y;
           a->walk.end.z = a->walk.dest.z;
@@ -252,6 +252,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
           return 0;
         }
         d3_SetObjectPos(CH_OBJ(ch), d3_WorldVec(&a->walk.dest));
+        ch_TakePlace(ch);
         ch_PlaceOnGround(ch, 1);
       }
       ch_StopAnim(ch);
@@ -346,6 +347,7 @@ void ch_WalkRotate(CHACTION *a) {
       a->walk.angle = 0.0f;
     }
     d3_SetObjectRotXYZ(o, o->rotation.x, r, o->rotation.z);
+    ch_TakePlace(ch);
   } else if (a->walk.angle > 0.0f) {
     o = CH_OBJ(ch);
     ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
@@ -380,6 +382,7 @@ void ch_WalkRotate(CHACTION *a) {
       a->walk.angle = 0.0f;
     }
     d3_SetObjectRotXYZ(o, o->rotation.x, r, o->rotation.z);
+    ch_TakePlace(ch);
   } else {
     o = CH_OBJ(ch);
     p.x = o->pos.x;
@@ -494,6 +497,7 @@ void ch_ActWalk(CHACTION *a) {
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
     a->walk.flags |= CH_WALK_ARRIVED;
     d3_SetObjectPos(CH_OBJ(ch), d3_WorldVec(&a->walk.dest));
+    ch_TakePlace(ch);
     /* the port's: forced by the body's own scene; the original's d3_CurrentScene is the scene this machine shows,
        which placed a town body differently on a machine that showed an interior */
     ch_PlaceOnGround(ch, !ch_InTown(ch));
@@ -789,6 +793,7 @@ next:
             a->walk.angle = 0.0f;
         }
         d3_SetObjectRotXYZ(o, o->rotation.x, r, o->rotation.z);
+        ch_TakePlace(ch);
     } else if (a->walk.angle > 0.0f) {
         o = CH_OBJ(ch_ActBody(a));
         ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
@@ -820,6 +825,7 @@ next:
                 r = ang + o->rotation.y;
         }
         d3_SetObjectRotXYZ(o, o->rotation.x, r, o->rotation.z);
+        ch_TakePlace(ch);
     } else {
         o = CH_OBJ(ch_ActBody(a));
         p.x = o->pos.x;

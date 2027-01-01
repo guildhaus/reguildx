@@ -5310,12 +5310,12 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   save = d3_CurrentScene;
   d3if_SelectScene(d3t_SceneIndex(ch_Scene(AI_SCENE(c))), 1);
   ch = AI_SCENE(c);
-  pos.x = CH_OBJ(ch)->pos.x;
-  pos.y = CH_OBJ(ch)->pos.y;
-  pos.z = CH_OBJ(ch)->pos.z;
-  rot.x = CH_OBJ(ch)->rotation.x;
-  rot.y = CH_OBJ(ch)->rotation.y;
-  rot.z = CH_OBJ(ch)->rotation.z;
+  pos.x = ch_Pos(ch)->x;
+  pos.y = ch_Pos(ch)->y;
+  pos.z = ch_Pos(ch)->z;
+  rot.x = ch_Rot(ch)->x;
+  rot.y = ch_Rot(ch)->y;
+  rot.z = ch_Rot(ch)->z;
   owner = CH_OBJ(ch)->owner;
   t = d3_CreateObject(0, &pos.v, &rot, m->model.name);
   if (t != 0) {
@@ -5995,10 +5995,11 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
 
 void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
   if (c != 0 && AI_SCENE(c) != 0) {
-    if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, pos, 8.0f) == 0)
+    if (d3_VecEqual(ch_Pos(AI_SCENE(c)), pos, 8.0f) == 0)
       d3_SetObjectPos(CH_OBJ(AI_SCENE(c)), pos);
-    if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->rotation, rot, 8.0f) == 0)
+    if (d3_VecEqual(ch_Rot(AI_SCENE(c)), rot, 8.0f) == 0)
       d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), rot);
+    ch_TakePlace(AI_SCENE(c));
     c->healthOffset = v;
   }
 }

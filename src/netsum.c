@@ -606,8 +606,8 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const CHPATHPT *path;
   int ids[16], flags[16], k;
 
-  ns_Int(r, "rx", ns_Step(o->rotation.x));
-  ns_Int(r, "rz", ns_Step(o->rotation.z));
+  ns_Int(r, "rx", ns_Step(ch->rot.x));
+  ns_Int(r, "rz", ns_Step(ch->rot.z));
   ns_Float(r, "offX", -1, o->posOffset.x);
   ns_Float(r, "offY", -1, o->posOffset.y);
   ns_Float(r, "offZ", -1, o->posOffset.z);
@@ -688,10 +688,10 @@ static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
 
   if (ch == 0 || (o = CH_OBJ(ch)) == 0 || !ch_InTown(ch))
     return 0;
-  ns_Int(r, "x", ns_Step(o->pos.x));
-  ns_Int(r, "y", ns_Step(o->pos.y));
-  ns_Int(r, "z", ns_Step(o->pos.z));
-  ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  ns_Int(r, "x", ns_Step(ch->pos.x));
+  ns_Int(r, "y", ns_Step(ch->pos.y));
+  ns_Int(r, "z", ns_Step(ch->pos.z));
+  ns_Int(r, "yaw", ns_Step(ch->rot.y));
   ns_WalkRow(r, ch);
   return 1;
 }
@@ -888,10 +888,10 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "ware", cm_FighterCarries(c));
   ns_Int(r, "fled", ch_Flag(AI_SCENE(c), CH_FLED));
   ns_Int(r, "action", CH_ACTIONS(AI_SCENE(c)) != 0 ? CH_ACTIONS(AI_SCENE(c))->type : 0);
-  ns_Int(r, "x", ns_Step(o->pos.x));
-  ns_Int(r, "y", ns_Step(o->pos.y));
-  ns_Int(r, "z", ns_Step(o->pos.z));
-  ns_Int(r, "yaw", ns_Step(o->rotation.y));
+  ns_Int(r, "x", ns_Step(AI_SCENE(c)->pos.x));
+  ns_Int(r, "y", ns_Step(AI_SCENE(c)->pos.y));
+  ns_Int(r, "z", ns_Step(AI_SCENE(c)->pos.z));
+  ns_Int(r, "yaw", ns_Step(AI_SCENE(c)->rot.y));
   ns_WalkRow(r, AI_SCENE(c));
   return 1;
 }
@@ -1344,12 +1344,12 @@ void netsum_Tick(void) {
     if (ch == 0 || CH_OBJ(ch) == 0 || ch->local || ch_Puppet(ch)->ghost ||
         (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
       continue;
-    v[0] = CH_OBJ(ch)->pos.x;
-    v[1] = CH_OBJ(ch)->pos.y;
-    v[2] = CH_OBJ(ch)->pos.z;
-    v[3] = CH_OBJ(ch)->rotation.x;
-    v[4] = CH_OBJ(ch)->rotation.y;
-    v[5] = CH_OBJ(ch)->rotation.z;
+    v[0] = ch_Pos(ch)->x;
+    v[1] = ch_Pos(ch)->y;
+    v[2] = ch_Pos(ch)->z;
+    v[3] = ch_Rot(ch)->x;
+    v[4] = ch_Rot(ch)->y;
+    v[5] = ch_Rot(ch)->z;
     c = CH_OBJ(ch)->owner;
     ns_TickBody(CH_OBJ(ch)->name, c >= ai_Chars && c < ai_Chars + AI_MAX_CHARS ? (int)(c - ai_Chars) : -1, v);
   }

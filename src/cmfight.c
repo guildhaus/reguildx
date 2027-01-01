@@ -638,8 +638,8 @@ float cm_CharObjDistXZ(AICHAR *c, D3OBJECT *o) {
 
   v.x = o->pos.x;
   v.z = o->pos.z;
-  d.x = CH_OBJ(AI_SCENE(c))->pos.x;
-  d.z = CH_OBJ(AI_SCENE(c))->pos.z;
+  d.x = ch_Pos(AI_SCENE(c))->x;
+  d.z = ch_Pos(AI_SCENE(c))->z;
   d.x = v.x - d.x;
   d.z = v.z - d.z;
   return (float)sqrt(d.z * d.z + d.x * d.x);
@@ -652,8 +652,8 @@ float cm_CharCellDistXZ(AICHAR *c, int x, int y) {
 
   d3sm_GetVertex(d3_DefaultScene->hmap, x, y, &v.v);
   v.y = 0;
-  b.x = CH_OBJ(AI_SCENE(c))->pos.x;
-  b.z = CH_OBJ(AI_SCENE(c))->pos.z;
+  b.x = ch_Pos(AI_SCENE(c))->x;
+  b.z = ch_Pos(AI_SCENE(c))->z;
   d.x = v.x - b.x;
   d.z = v.z - b.z;
   return (float)sqrt(d.z * d.z + d.x * d.x);
@@ -766,9 +766,9 @@ int cm_UpdateBombs(void) {
       if (c->lifeState == 0)
         continue;
       bo = rec->obj;
-      a.x = bo->pos.x - CH_OBJ(ch)->pos.x;
-      a.y = bo->pos.y - CH_OBJ(ch)->pos.y;
-      a.z = bo->pos.z - CH_OBJ(ch)->pos.z;
+      a.x = bo->pos.x - ch_Pos(ch)->x;
+      a.y = bo->pos.y - ch_Pos(ch)->y;
+      a.z = bo->pos.z - ch_Pos(ch)->z;
       dist = (float)sqrt(a.z * a.z + a.y * a.y + a.x * a.x);
       if (dist < 170.0f) {
         t = (int)((cm_CutRandom(w->dmgMax - w->dmgMin) + w->dmgMin) *
@@ -925,9 +925,9 @@ int cm_UpdateGrenades(void) {
       if (c->lifeState == 0)
         continue;
       d3sm_GetVertex(g, rec->x, rec->y, &a.v);
-      a.x -= CH_OBJ(ch)->pos.x;
-      a.y -= CH_OBJ(ch)->pos.y;
-      a.z -= CH_OBJ(ch)->pos.z;
+      a.x -= ch_Pos(ch)->x;
+      a.y -= ch_Pos(ch)->y;
+      a.z -= ch_Pos(ch)->z;
       dist = (float)sqrt(a.z * a.z + a.y * a.y + a.x * a.x);
       if (dist < 100.0f) {
         t = (int)((cm_CutRandom(w->dmgMax - w->dmgMin) + w->dmgMin) *
@@ -1207,8 +1207,8 @@ static void cm_TurnFighters(void) {
     if (e != 0 && e->state == 2 && e->turn != 0) {
       o = cm_FindFighter(e->stateArg);
       if (o != 0) {
-        if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, &CH_OBJ(AI_SCENE(o))->pos, 10.0f) == 0) {
-          ang = d3_YawTo(CH_OBJ(AI_SCENE(c)), &CH_OBJ(AI_SCENE(o))->pos);
+        if (d3_VecEqual(ch_Pos(AI_SCENE(c)), ch_Pos(AI_SCENE(o)), 10.0f) == 0) {
+          ang = d3_YawTo(CH_OBJ(AI_SCENE(c)), ch_Pos(AI_SCENE(o)));
           g = AI_SCENE(c);
           if (CH_ACTIONS(g) == 0 ||
               (CH_ACTIONS(g)->type != 0x2d && CH_ACTIONS(g)->type != 0x3a)) {
@@ -1217,6 +1217,7 @@ static void cm_TurnFighters(void) {
               body = CH_OBJ(g);
               d3_SetObjectRotXYZ(body, body->rotation.x, body->rotation.y + ang,
                                  body->rotation.z);
+              ch_TakePlace(g);
             }
           }
         }
@@ -1639,7 +1640,7 @@ int cm_OrderAttack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *tgt, int x, int z) {
   w = cm_CharWeapon(c);
   if (t == 0 || CH_OBJ(AI_SCENE(t)) == 0)
     return -1;
-  if (d3_GetHeightAt(hmap, &CH_OBJ(AI_SCENE(t))->pos, &x, &z, &y) == 0)
+  if (d3_GetHeightAt(hmap, ch_Pos(AI_SCENE(t)), &x, &z, &y) == 0)
     return -1;
   e = cm_FightOrderSlot(rec, c);
   if (e == 0)
@@ -1786,7 +1787,7 @@ int cm_OrderToBestCell(CMMEMBERSTATE *rec, AICHAR *c) {
   int x, z;
   float y;
 
-  if (d3_GetHeightAt(hmap, &CH_OBJ(AI_SCENE(ch))->pos, &x, &z, &y) != 0 &&
+  if (d3_GetHeightAt(hmap, ch_Pos(AI_SCENE(ch)), &x, &z, &y) != 0 &&
       cm_BestCellNear(c, x, z, 8, &x, &z) != 0) {
     e = cm_FightOrderSlot(rec, c);
     cm_OrderCopy(e, &order, 0);
@@ -1955,6 +1956,7 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
       gm_CreateCharModel(&cm_Fight->fighters[i], d3_CurrentScene, 0, 0, 0, dummy);
       AI_SCENE(&cm_Fight->fighters[i])->pathType = 4;
       AI_SCENE(&cm_Fight->fighters[i])->flags |= CH_FIGHT_BODY;
+      ch_TakePlace(AI_SCENE(&cm_Fight->fighters[i]));
       cm_UpdateHandObject(&cm_Fight->fighters[i]);
       w = cm_CharWeapon(c);
       AI_SCENE(&cm_Fight->fighters[i])->walkSpeed = w->speed * 0.2857142857142857;
@@ -2351,7 +2353,7 @@ void cm_PlaceFighters(int *ids, char *side) {
     d3_PointToWorld(o, &o->pos, &pos.v);
     if (d3_GetHeightAt(sc, &pos.v, &x, &z, &h) == 0)
       return;
-    ch_FindFreeCell(sc, &CH_OBJ(AI_SCENE(c))->pos, &CH_OBJ(AI_SCENE(c))->pos, x, z, &cx,
+    ch_FindFreeCell(sc, ch_Pos(AI_SCENE(c)), ch_Pos(AI_SCENE(c)), x, z, &cx,
                     &cz, 2, 0);
     d3sm_GetVertex(sc, cx, cz, &pos.v);
     ch_SetPos(AI_SCENE(c), &pos.v, 1);
@@ -2364,6 +2366,7 @@ void cm_PlaceFighters(int *ids, char *side) {
       d3_DirToWorld(o, &d3_ZAxis.v, &dir);
       rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
       d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), &rot);
+      ch_TakePlace(AI_SCENE(c));
     }
   }
 }
@@ -2486,9 +2489,9 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
     if (enemies[i] != -1) {
       o = cm_FindFighter(enemies[i]);
       if (o != 0 && o->lifeState > 0) {
-        dx = v.x - CH_OBJ(AI_SCENE(o))->pos.x;
-        dy = v.y - CH_OBJ(AI_SCENE(o))->pos.y;
-        dz = v.z - CH_OBJ(AI_SCENE(o))->pos.z;
+        dx = v.x - ch_Pos(AI_SCENE(o))->x;
+        dy = v.y - ch_Pos(AI_SCENE(o))->y;
+        dz = v.z - ch_Pos(AI_SCENE(o))->z;
         d = sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= limit)
           threat += 70.0f / d;
@@ -2499,9 +2502,9 @@ float cm_ThreatAt(AICHAR *c, int a, int b, float limit) {
     if (own[i] != -1) {
       o = cm_FindFighter(own[i]);
       if (o != 0 && o->lifeState > 0 && o != c) {
-        dx = v.x - CH_OBJ(AI_SCENE(o))->pos.x;
-        dy = v.y - CH_OBJ(AI_SCENE(o))->pos.y;
-        dz = v.z - CH_OBJ(AI_SCENE(o))->pos.z;
+        dx = v.x - ch_Pos(AI_SCENE(o))->x;
+        dy = v.y - ch_Pos(AI_SCENE(o))->y;
+        dz = v.z - ch_Pos(AI_SCENE(o))->z;
         d = sqrt(dx * dx + dy * dy + dz * dz);
         if (d <= limit)
           threat -= 70.0f / d;
@@ -3080,7 +3083,7 @@ void cm_CarryOutOrder(CMMEMBERSTATE *rec, AICHAR *c) {
       return;
     if (k->kind == AI_WEAPON_KIND_THROWS) {
       sc = d3_DefaultScene->hmap;
-      if ((char)d3_GetHeightAt(sc, &CH_OBJ(AI_SCENE(c))->pos, &x, &y, &h) == 0)
+      if ((char)d3_GetHeightAt(sc, ch_Pos(AI_SCENE(c)), &x, &y, &h) == 0)
         return;
       if (cm_MostThreatenedCellNear(c, x, y, (int)(500.0f / sc->cell.x), &x,
                                     &y) == 0)
@@ -3130,7 +3133,7 @@ void cm_FallDownAction(CHACTION *a) {
   rot.z = 0;
   rot.y = (float)(cm_CutRandom(0x168) * 3.14159274f * 0.005555555555555556);
   cm_FightSample(0, "Koerperfaellt", 1, 0x3f, 0x7f, 0, 0);
-  b = d3_CreateObject(0, &CH_OBJ(ch_ActBody(a))->pos, &rot, "ub_Blutlache");
+  b = d3_CreateObject(0, ch_Pos(ch_ActBody(a)), &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
@@ -3162,7 +3165,7 @@ int cm_CheckDeath(AICHAR *c) {
     }
     ware = *cm_FightWare(c);
     if (ware != 0) {
-      d3_SetWorldPosRot(ware, &CH_OBJ(AI_SCENE(c))->pos, &CH_OBJ(AI_SCENE(c))->matrix);
+      d3_SetWorldPosRot(ware, ch_Pos(AI_SCENE(c)), &CH_OBJ(AI_SCENE(c))->matrix);
       d3if_Show(ware, 1);
       *cm_FightWare(c) = 0;
       cm_SetWareHolder(cm_ObjectOwner(ware), cm_Fight->defender->id);
@@ -3272,7 +3275,7 @@ void cm_LayBombAction(CHACTION *ev) {
   AIWEAPON *k;
 
   k = cm_CharWeapon(att);
-  cm_LayBomb(&CH_OBJ(AI_SCENE(att))->pos);
+  cm_LayBomb(ch_Pos(AI_SCENE(att)));
   cm_FightSample(cm_BombSounds, "ZuendschnurBrennt_l_01", 3, 0x3f, 0x7f, 0, 0);
   if (k->kind == AI_WEAPON_KIND_SHOTS || k->kind == AI_WEAPON_KIND_THROWS)
     cm_FightUseWeapon(att);
@@ -3285,7 +3288,7 @@ void cm_ThrowBombAction(CHACTION *ev) {
   AICHAR *att = cm_FindFighter(b->bomb.thrower);
 
   cm_FightUseWeapon(att);
-  cm_ThrowGrenade(&CH_OBJ(AI_SCENE(att))->pos, b->bomb.x, b->bomb.y);
+  cm_ThrowGrenade(ch_Pos(AI_SCENE(att)), b->bomb.x, b->bomb.y);
 }
 /* 0x4d3ac0, a fighter's cheer (fight command 1, cm_FightSlotCheer with "gestik/jubeln"): the cheering character's
    model is hidden (ch_SetVisible, 0x402480) */
@@ -5229,7 +5232,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     ev->pot.x = f->x;
     ev->pot.y = f->z;
     strcpy(ev->animName, "spezial/einhaendig_vom_boden_nehmen");
-    if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &d2_HelpX, &d2_HelpY, &py))
+    if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(c)), &d2_HelpX, &d2_HelpY, &py))
       return;
     cm_BestCellNear(c, d2_HelpX, d2_HelpY, 8, &ox, &oy);
     cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ox, oy, 0);
@@ -5467,7 +5470,7 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
 
     if (CH_ACTIONS(AI_SCENE(c)) != 0 || s.held != 0)
       return -1;
-    if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(g))->pos, &ix, &iz, &py))
+    if (!d3_GetHeightAt(h, ch_Pos(AI_SCENE(g)), &ix, &iz, &py))
       return -1;
     if (cm_FindNearCell(ix, iz, &ix, &iz) == 0)
       return -1;

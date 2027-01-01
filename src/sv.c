@@ -7362,6 +7362,7 @@ int sv_SimTick(void) {
   inGame = ai_GameState != 0 || netrec_Budgeted();
   gm_SaveQueries(&queries);
   d3_StepObjects();
+  ch_TakeMotion();
   if (sv_CharsOn != 0) {
     /* the walks turn by the time since the last update (chwalk.c): one tick, also after a stretch without steps
        and for each of the steps a poll owed at one d3_Time */

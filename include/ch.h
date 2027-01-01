@@ -49,7 +49,12 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int scriptGroup; /* 0x30, the group of the script that created / moved the character (chc.c) */
   /* 0x38, the place a load gave the body (ls_ReadCharacter), 0 after a move; a walk to the body reads it
      (ch_GetNewPath) */
+  D3VECTOR loadPos;
+  /* the body's place and angles: what the shared code set (ch_TakePlace) and, in the town and in a fight, where the
+     engine's root motion took it (ch_TakeMotion). Inside a building only its engine object moves further, each
+     machine's presentation */
   D3VECTOR pos;
+  D3VECTOR rot;
   int sceneKey; /* 0x88, the body's scene by its key (ch_SceneKey), alike on every machine: ch_Scene, ch_SetScene */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
   CHWALKSTATE walk; /* the shared walk state; a presentation runs on the puppet's copy (ch_Walk) */
@@ -126,6 +131,15 @@ typedef struct CHPUPPET {
   CHWALKSTATE walk;
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
+/* the body takes its engine object's place and angles after shared code moved the object; the display's moves and
+   a presentation's stay the object's */
+void ch_TakePlace(CHARACTER *ch);
+/* after the engine's step: the town's and the fights' bodies take the place its root motion gave their objects */
+void ch_TakeMotion(void);
+/* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
+   a fight), else its engine object's */
+D3VECTOR *ch_Pos(const CHARACTER *ch);
+D3VECTOR *ch_Rot(const CHARACTER *ch);
 /* the scene slot of the body's scene key on this machine (ch_SceneSlot) */
 D3SCENE *ch_Scene(const CHARACTER *ch);
 void ch_SetScene(CHARACTER *ch, D3SCENE *scene);

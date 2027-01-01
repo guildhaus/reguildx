@@ -789,10 +789,10 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     D3VECTOR4 pos;
 
     /* the port's: the fourth float, D3OBJECT.flickerEnd, is not the character's and not alike on every machine */
-    pos.v = CH_OBJ(c)->pos;
+    pos.v = *ch_Pos(c);
     pos.w = 0.0f;
     LS_W(&pos, 0x10)
-    LS_W(&CH_OBJ(c)->rotation, 0xc)
+    LS_W(ch_Rot(c), 0xc)
   } else {
     zero[0] = 0.0f;
     zero[1] = 0.0f;
@@ -2594,7 +2594,7 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   LS_R(c->fullname, 0x30)
   LS_R(c->body, 0x40)
   LS_R(&pos, 0x10)
-  c->pos = pos.v;
+  c->loadPos = pos.v;
   LS_R(&l->rot, 0xc)
   LS_R(&b, 1)
   if (b == 1)
@@ -2698,7 +2698,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         }
         sprintf(buf, "%s_%s", ch->fullname, ch->body);
       }
-      ch_CreateMesh(ch, buf, &ch->pos);
+      ch_CreateMesh(ch, buf, &ch->loadPos);
       if (bld != 0)
         ch->group = bld->id;
       if (part != 0)
@@ -2716,6 +2716,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       c = ls_BodyLoads[i].owner;
       if (c != 0 && c >= &ai_Chars[0] && c < &ai_Chars[768]) {
         d3_SetObjectRot(CH_OBJ(ch), &ls_BodyLoads[i].rot);
+        ch_TakePlace(ch);
         sprintf(CH_OBJ(ch)->name, "sp_%i", c->netId);
         CH_OBJ(ch)->owner = c;
         CH_OBJ(ch)->pickId = c->id | 0x3000000;
@@ -2729,11 +2730,11 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
         AI_OBJ_VIEW(o)->sceneObj = ch;
         if (o->proto == ob_KARREN)
-          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_klein");
+          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_klein");
         else if (o->proto == ob_KARREN_MITTEL)
-          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
+          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
         else if (o->proto == ob_KARREN_GROSS)
-          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
+          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
         else
           cart = 0;
         if (cart != 0) {
