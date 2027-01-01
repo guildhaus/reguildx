@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10065: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10067: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A

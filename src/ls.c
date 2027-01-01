@@ -115,7 +115,6 @@ static void ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
-static int ls_WriteNoBookmarks(VFSFILE *f);
 static int ls_WriteObjects(VFSFILE *f);
 static int ls_ReadCityTowns(VFSFILE *f);
 static int ls_ReadCityPlayerRecords(VFSFILE *f);
@@ -245,7 +244,6 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_STEP(ls_WriteEnvironment)
     LS_STEP(ls_WriteSceneRecords)
     LS_TABLES(LS_MISSIONS)
-    LS_STEP(ls_WriteNoBookmarks)
     LS_TABLES(LS_SETTINGS)
     LS_TABLES(LS_WALK)
     LS_TABLES(LS_HMT)
@@ -1302,13 +1300,6 @@ static int ls_LocalRand;   /* the trailer holds rand()'s state (RGXLOCL2) */
 static int ls_LocalCannon; /* the trailer holds the cannon window's state (RGXLOCL3) */
 
 /* the quick list in the save's place: none, its keys in the local trailer */
-static int ls_WriteNoBookmarks(VFSFILE *f) {
-  int n = 0;
-
-  LS_W(&n, 4)
-  return 1;
-}
-
 static int ls_WriteLocal(VFSFILE *f) {
   static HEEVENT *boxes[HE_ALL_EVENTS];
   LSLOCAL l;
@@ -1801,8 +1792,6 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   ai_JudgeCatholic = gm_FindChar((int)(intptr_t)ai_JudgeCatholic);
   ai_JudgeProtestant = gm_FindChar((int)(intptr_t)ai_JudgeProtestant);
   if (world_LoadTables(h, LS_MISSIONS) == 0)
-    LS_LOADFAIL
-  if (ls_Version >= 0x10029 && ai_LoadBookmarks(h) == 0)
     LS_LOADFAIL
   if (ls_HasLocal)
     memcpy(ai_Bookmarks, ls_Local.books, sizeof(ls_Local.books));

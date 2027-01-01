@@ -1114,46 +1114,6 @@ void ai_BookmarkWindow(void) {
   d2_CloseView(view);
 }
 
-/* 0x589aa0, the save game's bookmarks step (142 B): writes the count 0xb, then each bookmark's key (1 byte),
-   building and object (4 bytes each); 0 on a failed write, 1 */
-int ai_SaveBookmarks(VFSFILE *fh) {
-  int n;
-  int i;
-
-  n = 0xb;
-  if (vfs_fwrite(&n, sizeof(n), 1, fh) <= 0)
-    return 0;
-  for (i = 0; i < n; i++) {
-    if (vfs_fwrite(&ai_Bookmarks[i].key, 1, 1, fh) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_Bookmarks[i].building, sizeof(ai_Bookmarks[i].building), 1, fh) <= 0)
-      return 0;
-    if (vfs_fwrite(&ai_Bookmarks[i].object, sizeof(ai_Bookmarks[i].object), 1, fh) <= 0)
-      return 0;
-  }
-  return 1;
-}
-
-/* 0x589b30, the save game's bookmarks reader, ai_SaveBookmarks's counterpart (136 B): reads the count, then
-   that many bookmarks' key (1 byte), building and object (4 bytes each) through ls_Read; 0 on a failed read, 1 */
-int ai_LoadBookmarks(VFSFILE *fh) {
-  int n;
-  int i;
-
-  n = 0;
-  if (ls_Read(&n, sizeof(n), 1, fh) == 0)
-    return 0;
-  for (i = 0; i < n; i++) {
-    if (ls_Read(&ai_Bookmarks[i].key, 1, 1, fh) == 0)
-      return 0;
-    if (ls_Read(&ai_Bookmarks[i].building, sizeof(ai_Bookmarks[i].building), 1, fh) == 0)
-      return 0;
-    if (ls_Read(&ai_Bookmarks[i].object, sizeof(ai_Bookmarks[i].object), 1, fh) == 0)
-      return 0;
-  }
-  return 1;
-}
-
 HRESULT WINAPI D3DXSaveSurfaceToFileA(LPCSTR file, int format, struct IDirect3DSurface8 *surf, const void *pal,
                                       const RECT *rect); /* <d3dx8tex.h> */
 

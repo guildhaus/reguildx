@@ -344,11 +344,6 @@ int ai_OpenCharTooltip(
 
 void ai_InitBookmarks(
     void); /* 0x589410, clears the 11 bookmark slots and sets their function keys */
-int ai_SaveBookmarks(
-    struct VFSFILE *fh); /* 0x589aa0, writes the slot table 0x6f5ec0 */
-int ai_LoadBookmarks(
-    struct VFSFILE
-        *fh); /* 0x589b30, reads the slot table 0x6f5ec0 from a save game */
 
 extern const float
     ai_CannonPitchMax; /* 0x5eec6c, 45 degrees: the highest pitch of the cannon */
