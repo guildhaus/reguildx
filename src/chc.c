@@ -123,7 +123,7 @@ int chc_WalkToDummy(CHARACTER **ch, D3OBJECT **dummy) {
     return 0;
   }
   if (*dummy && *ch) {
-    if (!mem_IsValid(*dummy) || !mem_IsValid(*ch))
+    if (!mem_IsValid(*dummy) || !ch_IsBody(*ch))
       return 0;
     ch_WalkToObject(*ch, *dummy);
     if (evt_Cur->mode == 1)
@@ -145,7 +145,7 @@ int chc_WalkToDummyRotate(CHARACTER **ch, D3OBJECT **dummy) {
     return 0;
   }
   if (*dummy && *ch) {
-    if (!mem_IsValid(*dummy) || !mem_IsValid(*ch))
+    if (!mem_IsValid(*dummy) || !ch_IsBody(*ch))
       return 0;
     ch_WalkToObjectTurn(*ch, *dummy);
     if (evt_Cur->mode == 1)

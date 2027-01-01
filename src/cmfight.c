@@ -4793,7 +4793,7 @@ void cm_FightClose(CMPARTY *a) {
        and actions on every machine, and the shared code finds a later fight's copies of the same names */
     for (i = 0; i < 32; i++)
       if (cm_FightersTbl[i].id != 0xffff && AI_SCENE(&cm_FightersTbl[i]) != 0)
-        ch_MakeLocal(AI_SCENE(&cm_FightersTbl[i]));
+        ch_MakeLocal(&AI_SCENE(&cm_FightersTbl[i]));
   }
   cm_Sim.phase = CM_FIGHT_NONE;
   if (cm_Sim.shown)

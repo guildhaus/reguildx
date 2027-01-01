@@ -337,3 +337,29 @@ void crash_Minute(void) {
     crash_TestRecurse(0);
   }
 }
+
+void crash_FindWord(unsigned int value, const void *skip, unsigned int skipSize,
+                    void (*hit)(const char *section, unsigned int offset)) {
+#ifdef NDEBUG
+  (void)value, (void)skip, (void)skipSize, (void)hit;
+#else
+  char *base = (char *)GetModuleHandleA(NULL);
+  IMAGE_NT_HEADERS *head = (IMAGE_NT_HEADERS *)(base + ((IMAGE_DOS_HEADER *)base)->e_lfanew);
+  IMAGE_SECTION_HEADER *sec = IMAGE_FIRST_SECTION(head);
+  char name[IMAGE_SIZEOF_SHORT_NAME + 1];
+  const unsigned int *w, *end;
+  int i;
+
+  for (i = 0; i < head->FileHeader.NumberOfSections; i++, sec++) {
+    if (!(sec->Characteristics & IMAGE_SCN_MEM_WRITE))
+      continue;
+    memcpy(name, sec->Name, IMAGE_SIZEOF_SHORT_NAME);
+    name[IMAGE_SIZEOF_SHORT_NAME] = 0;
+    w = (const unsigned int *)(base + sec->VirtualAddress);
+    end = w + sec->Misc.VirtualSize / 4;
+    for (; w < end; w++)
+      if (*w == value && ((const char *)w < (const char *)skip || (const char *)w >= (const char *)skip + skipSize))
+        hit(name, (unsigned int)((const char *)w - (base + sec->VirtualAddress)));
+  }
+#endif
+}

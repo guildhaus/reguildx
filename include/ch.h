@@ -239,6 +239,9 @@ int ch_CountVisibleInTown(void);
 void ch_SyncObjectOffsets(void);                              /* 0x4027b0 */
 void ch_UpdatePositions(void);                                /* 0x402800 */
 int ch_Delete(CHARACTER *ch);                                 /* 0x4028a0 */
+/* ch is a listed body's record: what the script commands asked of the heap (mem_IsValid) when the bodies were heap
+   blocks */
+int ch_IsBody(const CHARACTER *ch);
 CHARACTER *ch_Alloc(void);                                    /* 0x4029c0 */
 CHARACTER *ch_AllocAt(int id);                                /* 0x402a30 */
 CHARACTER *ch_FindByName(char *name);                         /* 0x402a70 */
@@ -395,8 +398,9 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to);
    the shared ones (ch_Alloc) */
 void ch_LocalBegin(void);
 void ch_LocalEnd(void);
-/* a body made shared becomes this machine's own, as if made between ch_LocalBegin and ch_LocalEnd */
-void ch_MakeLocal(CHARACTER *ch);
+/* a body made shared becomes this machine's own, as if made between ch_LocalBegin and ch_LocalEnd: its record moves
+   to a local slot, *ref with it */
+void ch_MakeLocal(CHARACTER **ref);
 /* the shared code sends the body to the object name ("" a dummy drawn) of the building's or room's scene slot (message
    0x2f): its spot on every machine, and where the scene is loaded and the body in it the walk there as presentation */
 void ch_SendToSpot(CHARACTER *ch, int scene, const char *name);

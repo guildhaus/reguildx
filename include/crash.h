@@ -29,5 +29,10 @@ void crash_Install(void);
 void crash_Panic(const char *msg, unsigned int len);
 /* a new game minute (cm.c, with netsum_Minute): the test hooks */
 void crash_Minute(void);
+/* every aligned word of the exe's writable sections that holds value, but those of [skip, skip + skipSize): hit
+   gets the section's name and the word's offset in it. A debug check's (ch.c ch_MakeLocal): a player's build finds
+   none */
+void crash_FindWord(unsigned int value, const void *skip, unsigned int skipSize,
+                    void (*hit)(const char *section, unsigned int offset));
 
 #endif

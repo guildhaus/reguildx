@@ -34,6 +34,7 @@
 #include "tb.h"         /* tb_GameTicks */
 #include "netrec.h" /* ANIMTEST */
 #include "netsum.h" /* the presentation's trace */
+#include "crash.h"   /* crash_FindWord */
 #include "cachecheck.h"
 
 int ch_LastUpdate = -1; /* 0x5f1224 */
@@ -107,6 +108,9 @@ D3SM *ch_PathMap = 0;          /* 0x63108c */
 unsigned char
     ch_achPathnameBuf[1024]; /* 0x14686e0, the cells path_Find writes for ch_Path */
 CHARACTER *ch_List[CH_MAX]; /* 0x1468ae0, the characters by id (CHARACTER.id) */
+/* the port's: the bodies' records by their slot, in place of the original's heap blocks; a slot's record is a body
+   while ch_List names it. A deleted one keeps what it held, as a freed block did, until its slot is taken again */
+static CHARACTER ch_Bodies[CH_MAX];
 PATHOUT
 ch_Path; /* 0x14696e0, the result of a path search (xy = ch_achPathnameBuf, max 0x200); nothing of the
                   original reads 0x14696ec..0x1469700 */
@@ -354,7 +358,8 @@ static void ch_DropContacts(const CHARACTER *gone) {
           ch_List[i]->presSaved.contacts[k].ch = &ch_GoneContact;
       }
 }
-/* 0x4028a0, deletes a character: takes it out of the list, releases its objects and frees it (1: deleted) */
+/* 0x4028a0, deletes a character: takes it out of the list and releases its objects; its record keeps what it held
+   until its slot is taken again (1: deleted) */
 
 int ch_Delete(CHARACTER *ch) {
   int i = 0;
@@ -393,11 +398,13 @@ int ch_Delete(CHARACTER *ch) {
       }
       if (ch->transport)
         ch_DetachTransport(ch);
-      mem_Free(ch);
       return 1;
     }
   }
   return 0;
+}
+int ch_IsBody(const CHARACTER *ch) {
+  return ch >= ch_Bodies && ch < ch_Bodies + CH_MAX && ch_List[ch - ch_Bodies] == ch;
 }
 static unsigned int ch_Births;
 
@@ -418,30 +425,30 @@ CHARACTER *ch_Alloc(void) {
   int local = ch_Display() || ch_LocalDepth > 0;
   int i = local ? CH_SHARED_MAX : 0;
   int end = local ? CH_MAX : CH_SHARED_MAX;
-  CHARACTER *ch = mem_Alloc(sizeof(CHARACTER), "ch:Create:Character");
+  CHARACTER *ch;
 
-  memset(ch, 0, sizeof(CHARACTER));
   for (; i < end && ch_List[i]; i++)
     ;
   if (i < end) {
+    ch = &ch_Bodies[i];
+    memset(ch, 0, sizeof(CHARACTER));
     ch_List[i] = ch;
     ch->id = i;
     ch->birth = ++ch_Births;
     ch->local = local;
     return ch;
   }
-  mem_Free(ch);
   err_Message("ch_Create:Too many characters!");
   return 0;
 }
 /* 0x402a30, allocates an empty character for the given id and puts it in that list slot (0 when the slot is taken) */
 
 CHARACTER *ch_AllocAt(int id) {
-  CHARACTER *ch = mem_Alloc(sizeof(CHARACTER), "ch:Create:Character");
+  CHARACTER *ch = &ch_Bodies[id];
 
-  memset(ch, 0, sizeof(CHARACTER));
   if (ch_List[id])
     return 0;
+  memset(ch, 0, sizeof(CHARACTER));
   ch_List[id] = ch;
   ch->id = id;
   ch->birth = ++ch_Births;
@@ -1560,22 +1567,44 @@ CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
   return a;
 }
 
-/* the body becomes this machine's own (CHARACTER.local): a slot after the shared ones (ch_Alloc) and its actions in
-   the presentation's pool, a walk's path kept. Without a free local slot it stays where it is */
-void ch_MakeLocal(CHARACTER *ch) {
-  CHACTION *a, *b, *next;
-  int i;
+static void ch_StillNamed(const char *section, unsigned int offset) {
+  netsum_Trace("ch: a body made local is still named at %s+0x%x", section, offset);
+}
 
-  if (ch->local)
+/* the body *ref becomes this machine's own (CHARACTER.local): its record moves to a slot after the shared ones
+   (ch_Alloc), *ref and the names of it that ch keeps follow, and its actions move into the presentation's pool, a
+   walk's path kept. Without a free local slot it stays where it is. A debug build traces a name of its old record
+   left in the exe's data (crash.h crash_FindWord) */
+void ch_MakeLocal(CHARACTER **ref) {
+  CHARACTER *old = *ref, *ch;
+  CHACTION *a, *b, *next;
+  int i, k;
+
+  if (old->local)
     return;
   for (i = CH_SHARED_MAX; i < CH_MAX && ch_List[i]; i++)
     ;
   if (i == CH_MAX)
     return;
-  ch_List[ch->id] = 0;
+  ch = &ch_Bodies[i];
+  *ch = *old;
+  ch_List[old->id] = 0;
+  old->id = -1;
   ch_List[i] = ch;
   ch->id = i;
   ch->local = 1;
+  *ref = ch;
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] != 0)
+      for (k = 0; k < 16; k++) {
+        if (ch_List[i]->contacts[k].ch == old)
+          ch_List[i]->contacts[k].ch = ch;
+        if (ch_List[i]->presSaved.contacts[k].ch == old)
+          ch_List[i]->presSaved.contacts[k].ch = ch;
+      }
+  for (k = 0; k < 16; k++)
+    if (ch_Fades[k].ch == old)
+      ch_Fades[k].ch = ch;
   for (a = ch->pres; a; a = ch_ActNext(a))
     ch_SetActBody(a, ch);
   for (a = ch->parked; a; a = ch_ActNext(a))
@@ -1597,6 +1626,7 @@ void ch_MakeLocal(CHARACTER *ch) {
     CH_STEP_FRAME(a) = 0;
     memset(a, 0, sizeof(*a));
   }
+  crash_FindWord((unsigned int)old, old, sizeof(*old), ch_StillNamed);
 }
 
 /* 0x4047a0, unlinks the action from its character's queue and frees it */

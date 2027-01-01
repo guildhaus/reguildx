@@ -64,8 +64,9 @@ The rules:
   machine's own display (the figures of a script that is not shared, a stand-in, a cutscene's copies:
   `ch_LocalBegin`) take slots after them and are local (ch.c `ch_Alloc`), so they never take a slot a shared body would
   take nor fill the list on one machine alone. A shown fight's copies, which its machine keeps for the outro, become
-  local at the run's end, their actions moved into the presentation's pool (`ch_MakeLocal`). A body found by its name
-  is the first created of the name (`ch_FindByName`), not the first by slot, and shared code finds no local body.
+  local at the run's end, their records moved to local slots and their actions into the presentation's pool
+  (`ch_MakeLocal`). A body found by its name is the first created of the name (`ch_FindByName`), not the first by
+  slot, and shared code finds no local body.
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).
