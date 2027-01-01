@@ -217,7 +217,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   }
   if (!a->walk.cur || (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->stopped)) {
     if ((a->walk.flags & CH_WALK_TARGET) && a->walk.cur % 4 == 0 &&
-        !d3_VecEqual(d3_WorldVec(&a->walk.tpos), &CH_OBJ(ch_List[a->walk.target])->pos, 70.0f))
+        !d3_VecEqual(d3_WorldVec(&a->walk.tpos), &CH_OBJ(ch_BodyOf(a->walk.target))->pos, 70.0f))
       ch_PathToTarget(a);
     a->walk.cur++;
     if (ch_Walk(ch)->contactSteps > 0 && !--ch_Walk(ch)->contactSteps)

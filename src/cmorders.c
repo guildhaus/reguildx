@@ -234,7 +234,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
           }
           p->stepSent = 1;
-        } else if (AI_SCENE(c)->actions == 0 && p->stepSent != 0) {
+        } else if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->stepSent != 0) {
           d3sm_GetVertex(h, p->x, p->z, &q.v);
           if (d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 120.0f) != 0)
             b = 1;
@@ -242,7 +242,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             b = 0;
         }
       }
-      if (b != p->turn || AI_SCENE(c)->actions == 0) {
+      if (b != p->turn || CH_ACTIONS(AI_SCENE(c)) == 0) {
         p->turn = b;
         if (b != 0) {
           if (k->kind == AI_WEAPON_KIND_THROWS)
@@ -297,7 +297,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       if (k->kind == 0) {
         if (p->turn != 0)
           goto strike;
-        if (AI_SCENE(c)->actions == 0 && p->held == 0) {
+        if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->held == 0) {
           if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(x))->pos, &ix, &iz, &py))
             break;
           p->x = ix;
@@ -308,7 +308,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       } else if (k->kind == AI_WEAPON_KIND_SHOTS || k->id == ob_TOPFGRANATE) {
         if (p->turn != 0)
           goto strike;
-        if (AI_SCENE(c)->actions == 0 && p->held == 0) {
+        if (CH_ACTIONS(AI_SCENE(c)) == 0 && p->held == 0) {
           if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &cx, &cz, &py))
             break;
           if (x != 0 &&
@@ -321,7 +321,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       }
       if (p->turn != 0) {
       strike:
-        if (AI_SCENE(c)->actions == 0) {
+        if (CH_ACTIONS(AI_SCENE(c)) == 0) {
           if (k->kind == AI_WEAPON_KIND_THROWS && p->hit != 0) {
             cm_FightMarkFought(c);
             cm_SendFightCommand(c, 2, p);
@@ -378,7 +378,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
       }
       {
-      struct CHACTION *act = AI_SCENE(c)->actions;
+      struct CHACTION *act = CH_ACTIONS(AI_SCENE(c));
       if (p->storeStep == 0) {
         if (act == 0) {
           p->stepSent = 1;
@@ -443,7 +443,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
             break;
           }
-          if (p->stepSent == 1 && AI_SCENE(c)->actions == 0 &&
+          if (p->stepSent == 1 && CH_ACTIONS(AI_SCENE(c)) == 0 &&
               !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f)) {
             p->stepSent = 0;
             break;

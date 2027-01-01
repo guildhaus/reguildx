@@ -330,7 +330,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    if (AI_SCENE(agent)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(agent)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -417,7 +417,7 @@ void he_RunSecretRoom(HEEVENT *e) {
       cm_SendExSetHE(-1, e);
       return;
     }
-    if (AI_SCENE(agent)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(agent)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;

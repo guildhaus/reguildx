@@ -1104,7 +1104,7 @@ void he_TransportFromHome(HEEVENT *e) {
     t->transport.started = 1;
   } else {
     ch = AI_OBJ_VIEW(tr)->sceneObj;
-    if (ch != 0 && ch->actions == 0 &&
+    if (ch != 0 && CH_ACTIONS(ch) == 0 &&
         ((ch_Scene(ch) == &d3_Scenes_afa5[0] &&
           he_CartAtLastPos(ch, t, 100.0f) != 0) ||
          t->transport.rounds > 6)) {
@@ -1314,13 +1314,13 @@ void he_TransportStadtStadt(HEEVENT *ev) {
         tr = gm_Query(0, 2, 7, 1, t->transport.cart);
     if (tr != 0) {
         ch = AI_OBJ_VIEW(tr)->sceneObj;
-        walk = ch->actions;
+        walk = CH_ACTIONS(ch);
         if (walk != 0 && walk->type == 0x2d) {
             t->transport.lastPos[0] = walk->walk.tpos.x;
             t->transport.lastPos[1] = walk->walk.tpos.y;
             t->transport.lastPos[2] = walk->walk.tpos.z;
         }
-        if (ch->actions == 0 && (he_CartAtLastPos(ch, t, 300.0f) != 0 || t->transport.rounds > 6)) {
+        if (CH_ACTIONS(ch) == 0 && (he_CartAtLastPos(ch, t, 300.0f) != 0 || t->transport.rounds > 6)) {
             cm_SendSetField(tr->objId, AI_FIELD(AIOBJ, flags), 1, 0, 0x40);
             if (gm_IsMarketplace(to) == 0) {
                 cm_SendCartState(tr->objId, 0);
@@ -1338,7 +1338,7 @@ void he_TransportStadtStadt(HEEVENT *ev) {
             }
             t->transport.at = t->transport.goal;
             cm_SendExSetHE(3, ev);
-            if (ch->actions == 0 && t->transport.rounds > 6 && he_CartAtLastPos(ch, t, 100.0f) == 0)
+            if (CH_ACTIONS(ch) == 0 && t->transport.rounds > 6 && he_CartAtLastPos(ch, t, 100.0f) == 0)
                 sprintf(err, "he_TransportStadtStadt(): character-action not attached but target should be reached : %s",
                         txt_Ptrs[TXT_GEB_KEIN_GEBAEUDE_NAME + to->type * 14]);
         }
@@ -1435,7 +1435,7 @@ void he_TransportHomeHome(HEEVENT *e) {
     cm_SendExSetHE(3, e);
   } else if (t->transport.started != 0 && t->transport.rounds > 0x10) {
     ch = AI_OBJ_VIEW(tr)->sceneObj;
-    if (ch != 0 && ch->actions == 0) {
+    if (ch != 0 && CH_ACTIONS(ch) == 0) {
       cm_SendChrGotoBuilding(tr->objId, to->id, -1, 0, 1, "Trans");
       t->transport.rounds = 0;
     }
@@ -2623,7 +2623,7 @@ void he_RunSabotage(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -2872,7 +2872,7 @@ void he_RunSabotage(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 6;
@@ -3221,7 +3221,7 @@ void he_RunBrawl(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -3363,7 +3363,7 @@ void he_RunBrawl(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -6662,7 +6662,7 @@ void he_RunBuildingSpying(HEEVENT *ev) {
     for (k = 0; k < 8; k++) {
       c = gm_FindChar(ev->ids[k]);
       if (c != 0 && AI_SCENE(c) != 0 && sv_IsAtDoor(c, b) == 0 &&
-          AI_SCENE(c)->actions != 0)
+          CH_ACTIONS(AI_SCENE(c)) != 0)
         all = 0;
     }
     if (all != 0) {
@@ -7084,7 +7084,7 @@ void he_RunAttack(HEEVENT *ev) {
     }
     for (i = 0; i < 8; i++) {
       if (ev->ids[i] != -1 && AI_SCENE((c = gm_FindChar(ev->ids[i]))) != 0 &&
-          AI_SCENE(c)->actions != 0) {
+          CH_ACTIONS(AI_SCENE(c)) != 0) {
         ev->end = ai_Clock;
         gm_AddTime(&ev->end, 0, 10, 0);
         return;

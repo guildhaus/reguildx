@@ -1748,7 +1748,7 @@ void he_RunPatrol(HEEVENT *e) {
     for (i = 0; i < 4; i++) {
       if (e->patrol.guards[i] != -1 &&
           (c = gm_FindChar(e->patrol.guards[i])) != 0 && AI_SCENE(c) != 0 &&
-          AI_SCENE(c)->actions != 0)
+          CH_ACTIONS(AI_SCENE(c)) != 0)
         return;
     }
     he_PostPatrol(e, HE_PATROL_NEXT, 2, 0, 0, 0, 0);
@@ -1757,7 +1757,7 @@ void he_RunPatrol(HEEVENT *e) {
     for (i = 0; i < 4; i++) {
       if (e->patrol.guards[i] != -1 &&
           (c = gm_FindChar(e->patrol.guards[i])) != 0 && AI_SCENE(c) != 0 &&
-          AI_SCENE(c)->actions != 0) {
+          CH_ACTIONS(AI_SCENE(c)) != 0) {
         sim_PatrolStepHere(e, HE_PATROL_SET_END, 0, 1, 4, 0, 0, 0, 0, 0);
         return;
       }
@@ -1921,7 +1921,7 @@ void he_RunRaid(HEEVENT *e) {
        idle, as the attack's (he_c.c he_RunAttack) */
     for (i = 0; i < 8; i++) {
       if (e->ids[i] != -1 && (c = gm_FindChar(e->ids[i])) != 0 &&
-          AI_SCENE(c) != 0 && AI_SCENE(c)->actions != 0) {
+          AI_SCENE(c) != 0 && CH_ACTIONS(AI_SCENE(c)) != 0) {
         idle = 0;
         break;
       }
@@ -3812,7 +3812,7 @@ void he_RunGang(HEEVENT *e) {
   }
   switch (e->stage) {
   case 0:
-    if (member == 0 || AI_SCENE(member)->actions != 0)
+    if (member == 0 || CH_ACTIONS(AI_SCENE(member)) != 0)
       return;
     b = gm_BuildQuery(1, 1, g->pickpocketGang.targets[idx]);
     n = 0;
@@ -4061,7 +4061,7 @@ void he_RunProtection(HEEVENT *e) {
     he_View(e)->exSlot = cm_SendExSetHE(2, e);
     return;
   case 2:
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       e->stage = 2;
@@ -4208,7 +4208,7 @@ void he_RunAudit(HEEVENT *e) {
   case 1:
     e->end = ai_Clock;
     gm_AddTime(&e->end, 0, 4, 0);
-    if (AI_SCENE(c)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(c)) != 0) {
       e->stage = 1;
       return;
     }
@@ -4322,7 +4322,7 @@ void he_RunCountryPatrol(HEEVENT *e) {
   case 1:
     for (i = 0; i < 6; i++) {
       c = gm_FindChar(e->ids[i]);
-      if (c != 0 && AI_SCENE(c) != 0 && AI_SCENE(c)->actions != 0) {
+      if (c != 0 && AI_SCENE(c) != 0 && CH_ACTIONS(AI_SCENE(c)) != 0) {
         gm_AddTime(&e->end, 0, 4, 0);
         he_View(e)->exSlot = cm_SendExSetHE(1, e);
         return;

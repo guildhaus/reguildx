@@ -2843,7 +2843,7 @@ void cm_DuelShotAction(CHACTION *a) {
   if (cm_DuelSinkDown(tg, shot) == 0) {
     if (hit != 0) {
       d3t_CreateBlood(CH_OBJ(AI_SCENE(tg)), 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
-      if (AI_SCENE(tg)->actions == 0)
+      if (CH_ACTIONS(AI_SCENE(tg)) == 0)
         ch_QueueAnim(AI_SCENE(tg), "kampf/taumeln", 1);
       d2_SetForm(cm_TextBox, 0);
       n = cm_DuelVariant(6);
@@ -2852,7 +2852,7 @@ void cm_DuelShotAction(CHACTION *a) {
       b = (float)(tg->vitality * 0.01 * dmg);
       tg->healthOffset = (int)(tg->healthOffset - b);
     } else {
-      if (AI_SCENE(tg)->actions == 0)
+      if (CH_ACTIONS(AI_SCENE(tg)) == 0)
         ch_QueueAnim(AI_SCENE(tg), "kampf/stich_ausweichen", 1);
       n = cm_DuelVariant(9);
       io_PrintText(n + TXT_DUELL_INTRO_C3_AUSWAHL_SCHIESSEN_DANEBEN, tg->id);

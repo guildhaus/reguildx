@@ -577,34 +577,15 @@ static void ns_CollectCarts(void) {
 
 /* ---- the walk state -------------------------------------------------------------------------------------------- */
 
-/* the bodies by the address of their records, for naming a contact (CHCONTACT.ch): ch_GetNewPath compares the
-   contacts by address, and one can outlive its body */
-static const CHARACTER *ns_Bodies[CH_MAX];
-static int ns_NBodies;
-
-static int ns_AddrOrder(const void *a, const void *b) {
-  uintptr_t x = (uintptr_t) * (const CHARACTER *const *)a, y = (uintptr_t) * (const CHARACTER *const *)b;
-
-  return x < y ? -1 : x > y;
-}
-
-static void ns_CollectBodies(void) {
-  int i;
-
-  ns_NBodies = 0;
-  for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] != 0)
-      ns_Bodies[ns_NBodies++] = ch_List[i];
-  qsort(ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder);
-}
-
 static unsigned int ns_NameHash(const char *name);
 
-/* a body by its name's hash, 0 none, NS_BAD_PTR one no longer in ch_List */
-static unsigned int ns_BodyName(const CHARACTER *c) {
-  if (c == 0)
+/* a body by its name's hash, 0 none, NS_BAD_PTR one no longer in ch_List (a contact can outlive its body) */
+static unsigned int ns_BodyName(unsigned int ref) {
+  const CHARACTER *c = ch_BodyOf(ref);
+
+  if (ref == CH_BODY_NONE)
     return 0;
-  if (bsearch(&c, ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder) == 0 || CH_OBJ(c) == 0)
+  if (c == 0 || CH_OBJ(c) == 0)
     return NS_BAD_PTR;
   return ns_NameHash(CH_OBJ(c)->name);
 }
@@ -635,7 +616,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   ns_Float(r, "walkSpeed", -1, ch->walkSpeed);
   ns_Int(r, "contactSteps", ch->walk.contactSteps);
   for (k = 0; k < 16; k++) {
-    ids[k] = (int)ns_BodyName(ch->walk.contacts[k].ch);
+    ids[k] = (int)ns_BodyName(ch->walk.contacts[k].body);
     flags[k] = ch->walk.contacts[k].flags;
   }
   ns_Ints(r, "contact", ids, 16);
@@ -906,7 +887,7 @@ static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "side", cm_SideOf(c) != 0 ? cm_SideOf(c)->netId : -1);
   ns_Int(r, "ware", cm_FighterCarries(c));
   ns_Int(r, "fled", ch_Flag(AI_SCENE(c), CH_FLED));
-  ns_Int(r, "action", AI_SCENE(c)->actions != 0 ? AI_SCENE(c)->actions->type : 0);
+  ns_Int(r, "action", CH_ACTIONS(AI_SCENE(c)) != 0 ? CH_ACTIONS(AI_SCENE(c))->type : 0);
   ns_Int(r, "x", ns_Step(o->pos.x));
   ns_Int(r, "y", ns_Step(o->pos.y));
   ns_Int(r, "z", ns_Step(o->pos.z));
@@ -1394,7 +1375,6 @@ unsigned long long netsum_Minute(void) {
   ns_MinuteStart(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
   ns_CollectCarts();
   ns_CollectFigures();
-  ns_CollectBodies();
   ns_CollectObjects();
   ns_CollectApEvents();
   ns_CollectWorth();

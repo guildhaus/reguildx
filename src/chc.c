@@ -670,7 +670,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
         found = ch_List[i];
         break;
       }
-      a = ch_List[i]->actions ? ch_List[i]->actions : ch_Display() ? ch_Puppet(ch_List[i])->pres : 0;
+      a = CH_ACTIONS(ch_List[i]) ? CH_ACTIONS(ch_List[i]) : ch_Display() ? ch_Puppet(ch_List[i])->pres : 0;
       if (a && a->type == '-' &&
           d3_VecEqual(d3_WorldVec(&a->walk.tpos), &pos.v, (float)*dist)) {
         found = ch_List[i];

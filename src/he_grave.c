@@ -420,7 +420,7 @@ void he_RunHaunting(HEEVENT *e) {
     cm_SendExSetHE(2, e);
     return;
   case 2:
-    if (AI_SCENE(haunter)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(haunter)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       he_View(e)->exSlot = cm_SendExSetHE(2, e);
@@ -454,7 +454,7 @@ void he_RunHaunting(HEEVENT *e) {
       he_View(e)->exSlot = cm_SendExSetHE(-1, e);
       return;
     }
-    if (AI_SCENE(haunter)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(haunter)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -585,7 +585,7 @@ void he_RunDecay(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(agent)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(agent)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -627,7 +627,7 @@ void he_RunDecay(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(agent)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(agent)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 4, 0);
       return;
@@ -731,7 +731,7 @@ void he_RunPlunder(HEEVENT *e) {
       e->stage = -1;
       return;
     }
-    if (AI_SCENE(agent)->actions != 0) {
+    if (CH_ACTIONS(AI_SCENE(agent)) != 0) {
       e->end = ai_Clock;
       gm_AddTime(&e->end, 0, 10, 0);
       return;
@@ -788,7 +788,7 @@ void he_RunPlunder(HEEVENT *e) {
     return;
   case 4:
     agent = gm_FindChar(p->plunder.agent);
-    if (agent == 0 || ai_BuildingOf(agent->workplace) == 0 || AI_SCENE(agent)->actions == 0) {
+    if (agent == 0 || ai_BuildingOf(agent->workplace) == 0 || CH_ACTIONS(AI_SCENE(agent)) == 0) {
       e->stage = -1;
       return;
     }

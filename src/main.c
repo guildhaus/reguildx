@@ -1889,7 +1889,7 @@ int main_ChooseModel(int job) {
                             0x28, 0x5a, "");
         if (obj != 0) {
           ch_AddAction(obj, 0x38, 0);
-          while (sv_RunFrame(0, 0x12d6) != 0 && obj->actions != 0)
+          while (sv_RunFrame(0, 0x12d6) != 0 && CH_ACTIONS(obj) != 0)
             ;
           ch_Delete(obj);
         }

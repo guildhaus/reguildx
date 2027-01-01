@@ -3736,7 +3736,7 @@ void he_CharacterBehavior(HEEVENT *ev, D3VECTOR *pos) {
   D3VECTOR4 *p;
 
   for (id = ev->ids, k = 8; k != 0; k--, id++) {
-    if (*id != -1 && (c = gm_FindChar(*id)) != 0 && AI_SCENE(c) != 0 && AI_SCENE(c)->actions == 0) {
+    if (*id != -1 && (c = gm_FindChar(*id)) != 0 && AI_SCENE(c) != 0 && CH_ACTIONS(AI_SCENE(c)) == 0) {
       if (util_Random(100) > 40) {
         char gest[3][0x20] = {"gestik/durch_haar_fahr", "gestik/kopf_kratzen", "gestik/mit_faust_droh"};
 

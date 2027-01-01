@@ -1210,8 +1210,8 @@ static void cm_TurnFighters(void) {
         if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, &CH_OBJ(AI_SCENE(o))->pos, 10.0f) == 0) {
           ang = d3_YawTo(CH_OBJ(AI_SCENE(c)), &CH_OBJ(AI_SCENE(o))->pos);
           g = AI_SCENE(c);
-          if (g->actions == 0 ||
-              (g->actions->type != 0x2d && g->actions->type != 0x3a)) {
+          if (CH_ACTIONS(g) == 0 ||
+              (CH_ACTIONS(g)->type != 0x2d && CH_ACTIONS(g)->type != 0x3a)) {
             if (fabs(ang) > 0.08) {
               ang *= 0.25;
               body = CH_OBJ(g);
@@ -3243,8 +3243,8 @@ void cm_HitAction(CHACTION *a) {
     if (cm_CheckDeath(victim) == 0) {
       if (damage != 0) {
         d3t_CreateBlood(CH_OBJ(AI_SCENE(victim)), 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
-        if (AI_SCENE(victim)->actions == 0 ||
-            AI_SCENE(victim)->actions->type == 0x3b) {
+        if (CH_ACTIONS(AI_SCENE(victim)) == 0 ||
+            CH_ACTIONS(AI_SCENE(victim))->type == 0x3b) {
           ch_StopActions(AI_SCENE(victim));
           ch_QueueAnimSpeed(AI_SCENE(victim), anims[cm_CutRandom(2)], 1, 1.4f);
         }
@@ -3254,8 +3254,8 @@ void cm_HitAction(CHACTION *a) {
                      victim->id);
           cm_FightStatus(buf);
         }
-      } else if (AI_SCENE(victim)->actions == 0 ||
-                 AI_SCENE(victim)->actions->type == 0x3b) {
+      } else if (CH_ACTIONS(AI_SCENE(victim)) == 0 ||
+                 CH_ACTIONS(AI_SCENE(victim))->type == 0x3b) {
         ch_StopActions(AI_SCENE(victim));
         if (hw->id == ob_PISTOLE || hw->id == ob_ARMBRUST)
           ch_QueueAnimSpeed(AI_SCENE(victim), "kampf/ausweichen_seite", 1, 1.4f);
@@ -5183,7 +5183,7 @@ void cm_FighterAct(CMFIGHTORDER *f) {
     tgt->healthOffset = f->targetHealth;
   if (!(k != 0 && (k->id == ob_BOMBE || k->id == ob_TOPFGRANATE))) {
     if (f->turn != 0 &&
-        ((x = AI_SCENE(c)->actions) == 0 || x->type == 0x2d || x->type == 0x3a)) {
+        ((x = CH_ACTIONS(AI_SCENE(c))) == 0 || x->type == 0x2d || x->type == 0x3a)) {
       if (rng_PresRandom(10) > 8) {
         if (side->netId == cm_Fight->attacker->netId)
           cm_FightVoice(c->id, cm_AttackerAttackVoices, "_K_C2C_ANGRIFF", -1,
@@ -5422,7 +5422,7 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
   if (!(k->id == ob_DOLCH || k->id == ob_RAPIER || k->id == ob_GROSSSCHWERT || k->id == ob_GIFTDOLCH ||
         k->id == ob_SCHATTENDOLCH || k->id == 0 || k->id == ob_TOPFGRANATE) ||
       !(cm_CharObjDistXZ(c, CH_OBJ(AI_SCENE(g))) > k->range)) {
-    if (AI_SCENE(c)->actions != 0)
+    if (CH_ACTIONS(AI_SCENE(c)) != 0)
       return -1;
     r = cm_CutRandom(0xff);
     side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
@@ -5465,7 +5465,7 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
     int ix, iz;
     float py;
 
-    if (AI_SCENE(c)->actions != 0 || s.held != 0)
+    if (CH_ACTIONS(AI_SCENE(c)) != 0 || s.held != 0)
       return -1;
     if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(g))->pos, &ix, &iz, &py))
       return -1;

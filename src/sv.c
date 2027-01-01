@@ -1744,7 +1744,7 @@ int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
     else
       d3_PointToWorld((D3OBJECT *)AI_BLD_VIEW((o))->object, &((D3OBJECT *)AI_BLD_VIEW((o))->object)->pos,
                       &pos.v);
-    if (ch_InTown(dst) && d3_VecEqual(&CH_OBJ(dst)->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
+    if (ch_InTown(dst) && d3_VecEqual(&CH_OBJ(dst)->pos, &pos.v, 750.0f) != 0 && CH_ACTIONS(dst) == 0)
       return 1;
   }
   if (dst != 0 && dst->group == o->id)

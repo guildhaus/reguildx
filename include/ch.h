@@ -35,13 +35,14 @@ typedef struct CHWALKSTATE {
      blocking character is (0.5 minimum) and raised again by 0.01 per walk update */
   float speedScale;
   struct CHCONTACT { /* 0x90, characters met on the way (worker ch4) */
-    struct CHARACTER *ch;
-    int flags; /* ch_GetNewPath result */
+    unsigned int body; /* the body met (CH_BODY_*, ch_BodyRef), 0 ends the table */
+    int flags;         /* ch_GetNewPath result */
   } contacts[16];
 } CHWALKSTATE;
 
 typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int id;                  /* index in ch_List, -1 once deleted */
+  unsigned short generation; /* the slot's deletes (ch_BodyRef): a reference to an earlier body names none */
   int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
   char name[0x20];         /* 0x08, mesh name */
   int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
@@ -52,7 +53,9 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int sceneKey; /* 0x88, the body's scene by its key (ch_SceneKey), alike on every machine: ch_Scene, ch_SetScene */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
   CHWALKSTATE walk; /* the shared walk state; a presentation runs on the puppet's copy (ch_Walk) */
-  struct CHACTION *actions; /* 0x128, the action queue of the character */
+  /* 0x128, the first action of the body's shared queue by its slot + 1 in the pool its actions come from (ch_Head),
+     0 none */
+  int head;
   char body[0x40]; /* 0x130, the part of the name after the last but one '_' */
   char fullname[0x30]; /* 0x170 */
   float
@@ -349,7 +352,7 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 /* CHARACTER fields that the declaration above does not name yet */
 #define CH_FRAME(ch) (ch_Walk(ch)->lastActionFrame) /* last frame the action callback ran for */
 /* clang-format off */
-#define CH_ACTIONS(ch)  ((ch)->actions)                             /* 0x128, queue head */
+#define CH_ACTIONS(ch)  ch_Head(ch)                                 /* 0x128, queue head */
 /* clang-format on */
 
 #define CH_QUEUE 2000
@@ -372,6 +375,13 @@ CHACTION *ch_ActNext(const CHACTION *a);
 void ch_SetActBody(CHACTION *a, const CHARACTER *ch);
 void ch_SetActPrev(CHACTION *a, const CHACTION *prev);
 void ch_SetActNext(CHACTION *a, const CHACTION *next);
+/* a reference to a listed body (CH_BODY_NONE for 0), and the listed body a reference names (0 for none, freed, or a
+   slot deleted since) */
+unsigned int ch_BodyRef(const CHARACTER *ch);
+CHARACTER *ch_BodyOf(unsigned int ref);
+/* the first action of the body's shared queue, and the setting of it */
+CHACTION *ch_Head(const CHARACTER *ch);
+void ch_SetHead(CHARACTER *ch, const CHACTION *a);
 /* the port's: the scene object an action names (the turn to an object 0x35, a fight's pick-up), by its slot: each
    machine's pointer, beside the action */
 extern struct D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];

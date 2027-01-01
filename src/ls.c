@@ -911,7 +911,7 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
   case 0x3a:
-    rec->walk.target = -1;
+    rec->walk.target = CH_BODY_FREED; /* the original's -1 */
     rec->walk.retryAt = -1;
     break;
   case 0x38:
@@ -982,7 +982,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     for (i = 0; i < CH_QUEUE; i++)
         ls_ActionOrder[i] = -1;
     for (i = 0; i < ls_Bodies; i++)
-        for (a = ls_BodyList[i]->actions; a != 0 && n < CH_QUEUE; a = ch_ActNext(a))
+        for (a = CH_ACTIONS(ls_BodyList[i]); a != 0 && n < CH_QUEUE; a = ch_ActNext(a))
             if (a >= ch_Queue && a < &ch_Queue[CH_QUEUE] && ls_ActionOrder[a - ch_Queue] == -1) {
                 ls_Actions[n] = a;
                 ls_ActionOrder[a - ch_Queue] = n++;
@@ -2806,9 +2806,9 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       a->count = 0;
       if (ch_ActPrev(a) == 0) {
         if (ch_ActBody(a) != 0) {
-          if (ch_ActBody(a)->actions != 0)
+          if (CH_ACTIONS(ch_ActBody(a)) != 0)
             ch_ClearActions(ch_ActBody(a));
-          ch_ActBody(a)->actions = a;
+          ch_SetHead(ch_ActBody(a), a);
         } else {
           sprintf(path,
                   "ls_LoadCharacter(): invalid stockptr for action-type:%i "

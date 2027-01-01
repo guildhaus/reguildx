@@ -5765,7 +5765,7 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
   p = ch_FindByName(m->walkPath.name);
   if (p == 0)
     return 1;
-  a = p->actions;
+  a = CH_ACTIONS(p);
   if (a == 0 || a->type != 0x3a)
     return 2;
   i = 0;

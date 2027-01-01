@@ -353,24 +353,23 @@ void ch_UpdatePositions(void) {
     }
   }
 }
-/* the port's: what a contact (CHARACTER.contacts) to a deleted body holds instead of its address. The original left
-   the address, which ch_GetNewPath compares with the bodies it meets: a body created later at that address (each
-   machine's allocations, its display's bodies too, decide which) then counted as met on one machine alone. Never a
-   body, and not 0, which ends the contacts' loops there */
-static CHARACTER ch_GoneContact;
+/* the port's: a delete retires the references to the slot's body (a contact, an action's body or target). The
+   original's contacts kept a deleted body's address, which a body created there later then matched */
+static void ch_NextGeneration(CHARACTER *ch) { ch->generation = ch->generation >= 0xfffd ? 0 : ch->generation + 1; }
 
-static void ch_DropContacts(const CHARACTER *gone) {
-  int i, k;
-
-  for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] != 0)
-      for (k = 0; k < 16; k++) {
-        if (ch_List[i]->walk.contacts[k].ch == gone)
-          ch_List[i]->walk.contacts[k].ch = &ch_GoneContact;
-        if (ch_Puppet(ch_List[i])->walk.contacts[k].ch == gone)
-          ch_Puppet(ch_List[i])->walk.contacts[k].ch = &ch_GoneContact;
-      }
+unsigned int ch_BodyRef(const CHARACTER *ch) {
+  return ch == 0 ? CH_BODY_NONE : (unsigned int)(ch->generation + 1) << 16 | (unsigned int)(ch - ch_Bodies);
 }
+
+CHARACTER *ch_BodyOf(unsigned int ref) {
+  unsigned int slot = ref & 0xffff;
+
+  if (ref == CH_BODY_NONE || ref == CH_BODY_FREED || slot >= CH_MAX || ch_List[slot] != &ch_Bodies[slot] ||
+      ch_Bodies[slot].generation + 1u != ref >> 16)
+    return 0;
+  return &ch_Bodies[slot];
+}
+
 /* 0x4028a0, deletes a character: takes it out of the list and releases its objects; its record keeps what it held
    until its slot is taken again (1: deleted) */
 
@@ -382,12 +381,12 @@ int ch_Delete(CHARACTER *ch) {
     for (; ch_List[i] != ch && i < CH_MAX; i++)
       ;
     if (i < CH_MAX) {
-      /* the port's: while the body is listed: its actions name it by its index (ch_ActBody) */
+      /* the port's: while the body is listed: its actions name it by its reference (ch_ActBody) */
       ch_ClearActions(ch);
       ch_List[i] = 0;
-      ch_DropContacts(ch);
       chc_ForgetCharacter(ch);
       ch->id = -1;
+      ch_NextGeneration(ch);
       for (i = 0; i < 16; i++)
         if (ch_Fades[i].ch == ch)
           ch_Fades[i].ch = 0;
@@ -425,6 +424,14 @@ unsigned int ch_Birth(const CHARACTER *ch) { return ch->birth; }
 
 static int ch_LocalDepth;
 
+/* an empty record in the slot, which keeps its generation */
+static void ch_ClearRecord(CHARACTER *ch) {
+  unsigned short g = ch->generation;
+
+  memset(ch, 0, sizeof(CHARACTER));
+  ch->generation = g;
+}
+
 void ch_LocalBegin(void) { ch_LocalDepth++; }
 
 void ch_LocalEnd(void) { ch_LocalDepth--; }
@@ -444,7 +451,7 @@ CHARACTER *ch_Alloc(void) {
     ;
   if (i < end) {
     ch = &ch_Bodies[i];
-    memset(ch, 0, sizeof(CHARACTER));
+    ch_ClearRecord(ch);
     memset(&ch_Puppets[i], 0, sizeof(CHPUPPET));
     ch_List[i] = ch;
     ch->id = i;
@@ -462,7 +469,7 @@ CHARACTER *ch_AllocAt(int id) {
 
   if (ch_List[id])
     return 0;
-  memset(ch, 0, sizeof(CHARACTER));
+  ch_ClearRecord(ch);
   memset(&ch_Puppets[id], 0, sizeof(CHPUPPET));
   ch_List[id] = ch;
   ch->id = id;
@@ -487,7 +494,6 @@ static CHARACTER *ch_FindNamed(const char *name, int local) {
 
 CHARACTER *ch_FindByName(char *name) { return ch_FindNamed(name, ch_Display()); }
 
-static int ch_BodyIndex(const CHARACTER *ch) { return ch != 0 ? ch->id : -1; }
 /* 0x402ac0, finds the character whose object is obj, 0 when none */
 
 CHARACTER *ch_FindByObject(D3OBJECT *obj) {
@@ -1379,13 +1385,19 @@ int ch_ActionSlot(const CHACTION *a) {
 
 static CHACTION *ch_PoolOf(const CHACTION *a) { return ch_InPresPool(a) ? ch_PresQueue : ch_Queue; }
 
-CHARACTER *ch_ActBody(const CHACTION *a) { return a->body > 0 ? ch_List[a->body - 1] : 0; }
+CHARACTER *ch_ActBody(const CHACTION *a) { return ch_BodyOf(a->body); }
 
 CHACTION *ch_ActPrev(const CHACTION *a) { return a->prevSlot > 0 ? &ch_PoolOf(a)[a->prevSlot - 1] : 0; }
 
 CHACTION *ch_ActNext(const CHACTION *a) { return a->nextSlot > 0 ? &ch_PoolOf(a)[a->nextSlot - 1] : 0; }
 
-void ch_SetActBody(CHACTION *a, const CHARACTER *ch) { a->body = ch != 0 ? ch->id + 1 : 0; }
+void ch_SetActBody(CHACTION *a, const CHARACTER *ch) { a->body = ch_BodyRef(ch); }
+
+CHACTION *ch_Head(const CHARACTER *ch) {
+  return ch->head == 0 ? 0 : ch->head <= CH_QUEUE ? &ch_Queue[ch->head - 1] : &ch_PresQueue[ch->head - 1 - CH_QUEUE];
+}
+
+void ch_SetHead(CHARACTER *ch, const CHACTION *a) { ch->head = a != 0 ? ch_ActionSlot(a) + 1 : 0; }
 
 void ch_SetActPrev(CHACTION *a, const CHACTION *prev) {
   a->prevSlot = prev != 0 ? (int)(prev - ch_PoolOf(prev)) + 1 : 0;
@@ -1478,24 +1490,31 @@ const char *ch_SharedRightHand(const CHARACTER *ch) {
   return ch->hands[1];
 }
 
-static CHACTION **ch_ListHead(CHARACTER *ch, int list) {
+static CHACTION *ch_ListHead(CHARACTER *ch, int list) {
   if (list == CH_LIST_PRES)
-    return &ch_Puppet(ch)->pres;
+    return ch_Puppet(ch)->pres;
   if (list == CH_LIST_PARKED)
-    return &ch_Puppet(ch)->parked;
-  return &CH_ACTIONS(ch);
+    return ch_Puppet(ch)->parked;
+  return ch_Head(ch);
+}
+
+static void ch_SetListHead(CHARACTER *ch, int list, CHACTION *a) {
+  if (list == CH_LIST_PRES)
+    ch_Puppet(ch)->pres = a;
+  else if (list == CH_LIST_PARKED)
+    ch_Puppet(ch)->parked = a;
+  else
+    ch_SetHead(ch, a);
 }
 
 /* the action ch_Update runs on the body: the shared one, else its presentation's */
 static CHACTION *ch_Running(CHARACTER *ch) { return CH_ACTIONS(ch) ? CH_ACTIONS(ch) : ch_Puppet(ch)->pres; }
 
 static void ch_Unlink(CHACTION *a) {
-  CHACTION **head = ch_ListHead(ch_ActBody(a), a->queue);
-
   if (ch_ActPrev(a))
     ch_SetActNext(ch_ActPrev(a), ch_ActNext(a));
   else if (ch_ActBody(a))
-    *head = ch_ActNext(a);
+    ch_SetListHead(ch_ActBody(a), a->queue, ch_ActNext(a));
   if (ch_ActNext(a))
     ch_SetActPrev(ch_ActNext(a), ch_ActPrev(a));
   ch_SetActPrev(a, 0);
@@ -1503,17 +1522,17 @@ static void ch_Unlink(CHACTION *a) {
 }
 
 static void ch_Append(CHARACTER *ch, int list, CHACTION *a) {
-  CHACTION **head = ch_ListHead(ch, list), *p;
+  CHACTION *head = ch_ListHead(ch, list), *p;
 
   ch_SetActBody(a, ch);
   a->queue = list;
   ch_SetActNext(a, 0);
   ch_SetActPrev(a, 0);
-  if (!*head) {
-    *head = a;
+  if (!head) {
+    ch_SetListHead(ch, list, a);
     return;
   }
-  for (p = *head; ch_ActNext(p); p = ch_ActNext(p))
+  for (p = head; ch_ActNext(p); p = ch_ActNext(p))
     ;
   ch_SetActNext(p, a);
   ch_SetActPrev(a, p);
@@ -1522,7 +1541,7 @@ static void ch_Append(CHARACTER *ch, int list, CHACTION *a) {
 static void ch_FreeList(CHARACTER *ch, int list) {
   CHACTION *a;
 
-  while ((a = *ch_ListHead(ch, list))) {
+  while ((a = ch_ListHead(ch, list))) {
     if ((a->type == '-' || a->type == 0x3a) && CH_WALK_PATH(a)) {
       mem_Free(CH_WALK_PATH(a));
       CH_WALK_PATH(a) = 0;
@@ -1622,6 +1641,8 @@ static void ch_StillNamed(const char *section, unsigned int offset) {
 void ch_MakeLocal(CHARACTER **ref) {
   CHARACTER *old = *ref, *ch;
   CHACTION *a, *b, *next;
+  unsigned int from, to;
+  unsigned short g;
   int i, k;
 
   if (old->local)
@@ -1631,21 +1652,26 @@ void ch_MakeLocal(CHARACTER **ref) {
   if (i == CH_MAX)
     return;
   ch = &ch_Bodies[i];
+  g = ch->generation;
   *ch = *old;
+  ch->generation = g;
   ch_Puppets[i] = *ch_Puppet(old);
+  from = ch_BodyRef(old);
   ch_List[old->id] = 0;
   old->id = -1;
+  ch_NextGeneration(old);
   ch_List[i] = ch;
   ch->id = i;
   ch->local = 1;
   *ref = ch;
+  to = ch_BodyRef(ch);
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i] != 0)
       for (k = 0; k < 16; k++) {
-        if (ch_List[i]->walk.contacts[k].ch == old)
-          ch_List[i]->walk.contacts[k].ch = ch;
-        if (ch_Puppet(ch_List[i])->walk.contacts[k].ch == old)
-          ch_Puppet(ch_List[i])->walk.contacts[k].ch = ch;
+        if (ch_List[i]->walk.contacts[k].body == from)
+          ch_List[i]->walk.contacts[k].body = to;
+        if (ch_Puppet(ch_List[i])->walk.contacts[k].body == from)
+          ch_Puppet(ch_List[i])->walk.contacts[k].body = to;
       }
   for (k = 0; k < 16; k++)
     if (ch_Fades[k].ch == old)
@@ -1655,7 +1681,7 @@ void ch_MakeLocal(CHARACTER **ref) {
   for (a = ch_Puppet(ch)->parked; a; a = ch_ActNext(a))
     ch_SetActBody(a, ch);
   a = CH_ACTIONS(ch);
-  CH_ACTIONS(ch) = 0;
+  ch_SetHead(ch, 0);
   for (; a; a = next) {
     next = ch_ActNext(a);
     if ((b = ch_GetFreePresEntry()) != 0) {
@@ -1677,13 +1703,12 @@ void ch_MakeLocal(CHARACTER **ref) {
 /* 0x4047a0, unlinks the action from its character's queue and frees it */
 
 int ch_RemoveAction(CHACTION *a) {
-  CHACTION *prev, *next, **head;
+  CHACTION *prev, *next;
 
   if (!a)
     return 0;
-  head = ch_ActBody(a) ? ch_ListHead(ch_ActBody(a), a->queue) : 0;
-  if (!ch_ActNext(a) && ch_ActBody(a) && a == *head) {
-    *head = 0;
+  if (!ch_ActNext(a) && ch_ActBody(a) && a == ch_ListHead(ch_ActBody(a), a->queue)) {
+    ch_SetListHead(ch_ActBody(a), a->queue, 0);
   } else {
     prev = ch_ActPrev(a);
     if (prev)
@@ -1692,7 +1717,7 @@ int ch_RemoveAction(CHACTION *a) {
     if (next)
       ch_SetActPrev(next, prev);
     if (!prev && ch_ActBody(a))
-      *head = next;
+      ch_SetListHead(ch_ActBody(a), a->queue, next);
   }
   ch_DropWalkPath(a);
   CH_ACTION_OBJECT(a) = 0;
@@ -1723,13 +1748,13 @@ void ch_CheckQueue(CHARACTER *ch, CHACTION *a) {
   /* clang-format off */
     CHACTION *p;
 
-    if (a != *ch_ListHead(ch, a->queue)) {
+    if (a != ch_ListHead(ch, a->queue)) {
         if (!ch_ActPrev(a))
             __debugbreak();
         if (ch_ActNext(a) && ch_ActPrev(ch_ActNext(a)) != a)
             __debugbreak();
     }
-    for (p = *ch_ListHead(ch, a->queue); p; p = ch_ActNext(p))
+    for (p = ch_ListHead(ch, a->queue); p; p = ch_ActNext(p))
         if (ch_ActNext(p) && ch_ActBody(ch_ActNext(p)) != ch)
             __debugbreak();
   /* clang-format on */
@@ -1772,7 +1797,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
   if (prev)
     ch_SetActNext(prev, a);
   else
-    *ch_ListHead(ch_ActBody(before), before->queue) = a;
+    ch_SetListHead(ch_ActBody(before), before->queue, a);
   a->inUse = 1;
   ch_SetActBody(a, ch);
   a->type = type;
@@ -3828,7 +3853,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
       break;
     oa = ch_Running(others[i]);
     for (k = 0; k < 16; k++)
-      if (ch_Walk(ch)->contacts[k].ch == others[i] && ch_Walk(ch)->contacts[k].flags & 1)
+      if (ch_Walk(ch)->contacts[k].body == ch_BodyRef(others[i]) && ch_Walk(ch)->contacts[k].flags & 1)
         break;
     ch_GetWaypoints(h, others[i], wp);
     for (j = 0; j < 32; j++) {
@@ -3850,8 +3875,8 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
             res = 5;
             break;
           }
-          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].ch; k++)
-            if (ch_Walk(others[i])->contacts[k].ch == ch &&
+          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].body; k++)
+            if (ch_Walk(others[i])->contacts[k].body == ch_BodyRef(ch) &&
                 ch_Walk(others[i])->contacts[k].flags & 2)
               goto linked;
           dx = CH_OBJ(ch)->pos.x - CH_OBJ(others[i])->pos.x;
@@ -3878,8 +3903,8 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
             res = 5;
             break;
           }
-          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].ch; k++)
-            if (ch_Walk(others[i])->contacts[k].ch == ch &&
+          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].body; k++)
+            if (ch_Walk(others[i])->contacts[k].body == ch_BodyRef(ch) &&
                 ch_Walk(others[i])->contacts[k].flags & 2) {
               res = 1;
               goto next;
@@ -3902,7 +3927,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
   if (res) {
     memset(ch_Walk(ch)->contacts, 0, 16 * sizeof(CHCONTACT));
     for (i = 0; i < n; i++) {
-      ch_Walk(ch)->contacts[i].ch = others[i];
+      ch_Walk(ch)->contacts[i].body = ch_BodyRef(others[i]);
       ch_Walk(ch)->contacts[i].flags = res;
     }
     if (res & 1) {
@@ -4039,7 +4064,7 @@ int ch_PathToTarget(CHACTION *a) {
 
     if (!d3_GetHeightAt(h, &CH_OBJ(ch_ActBody(a))->pos, &cx, &cz, &y))
         return 0;
-    if (!d3_GetHeightAt(h, &CH_OBJ(ch_List[a->walk.target])->pos, &gx, &gz, &y))
+    if (!d3_GetHeightAt(h, &CH_OBJ(ch_BodyOf(a->walk.target))->pos, &gx, &gz, &y))
         return 0;
     if (cx < 1)
         cx = 1;
@@ -4067,7 +4092,7 @@ int ch_PathToTarget(CHACTION *a) {
     if (!CH_WALK_PATH(a))
         __debugbreak();
     a->walk.pathLen = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
-    t = ch_List[a->walk.target];
+    t = ch_BodyOf(a->walk.target);
     a->walk.cur = 0;
     a->walk.tpos.x = CH_OBJ(t)->pos.x;
     a->walk.tpos.y = CH_OBJ(t)->pos.y;
@@ -4111,7 +4136,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     return 0;
   }
   if (a->walk.flags & CH_WALK_TARGET)
-    a->walk.target = ch_BodyIndex(ch_FindNamed(a->walk.tname, ch_ActBody(a)->local || ch_Display()));
+    a->walk.target = ch_BodyRef(ch_FindNamed(a->walk.tname, ch_ActBody(a)->local || ch_Display()));
   if (!d3_GetHeightAt(h, &CH_OBJ(ch_ActBody(a))->pos, &x, &z, &y)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
@@ -4158,9 +4183,9 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   a->walk.end.y += ch_PathOffset.y;
   a->walk.end.z += ch_PathOffset.z;
   if (a->walk.flags & CH_WALK_TARGET) {
-    a->walk.tpos.x = ch_List[a->walk.target]->pos.x;
-    a->walk.tpos.y = ch_List[a->walk.target]->pos.y;
-    a->walk.tpos.z = ch_List[a->walk.target]->pos.z;
+    a->walk.tpos.x = ch_BodyOf(a->walk.target)->pos.x;
+    a->walk.tpos.y = ch_BodyOf(a->walk.target)->pos.y;
+    a->walk.tpos.z = ch_BodyOf(a->walk.target)->pos.z;
   } else {
     d3sm_GetVertex(h, ox, oz, d3_WorldVec(&a->walk.tpos));
     a->walk.end.x += ch_PathOffset.x; /* sic: end, not tpos */
