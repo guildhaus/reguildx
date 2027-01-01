@@ -106,8 +106,9 @@ void ch_MarkClocks(int on);
    d3_PointToWorld) read its transform (cachecheck.c) */
 const CHARACTER *ch_ModelApart(void);
 /* a loaded body's engine slots from its record (CHARACTER.anim): each slot's animation started in its place with its
-   clock, the body's animation, its sitting and the one queued after it. A blend's (its morph was made of frames the
-   record does not hold) and a turn's path are not made again: the next animation and the turn start afresh */
+   clock, the body's animation, its sitting and the one queued after it. A blend's morph and a turn's path, made of
+   what the record does not hold, are not made again: the next animation starts at once, a turn ends at its angles
+   when its animation ends (ch_ActTurn) */
 void ch_PutAnims(CHARACTER *ch);
 /* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
    a fight), else its engine object's */

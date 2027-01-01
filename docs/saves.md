@@ -38,17 +38,19 @@ its cells a side, origin, cell size, heights and ground types), which the load p
 the original wrote them.
 
 The bodies (`ch_Bodies`) and the actions (`ch_Queue`) are walked in their slots with their generations (ls.c
-`ls_WriteBodies`): the bodies of the characters and of the carts, the shared queues of those the engine object
-names an owner of; another body (a shared script's figure, a duel's or a kidnapping's copy) is written as a free
-slot whose generation the save retires, and another action free: what made them makes them again. A body of a
-building is written hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by
-hand: each body's owner (the record names none: a character by its place in `ai_Chars`, a cart by its object's), then
-the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are
-and makes each body's engine objects again (ls.c `ls_MakePuppet`): its model in its building's or room's scene at its
-place and angles, its owner's name and marks, the objects in its hands, a cart's cart where the record's
-`anim.cart` has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`); a blend's morph and a
-turn's path, made of what the record does not hold, are not made again, the next animation and the turn start
-afresh. An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
+`ls_WriteBodies`): the bodies of the characters and of the carts, the shared queues of those the engine object names an
+owner of; another body (a shared script's figure, a duel's or a kidnapping's copy) is written as a free slot whose
+generation the save retires, and another action free: what made them makes them again. A body of a building is written
+hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by hand: each body's owner
+(the record names none: a character by its place in `ai_Chars`, a cart by its object's), then the walks' paths
+(`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are, but a body paused by
+single player's cutscene (`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each body's engine
+objects again (ls.c `ls_MakePuppet`): its model in its building's or room's scene at its place and angles, its owner's
+name and marks, the objects in its hands, a cart's cart where the record's `anim.cart` has it, and its animations in
+their slots with their clocks (ch.c `ch_PutAnims`). A blend's morph and a turn's path are made of what the record does
+not hold and are not made again: the next animation starts at once, and a turn ends at its angles when its animation
+ends (at once without one). An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start
+none.
 
 ## The port's blocks
 

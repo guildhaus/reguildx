@@ -2139,7 +2139,7 @@ int ls_ReadCharacters(VFSFILE *f) {
 }
 /* the engine's objects of the body in slot i, whose record the load read, made again: its model in its scene (the
    universe of its building and room) at its place and angles, its owner's name and marks, the objects in its hands,
-   its animations (ch.c ch_PutAnims) and a cart's cart. The record stays as the save holds it */
+   its animations (ch.c ch_PutAnims) and a cart's cart. The record stays as the save holds it, unpaused */
 static void ls_MakePuppet(int i) {
   static CHARACTER rec;
   CHARACTER *ch;
@@ -2185,6 +2185,9 @@ static void ls_MakePuppet(int i) {
   }
   ch_CreateMesh(ch, buf, d3_WorldVec(&rec.pos));
   *ch = rec;
+  /* single player's cutscene pauses the shared bodies and its end resumes them (cmscene.c cm_PauseSceneChars); a
+     load runs no cutscene that would */
+  ch->flags &= ~CH_PAUSED;
   if (CH_OBJ(ch) == 0)
     return;
   if (d3t_SceneIndex(ch_Scene(ch)) != uni)
