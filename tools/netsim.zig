@@ -106,7 +106,10 @@
 //! trailer behind it. Each save the run wrote, <name>-P0.SAV / .SRV in Gamedata\network (main_NetSavePath), is
 //! inflated with every other player's copy (a --drop game's left out), the trailers cut off, and compared: the run
 //! fails when they differ (checkSaves), and both copies are kept in savediff\ of the run directory, as the next run
-//! writes the saves again.
+//! writes the saves again. Each copy must be a whole save of this build, else the run fails with exit code 6 and a
+//! line naming it: not empty, a gzip stream that inflates, the build's version (include/ls.h LS_VERSION) first, more
+//! than the header, and the local trailer last. A --load network game fails it so too when a game did not load the
+//! save: it wrote no snapshot of the state it loaded, netsum-p<k>.load.log (checkLoads).
 //!
 //! The crash records (include/crash.h): a game that crashes writes one into crash\ of the run directory, a
 //! minidump and crash.txt; its box is not shown (MINIMIZED). The run names each record this run left
@@ -191,6 +194,7 @@ const testplay = @import("testplay");
 const check = @import("testplay_check.zig");
 const drawcheck = @import("drawlog_check.zig");
 const stacks = @import("stacks");
+const save_format = @import("save_format");
 const Io = std.Io;
 const Dir = std.Io.Dir;
 const Allocator = std.mem.Allocator;
@@ -212,6 +216,9 @@ const stalled_code = 3;
 const ended_code = 4;
 /// netsim's exit code for a game the machine ended, not the game: its trace's "crash: environment: " line (checkEnds)
 const environment_code = 5;
+/// netsim's exit code for a network save that is no whole save of this build, or a --load game that did not load one
+/// (checkSaves, checkLoads)
+const bad_save_code = 6;
 /// --loss's percent of every datagram
 const all_lost = 100;
 
@@ -934,6 +941,7 @@ fn run(
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
     const save_code = if (o.solo) 0 else try checkSaves(io, gpa, arena, dir, old_saves, &o, out);
+    const load_code = try checkLoads(io, arena, dir, &o, out);
     if (stalled) {
         try out.print("netsim: stalled at game minutes", .{});
         for (minutes, 0..) |m, k| try out.print(" p{d}={d}", .{ k, m });
@@ -942,7 +950,9 @@ fn run(
     }
     const net_checks = @max(drop_code, desync_code, record_code, leave_code);
     const checks = @max(net_checks, unframed_code, netstats_code, chaos_code, draw_code, region_code, save_code);
-    return @max(log_code, checks, script_code, end_code, crash_code);
+    // a game the machine ended is to be run again, whatever else its end left
+    if (end_code == environment_code) return end_code;
+    return @max(log_code, checks, load_code, script_code, end_code, crash_code);
 }
 
 /// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
@@ -972,24 +982,62 @@ fn writtenNow(io: Io, saves: Dir, old: []const SaveTime, name: []const u8) bool 
     return true;
 }
 
-/// a save's bytes inflated (a gzip file, the vfs's), without the local trailer
-fn sharedPart(io: Io, gpa: Allocator, saves: Dir, name: []const u8) ![]u8 {
+/// the header's length, this version's fields (ls.c ls_WriteSaveHeader, ls_ReadSaveHeader)
+const save_header_len = 4 + 1 + 0x20 + 8 + 1 + 1 + 0xe + 0x10 + 0x10 + 1 + 4 + 1 + 1 + 1 + 4 + 1 + 1 + 4 + 4 + 8 * 4 +
+    0xe100 + 4 + 0x60;
+/// the trailer's length (u32) and tag at the save's end
+const local_foot = 4 + local_tag.len + 1;
+
+/// a save's shared part, or what makes it no whole save of this build
+const Save = union(enum) { shared: []u8, fault: []const u8 };
+
+fn readSave(io: Io, gpa: Allocator, arena: Allocator, saves: Dir, name: []const u8) !Save {
     const raw = try saves.readFileAlloc(io, name, gpa, .unlimited);
     defer gpa.free(raw);
+    return inspectSave(gpa, arena, raw, save_format.ls_version);
+}
+
+/// The file raw inflated (a gzip file, the vfs's) without the local trailer, when it is a whole save of the version.
+/// A gzip stream cut short fails its inflation; the walk of the World only a load reads (checkLoads).
+fn inspectSave(gpa: Allocator, arena: Allocator, raw: []const u8, version: u32) !Save {
+    if (raw.len == 0) return .{ .fault = "is empty" };
     var in: Io.Reader = .fixed(raw);
     var window: [std.compress.flate.max_window_len]u8 = undefined;
     var dec: std.compress.flate.Decompress = .init(&in, .gzip, &window);
-    const data = try dec.reader.allocRemaining(gpa, .unlimited);
-    const foot = local_tag.len + 1 + 4;
-    if (data.len < foot or !std.mem.eql(u8, data[data.len - local_tag.len - 1 ..][0..local_tag.len], local_tag))
-        return data;
-    const len = std.mem.readInt(u32, data[data.len - foot ..][0..4], .little);
-    if (len > data.len - foot) return data;
-    return gpa.realloc(data, data.len - foot - len);
+    const data = dec.reader.allocRemaining(gpa, .unlimited) catch |err| switch (err) {
+        error.OutOfMemory => return err,
+        else => return .{ .fault = try std.fmt.allocPrint(arena, "does not inflate: {t}", .{dec.err orelse err}) },
+    };
+    errdefer gpa.free(data);
+    if (try sharedFault(arena, data, version)) |fault| {
+        gpa.free(data);
+        return .{ .fault = fault };
+    }
+    return .{ .shared = try gpa.realloc(data, data.len - local_foot - trailerLen(data)) };
+}
+
+fn trailerLen(data: []const u8) u32 {
+    return std.mem.readInt(u32, data[data.len - local_foot ..][0..4], .little);
+}
+
+/// what makes the inflated save data no whole one of the version: its header's, a shared part longer than the
+/// header, and the trailer last (every save has one, docs/saves.md)
+fn sharedFault(arena: Allocator, data: []const u8, version: u32) !?[]const u8 {
+    if (data.len <= save_header_len + local_foot)
+        return try std.fmt.allocPrint(arena, "is no longer than its header: {d} bytes inflated", .{data.len});
+    const saved = std.mem.readInt(u32, data[0..4], .little);
+    if (saved != version)
+        return try std.fmt.allocPrint(arena, "is of version 0x{x}, the build writes 0x{x}", .{ saved, version });
+    if (!std.mem.eql(u8, data[data.len - local_tag.len - 1 ..][0..local_tag.len], local_tag))
+        return "has no local trailer at its end";
+    const len = trailerLen(data);
+    if (len >= data.len - local_foot - save_header_len)
+        return try std.fmt.allocPrint(arena, "has a trailer of {d} bytes, no room for its shared part", .{len});
+    return null;
 }
 
 /// The network saves the run wrote, each player's against player 0's (the module comment): 0 alike, 1 one differs or
-/// is missing
+/// is missing, bad_save_code one is no whole save of this build (inspectSave)
 fn checkSaves(
     io: Io,
     gpa: Allocator,
@@ -1013,30 +1061,66 @@ fn checkSaves(
         if (!writtenNow(io, saves, old, e.name)) continue;
         const base = e.name[0..dash];
         const ext = e.name[dash + 4 ..];
-        const first = try sharedPart(io, gpa, saves, e.name);
-        defer gpa.free(first);
+        const first = try wholeSave(io, gpa, arena, saves, e.name, &code, out);
+        defer if (first) |b| gpa.free(b);
         for (1..o.players) |k| {
             if (o.drop[k] != null) continue;
             const name = try std.fmt.allocPrint(arena, "{s}-P{d}.{s}", .{ base, k, ext });
             if (!writtenNow(io, saves, old, name)) {
                 try out.print("netsim: the save {s} was not written\n", .{name});
-                code = 1;
+                code = @max(code, 1);
                 continue;
             }
-            const other = try sharedPart(io, gpa, saves, name);
+            const other = try wholeSave(io, gpa, arena, saves, name, &code, out) orelse continue;
             defer gpa.free(other);
+            const one = first orelse continue;
             compared += 1;
-            if (std.mem.eql(u8, first, other)) continue;
-            const at = std.mem.indexOfDiff(u8, first, other) orelse 0;
+            if (std.mem.eql(u8, one, other)) continue;
+            const at = std.mem.indexOfDiff(u8, one, other) orelse 0;
             try out.print("netsim: the saves {s} and {s} differ: {d} and {d} bytes, the first difference at {d}\n", .{
-                e.name, name, first.len, other.len, at,
+                e.name, name, one.len, other.len, at,
             });
             keepSaves(io, dir, saves, &.{ e.name, name }, out) catch |err|
                 try out.print("netsim: the differing saves were not kept: {t}\n", .{err});
-            code = 1;
+            code = @max(code, 1);
         }
     }
     if (code == 0) try out.print("netsim: the network saves agree ({d} compared)\n", .{compared});
+    return code;
+}
+
+/// the save's shared part, null when it is no whole save (its line printed, code bad_save_code)
+fn wholeSave(
+    io: Io,
+    gpa: Allocator,
+    arena: Allocator,
+    saves: Dir,
+    name: []const u8,
+    code: *u8,
+    out: *Io.Writer,
+) !?[]u8 {
+    switch (try readSave(io, gpa, arena, saves, name)) {
+        .shared => |b| return b,
+        .fault => |f| {
+            try out.print("netsim: the save {s} {s}: no whole save of this build\n", .{ name, f });
+            code.* = bad_save_code;
+            return null;
+        },
+    }
+}
+
+/// A --load network game's load (the module comment): every game wrote the snapshot of the state it loaded
+/// (netsum-p<k>.load.log, ls.c ls_LoadGameFrom's last step), else bad_save_code.
+fn checkLoads(io: Io, arena: Allocator, dir: Dir, o: *const Options, out: *Io.Writer) !u8 {
+    if (o.load == null or o.solo) return 0;
+    var code: u8 = 0;
+    for (0..o.players) |k| {
+        const name = try std.fmt.allocPrint(arena, "netsum-p{d}.load.log", .{k});
+        if (dir.access(io, name, .{})) |_| continue else |_| {}
+        try out.print("netsim: player {d} did not load the save {s}: no {s}\n", .{ k, o.load.?, name });
+        code = bad_save_code;
+    }
+    if (code == 0) try out.print("netsim: every game loaded the save {s}\n", .{o.load.?});
     return code;
 }
 
@@ -2011,4 +2095,71 @@ test "setIniValue puts a missing key first in its section" {
     try std.testing.expectEqualStrings("[General]\r\nName=a\r\n[Network]\r\nWappen=1\r\nServer=x\r\n", try setIniValue(a, "[General]\r\nName=a\r\n[Network]\r\nServer=x\r\n", "Network", "Wappen", "1"));
     try std.testing.expectEqualStrings("[Network]\nWappen=1", try setIniValue(a, "[Network]", "Network", "Wappen", "1"));
     try std.testing.expectEqualStrings("[Other]\nx=1\n", try setIniValue(a, "[Other]\nx=1\n", "Network", "Wappen", "1"));
+}
+
+/// data as the vfs writes a save: a gzip stream
+fn testGzip(a: Allocator, data: []const u8) ![]u8 {
+    var out: Io.Writer.Allocating = .init(a);
+    var buf: [std.compress.flate.max_window_len]u8 = undefined;
+    var raw: std.compress.flate.Compress.Raw = try .init(&out.writer, &buf, .gzip);
+    try raw.writer.writeAll(data);
+    try raw.finish();
+    return out.toOwnedSlice();
+}
+
+/// a save of the version with shared bytes of its own after the header and a trailer of local bytes
+fn testSave(a: Allocator, version: u32, shared: usize, local: u32) ![]u8 {
+    const data = try a.alloc(u8, save_header_len + shared + local + local_foot);
+    @memset(data, 0x5a);
+    std.mem.writeInt(u32, data[0..4], version, .little);
+    std.mem.writeInt(u32, data[data.len - local_foot ..][0..4], local, .little);
+    @memcpy(data[data.len - local_tag.len - 1 ..][0..local_tag.len], local_tag);
+    data[data.len - 1] = '3';
+    return data;
+}
+
+test "inspectSave passes a whole save and names an empty, cut, foreign or headless one" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const gpa = std.testing.allocator;
+    const v = save_format.ls_version;
+    const whole = try testSave(a, v, 100, 20);
+    switch (try inspectSave(gpa, a, try testGzip(a, whole), v)) {
+        .shared => |b| {
+            defer gpa.free(b);
+            try std.testing.expectEqualSlices(u8, whole[0 .. save_header_len + 100], b);
+        },
+        .fault => |f| return std.testing.expectEqualStrings("", f),
+    }
+    const Case = struct { raw: []const u8, fault: []const u8 };
+    const gz = try testGzip(a, whole);
+    const cases = [_]Case{
+        .{ .raw = "", .fault = "is empty" },
+        .{ .raw = try testGzip(a, ""), .fault = "is no longer than its header: 0 bytes inflated" },
+        .{ .raw = gz[0 .. gz.len / 2], .fault = "does not inflate: EndOfStream" },
+        .{ .raw = gz[0 .. gz.len - 4], .fault = "does not inflate: EndOfStream" },
+        .{ .raw = "not a gzip file", .fault = "does not inflate: BadGzipHeader" },
+        .{
+            .raw = try testGzip(a, whole[0..save_header_len]),
+            .fault = "is no longer than its header: 57847 bytes inflated",
+        },
+        .{ .raw = try testGzip(a, try testSave(a, v - 1, 100, 20)), .fault = try std.fmt.allocPrint(
+            a,
+            "is of version 0x{x}, the build writes 0x{x}",
+            .{ v - 1, v },
+        ) },
+        .{ .raw = try testGzip(a, whole[0 .. whole.len - 1]), .fault = "has no local trailer at its end" },
+        .{
+            .raw = try testGzip(a, try testSave(a, v, 0, 20)),
+            .fault = "has a trailer of 20 bytes, no room for its shared part",
+        },
+    };
+    for (cases) |c| switch (try inspectSave(gpa, a, c.raw, v)) {
+        .shared => |b| {
+            gpa.free(b);
+            return error.TestExpectedFault;
+        },
+        .fault => |f| try std.testing.expectEqualStrings(c.fault, f),
+    };
 }

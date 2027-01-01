@@ -416,6 +416,10 @@ pub fn build(b: *std.Build) void {
     // the test player's script format, for the check of its outcomes (tools/testplay_check.zig)
     netsim_mod.addImport("testplay", b.createModule(.{ .root_source_file = b.path("src/zig/testplay.zig") }));
     netsim_mod.addImport("stacks", stacks_mod);
+    // the save version the game writes, for the check of the network saves (the tools do not see the C headers)
+    const netsim_save = b.addOptions();
+    netsim_save.addOption(u32, "ls_version", lsVersion(b));
+    netsim_mod.addOptions("save_format", netsim_save);
     const netsim = b.addExecutable(.{ .name = "netsim", .root_module = netsim_mod });
     const netsim_run = b.addRunArtifact(netsim);
     netsim_run.addDirectoryArg(run_dir);
@@ -746,6 +750,20 @@ fn savedGameDir(b: *std.Build) ?[]const u8 {
     const no_bom = if (std.mem.startsWith(u8, text, bom)) text[bom.len..] else text;
     const dir = std.mem.trim(u8, no_bom, " \t\r\n");
     return if (dir.len == 0) null else dir;
+}
+
+/// include/ls.h's LS_VERSION
+fn lsVersion(b: *std.Build) u32 {
+    const sub_path = "include/ls.h";
+    b.dependOnFileContents(b.path(sub_path));
+    const full = b.root.joinString(b.graph.arena, sub_path) catch @panic("OOM");
+    const text = std.Io.Dir.cwd().readFileAlloc(b.graph.io, full, b.graph.arena, .unlimited) catch |err|
+        std.debug.panic("cannot read {s}: {t}", .{ sub_path, err });
+    const define = "#define LS_VERSION ";
+    const at = std.mem.indexOf(u8, text, define) orelse std.debug.panic("{s} has no LS_VERSION", .{sub_path});
+    const rest = text[at + define.len ..];
+    const end = std.mem.indexOfAny(u8, rest, " \t\r\n") orelse rest.len;
+    return std.fmt.parseInt(u32, rest[0..end], 0) catch std.debug.panic("{s}'s LS_VERSION is no number", .{sub_path});
 }
 
 /// tools/bootstrap's cdb: the one beside the zig that builds (a worktree builds with its first checkout's

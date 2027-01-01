@@ -152,6 +152,15 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **`--drop K=N`**: a player whose game ends without its leave; the session makes the leave, his homes fall to a
   live machine and the others play on alike. `--desync-test K=N` tests the desync check.
 - **A save** (`--load NAME`): starts from a save; network copies get `SAVETAG=P<k>`.
+- **The network saves**: every network run compares the saves it wrote, each player's copy with player 0's, their
+  shared parts (docs/saves.md): `netsim: the network saves agree (N compared)`. Each copy must be a whole save of
+  this build: not empty, a gzip stream that inflates, the build's version (include/ls.h `LS_VERSION`) first, more
+  than the header and the local trailer last. One that is not fails the run with exit code 6 and a line naming it:
+  `netsim: the save QUICKSAVE-P1.SAV is no longer than its header: 0 bytes inflated: no whole save of this build`.
+  What the walk of the World holds only a load reads: a `--load` network run fails so too when a game wrote no
+  snapshot of the state it loaded (`netsum-p<k>.load.log`, below): `netsim: player 1 did not load the save
+  QUICKSAVE: no netsum-p1.load.log`; a run whose games loaded it prints `netsim: every game loaded the save
+  QUICKSAVE`.
 - **What a save keeps**: with the detail on (netsim's runs), a save writes the state it saves as a netsum minute of
   every field (netsum.h `netsum_Snapshot`: `netsum-p<k>.save-<title>.log` and `.detail`) and a load the state it
   loaded (`netsum-p<k>.load.log`), before any tick; `zig build netsum-diff -- <save log> <load log>` names what the
