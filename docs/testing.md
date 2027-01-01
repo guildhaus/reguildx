@@ -185,11 +185,12 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **A snapshot loaded in place** (`--snapshot-test K=N`, SNAPSHOTTEST=<n>, include/ls.h): at the end of every n-th
   game minute's steps (where a network save is written; a minute with a fight waits for the next without) player k's
   game writes its snapshot into memory and loads it over the running game (docs/saves.md, snapshots), and traces its
-  size, the times and the netsum parts in which the state after the load differs from the state before
-  (`snapshot: year 0 07:00: 17000176 bytes, written in 18.1 ms, loaded in 2185.5 ms; the state after the load
-  differs from the state before in: total pos loc`); netsim prints each line, and fails when one could not be written
-  or loaded or a player made none. With every player's test the logs agree; with one player's the run desyncs at the
-  first snapshot whose load does not bring back every part.
+  size, the times and the netsum parts but the view's (`loc`) in which the state after the load differs from the state
+  before (`snapshot: year 0 07:00: 17000176 bytes, written in 18.1 ms, loaded in 2185.5 ms; the state after the load
+  is the state before`, else `... differs from the state before in: total pos`); netsim prints each line, and fails
+  when one could not be written or loaded or a player made none. With every player's test the logs agree; with one
+  player's the run desyncs at the first snapshot whose load does not bring back every part, or leaves out what the
+  game goes on from and netsum does not hold (a blend's or a turn's length, docs/saves.md).
 - **A second game in the same processes** (`--rejoin 240 --minutes 300`, with the scripted run's other
   options): at the first game's 240th minute its host asks for the network quicksave and leaves 15 minutes later as
   the options menu leaves; every game goes back to the main menu, where the host loads the quicksave as the network

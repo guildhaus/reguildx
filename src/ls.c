@@ -1973,7 +1973,8 @@ void ls_SnapshotConfigure(const char *cmd) {
 }
 
 /* the names of the parts (name=value) whose values differ between the summary lines a and b, which have the same
-   parts in the same order, into out; a and b are cut up */
+   parts in the same order, into out; a and b are cut up. The view's part (loc) is left aside: a load lets go of an
+   event's send slot and display and makes them anew (docs/saves.md, snapshots) */
 static void ls_PartsApart(char *a, char *b, char *out, int size) {
   char *x, *y, *ctxA, *ctxB, *eq;
   int used = 0;
@@ -1983,7 +1984,7 @@ static void ls_PartsApart(char *a, char *b, char *out, int size) {
   y = strtok_s(b, " \r\n", &ctxB);
   for (; x != 0 && y != 0; x = strtok_s(0, " \r\n", &ctxA), y = strtok_s(0, " \r\n", &ctxB)) {
     eq = strchr(x, '=');
-    if (strcmp(x, y) == 0 || eq == 0 || used + (int)(eq - x) + 2 >= size)
+    if (strcmp(x, y) == 0 || eq == 0 || used + (int)(eq - x) + 2 >= size || strncmp(x, "loc=", 4) == 0)
       continue;
     used += sprintf(out + used, "%s%.*s", used != 0 ? " " : "", (int)(eq - x), x);
   }
