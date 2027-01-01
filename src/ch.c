@@ -1224,8 +1224,10 @@ void ch_PreloadAnims(CHARACTER *ch, int n, ...) {
         f.u.c.b0 = 0;
         f.b = 0;
         f.a = 1;
-        ch_StartAnim(ch, name, f.anim, 0);
-        ch_ReleaseAnim(ch, name);
+        /* the engine's alone, not the record's: a slot started and released at once leaves nothing the shared code
+           reads, and a shown building preloads its bodies' animations only on the machines that show it */
+        d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f.anim);
+        d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
       }
     }
   }
