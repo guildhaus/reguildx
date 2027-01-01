@@ -37,7 +37,7 @@ static inline WORLD_RO GVGRAVE *gv_YardGraves(const GVYARD *g) {
 #define gv_Yard(b) gv_YardOf((b)->yard) /* the graveyard building b's record, 0 none */
 GVENTRY *gv_List(GVYARD *g, int size); /* the first entry of the size, 0 when the yard's level has none */
 typedef struct
-    GVCANNON { /* 0x20 bytes, the state of the cannon scene (sv_t 0x57e270 ..), saved with the effects */
+    GVCANNON { /* 0x20 bytes, the state of the cannon scene (sv_t 0x57e270 ..), in the save's local trailer */
   int bld; /* 0x00, the record id (rec + 1) the scene was last set up for, -1 after the reset */
   int spare; /* 0x04, no reader besides the save game */
   float camTarget
@@ -115,12 +115,8 @@ typedef struct
 int gv_EffectNotifyOwner(
     GVEFFARG *
         a); /* 0x4ed3f0, the default effect slot callback: tells the owner of the current record's building */
-int gv_WriteEffects(struct VFSFILE *f);       /* 0x4ed480 */
-int gv_ReadEffects(struct VFSFILE *f, int v); /* 0x4ed910 */
-/* the port's: what of the slots' flight gv_WriteEffects leaves out, which the save's shared block keeps (ls.c) */
-void gv_GetFlights(int flags[8], float pos[8][3][4]);
-/* after gv_ReadEffects; 0 for a save without them */
-void gv_SetFlights(const int flags[8], const float pos[8][3][4]);
+/* the port's: after a load, the effects' views report to their owners */
+void gv_TakeLoadedEffects(void);
 void unk_ResetEffectSlots(void);              /* 0x4eddf0 */
 void gv_FreeEffectObjects(void);              /* 0x4ede70 */
 GVEFFECT *gv_FindEffect(int id);              /* 0x4eded0 */

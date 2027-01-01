@@ -52,6 +52,8 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_MISSIONS "ai_MissionMode ai_Missions"
 #define LS_SETTINGS "ai_Settings"
 #define LS_PARTIES "cm_Parties_arr"
+#define LS_HISTORY "hst_TextsOn hst_Lists"
+#define LS_EFFECTS "gv_LastTime gv_Effects"
 #define LS_WALK "ahm_CandidateWalk"
 #define LS_STATE_TABLES "simrng_Generators cm_PartyRuns"
 #define LS_HMT                                                                 \
@@ -1237,28 +1239,17 @@ int ls_WriteEventTables(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51c450, saves the history (hst.c) part of a save game: the texts-on byte hst_TextsOn, the offset of the
-   current text (hst_TextCurrent - hst_TextFirst), the place of a key list's entry and its key (0 and 0x10 zero
-   bytes: no key list is ever filled, hst.c ai_CommandComments) and the four 0x44-byte lists hst_Lists (used flag
-   and eight id/value pairs each). Returns 1, or 0 when a write fails. */
+/* 0x51c450, saves the history (hst.c) part of a save game: whether the texts show and the lists their commands
+   picked (LS_HISTORY), then the offset of the next text (hst_TextCurrent - hst_TextFirst). Returns 1, or 0 when a
+   write fails. */
 
 int ls_WriteHistory(VFSFILE *f) {
-  static const char noKey[0x10];
-  int n, i, j;
+  int n;
 
-  LS_W(&hst_TextsOn, 1)
+  if (world_SaveTables(f, LS_HISTORY) == 0)
+    return 0;
   n = hst_TextCurrent - hst_TextFirst;
   LS_W(&n, 4)
-  n = 0;
-  LS_W(&n, 4)
-  LS_W(noKey, sizeof(noKey))
-  for (i = 0; i < 4; i++) {
-    LS_W(&hst_Lists[i].inUse, 4)
-    for (j = 0; j < 8; j++) {
-      LS_W(&hst_Lists[i].slots[j].id, 4)
-      LS_W(&hst_Lists[i].slots[j].token, 4)
-    }
-  }
   return 1;
 }
 #define LS_MSG_INDEX(p, table)                                                 \
@@ -1345,15 +1336,11 @@ int ls_WriteMessageQueues(VFSFILE *f) {
   LS_W(&cm_LastObjectId, 4)
   return 1;
 }
-/* 0x51c870, writes the environment: the weather and the wind (LS_WEATHER), then the effects (gv_WriteEffects); 0 on
-   a failed write */
+/* 0x51c870, writes the environment: the weather and the wind (LS_WEATHER), then the cannons' effects and the clock
+   of their last step (LS_EFFECTS); 0 on a failed write */
 
 int ls_WriteEnvironment(VFSFILE *f) {
-  if (world_SaveTables(f, LS_WEATHER) == 0)
-    return 0;
-  if (gv_WriteEffects(f) == 0)
-    return 0;
-  return 1;
+  return world_SaveTables(f, LS_WEATHER " " LS_EFFECTS);
 }
 /* 0x51c920, reads count items of size bytes into buf (vfs_fread, 0x430bd0, the counterpart of vfs_fwrite):
    true when the read returned a positive count */
@@ -1420,7 +1407,7 @@ static void ls_ReadGameTicks(VFSFILE *h) {
    go on as the saved one did, then the walked generators and the parties' runs (LS_STATE_TABLES). Not in it: the
    presentation's generator (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts
    are not saved, they start again after a load), the fight's (a fight runs inside its scene and is never saved) */
-static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '2'};
+static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '3'};
 
 typedef struct LSSTATE {
   /* rand(): the machine's own generator (netrec.h); 0 in a save with the trailer RGXLOCL2, which holds it */
@@ -1431,9 +1418,6 @@ typedef struct LSSTATE {
   int homeChars[AI_HOME_SLOTS];
   int townDayDue;    /* whether the day's town routines are still to be made (he.h he_TownDayBegins) */
   int applicantFlip; /* the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant) */
-  /* the cannon balls' flight that the effects' record leaves out (gv.h gv_GetFlights) */
-  int cannonFlags[8];
-  float cannonPos[8][3][4];
 } LSSTATE;
 
 static int ls_WriteGameState(VFSFILE *f) {
@@ -1447,7 +1431,6 @@ static int ls_WriteGameState(VFSFILE *f) {
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   s.townDayDue = he_TownDayIsDue();
   s.applicantFlip = amt_Flip;
-  gv_GetFlights(s.cannonFlags, s.cannonPos);
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1630,15 +1613,7 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
   ls_HasLocal = 1;
   return 1;
 }
-/* the generators from the save's end. A save without them (the original's, the port's before) starts the
-   simulation's generator from seed 0, as a network load did, its clock at the minute's start, and leaves the others
-   as they are. One of the block's first version has no AI streams (they start unseeded, simrng.h) nor homes (the
-   netId shares stand in, aishared.c); one of its second version has the streams of the first parts only, the later
-   parts' start unseeded; one before its fourth version has the day's town routines made; one before its fifth
-   version draws the next applicant's sex (amt.h AMT_FLIP_DRAW); one before its sixth has no party's shared run
-   begun (cmscene.c: a party past its time opens at the next minute); one before its seventh has its open runs' ticks
-   and humans asked taken anew; one before its eighth has its cannon balls stand still (gv_SetFlights); one before
-   its ninth keeps the candidates' walk as ahm_LoadWalk made it from the seed word */
+/* the reader of ls_WriteGameState: a block of another tag or length fails the load */
 static int ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
@@ -1657,7 +1632,6 @@ static int ls_ReadGameState(VFSFILE *h) {
   he_SetTownDayDue(s.townDayDue);
   amt_Flip = s.applicantFlip;
   cm_TakeLoadedRuns();
-  gv_SetFlights(s.cannonFlags, s.cannonPos);
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, simrng_Draws());
   return 1;
@@ -1919,8 +1893,12 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_ReadEnvironment(h) == 0 ||
       ls_FixupAfterLoad() == 0)
     goto close;
-  if (ls_HasLocal && ls_LocalCannon)
+  if (ls_HasLocal && ls_LocalCannon) {
     gv_Cannon = ls_Local.cannon;
+  } else {
+    memset(&gv_Cannon, 0, sizeof(gv_Cannon));
+    gv_Cannon.bld = -1;
+  }
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   init_PrepareTownScene();
   init_RecreateQuadTree();
@@ -2899,30 +2877,20 @@ int ls_ReadEventTables(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x520200, reads the history (hst.c) part of a save game, the counterpart of ls_WriteHistory 0x51c450: the texts-on
-   byte hst_TextsOn (then hst_LoadPlayerTexts resets the lists and opens the player's texts), the offset of the current
-   text (hst_TextCurrent from hst_TextFirst), the place of a key list's entry and the 0x10 bytes of its key (skipped: no
-   key list is ever filled, hst.c ai_CommandComments) and the four lists hst_Lists (used flag and eight id/value pairs
-   each). Returns 1, 0 when a read fails. */
+/* 0x520200, reads the history (hst.c) part of a save game, the counterpart of ls_WriteHistory 0x51c450: whether the
+   texts show (then hst_LoadPlayerTexts opens the player's texts), the lists their commands picked and the offset of
+   the next text (hst_TextCurrent from hst_TextFirst). Returns 1, 0 when a read fails. */
 
 int ls_ReadHistory(VFSFILE *f) {
-  int n, i, j;
-  char key;
+  int n;
 
-  LS_R(&hst_TextsOn, 1)
+  if (world_LoadTables(f, "hst_TextsOn") == 0)
+    return 0;
   hst_LoadPlayerTexts();
+  if (world_LoadTables(f, "hst_Lists") == 0)
+    return 0;
   LS_R(&n, 4)
   hst_TextCurrent = hst_TextFirst + n;
-  LS_R(&n, 4)
-  for (i = 0; i < 0x10; i++)
-    LS_R(&key, 1)
-  for (i = 0; i < 4; i++) {
-    LS_R(&hst_Lists[i].inUse, 4)
-    for (j = 0; j < 8; j++) {
-      LS_R(&hst_Lists[i].slots[j].id, 4)
-      LS_R(&hst_Lists[i].slots[j].token, 4)
-    }
-  }
   return 1;
 }
 #define LS_MSG_SET(dst, idx, table)                                            \
@@ -3020,11 +2988,14 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   ls_TakeQueuedApEvents();
   return 1;
 }
-/* the reader of ls_WriteEnvironment: the weather and the wind, then the effects (gv_ReadEffects); 1, 0 when a read
-   fails */
+/* the reader of ls_WriteEnvironment: the weather and the wind, then the effects, whose views then report to their
+   owners (gv_TakeLoadedEffects); 1, 0 when a read fails */
 
 int ls_ReadEnvironment(VFSFILE *f) {
-  return world_LoadTables(f, LS_WEATHER) != 0 && gv_ReadEffects(f, ls_Version) != 0;
+  if (world_LoadTables(f, LS_WEATHER " " LS_EFFECTS) == 0)
+    return 0;
+  gv_TakeLoadedEffects();
+  return 1;
 }
 /* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids
    back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by

@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1005f: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10060: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -23,20 +23,19 @@ free ones too. A load reads the blocks in the order they were written (ls.c `wor
 as they are; a block whose name, size or count is not this build's global fails the load, which is traced
 ("load: ... the save's ..."). The walked globals, each group at its place in the save (ls.c `LS_CRIMES` and the
 other lists): the crimes and the evidence after the laws' current values (`gv_Decisions`, written by hand), the
-opinions, the statistics, the party records, the weather and the wind, the missions, the production settings, the
-alchemist candidates' walk and the historical characters' state (`hmt_*`).
+opinions, the statistics, the party records, the history's lists, the weather and the wind, the cannons' effects,
+the missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`).
 
 ## The port's blocks
 
 - `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
   this tick.
-- `RGXSTAT2`, its length first, which must be this version's: a word for rand()'s state that only saves with the
+- `RGXSTAT3`, its length first, which must be this version's: a word for rand()'s state that only saves with the
   trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, single
-  player's place in its minute, `ai_HomeChars`, whether the day's town routines are due, the applicants' next sex and
-  the cannon balls' flight that the original's effects record leaves out (gv.c `gv_GetFlights`: each slot's flags but
-  the shooter's machine's, each ball's position); then the walked generators (`simrng_Generators`: the simulation's
-  and the AI's streams) and the parties' shared runs (`cm_PartyRuns`). A run whose party record the load dropped
-  before is dropped with it (cmscene.c `cm_TakeLoadedRuns`).
+  player's place in its minute, `ai_HomeChars`, whether the day's town routines are due and the applicants' next sex;
+  then the walked generators (`simrng_Generators`: the simulation's and the AI's streams) and the parties' shared runs
+  (`cm_PartyRuns`). A run whose party record the load dropped before is dropped with it (cmscene.c
+  `cm_TakeLoadedRuns`).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header
@@ -131,7 +130,7 @@ machine waits for the acks. netsim compares the saves of every run (tools/netsim
 No save holds a running fight, as the original saved during none: a network save requested while a fight is built
 (the round's autosave, the host's save from the menu) is held on every machine and written at the first minute
 without one, and a quicksave is refused then (options.c `ai_HasQuicksavePlayer`, `ai_Quicksave`). A party's run is
-saved whatever its stage (`RGXSTAT2`), so a save may fall in one: the game loaded from it shows each member his
+saved whatever its stage (`RGXSTAT3`), so a save may fall in one: the game loaded from it shows each member his
 party's presentation again and takes the answers still missing.
 
 A network game loads the host's .SAV on every machine (f3init.c `init_JoinNetworkGame`): the host uploads it, the
