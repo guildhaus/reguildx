@@ -6652,7 +6652,10 @@ int cm_UpdateParties(void) {
      question's dialog stands for the cutscene the original asked it in */
   if (cm_RunningParty != 0 || cm_AskingNow)
     return 0;
-  cm_RunOwedParties();
+  /* a shown cutscene's length is this machine's presentation: run inside the test player's dialog or before its
+     step due at the game screen, it would decide when that step and every later one of the script are issued */
+  if (!tp_WantsScreen())
+    cm_RunOwedParties();
   cm_AskOpenParties();
   return 0;
 }

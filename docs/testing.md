@@ -51,8 +51,12 @@ a run with a leaver) and sp.txt (single player). Commands name things by stable 
 n-th building of a type in the order they were built). Dialog commands run a dialog's button code, including its waits,
 at a frame of the game screen: a screen above it (the player's own duel or scene) holds them, as it holds a player's
 clicks. One still held five game minutes after its time is traced (`testplayer: waits for the game screen`), and netsim
-names it when the run ends first. `VISIT` shows a building's interior on the test player's machine alone, as a click
-does: netsim otherwise loads no interior, and an interior is each machine's presentation.
+names it when the run ends first. A cutscene the machine shows for presentation alone does not start while the test
+player runs a dialog's code or has one due (cmscene.c `cm_UpdateParties`): its length is the machine's presentation,
+and inside the dialog's waits it would hold the dialog and every later step of the script, so that a change of the
+presentation moved them. One that already plays holds a dialog command that comes due, as it holds a click. `VISIT`
+shows a building's interior on the test player's machine alone, as a click does: netsim otherwise loads no interior,
+and an interior is each machine's presentation.
 
 The parties and fights have verbs that bring them at a known time, each run shared and checked on every machine: FIGHT,
 HOSTFIGHT (a fight the player hosts without being in it; between computers decided at once), GUARDFIGHT (the guards'
