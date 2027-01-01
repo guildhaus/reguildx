@@ -449,6 +449,25 @@ pub fn build(b: *std.Build) void {
     netreplay_run.step.dependOn(stage);
     b.step("netreplay", "stage, then replay a recorded network game (`zig build netreplay -- netrec-p1.rec`)").dependOn(&netreplay_run.step);
 
+    // ---- netbisect: stage, then a desynced game's recordings replayed to its first differing step -------------
+    const netbisect_mod = b.createModule(.{
+        .root_source_file = b.path("tools/netbisect.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    netbisect_mod.addImport("netsum_diff", netsum_diff_mod);
+    netbisect_mod.addImport("netreplay", netreplay_mod);
+    const netbisect = b.addExecutable(.{ .name = "netbisect", .root_module = netbisect_mod });
+    const netbisect_run = b.addRunArtifact(netbisect);
+    netbisect_run.addDirectoryArg(run_dir);
+    netbisect_run.addFileArg(run_dir.path(b, "reguildx.exe"));
+    netbisect_run.addArtifactArg(netsum_diff);
+    netbisect_run.addPassthruArgs();
+    netbisect_run.has_side_effects = true;
+    netbisect_run.step.dependOn(stage);
+    const netbisect_step = b.step("netbisect", "stage, then find the step where a recorded game's machines parted");
+    netbisect_step.dependOn(&netbisect_run.step);
+
     // ---- test: the Zig half's unit tests (run on the host, so they cannot call into the C half) ------------
     const test_filters = b.option([]const []const u8, "test-filter", "run only the tests whose name contains this (repeatable)") orelse &.{};
     const tests = b.addTest(.{
@@ -499,6 +518,12 @@ pub fn build(b: *std.Build) void {
     const dist_test = b.addTest(.{ .name = "dist_test", .filters = test_filters, .root_module = dist_mod });
     test_step.dependOn(&b.addRunArtifact(dist_test).step);
     test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
+    const netbisect_test = b.addTest(.{
+        .name = "netbisect_test",
+        .filters = test_filters,
+        .root_module = netbisect_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(netbisect_test).step);
     const mathimports_test = b.addTest(.{ .name = "mathimports_test", .filters = test_filters, .root_module = mathimports_mod });
     test_step.dependOn(&b.addRunArtifact(mathimports_test).step);
     const worldfence_test = b.addTest(.{

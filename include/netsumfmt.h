@@ -91,6 +91,12 @@ void ns_SnapshotBegin(int year, unsigned int hour, int min);
 void ns_SnapshotEnd(FILE *log, FILE *detail);
 /* ns_SnapshotEnd with the summary line into line (at most size bytes) and no detail lines */
 void ns_SnapshotEndLine(char *line, int size);
+/* the points inside a minute (netsum.h STEPSUM=): their own previous values of table t's count entries (0 without
+   the memory); a point begun as a snapshot, its lines named "year <y> <hh>:<mm>.<point>" with the changes since the
+   point before; ns_PointEnd writes them to log and detail and gives the minute's back */
+int ns_PointInit(int t, int count);
+void ns_PointBegin(int year, unsigned int hour, int min, unsigned int point);
+void ns_PointEnd(FILE *log, FILE *detail);
 /* the ring's minutes from its oldest key minute on: head and the summary lines to the file log, the detail lines to
    the file detail; the minutes written, 0 for none */
 int ns_RingDump(const char *head, const char *log, const char *detail);

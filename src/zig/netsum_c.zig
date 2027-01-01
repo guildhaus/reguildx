@@ -341,30 +341,69 @@ export fn ns_WriteSummary(rnd: c_uint, srnd: c_uint) callconv(.c) void {
     netsum.writeSummary(&aw.writer, when, &sums, rnd, srnd) catch {};
 }
 
-/// the detail's previous values of table t's count entries; 0 without the memory
-export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
+fn allocPrev(t: c_int, count: c_int) ?[]netsum.Prev {
     const n: usize = @intCast(count);
     const width = netsum.Table.rowValues(@fromBackingInt(@intCast(t)));
-    const p = gpa().alloc(netsum.Prev, n) catch return 0;
+    const p = gpa().alloc(netsum.Prev, n) catch return null;
     const v = gpa().alloc(u32, n * width) catch {
         gpa().free(p);
-        return 0;
+        return null;
     };
     for (p, 0..) |*e, k| e.* = .{ .v = v[k * width ..][0..width] };
-    prev[@intCast(t)] = p;
-    return 1;
+    return p;
 }
 
-/// the game's end: the detail's previous values freed and the ring emptied, so that the next game in the process
-/// starts its lines afresh (its first minute writes every field, its ring holds none of this game's minutes)
-export fn ns_DetailReset() callconv(.c) void {
-    for (&prev) |*p| {
+fn freePrev(set: *[netsum.table_count][]netsum.Prev) void {
+    for (set) |*p| {
         if (p.len > 0) {
             gpa().free(p.*[0].v.ptr[0 .. p.len * p.*[0].v.len]);
             gpa().free(p.*);
         }
         p.* = &.{};
     }
+}
+
+/// the detail's previous values of table t's count entries; 0 without the memory
+export fn ns_DetailInit(t: c_int, count: c_int) callconv(.c) c_int {
+    prev[@intCast(t)] = allocPrev(t, count) orelse return 0;
+    return 1;
+}
+
+/// The points' own previous values (STEPSUM=, src/netsum.c netsum_Point): their detail lines are the changes since
+/// the point before, the first point's all fields, and the minutes' lines keep theirs.
+var point_prev: [netsum.table_count][]netsum.Prev = @splat(&.{});
+
+/// the points' previous values of table t's count entries; 0 without the memory
+export fn ns_PointInit(t: c_int, count: c_int) callconv(.c) c_int {
+    point_prev[@intCast(t)] = allocPrev(t, count) orelse return 0;
+    return 1;
+}
+
+/// a point inside the running minute: as a snapshot (the minute's sums and lines kept aside), its lines named
+/// "year <y> <hh>:<mm>.<point>", its detail lines the changes since the point before
+export fn ns_PointBegin(year: c_int, hour: c_uint, min: c_int, point: c_uint) callconv(.c) void {
+    ns_SnapshotBegin(year, hour, min);
+    snapping = false;
+    when = netsum.formatPoint(&when_buf, year, hour, min, point);
+    std.mem.swap([netsum.table_count][]netsum.Prev, &prev, &point_prev);
+}
+
+/// the point's summary line to log and its detail lines to detail, then the minute's sums, lines and previous
+/// values back
+export fn ns_PointEnd(log: *FILE, detail: *FILE) callconv(.c) void {
+    put(log, minute.summary.items);
+    put(detail, minute.detail.items);
+    _ = fflush(log);
+    _ = fflush(detail);
+    std.mem.swap([netsum.table_count][]netsum.Prev, &prev, &point_prev);
+    snapshotRestore();
+}
+
+/// the game's end: the detail's previous values freed and the ring emptied, so that the next game in the process
+/// starts its lines afresh (its first minute writes every field, its ring holds none of this game's minutes)
+export fn ns_DetailReset() callconv(.c) void {
+    freePrev(&prev);
+    freePrev(&point_prev);
     for (&ring) |*l| {
         l.summary.clearAndFree(gpa());
         l.detail.clearAndFree(gpa());

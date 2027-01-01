@@ -1043,6 +1043,14 @@ static int ns_Compare;
 /* DESYNCSTATE=<n> (netsum.h): after the n-th minute's hash, a field of the state is changed, 0 none */
 static int ns_DesyncState;
 static int ns_Minutes; /* the minutes hashed */
+/* STEPSUM=<y>:<hh>:<mm> (netsum.h): the minute after whose hash the points are written; whether they are; the points
+   written and their files */
+static int ns_StepSum, ns_StepYear, ns_StepMin;
+static unsigned int ns_StepHour;
+static int ns_PointsOn;
+static unsigned int ns_Points;
+static FILE *ns_PointLog;
+static FILE *ns_PointDetail;
 static char ns_Prefix[260] = "netsum";
 static FILE *ns_Log;
 static FILE *ns_DetailLog;
@@ -1311,6 +1319,9 @@ void netsum_Configure(const char *cmd) {
   test = strstr(cmd, "DESYNCSTATE=");
   if (test != 0)
     ns_DesyncState = atoi(test + strlen("DESYNCSTATE="));
+  test = strstr(cmd, "STEPSUM=");
+  if (test != 0)
+    ns_StepSum = sscanf(test + strlen("STEPSUM="), "%d:%u:%d", &ns_StepYear, &ns_StepHour, &ns_StepMin) == 3;
 
   if (strstr(cmd, "NETTRACE") != 0 && ns_TraceFile == 0) {
     char name[32], path[MAX_PATH];
@@ -1449,6 +1460,53 @@ void netsum_State(char *line, int size) {
   ns_SnapshotEndLine(line, size);
 }
 
+/* STEPSUM='s files and the points' previous values, at the window's first point; 0 when they cannot be had */
+static int ns_PointsOpen(void) {
+  char path[MAX_PATH + 40];
+  int t;
+
+  if (ns_PointLog != 0 && ns_PointDetail != 0)
+    return 1;
+  ns_StepSum = ns_PointsOn = 0; /* tried once */
+  for (t = 0; t < NS_TABLES; t++)
+    if (!ns_PointInit(t, ns_Count[t]))
+      return 0;
+  ns_FileName(path, sizeof(path), "steps.log");
+  ns_PointLog = fopen(path, "w");
+  ns_FileName(path, sizeof(path), "steps.detail");
+  ns_PointDetail = fopen(path, "w");
+  if (ns_PointLog == 0 || ns_PointDetail == 0)
+    return 0;
+  fprintf(ns_PointLog, "%s", netsum_Head());
+  ns_PointsOn = 1;
+  return 1;
+}
+
+void netsum_Point(int type, unsigned int sender, unsigned int seq, unsigned int sub) {
+  if (!ns_PointsOn || !ns_Enabled || !ns_Detail || !ns_PointsOpen())
+    return;
+  ns_PointBegin(ai_Clock.year, ai_Clock.hour, ai_Clock.min, ++ns_Points);
+  ns_HashState(0);
+  ns_PointEnd(ns_PointLog, ns_PointDetail);
+  if (type < 0)
+    fprintf(ns_PointLog, "# step %u\n", ns_Steps);
+  else
+    fprintf(ns_PointLog, "# message type=0x%02x sender=%u seq=%u data[0]=0x%02x\n", (unsigned int)type, sender, seq,
+            sub);
+  fflush(ns_PointLog);
+}
+
+/* the last minute of STEPSUM='s window is written: the game has served its purpose */
+static void ns_PointsDone(void) {
+  netsum_Trace("netsum: the points after year %d %02u:%02d written (%u), the game ends (STEPSUM=)", ns_StepYear,
+               ns_StepHour, ns_StepMin, ns_Points);
+  if (ns_PointLog != 0)
+    fclose(ns_PointLog);
+  if (ns_PointDetail != 0)
+    fclose(ns_PointDetail);
+  TerminateProcess(GetCurrentProcess(), 0);
+}
+
 unsigned long long netsum_Minute(void) {
   unsigned long long total;
   LARGE_INTEGER a, b;
@@ -1483,5 +1541,9 @@ unsigned long long netsum_Minute(void) {
   }
   if (ns_Minutes % 600 == 0)
     netsum_Cost();
+  if (ns_PointsOn)
+    ns_PointsDone();
+  ns_PointsOn =
+      ns_StepSum && ai_Clock.year == ns_StepYear && ai_Clock.hour == ns_StepHour && ai_Clock.min == ns_StepMin;
   return total;
 }

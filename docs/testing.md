@@ -32,6 +32,35 @@ include/netsum.h documents the log (NETSUM), the detail file (NETSUMDETAIL) and 
   at each sync. A single player recording also holds the profile, city, difficulty and a loaded game's save.
   `zig build netreplay -- netrec-p<k>.rec` replays it and compares the replay's sends, state hashes included, with
   the recorded ones. A network game loaded from a save cannot be replayed.
+- **netbisect** (tools/netbisect.zig): where a recorded game's machines parted, to the sim step or the message.
+  `zig build netbisect` takes every netrec-p<k>.rec of the run directory (or the recordings named) and each one's
+  netsum-p<k>.log, beside the recording or in the run directory, whose first differing minute it finds. It replays
+  every recording at once up to that minute with STEPSUM= (include/netsum.h): from the minute before's hash on, each
+  replay hashes the state after every sim step and every message's handler (bisect-p<k>.steps.log and .detail) and
+  ends. It checks that each replay gives its game's minutes, then prints the first point whose totals differ, what
+  ran before it on each machine (`# step 1615`, `# message type=0x1e sender=255 ...`) and netsum-diff's parts and
+  fields there:
+
+  ```
+  netbisect: the game logs first differ at year 0 06:31: the replays hash the points after year 0 06:30
+  netbisect: every replay gives its game's minutes up to year 0 06:31
+  netbisect: FIRST DIFFERING POINT year 0 06:30.1, after:
+    player 0: # message type=0x1e sender=255 seq=0 data[0]=0x00
+    player 1: # message type=0x1e sender=255 seq=0 data[0]=0x00
+  ...
+    p 0 spyPaid: 0 / 1
+  ```
+
+  A replay that does not give its game says that what parted the machines is not in the messages alone (the frames,
+  a machine's options or presentation); netreplay of that recording shows where it goes its own way. The cost is
+  each game's replay up to the minute, the replays side by side. Arguments that are not recordings go to every
+  replay (`WORLDGUARD=2`).
+  A game outside netsim is bisected alike when every player started it with `NETRECORD=netrec-p<k>.rec` on the
+  command line, a network game from the lobby, not one loaded from a save: each recording, in the reguildx folder of
+  the install, goes into that player's desync record folder, whose netsum-p<k>.log names the minute, and
+  `zig build netbisect -- <folder of p0>\netrec-p0.rec <folder of p1>\netrec-p1.rec` replays them with this PC's
+  install and the build that made them. Without NETRECORD a game keeps no recording, and its desync record cannot be
+  bisected.
 - **netsim** (tools/netsim.zig, whose header documents every option) starts a network game, or with `--solo` a single
   player game, on this PC and checks it: the netsum logs agree, the server dropped no message, no desync was traced or
   shown, no shared-region or unframed-poll detector line, every test player line's `expect` holds. Unpaced is the

@@ -270,6 +270,13 @@ pub fn formatWhen(buf: *[32]u8, year: i32, hour: u32, minute: i32) []const u8 {
     return text catch unreachable;
 }
 
+/// a point inside a minute (STEPSUM=, include/netsum.h) as its lines start: "year <y> <hh>:<mm>.<point>"
+pub fn formatPoint(buf: *[32]u8, year: i32, hour: u32, minute: i32, point: u32) []const u8 {
+    var m: [32]u8 = undefined;
+    const w = formatWhen(&m, year, hour, minute);
+    return std.fmt.bufPrint(buf, "{s}.{d}", .{ w, point }) catch unreachable;
+}
+
 /// the minute's summary line; rnd and srnd are the two generators' states
 pub fn writeSummary(w: *Writer, when: []const u8, s: *const Sums, rnd: u32, srnd: u32) Writer.Error!void {
     try w.print("{s} total={x:0>16}", .{ when, s.total() });
@@ -567,12 +574,16 @@ pub fn splitWhen(line: []const u8) ?struct { when: []const u8, rest: []const u8 
     return .{ .when = line[0..sp2], .rest = if (sp2 < line.len) line[sp2 + 1 ..] else "" };
 }
 
-/// the minute as numbers, for ordering the detail lines (year, hour, minute)
-pub fn whenKey(when: []const u8) ?[3]i64 {
-    var it = std.mem.tokenizeAny(u8, when, " :");
+/// a line's minute, or point inside it, as numbers for ordering the lines
+pub const When = [4]i64;
+
+/// the minute as numbers (year, hour, minute, the point inside it: 0 for the minute's own line)
+pub fn whenKey(when: []const u8) ?When {
+    var it = std.mem.tokenizeAny(u8, when, " :.");
     if (!std.mem.eql(u8, it.next() orelse return null, "year")) return null;
-    var k: [3]i64 = undefined;
-    for (&k) |*v| v.* = std.fmt.parseInt(i64, it.next() orelse return null, 10) catch return null;
+    var k: When = @splat(0);
+    for (k[0..3]) |*v| v.* = std.fmt.parseInt(i64, it.next() orelse return null, 10) catch return null;
+    if (it.next()) |p| k[3] = std.fmt.parseInt(i64, p, 10) catch return null;
     return k;
 }
 
@@ -706,7 +717,7 @@ test "a detail line reads back as the row" {
 
     const sw = splitWhen(line[0 .. line.len - 1]).?;
     try testing.expectEqualStrings("year 1 08:05", sw.when);
-    try testing.expectEqual([3]i64{ 1, 8, 5 }, whenKey(sw.when).?);
+    try testing.expectEqual(When{ 1, 8, 5, 0 }, whenKey(sw.when).?);
     try testing.expectEqualStrings("c 17 ", sw.rest[0..5]);
     var pos: usize = 5;
     var k: usize = 0;

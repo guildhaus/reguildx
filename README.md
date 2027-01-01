@@ -27,6 +27,7 @@ To use another install, run the bootstrap again with its path.
 .toolchain\zig\zig build netsim -- --ini 1=Gfx.details=0 ... :: the same, player 1's options file with that value
 .toolchain\zig\zig build netsim -- --record ...   :: the same, each player's messages in netrec-p<k>.rec
 .toolchain\zig\zig build netreplay -- netrec-p1.rec :: replays player 1's recording, its log compared
+.toolchain\zig\zig build netbisect                  :: a recorded desync's first differing step and field
 .toolchain\zig\zig build upnp -- 47531          :: forwards a UDP port by UPnP on this PC's router, lists it, removes it
 .toolchain\zig\zig build netsim -- --testplayer 0=tp.txt ... :: player 0 issues the commands of the script tp.txt (src/zig/testplay.zig)
 .toolchain\zig\zig build netsim -- --desync-state 1=30 ... :: a real desync at player 1's 30th minute

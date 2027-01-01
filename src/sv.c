@@ -7398,6 +7398,7 @@ int sv_SimTick(void) {
   cm_FightTick();
   ch_KeepAnims();
   gm_RestoreQueries(&queries);
+  netsum_Point(-1, 0, 0, 0); /* the port's STEPSUM= (netsum.h), off unless given */
   d3draw_EndStep();
   return 1;
 }

@@ -42,6 +42,12 @@
      NORING            a network game keeps no ring of its last minutes (netsumfmt.h, desync.h): a measurement's
      DESYNCSTATE=<n>   a real desync: after the n-th minute's hash, this machine adds 1 to the first player
                        record's spyPaid (p 0 spyPaid), which the day end clears (tools/netsim.zig --desync-state)
+     STEPSUM=<y>:<hh>:<mm>  with NETSUMDETAIL: from that minute's hash to the next minute's, the state hashed as at a
+                       minute after every sim step and every received message's handler (netsum_Point), into
+                       <prefix>-p<player>.steps.log and .detail, each point's line named "year <y> <hh>:<mm>.<point>"
+                       (the points counted from 1 after the minute) with a note of what ran ("# step <n>", "# message
+                       <type> ..."), its detail lines the changes since the point before; the game ends (exit code 0)
+                       after the next minute's line. tools/netbisect.zig gives it to the replays of a desync
      NETSUMCOMPARE     each row src/netsum.c puts together for a table of World records (src/zig/world/) is compared
                        with the row walked from the record's type, the first value apart traced ("netsum compare:") */
 #ifndef NETSUM_H
@@ -56,6 +62,9 @@ unsigned long long netsum_Minute(void);
    <prefix>-p<player>.<name>.log and .detail, one minute's line named by the clock's minute with every field of every
    entry, which netsum-diff compares as a log's; the minutes' sums, lines and detail values are left as they were */
 void netsum_Snapshot(const char *name);
+/* STEPSUM='s window (above): a point after a sim step (type -1, sv_SimTick) or after the handler of a received
+   message (cm_ExecCommands), named by its type, sender, sequence number and first data byte */
+void netsum_Point(int type, unsigned int sender, unsigned int seq, unsigned int sub);
 /* the state hashed as at a minute, now, without any file: its summary line into line, at most size bytes */
 void netsum_State(char *line, int size);
 /* a sim step done (sv_SimTick): in a network game, the town bodies' places and angles into the tick ring

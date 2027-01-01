@@ -52,7 +52,7 @@ pub const Minute = struct {
 pub const splitWhen = netsum.splitWhen;
 pub const whenKey = netsum.whenKey;
 
-fn whenOrder(a: [3]i64, b: [3]i64) std.math.Order {
+fn whenOrder(a: netsum.When, b: netsum.When) std.math.Order {
     return std.mem.order(i64, &a, &b);
 }
 
@@ -108,7 +108,7 @@ pub const State = struct {
 };
 
 /// the state of a detail file at the end of the minute `until` (its lines up to and with it)
-pub fn replay(arena: Allocator, text: []const u8, until: [3]i64) !State {
+pub fn replay(arena: Allocator, text: []const u8, until: netsum.When) !State {
     var st: State = .{};
     var lines = std.mem.tokenizeAny(u8, text, "\r\n");
     while (lines.next()) |line| {
@@ -237,7 +237,12 @@ pub const Walker = struct {
     }
 
     /// applies the lines up to and with the minute `until`, the entries they change added to `touched`
-    pub fn advance(w: *Walker, arena: Allocator, until: [3]i64, touched: *std.StringArrayHashMapUnmanaged(void)) !void {
+    pub fn advance(
+        w: *Walker,
+        arena: Allocator,
+        until: netsum.When,
+        touched: *std.StringArrayHashMapUnmanaged(void),
+    ) !void {
         while (true) {
             const line = w.pending orelse (w.lines.next() orelse return);
             w.pending = null;
@@ -652,7 +657,8 @@ test "splitWhen and whenKey read the minute" {
     const w = splitWhen("year 3 08:14 total=1 chars=2").?;
     try t.expectEqualStrings("year 3 08:14", w.when);
     try t.expectEqualStrings("total=1 chars=2", w.rest);
-    try t.expectEqual([3]i64{ 3, 8, 14 }, whenKey(w.when).?);
+    try t.expectEqual(netsum.When{ 3, 8, 14, 0 }, whenKey(w.when).?);
+    try t.expectEqual(netsum.When{ 0, 6, 30, 12 }, whenKey(splitWhen("year 0 06:30.12 total=1").?.when).?);
     try t.expect(splitWhen("# reguildx netsum 1") == null);
 }
 
@@ -711,8 +717,8 @@ test "replay and diffStates name the entry and field, local ones marked" {
         \\year 1 08:01 c 3 money=980 ~act=2
         \\year 1 08:01 c 4 id=4
     ;
-    const s0 = try replay(arena, d0, .{ 1, 8, 2 });
-    const s1 = try replay(arena, d1, .{ 1, 8, 2 });
+    const s0 = try replay(arena, d0, .{ 1, 8, 2, 0 });
+    const s1 = try replay(arena, d1, .{ 1, 8, 2, 0 });
     const diffs = try diffStates(arena, s0, s1);
     try t.expectEqual(@as(usize, 4), diffs.len);
     try t.expectEqualStrings("c 3", diffs[0].entry);

@@ -1244,6 +1244,7 @@ int cm_ExecCommands(void) {
   G17MSG *m, *t, *next, *grp;
   G17STAT *s;
   int ok, i;
+  unsigned int pointType, pointSender, pointSeq, pointSub;
 
   if (net_Conn_rec.closed != 0) {
     while (cm_FifoRecv != 0) {
@@ -1334,7 +1335,13 @@ int cm_ExecCommands(void) {
             cm_LastReqCount = t->seq;
           }
         }
+        /* the port's STEPSUM= (netsum.h), off unless given: the message named before its handler may free it */
+        pointType = t->type;
+        pointSender = t->sender;
+        pointSeq = t->seq;
+        pointSub = t->data[0];
         cm_Handlers[t->type](t, s);
+        netsum_Point((int)pointType, pointSender, pointSeq, pointSub);
       }
     }
   }
