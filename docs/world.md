@@ -31,7 +31,7 @@ The rules:
 ## The globals
 
 - `ai_Chars` (AICHAR x 768): World, but the fields below. In src/zig/world/character.zig; save:
-  `ls_WriteCharacters`, by fields; netsum: table `chars`.
+  the walk (ls.c `ls_FixSavedChar`); netsum: table `chars`.
 - `ai_CharObjects` (AIOBJ * x 768, a character's inventory by its place in `ai_Chars`): Derived from the objects'
   holders, rebuilt from `ownerId` on load. In f3gmt.c; save: no; netsum: `inv*` in the character's row.
 - `ai_CharScenes` (CHARACTER * x 768, a character's body by its place in `ai_Chars`, `AI_SCENE`): View pointers to
@@ -218,7 +218,7 @@ The rules:
   plus 1 (cmfight.c `cm_SideId`), 0 none. Not written: no save holds a running fight.
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
-  as the event's id.
+  as the event's id (ls.c `ls_FixSavedChar`).
 - AIBLD `travelWeight`: World; a city file holds none: its load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
 - AIBLD, AIOBJ `generation`: World, written with the records in their slots; a city file holds the records in use

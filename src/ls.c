@@ -56,6 +56,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_TOWNS "gm_Markets ai_Towns"
 #define LS_OFFICES "amt_Offices"
 #define LS_OBJECTS "ai_Objects"
+#define LS_CHARS "ai_Chars"
 #define LS_BUILDINGS                                                           \
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
@@ -532,10 +533,9 @@ int ls_WriteBuildings(VFSFILE *f) {
    these, with it the machine's */
 static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
 
-/* 0x51a4b0, writes the characters (the counterpart of ls_ReadCharacters 0x51de70): the player character, the count
-   of the used AICHAR records of ai_Chars (a record is used when its id is not 0xffff), the two judges and the eight
-   characters of ai_KindBChars as netIds (-1 for none), then each used record field by field (the building, job and
-   scene pointers as their ids, crestPicture and picture less their bases 0x59a / 0x639). Returns 1, 0 when a write
+/* 0x51a4b0, writes the characters: the view's word (ls_View), the count of the used AICHAR records of ai_Chars (a
+   record is used when its id is not 0xffff), the two judges and the eight characters of ai_KindBChars as netIds (-1
+   for none), then the walked table (LS_CHARS, each record as ls_FixSavedChar has it). Returns 1, 0 when a write
    fails. */
 
 /* the port's: the bodies saved (ls_WriteSceneRecords), in their order there, and their ids in the save: their places
@@ -563,12 +563,27 @@ static void ls_NumberBodies(void) {
   }
 }
 
+/* a character as the save holds it: his workplace, residence and job as their records' ids (-1 none; a job freed
+   under him as the cleared slot's id 0, he.c he_DetachFreedJob), as the events' slots are each machine's; the load
+   finds the records by them (ls_FixupAfterLoad) */
+static void ls_FixSavedChar(void *rec, int i) {
+  AICHAR *c = (AICHAR *)rec;
+  AIBLD *b;
+
+  (void)i;
+  if (c->id == 0xffff)
+    return;
+  b = ai_BuildingOf(c->workplace);
+  c->workplace = (AIBLD_REF)(b != 0 ? b->id : -1);
+  b = ai_BuildingOf(c->residence);
+  c->residence = (AIBLD_REF)(b != 0 ? b->id : -1);
+  c->job = (HEEVENT_REF)(he_EventOf(c->job) != 0 ? he_EventOf(c->job)->id : c->job != WORLD_REF_NONE ? 0 : -1);
+}
+
 int ls_WriteCharacters(VFSFILE *f) {
   int none;
-  int model;
   int cnt;
-  int i, k;
-  AICHAR *c;
+  int i;
 
   none = -1;
   LS_W(&ls_View, 2) /* the port's: the view's (ls_View) */
@@ -598,109 +613,7 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&tmp, 4)
     }
   }
-  for (i = 0; i < 768; i++) {
-    c = &ai_Chars[i];
-    if (c->id != 0xffff) {
-      LS_W(&c->id, 2)
-      LS_W(&c->partyId, 4)
-      LS_W(&c->kind, 1)
-      LS_W(&c->netId, 4)
-      LS_W(&c->lifeState, 1)
-      LS_W(&c->sex, 1)
-      LS_W(&c->age, 2)
-      LS_W(&c->faith, 1)
-      LS_W(&c->titleLevel, 1)
-      LS_W(&c->birthVitality, 4)
-      LS_W(&c->vitalityLoss, 4)
-      LS_W(&c->adultVitality, 4)
-      LS_W(&c->vitality, 4)
-      LS_W(&c->adultAge, 4)
-      LS_W(&c->healthOffset, 4)
-      LS_W(&c->deathYear, 2)
-      LS_W(&c->ailments, 4)
-      LS_W(c->firstName, 0x10)
-      LS_W(c->familyName, 0x10)
-      LS_W(&c->familyId, 2)
-      cnt = c->crestPicture - AI_CREST_PICTURE;
-      LS_W(&cnt, 4)
-      LS_W(&c->familyGeneration, 1)
-      LS_W(c->relatives, 0x20)
-      LS_W(&c->pregnancy, 4)
-      LS_W(c->skills, 5)
-      for (k = 0; k < AI_DESIRES; k++) {
-        LS_W(&c->desires[k].growth, 4)
-        LS_W(&c->desires[k].decay, 4)
-        LS_W(&c->desires[k].value, 4)
-      }
-      LS_W(&c->professionTitle, 1)
-      LS_W(&c->staffKind, 1)
-      LS_W(&c->officeKind, 1)
-      LS_W(&c->prevOffice, 1)
-      LS_W(&c->appliedOffice, 1)
-      LS_W(&c->secondOffice, 1)
-      if (ai_BuildingOf(c->workplace) != 0) {
-        LS_W(&ai_BuildingOf(c->workplace)->id, 4)
-      } else {
-        int tmp = -1;
-
-        LS_W(&tmp, 4)
-      }
-      if (ai_BuildingOf(c->residence) != 0) {
-        LS_W(&ai_BuildingOf(c->residence)->id, 4)
-      } else {
-        int tmp = -1;
-
-        LS_W(&tmp, 4)
-      }
-      LS_W(&c->jobDays, 4)
-      {
-        /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
-        int id = he_EventOf(c->job) != 0 ? he_EventOf(c->job)->id : c->job != WORLD_REF_NONE ? 0 : -1;
-
-        LS_W(&id, 4)
-      }
-      LS_W(&c->jobKind, 1)
-      cnt = c->portrait - 0x639;
-      LS_W(&cnt, 4)
-      LS_W(&c->apPerRoundShown, 4)
-      LS_W(&c->actionPoints, 4)
-      LS_W(&c->goodsBought, 4)
-      LS_W(&c->earnings, 4)
-      LS_W(&c->kontorOwnDirection, 4)
-      LS_W(&c->kontorOtherDirection, 4)
-      LS_W(&c->inheritance, 4)
-      LS_W(&c->donated, 4)
-      LS_W(&c->collectionChance, 1)
-      LS_W(&c->heldRounds, 1)
-      LS_W(&c->workSet.flags, 4)
-      LS_W(&c->workSet.budget, 4)
-      LS_W(&c->workSet.prod, 4)
-      LS_W(&c->workSet.target, 4)
-      LS_W(&c->roundDeeds, 4)
-      LS_W(&c->standing, 4)
-      LS_W(&c->elections, 2)
-      LS_W(&c->loyalty, 4)
-      LS_W(c->worthHistory, 0x10)
-      LS_W(&c->moneyDesireRate, 4)
-      LS_W(&c->aiConduct, 4)
-      LS_W(&c->goodsMask, 4)
-      LS_W(&c->avatarId, 4)
-      LS_W(&c->weaponWear, 1)
-      if (AI_SCENE(c) != 0)
-        model = ls_BodyIds[AI_SCENE(c)->id];
-      else
-        model = -1;
-      LS_W(&model, 4)
-      LS_W(c->ownName, 0x18)
-      LS_W(&c->feudRival, 4)
-      LS_W(&c->feudStartMemory, 1)
-      LS_W(&c->feudStep, 1)
-      LS_W(&c->feudLength, 1)
-      LS_W(&c->warActionMask, 1)
-      LS_W(&c->actionMask, 1)
-    }
-  }
-  return 1;
+  return world_SaveTableFixed(f, LS_CHARS, ls_FixSavedChar);
 }
 /* 0x51ad30, the index of the action queue entry p in ch_Queue, -1 for NULL (the unsigned byte distance divided by
    sizeof(CHACTION): the original's mul by the reciprocal) */
@@ -2200,11 +2113,12 @@ static int ls_ReadCityPlayerRecords(VFSFILE *f) {
 }
 /* 0x51de70, reads the characters (the counterpart of the header writer 0x5194c0 and the character writer 0x51a4b0):
    ai_PlayerId, ai_CharCount, the two judge pointers ai_JudgeCatholic / ai_JudgeProtestant and the eight slots of
-   ai_KindBChars (from 0x10016), then ai_CharCount records of the 0x21c bytes of ai_Chars (the id word first, it picks
-   the record): each field from its version (the reference fields +0x54 / +0x18c get their base 0x59a / 0x639 added,
-   +0x174 is 2 instead of 4 below 0x10020), some fields with their defaults for older versions (+0x20c = -1 and +0x190 =
-   4 below 0x1003e, the earlier flag words skipped below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036.
-   Returns 1, 0 when a read fails. */
+   ai_KindBChars (from 0x10016), then a save's walked table (LS_CHARS) or a city file's ai_CharCount records of the
+   0x21c bytes of ai_Chars (the id word first, it picks the record): each field from its version (the reference
+   fields +0x54 / +0x18c get their base 0x59a / 0x639 added, +0x174 is 2 instead of 4 below 0x10020), some fields
+   with their defaults for older versions (+0x20c = -1 and +0x190 = 4 below 0x1003e, the earlier flag words skipped
+   below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036. The references to buildings and events are their
+   ids in either, which ls_FixupAfterLoad turns back. Returns 1, 0 when a read fails. */
 
 int ls_ReadCharacters(VFSFILE *f) {
   int cnt;
@@ -2222,6 +2136,11 @@ int ls_ReadCharacters(VFSFILE *f) {
   if (ls_Version >= 0x10017) {
     for (i = 0; i < 8; i++)
       LS_R(&ai_KindBChars[i], 4)
+  }
+  if (ls_Version == LS_VERSION) {
+    if (world_LoadTables(f, LS_CHARS) == 0)
+      return 0;
+    cnt = 0;
   }
   for (i = 0; i < cnt; i++) {
     LS_R(&id, 2)
