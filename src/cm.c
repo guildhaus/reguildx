@@ -2036,6 +2036,26 @@ int cm_SendPlaceOnStage(int charId, int bldId, int objId) {
     return slot;
   return cm_QueueSend(&m);
 }
+/* a walk to a building without a room given goes to its main room (a country site's outside room), else to none */
+static void cm_GotoRoom(G17GOTOMSG *go) {
+  AIBLD *b;
+  AIOBJ *o = 0;
+
+  if (go->noObject != 0 || go->objId != -1)
+    return;
+  b = gm_FindBuildingById(go->bldId);
+  if (b != 0) {
+    if (gm_IsCountrySite(b) != 0)
+      o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
+    else
+      o = gm_GetGebaeudeHauptraum(b);
+  }
+  if (o != 0)
+    go->objId = o->objId;
+  else
+    go->noObject = 1;
+}
+
 /* 0x4c52e0, message 0x35 about character id and building bld; c -1 and not f: the building's object (or -1, flag 1) */
 
 int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int noObject,
@@ -2043,8 +2063,6 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
   G17MSG m;
   int slot;
   AICHAR *ch;
-  AIBLD *b;
-  AIOBJ *o;
 
   m.type = CMMSG_CHR_GOTO_BUILDING;
   m.go.charId = charId;
@@ -2062,25 +2080,7 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
   ch = gm_FindChar(charId);
   if (ch != 0 && ch->lifeState == 0)
     return -1;
-  if (noObject == 0 && objId == -1) {
-    o = 0;
-    b = gm_FindBuildingById(bld);
-    if (b != 0) {
-      if (gm_IsCountrySite(b) != 0) {
-        o = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_AUSSEN_RAUM);
-        if (o != 0)
-          m.go.objId = o->objId;
-      } else {
-        o = gm_GetGebaeudeHauptraum(b);
-        if (o != 0)
-          m.go.objId = o->objId;
-      }
-    }
-    if (o == 0) {
-      m.go.noObject = 1;
-      m.go.objId = -1;
-    }
-  }
+  cm_GotoRoom(&m.go);
   slot = cm_CallHere(CMMSG_CHR_GOTO_BUILDING, cm_ApplyChrGotoBuilding, &m.go);
   if (slot != -2)
     return slot;
@@ -5854,12 +5854,39 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   return r;
 }
 
+/* the port's: a cart of another building parked in the destroyed building b goes back to its building's list with
+   its load and drives home, as a transport's cart does (he_c.c he_TransportToHome); the original freed it with b's
+   list, the owner's cart lost and its man left standing. Without its building it is freed with b's list */
+static void cm_SendCartHome(AIOBJ *cart, const AIBLD *b) {
+  const AIBLD *home = gm_FindBuildingById(cart->cart.buildingId);
+  G17MOVEMSG move;
+  G17CHARIDMSG stop;
+  G17GOTOMSG go;
+
+  if (home == 0)
+    return;
+  move.to = home->id;
+  move.from = b->id;
+  move.objId = cart->objId;
+  if (cm_ApplyMoveObject(&move) != 0)
+    return;
+  stop.charId = cart->objId;
+  cm_ApplyChrStop(&stop);
+  memset(&go, 0, sizeof(go));
+  go.charId = cart->objId;
+  go.bldId = home->id;
+  go.objId = -1;
+  strcpy(go.reason, "GebAbreissen");
+  cm_GotoRoom(&go);
+  cm_ChrGotoBuilding(&go, 0);
+}
+
 /* 1: no such building */
 static int cm_ApplyBuildingDestroyed(void *msg) {
   const G17BLDMSG *d = msg;
   int save = d3_CurrentScene;
   AIBLD *b;
-  AIOBJ *o;
+  AIOBJ *o, *next;
   int i;
   EVTSCRIPT *sc;
 
@@ -5868,6 +5895,11 @@ static int cm_ApplyBuildingDestroyed(void *msg) {
     return 1;
   if (b == sv_PickedObject)
     sv_ResetSelection();
+  for (o = AI_BLD_OBJECTS(b); o != 0; o = next) {
+    next = AI_OBJ_LINKS(o)->next;
+    if (ai_ObjProtos[o->proto].type == 0x1d && o->cart.buildingId != b->id)
+      cm_SendCartHome(o, b);
+  }
   for (o = gm_Query(0, 2, 7, 4, 0x1d); o != 0; o = gm_QueryNext()) {
     if (o->cart.buildingId == b->id)
       gm_FreeObject(o);

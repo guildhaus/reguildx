@@ -134,6 +134,10 @@ watch, the guard patrol or a death's estate sends, and their legs, payments and 
   in place.
 - A sale's buyer is drawn from the events' stream; the new master is hired in the alloc of 0x6e and kept by his netId.
   The sale window's withdrawal ends the record by its post on every machine.
+- The demolition frees the building's own carts, wherever they are. A cart of another building parked in it goes back
+  to its building's list with its load and drives home (cm.c `cm_SendCartHome`), where the original freed it with the
+  building and left its man standing; a cart whose building is gone too is freed, its body with it
+  (f3gmt.c `gm_FreeObjectExtra`).
 
 **The credits, the staff's events and the alchemist's research** (a credit 0x23, the money messenger 0x27, a master's
 hire 0x07, a promotion 0x32, a dismissal 0x31, a worker who quits 0x33 or steals 0x34, the alchemist's new recipe

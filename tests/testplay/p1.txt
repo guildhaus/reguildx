@@ -230,6 +230,9 @@ year 0 16:22 SELL 50.0 150 expect issued
 year 0 16:24 SELL 50.0 150 expect skipped
 year 0 16:40 WITHDRAW 50.0 expect issued
 year 0 16:45 WITHDRAW 50.0 expect skipped
+# The first cart stays parked at the foundry until player 0 demolishes it (p0.txt, year 2 15:50): it drives home with
+# its load and goes on from there.
+year 2 17:30 TRANSPORT 50.0 0 4.0 expect issued
 # The credits and the staff (docs/events.md): the player takes the smallest credit the computer's exchange office
 # 14.0 offers (it makes three) and pays it back the next day, once its post has ended it there: a second payback finds
 # none; its second credit runs on, its interest due each round. The joinery's first worker is promoted, not again

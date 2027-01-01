@@ -2249,6 +2249,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   cm_Mute(1);
   gm_ResetCharacters();
   ch_DeleteAll();
+  /* the records cleared next delete a cart's body with it (gm_FreeObjectExtra) */
+  gm_ForgetBodies();
   cm_Mute(0);
   ai_TownChar = 0;
   ai_JudgeCatholic = 0;

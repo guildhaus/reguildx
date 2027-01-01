@@ -400,6 +400,8 @@ AIOBJ *gm_FindObjectInst(int id) {
 void gm_Free(void) {
   AIBLD *o;
 
+  /* at the exit ch_Close deletes every body after this */
+  gm_ForgetBodies();
   o = gm_BuildQuery(1, 6);
   while (o != 0) {
     gm_FreeBuilding(o);
@@ -1140,12 +1142,38 @@ int gm_RemoveObject(AIOBJ **list, unsigned id) {
   } while (cur != 0);
   return -2;
 }
-/* 0x500080, an object instance of the prototype kind 0x1d frees the route it holds (+0x29) */
+/* the cart's body deleted in its own scene */
+static void gm_DeleteCartBody(AIOBJ *obj) {
+  struct CHARACTER *model = AI_OBJ_VIEW(obj)->sceneObj;
+  int saved = d3_CurrentScene;
+
+  if (model == 0)
+    return;
+  d3if_SelectScene(d3t_SceneIndex(ch_Scene(model)), 1);
+  ch_Delete(model);
+  /* the port's: the original left the view naming the deleted body */
+  AI_OBJ_VIEW(obj)->sceneObj = 0;
+  d3if_SelectScene(saved, 1);
+}
+
+/* 0x500080, an object instance of the prototype kind 0x1d frees the route it holds (+0x29).
+   The port's: and its body, which the original deleted only in gm_FreeObject, so a cart freed with its holder's list
+   (a demolished building's) left its body standing, held by no record */
 
 void gm_FreeObjectExtra(AIOBJ *obj) {
 
-  if (ai_ObjProtos[obj->proto].type == 0x1d)
+  if (ai_ObjProtos[obj->proto].type == 0x1d) {
     rt_FreeRoute(obj);
+    gm_DeleteCartBody(obj);
+  }
+}
+
+/* every object's body forgotten, as ch_DeleteAll deleted them all */
+void gm_ForgetBodies(void) {
+  int i;
+
+  for (i = 0; i < AI_MAX_OBJECTS; i++)
+    ai_ObjectViews[i].sceneObj = 0;
 }
 /* 0x5000c0, removes the object instance whose own id (objId, +2) is id from the singly linked list *list (the next pointer sits at +0x3f of each node): like 0x4ffff0 but compared by objId instead of the prototype id; frees the node's extra list and part, relinks, marks the record free and decrements the count 0x6f1bdc. Returns 0, -1 for an empty list, -2 when not found */
 
@@ -2733,21 +2761,11 @@ int gm_RemoveObjectFromBuilding(AIBLD *b, int id) {
 void gm_FreeObject(AIOBJ *obj) {
   HEEVENT *job;
   AIBLD *bld;
-  struct CHARACTER *model;
-  int saved;
 
-  saved = d3_CurrentScene;
   job = he_EventOf(obj->cart.job);
   if (job != 0 && (job->opts & HE_OPT_POST) != 0)
     he_View(job)->exSlot = cm_SendExSetHE(-1, job);
-  model = AI_OBJ_VIEW(obj)->sceneObj;
-  if (model != 0) {
-    d3if_SelectScene(d3t_SceneIndex(ch_Scene(model)), 1);
-    ch_Delete(model);
-    /* the port's: the original left the view naming the deleted body */
-    AI_OBJ_VIEW(obj)->sceneObj = 0;
-    d3if_SelectScene(saved, 1);
-  }
+  gm_DeleteCartBody(obj);
   bld = gm_ObjectBuilding(obj);
   if (bld != 0)
     gm_RemoveOwned(&AI_BLD_OBJECTS(bld), obj->objId);

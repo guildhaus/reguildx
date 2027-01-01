@@ -186,6 +186,7 @@ struct AIOBJ *gm_CreateObject(
     int id, int proto,
     int n); /* 0x500190, the new object instance of the prototype proto with the amount n in the holder's list (gm_FindById); 0 on failure */
 void gm_FreeObject(struct AIOBJ *obj);             /* 0x5034b0 */
+void gm_ForgetBodies(void);
 int gm_SkillPoints(const struct AICHAR *c, int skill);   /* 0x504e00 */
 int gm_HasAdultRelative(struct AICHAR *c, int *n); /* 0x506480 */
 unsigned gm_TakeOverCharacter(int a, int b);       /* 0x5064d0 */
