@@ -277,12 +277,17 @@ The rules:
   `ch_BodyMoved`, `ch_BodyTurned`); so does an ended animation's last move (`ch_EndClock`). The clock of its turn's
   path, when the path is its turn's (ch.c `ch_StepTurn`), is stepped so too, in the engine's step of the path
   (`d3anim_StepPath`), after the engine placed the body by it (`ch_PlaceBody`: the keys are the engine's). The shared
-  code's starts and changes still write the engine's slots: the record takes them before each step, after each tick's
-  step and at the minute before its hash (ch.c `ch_TakeAnims`); none elsewhere, where the animations are each machine's
-  presentation. Not saved: a load starts the animations afresh; netsum: the animation's and the cart's columns in the
-  walk state of `pos` and of a fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`,
-  the slots' indices (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`) and the turn's
-  `turnSpeed`, `turnFlags` and `turnPlayFlags`.
+  code's starts and changes of the slots and of the animation queued next write the record first, and the slot takes
+  the record's values to draw them (ch.c `ch_StartAnim`, `ch_ReleaseAnim`, `ch_SetAnimWord` and the others in ch.h,
+  `ch_SetNext`); it reads a slot's frame and flags from the record (`ch_AnimFrame`, `ch_AnimWord`). A start takes the
+  started slot whole, as the engine chose it (the first free one) and left its stop place and radius from the slot's
+  last use; a release clears the name and the play bit of every slot of that name, as the engine's. The record still
+  takes the slots, the turn and the cart before each step, after each tick's step and at the minute before its hash
+  (ch.c `ch_TakeAnims`); none elsewhere, where the animations are each machine's presentation. Not saved: a load
+  starts the animations afresh; netsum: the animation's and the cart's columns in the walk state of `pos` and of a
+  fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`, the slots' indices
+  (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`) and the turn's `turnSpeed`,
+  `turnFlags` and `turnPlayFlags`.
 
 ## The heap blocks of the World
 

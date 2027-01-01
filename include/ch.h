@@ -97,6 +97,40 @@ void ch_TakeMotion(void);
 /* the shared bodies take where their engine objects' animations stand (CHARACTER.anim) where the shared code places
    them, else none: after each tick's step and at the minute, before its hash */
 void ch_TakeAnims(void);
+/* The shared code's starts and changes of a body's animations: where the shared code keeps the body's place, they
+   write its record (CHARACTER.anim) first and the model's slot takes the record's values, to draw them; elsewhere
+   they write the slot. The words of a slot's flags as the record keeps them: */
+#define CH_ANIM_LOOPS 0 /* the loops left and the direction and loop bits (D3ANIMFLAGS b[0..3]) */
+#define CH_ANIM_ROOT 1  /* the root motion (b[4..7]) */
+#define CH_ANIM_PLAY 2  /* the play bits (b[8..11]) */
+#define CH_ANIM_ONCE 0x1000u     /* CH_ANIM_LOOPS: b[1] 0x10 */
+#define CH_ANIM_FINISHED 0x2000u /* CH_ANIM_LOOPS: b[1] 0x20, the animation ran out */
+#define CH_ANIM_PLAYING 2u       /* CH_ANIM_PLAY: it plays */
+#define CH_ANIM_STOP_AT 4u       /* CH_ANIM_PLAY: it stops within its stop radius of its stop place */
+#define CH_ANIM_STOPPED 8u       /* CH_ANIM_PLAY: it stopped there */
+/* the engine starts name in the first free slot of the body's model; the record takes the slot whole, as the engine
+   leaves its stop place and radius from the slot's last use. morph: the body's morph, which the record names
+   "morph" */
+struct D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph);
+/* the engine releases every slot of the body's model that plays name */
+void ch_ReleaseAnim(CHARACTER *ch, const char *name);
+/* as d3t_ReleaseObjectTextures: every slot of the body's model */
+void ch_ReleaseAnims(CHARACTER *ch);
+/* pauses (on 0) or plays the slots of the body's model that play name */
+void ch_PlayAnim(CHARACTER *ch, const char *name, int on);
+unsigned int ch_AnimWord(const CHARACTER *ch, const struct D3ANIMSLOT *s, int w);
+void ch_SetAnimWord(CHARACTER *ch, struct D3ANIMSLOT *s, int w, unsigned int clear, unsigned int set);
+int ch_AnimFrame(const CHARACTER *ch, const struct D3ANIMSLOT *s);
+float ch_AnimRadius(const CHARACTER *ch, const struct D3ANIMSLOT *s);
+void ch_SetAnimSpeed(CHARACTER *ch, struct D3ANIMSLOT *s, float speed);
+/* the place its root motion stops at, within the radius */
+void ch_SetAnimStop(CHARACTER *ch, struct D3ANIMSLOT *s, float x, float y, float z);
+void ch_SetAnimRadius(CHARACTER *ch, struct D3ANIMSLOT *s, float radius);
+/* as d3anim_SetFrame: the frame (-1 the last) and its sub-frame and next frame */
+void ch_SetAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame);
+void ch_PutAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame, int nextFrame);
+/* the animation the body starts when its current one ends, 0 none */
+void ch_SetNext(CHARACTER *ch, struct D3ANIMDATA *next);
 /* on: the shared bodies whose place the shared code keeps have their models' clocks stepped in their records by the
    objects' step that follows (d3anim_ClockStep); off after it */
 void ch_MarkClocks(int on);

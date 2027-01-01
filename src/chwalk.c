@@ -76,9 +76,9 @@ void ch_WalkSound(CHACTION *a, int ground) {
   char name[0x80];
 
   if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch_Scene(ch) &&
-      ch_CurrentGroup == ch->group && ch_Puppet(ch)->slot->frame != CH_STEP_FRAME(a)) {
-    if (ch_Puppet(ch)->slot->frame == 4 || ch_Puppet(ch)->slot->frame == 12 ||
-        ch_Puppet(ch)->slot->frame == 18 || ch_Puppet(ch)->slot->frame == 24) {
+      ch_CurrentGroup == ch->group && ch_AnimFrame(ch, ch_Puppet(ch)->slot) != CH_STEP_FRAME(a)) {
+    if (ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 4 || ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 12 ||
+        ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 18 || ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 24) {
       if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch_Scene(ch))) {
         if (ch_Scene(ch)->map) {
           strcpy(name, "Normal_s");
@@ -100,7 +100,7 @@ void ch_WalkSound(CHACTION *a, int ground) {
           ch_StepSounds++;
         }
       }
-      CH_STEP_FRAME(a) = ch_Puppet(ch)->slot->frame;
+      CH_STEP_FRAME(a) = ch_AnimFrame(ch, ch_Puppet(ch)->slot);
     }
   }
 }
@@ -113,15 +113,15 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
   D3ANIMDATA *ad;
   char name[0x60];
 
-  ch_Puppet(ch)->next = 0;
+  ch_SetNext(ch, 0);
   if (ch_Puppet(ch)->morph) {
     ch_MorphName(ch, name);
-    d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+    ch_ReleaseAnim(ch, name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);
     ch_Puppet(ch)->morph = 0;
   }
-  d3t_ReleaseObjectTextures(CH_OBJ(ch));
+  ch_ReleaseAnims(ch);
   if (!CH_OBJ(ch)->info)
     ch_InflateModel(ch);
   if (ch_Puppet(ch)->transport)
@@ -138,23 +138,22 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
     ch_RemoveAction(a);
     return 0;
   }
-  s->unk6d_4 = 0;
+  ch_SetAnimWord(ch, s, CH_ANIM_LOOPS, CH_ANIM_ONCE, 0);
   s = ch_Puppet(ch)->slot;
-  s->turnHi = 0;
-  s->turnLo = 1;
+  ch_SetAnimWord(ch, s, CH_ANIM_ROOT, 3, 1);
   if (ch->kind & 8)
-    ch_Puppet(ch)->slot->stopRadius = 30.0f;
+    ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 30.0f);
   else if (ch->kind & 0x10)
-    ch_Puppet(ch)->slot->stopRadius = 60.0f;
+    ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 60.0f);
   else
-    ch_Puppet(ch)->slot->stopRadius = 15.0f;
+    ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 15.0f);
   f = 50.0f / h->cell.x;
   f = min(2.0f, f);
-  ch_Puppet(ch)->slot->stopRadius *= f;
-  ch_Puppet(ch)->slot->play = 1;
-  ch_Puppet(ch)->slot->stopped = 0;
-  ch_Puppet(ch)->slot->stopAtPos = 1;
-  ch_Puppet(ch)->slot->finished = 0;
+  ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, ch_AnimRadius(ch, ch_Puppet(ch)->slot) * f);
+  ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+  ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+  ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOP_AT);
+  ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
   a->walk.started = 1;
   return 1;
 }
@@ -169,7 +168,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   /* the port's: a fight's body (flag 0x8000) too, which walks on every machine where the original's fight was the
      shown scene (cmfight.c) */
   if (ch_Walk(ch)->contactSteps < 1 && (ch->kind & 1) &&
-      (!ch_Puppet(ch)->slot || !ch_Puppet(ch)->slot->stopped) &&
+      (!ch_Puppet(ch)->slot || !(ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY) & CH_ANIM_STOPPED)) &&
       (d3_DefaultScene == ch_Scene(ch) || ch_Scene(ch) == d3_Scenes_afa5 || ch_Flag(ch, CH_FIGHT_BODY))) {
     if ((n = ch_FindNear300(ch, others))) {
       r = ch_GetNewPath(ch, n, others);
@@ -184,11 +183,11 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
           if (ch_Scene(ch)->map)
             speed *= 3.0;
           f = 50.0f / h->cell.x;
-          ch_Puppet(ch)->slot->stopRadius = speed * min(2.0f, f);
-          ch_Puppet(ch)->slot->play = 1;
-          ch_Puppet(ch)->slot->stopped = 0;
-          ch_Puppet(ch)->slot->stopAtPos = 1;
-          ch_Puppet(ch)->slot->finished = 0;
+          ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, speed * min(2.0f, f));
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOP_AT);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
           dx = ch_Pos(ch)->x - a->walk.end.x;
           dy = ch_Pos(ch)->y - a->walk.end.y;
           dz = ch_Pos(ch)->z - a->walk.end.z;
@@ -197,7 +196,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         }
       } else if (r == -1) {
         if (ch_Puppet(ch)->slot)
-          ch_Puppet(ch)->slot->speed = 0.01f;
+          ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, 0.01f);
         a->walk.retryAt = (int)tb_GameTicks;
         return 0;
       } else if (r == -2) {
@@ -213,7 +212,8 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       }
     }
   }
-  if (!a->walk.cur || (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->stopped)) {
+  if (!a->walk.cur ||
+      (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY) & CH_ANIM_STOPPED))) {
     if ((a->walk.flags & CH_WALK_TARGET) && a->walk.cur % 4 == 0 &&
         !d3_VecEqual(d3_WorldVec(&a->walk.tpos), ch_Pos(ch_BodyOf(a->walk.target)), 70.0f))
       ch_PathToTarget(a);
@@ -232,19 +232,17 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
           a->walk.end.x = a->walk.dest.x;
           a->walk.end.y = a->walk.dest.y;
           a->walk.end.z = a->walk.dest.z;
-          ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
-          ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
-          ch_Puppet(ch)->slot->stopPos.z = a->walk.end.z;
+          ch_SetAnimStop(ch, ch_Puppet(ch)->slot, a->walk.end.x, a->walk.end.y, a->walk.end.z);
           dx = ch_Pos(ch)->x - a->walk.end.x;
           dy = ch_Pos(ch)->y - a->walk.end.y;
           dz = ch_Pos(ch)->z - a->walk.end.z;
           a->walk.angle = -1.0f;
           f = (float)sqrt(dx * dx + dy * dy + dz * dz);
           a->walk.dist = f;
-          ch_Puppet(ch)->slot->stopRadius = 5.0f;
-          ch_Puppet(ch)->slot->play = 1;
-          ch_Puppet(ch)->slot->stopped = 0;
-          ch_Puppet(ch)->slot->finished = 0;
+          ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 5.0f);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+          ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
           a->walk.retries++;
           return 0;
         }
@@ -286,13 +284,11 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
       }
       if (ch_Scene(ch)->map)
         speed *= 3.0;
-      ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
-      ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
-      ch_Puppet(ch)->slot->stopPos.z = a->walk.end.z;
-      ch_Puppet(ch)->slot->stopRadius = speed;
-      ch_Puppet(ch)->slot->play = 1;
-      ch_Puppet(ch)->slot->stopped = 0;
-      ch_Puppet(ch)->slot->finished = 0;
+      ch_SetAnimStop(ch, ch_Puppet(ch)->slot, a->walk.end.x, a->walk.end.y, a->walk.end.z);
+      ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, speed);
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
     }
   }
   return 1;
@@ -387,7 +383,7 @@ void ch_WalkRotate(CHACTION *a) {
       if (a->walk.cur >= a->walk.pathLen - 1)
         ch_SetPos(ch, d3_WorldVec(&a->walk.end), 0);
       if (ch_Puppet(ch)->slot)
-        ch_Puppet(ch)->slot->stopped = 1;
+        ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOPPED);
       sprintf(buf,
               "ch_WalkOnPathRotation(): Have missed my treshhold... %s [%f %f]",
               CH_OBJ(ch_ActBody(a))->name, a->walk.end.x, a->walk.end.z);
@@ -404,7 +400,7 @@ void ch_ActWalk(CHACTION *a) {
   char name[0x100];
 
   if (a->walk.flags & CH_WALK_ARRIVED) {
-    if (!ch_Puppet(ch)->morph || ch_Puppet(ch)->morph->finished)
+    if (!ch_Puppet(ch)->morph || (ch_AnimWord(ch, ch_Puppet(ch)->morph, CH_ANIM_LOOPS) & CH_ANIM_FINISHED))
       ch_RemoveAction(a);
     return;
   }
@@ -412,7 +408,7 @@ void ch_ActWalk(CHACTION *a) {
     sprintf(name, "%s_%s", "bewegung/gehen", ch->animSet);
     vfs_ToSlashes(name);
     if (ch_Puppet(ch)->slot)
-      d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
+      ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
     ch_Puppet(ch)->slot = 0;
     ch_FollowGround(a);
     if (ch_MarkWalkErrors)
@@ -428,7 +424,7 @@ void ch_ActWalk(CHACTION *a) {
     if ((int)tb_GameTicks < a->walk.retryAt + 225)
       return;
     if (ch_Puppet(ch)->slot)
-      ch_Puppet(ch)->slot->speed = 1.0f;
+      ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, 1.0f);
     a->walk.retryAt = -1;
   }
   if (a->walk.flags & CH_WALK_RESTART) {
@@ -445,8 +441,8 @@ void ch_ActWalk(CHACTION *a) {
       return;
   }
   if (a->walk.flags & CH_WALK_STOPANIM) {
-    if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->finished) {
-      d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
+    if (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED)) {
+      ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
       d3anim_FreePath(CH_OBJ(ch));
       ch_Puppet(ch)->turnAnim = 0;
       a->walk.flags &= ~CH_WALK_STOPANIM;
@@ -456,7 +452,7 @@ void ch_ActWalk(CHACTION *a) {
       a->walk.flags &= ~CH_WALK_STOPANIM;
   }
   if (!a->walk.started) {
-    if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->finished) {
+    if (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED)) {
       if (!ch_StartWalkAnim(a, h))
         return;
     } else if (!ch_Puppet(ch)->slot) {
@@ -483,7 +479,7 @@ void ch_ActWalk(CHACTION *a) {
   if (CH_WALK_PATH(a) && !ch_NextWaypoint(a, h))
     return;
   if (!CH_WALK_PATH(a) && (a->walk.flags & CH_WALK_DEST) && ch_Puppet(ch)->slot &&
-      ch_Puppet(ch)->slot->stopped) {
+      (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY) & CH_ANIM_STOPPED)) {
     ch_StopAnim(ch);
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
@@ -501,14 +497,14 @@ void ch_ActWalk(CHACTION *a) {
       f = ch_WalkSpeedFactor(ch);
     if (ch->kind & 8) {
       if (ground == 11 || ground == 6)
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.9f;
+        ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.9f);
       else
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.7f;
+        ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.7f);
     } else {
       if (ground == 11 || ground == 6)
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.5f;
+        ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.5f);
       else
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.2f;
+        ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.2f);
     }
   }
 }
@@ -536,20 +532,20 @@ void ch_ActWalkCells(CHACTION *a) {
         if ((int)tb_GameTicks < a->walk.retryAt + 200)
             return;
         if (ch_Puppet(ch)->slot)
-            ch_Puppet(ch)->slot->speed = 1.0f;
+            ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, 1.0f);
         a->walk.retryAt = -1;
     }
     if (!a->count) {
         if (ch_Puppet(ch)->morph) {
             ch_MorphName(ch, name);
-            d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+            ch_ReleaseAnim(ch, name);
             ad = d3_FindAnim(name);
             d3anim_Release(ad, 1);
             ch_Puppet(ch)->morph = 0;
         }
-        d3t_ReleaseObjectTextures(CH_OBJ(ch));
+        ch_ReleaseAnims(ch);
         ch_Walk(ch)->speedScale = 1.0f;
-        ch_Puppet(ch)->next = 0;
+        ch_SetNext(ch, 0);
         ch_Puppet(ch)->morph = 0;
         ch_Puppet(ch)->slot = 0;
         ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
@@ -579,20 +575,20 @@ void ch_ActWalkCells(CHACTION *a) {
         /* @original tests ch->slot again after the finished test (`slot && finished`, else `!slot`): the
            single `!slot || finished` is other code */
         restart = 0;
-        if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->finished)
+        if (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED))
             restart = 1;
         else if (!ch_Puppet(ch)->slot)
             restart = 1;
         if (restart) {
-            ch_Puppet(ch)->next = 0;
+            ch_SetNext(ch, 0);
             if (ch_Puppet(ch)->morph) {
                 ch_MorphName(ch, name);
-                d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+                ch_ReleaseAnim(ch, name);
                 ad = d3_FindAnim(name);
                 d3anim_Release(ad, 1);
                 ch_Puppet(ch)->morph = 0;
             }
-            d3t_ReleaseObjectTextures(CH_OBJ(ch));
+            ch_ReleaseAnims(ch);
             if (!CH_OBJ(ch)->info)
                 ch_InflateModel(ch);
             if (ch_Puppet(ch)->transport)
@@ -609,23 +605,20 @@ void ch_ActWalkCells(CHACTION *a) {
                 ch_RemoveAction(a);
                 return;
             }
-            s->unk6d_4 = 0;
+            ch_SetAnimWord(ch, s, CH_ANIM_LOOPS, CH_ANIM_ONCE, 0);
             s = ch_Puppet(ch)->slot;
-            s->turnHi = 0;
-            s->turnLo = 1;
-            ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
-            ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
-            ch_Puppet(ch)->slot->stopPos.z = a->walk.end.z;
+            ch_SetAnimWord(ch, s, CH_ANIM_ROOT, 3, 1);
+            ch_SetAnimStop(ch, ch_Puppet(ch)->slot, a->walk.end.x, a->walk.end.y, a->walk.end.z);
             if (ch->kind & 8)
-                ch_Puppet(ch)->slot->stopRadius = 30.0f;
+                ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 30.0f);
             else if (ch->kind & 0x10)
-                ch_Puppet(ch)->slot->stopRadius = 60.0f;
+                ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 60.0f);
             else
-                ch_Puppet(ch)->slot->stopRadius = 15.0f;
-            ch_Puppet(ch)->slot->play = 1;
-            ch_Puppet(ch)->slot->stopped = 0;
-            ch_Puppet(ch)->slot->stopAtPos = 1;
-            ch_Puppet(ch)->slot->finished = 0;
+                ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, 15.0f);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOP_AT);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
             a->walk.started = 1;
         }
     }
@@ -633,7 +626,7 @@ void ch_ActWalkCells(CHACTION *a) {
         sprintf(name2, "%s_%s", "bewegung/gehen", ch_ActBody(a)->animSet);
         vfs_ToSlashes(name2);
         if (ch_Puppet(ch)->slot)
-            d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
+            ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
         ch_Puppet(ch)->slot = 0;
         ch_FollowGround(a);
         if (ch_MarkWalkErrors)
@@ -659,9 +652,9 @@ void ch_ActWalkCells(CHACTION *a) {
         return;
     ground = ch_FollowGround(a);
     if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch_Scene(ch) && ch_CurrentGroup == ch->group
-        && ch_Puppet(ch)->slot->frame != CH_STEP_FRAME(a)) {
-        if (ch_Puppet(ch)->slot->frame == 4 || ch_Puppet(ch)->slot->frame == 12 || ch_Puppet(ch)->slot->frame == 18
-            || ch_Puppet(ch)->slot->frame == 24) {
+        && ch_AnimFrame(ch, ch_Puppet(ch)->slot) != CH_STEP_FRAME(a)) {
+        if (ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 4 || ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 12
+            || ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 18 || ch_AnimFrame(ch, ch_Puppet(ch)->slot) == 24) {
             if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch_Scene(ch))) {
                 if (ch_Scene(ch)->map) {
                     strcpy(name, "Normal_s");
@@ -683,12 +676,13 @@ void ch_ActWalkCells(CHACTION *a) {
                     ch_StepSounds++;
                 }
             }
-            CH_STEP_FRAME(a) = ch_Puppet(ch)->slot->frame;
+            CH_STEP_FRAME(a) = ch_AnimFrame(ch, ch_Puppet(ch)->slot);
         }
     }
     if (ch_Walk(ch)->speedScale < 1.0)
         ch_Walk(ch)->speedScale += 0.01f;
-    if (!a->walk.cur || (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->stopped)) {
+    if (!a->walk.cur ||
+      (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY) & CH_ANIM_STOPPED))) {
         pts = CH_WALK_PATH(a);
         n = a->walk.cur + 1;
         if (!pts[n].x && !pts[n].z && n < a->walk.pathLen) {
@@ -699,9 +693,9 @@ void ch_ActWalkCells(CHACTION *a) {
                 }
             }
             if (i != n) {
-                ch_Puppet(ch)->slot->play = 0;
-                ch_Puppet(ch)->slot->stopped = 1;
-                ch_Puppet(ch)->slot->finished = 1;
+                ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_PLAYING, 0);
+                ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOPPED);
+                ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, 0, CH_ANIM_FINISHED);
                 return;
             }
         }
@@ -743,13 +737,11 @@ next:
             }
             if (ch_Scene(ch)->map)
                 speed *= 3.0;
-            ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
-            ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
-            ch_Puppet(ch)->slot->stopPos.z = a->walk.end.z;
-            ch_Puppet(ch)->slot->stopRadius = speed;
-            ch_Puppet(ch)->slot->play = 1;
-            ch_Puppet(ch)->slot->stopped = 0;
-            ch_Puppet(ch)->slot->finished = 0;
+            ch_SetAnimStop(ch, ch_Puppet(ch)->slot, a->walk.end.x, a->walk.end.y, a->walk.end.z);
+            ch_SetAnimRadius(ch, ch_Puppet(ch)->slot, speed);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_PLAYING);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, CH_ANIM_STOPPED, 0);
+            ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, CH_ANIM_FINISHED, 0);
         }
     }
     if (a->walk.angle < 0.0f) {
@@ -825,7 +817,7 @@ next:
             if (a->walk.cur >= a->walk.pathLen - 1)
                 ch_SetPos(ch_ActBody(a), d3_WorldVec(&a->walk.end), 0);
             if (ch_Puppet(ch)->slot)
-                ch_Puppet(ch)->slot->stopped = 1;
+                ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_PLAY, 0, CH_ANIM_STOPPED);
             sprintf(name, "ch_WalkOnPath(): Have missed my treshhold... %s [%f %f]", CH_OBJ(ch_ActBody(a))->name,
                     a->walk.end.x, a->walk.end.z);
         }
@@ -839,14 +831,14 @@ next:
         }
         if (ch->kind & 8) {
             if (ground == 11 || ground == 6)
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.9f;
+                ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.9f);
             else
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.7f;
+                ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.7f);
         } else {
             if (ground == 11 || ground == 6)
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.5f;
+                ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.5f);
             else
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.2f;
+                ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.2f);
         }
     }
   /* clang-format on */
@@ -1225,10 +1217,8 @@ void ch_SetSitAnim(CHARACTER *ch, char *name) {
   ch_Puppet(ch)->sitSlot = s = ch_AttachAni(ch, name, 1);
   ch_Puppet(ch)->slot = 0;
   if (s) {
-    d3anim_SetFrame(CH_OBJ(ch), s, -1);
-    ch_Puppet(ch)->sitSlot->flags.b[0] = 1;
-    ch_Puppet(ch)->sitSlot->rootFlags &=
-        ~3; /* the sit animation must not move the character */
-    ch_Puppet(ch)->sitSlot->flags.b[1] |= 0x10;
+    ch_SetAnimFrame(ch, s, -1);
+    ch_SetAnimWord(ch, s, CH_ANIM_LOOPS, 0xff, 1 | CH_ANIM_ONCE);
+    ch_SetAnimWord(ch, s, CH_ANIM_ROOT, 3, 0); /* the sit animation must not move the character */
   }
 }

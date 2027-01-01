@@ -938,7 +938,7 @@ D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
        itself. The cache keeps the first load's for every loader (ch_WalkAnim) */
     if (!d3_FindAnim(name))
       d3_LoadAnimStream(path, name, ch_WalkAnim(ch_ActDefinitionsTbl[motion].name));
-    s = d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f.anim);
+    s = ch_StartAnim(ch, name, f.anim, 0);
     if (!s) {
       sprintf(msg, "ch_AttachMotion(): Could not attach ani: %s", path);
       return 0;
@@ -962,9 +962,9 @@ int ch_AnimDone(CHARACTER *ch) {
   if (!s)
     return 0;
   n = s->data->last != -1 ? s->data->last : s->data->nframes;
-  if (s->frame >= n)
+  if (ch_AnimFrame(ch, s) >= n)
     return 1;
-  if (s->flags.b[1] & 0x20)
+  if (ch_AnimWord(ch, s, CH_ANIM_LOOPS) & CH_ANIM_FINISHED)
     return 1;
   return 0;
 }
@@ -998,9 +998,9 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   a = d3_FindAnim(name);
   walk = ch_WalkAnim(anim);
   if (!a)
-    ch_Puppet(ch)->next = d3_LoadAnimStream(path, name, walk);
+    ch_SetNext(ch, d3_LoadAnimStream(path, name, walk));
   else
-    ch_Puppet(ch)->next = a;
+    ch_SetNext(ch, a);
   if (!ch_Puppet(ch)->next)
     return 0;
   ch_Puppet(ch)->nextloops = loops;
@@ -1046,14 +1046,15 @@ void ch_StopAnim(CHARACTER *ch) {
       if (!mesh && ch_InTown(ch))
         netsum_Trace("pres: step %u, ch_StopAnim: %s has no mesh, no morph", netsum_Steps(), obj->name);
       if (mesh && d3anim_CreateMorphAnim(mesh, ch_Puppet(ch)->slot->data,
-                                         &ch_Puppet(ch)->slot->data->frames[ch_Puppet(ch)->slot->frame], 0, 0, mesh,
+                                         &ch_Puppet(ch)->slot->data->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], 0,
+                                         0, mesh,
                                          name, 4)) {
         f.u.all = 0;
         f.b8 = 1;
         f.u.c.b1 = 0x18;
         f.b = 0;
         f.a = 0;
-        ch_Puppet(ch)->morph = d3anim_StartAnim(&obj->material->surf[0], name, f.anim);
+        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, 1);
         if (ch_Puppet(ch)->morph) {
           if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
@@ -1064,7 +1065,7 @@ void ch_StopAnim(CHARACTER *ch) {
       }
       s = ch_Puppet(ch)->slot;
       ch_EndRoot(ch, s);
-      d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
+      ch_ReleaseAnim(ch, s->data->name);
       ch_Puppet(ch)->slot = 0;
     } else
       /* the morph's name is cached: the animation and its root motion stay, which no other machine need do alike */
@@ -1079,7 +1080,7 @@ void ch_ReleaseMorph(CHARACTER *ch) {
 
   if (ch_Puppet(ch)->morph) {
     ch_MorphName(ch, name);
-    d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+    ch_ReleaseAnim(ch, name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
     ch_Puppet(ch)->morph = 0;
@@ -1101,17 +1102,18 @@ void ch_CheckAniMorph(CHARACTER *ch) {
 
   s = ch_Puppet(ch)->slot;
   obj = CH_OBJ(ch);
-  if (s && (s->flags.b[1] & 0x20) && !(s->flags.b[8] & 8) &&
+  if (s && (ch_AnimWord(ch, s, CH_ANIM_LOOPS) & CH_ANIM_FINISHED) &&
+      !(ch_AnimWord(ch, s, CH_ANIM_PLAY) & CH_ANIM_STOPPED) &&
       !ch_Flag(ch, CH_HOLD_ANIM)) {
     ch_EndRoot(ch, s);
-    d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
+    ch_ReleaseAnim(ch, s->data->name);
     ch_Puppet(ch)->slot = 0;
   }
   if (ch_Puppet(ch)->morph) {
-    if (!(ch_Puppet(ch)->morph->flags.b[1] & 0x20))
+    if (!(ch_AnimWord(ch, ch_Puppet(ch)->morph, CH_ANIM_LOOPS) & CH_ANIM_FINISHED))
       return;
     ch_MorphName(ch, name);
-    d3_ReleaseTexture(&obj->material->surf[0], name);
+    ch_ReleaseAnim(ch, name);
     a = d3_FindAnim(name);
     d3anim_Release(a, 1);
     ch_Puppet(ch)->morph = 0;
@@ -1124,7 +1126,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     i = ch_Puppet(ch)->next->first != -1 ? ch_Puppet(ch)->next->first : 0;
     ch_MorphName(ch, name);
     a = ch_Puppet(ch)->slot->data;
-    n = ch_Puppet(ch)->next->frames[i].time - a->frames[ch_Puppet(ch)->slot->frame].time;
+    n = ch_Puppet(ch)->next->frames[i].time - a->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)].time;
     n = (n + a->frames[a->nframes - 1].time) / 2;
     n = (int)(n + 0.5f);
     if (d3_FindAnim(name))
@@ -1134,14 +1136,14 @@ void ch_CheckAniMorph(CHARACTER *ch) {
       netsum_Trace("pres: step %u, ch_CheckAniMorph: %s has no mesh, no morph", netsum_Steps(), obj->name);
     if (mesh) {
       if (d3anim_CreateMorphAnim(mesh, a,
-                                 &a->frames[ch_Puppet(ch)->slot->frame], ch_Puppet(ch)->next,
+                                 &a->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], ch_Puppet(ch)->next,
                                  &ch_Puppet(ch)->next->frames[i], 0, name, n)) {
         f.u.all = 0;
         f.b8 = 1;
         f.u.c.b1 = 0x18;
         f.b = 0;
         f.a = 0;
-        ch_Puppet(ch)->morph = d3anim_StartAnim(&obj->material->surf[0], name, f.anim);
+        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, 1);
         if (ch_Puppet(ch)->morph) {
           if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
@@ -1153,7 +1155,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
         ch_Puppet(ch)->morph = 0;
     }
     ch_EndRoot(ch, s);
-    d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
+    ch_ReleaseAnim(ch, s->data->name);
     if (obj->info && obj->info->slots[0].data && obj->info->slots[1].data)
       err_Message("ch_CheckAniMorph(): huston we got a problem...");
     ch_Puppet(ch)->slot = 0;
@@ -1177,7 +1179,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
       d3_LoadAnimStream(msg, ch_Puppet(ch)->next->name, ch_Puppet(ch)->next->relative);
     }
     ch_Puppet(ch)->slot =
-        d3anim_StartAnim(&obj->material->surf[0], ch_Puppet(ch)->next->name, f.anim);
+        ch_StartAnim(ch, ch_Puppet(ch)->next->name, f.anim, 0);
     ch_Walk(ch)->lastActionFrame = -1;
     if (ch_Puppet(ch)->slot) {
       if (!d3t_SceneIndex(ch_Scene(ch)))
@@ -1185,14 +1187,13 @@ void ch_CheckAniMorph(CHARACTER *ch) {
       else
         ch_Puppet(ch)->slot->timeout = ch_MotionTimeout;
       if ((n = ch_Puppet(ch)->next->first) != -1 && released) {
-        ch_Puppet(ch)->slot->frame = n;
-        ch_Puppet(ch)->slot->nextFrame = n + 1;
+        ch_PutAnimFrame(ch, ch_Puppet(ch)->slot, n, n + 1);
         d3anim_PoseBones(CH_OBJ(ch));
       }
     } else
       sprintf(msg, "ch_CheckAniMorph(): Could not attach CurrentAnimStream: %s",
               ch_Puppet(ch)->next->name);
-    ch_Puppet(ch)->next = 0;
+    ch_SetNext(ch, 0);
   }
 }
 /* 0x404200, loads the named animations of the character once (and releases them again) */
@@ -1223,8 +1224,8 @@ void ch_PreloadAnims(CHARACTER *ch, int n, ...) {
         f.u.c.b0 = 0;
         f.b = 0;
         f.a = 1;
-        d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f.anim);
-        d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+        ch_StartAnim(ch, name, f.anim, 0);
+        ch_ReleaseAnim(ch, name);
       }
     }
   }
@@ -1294,7 +1295,7 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
     f.a = 1;
     if (!d3_FindAnim(buf))
       d3_LoadAnimStream(file, buf, ch_WalkAnim(name));
-    s = d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], buf, f.anim);
+    s = ch_StartAnim(ch, buf, f.anim, 0);
     if (!s) {
       sprintf(msg, "ch_AttachAni(): Could not attach ani: %s", name);
       return 0;
@@ -1318,11 +1319,11 @@ int ch_ActAnim(CHACTION *a) {
     ch_Puppet(ch)->slot = ch_AttachMotion(ch, a->type);
     return a->started;
   }
-  if (ch_Puppet(ch)->slot && (ch_Puppet(ch)->slot->flags.b[1] & 0x20)) {
+  if (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED)) {
     s = ch_Puppet(ch)->slot;
     ch_EndRoot(ch, s);
     if (!ch_Flag(ch, CH_HOLD_ANIM))
-      d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], ch_Puppet(ch)->slot->data->name);
+      ch_ReleaseAnim(ch, ch_Puppet(ch)->slot->data->name);
     ch_Puppet(ch)->slot = 0;
     return -1;
   }
@@ -1330,7 +1331,7 @@ int ch_ActAnim(CHACTION *a) {
     s = ch_Puppet(ch)->slot;
     ch_EndRoot(ch, s);
     if (!ch_Flag(ch, CH_HOLD_ANIM))
-      d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], ch_Puppet(ch)->slot->data->name);
+      ch_ReleaseAnim(ch, ch_Puppet(ch)->slot->data->name);
     ch_Puppet(ch)->slot = 0;
     return -1;
   }
@@ -1555,14 +1556,14 @@ void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z) {
 static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s) {
   const D3ANIMDATA *data = s->data;
 
-  if (data->relative || !(s->flags.b[4] & 3))
+  if (data->relative || !(ch_AnimWord(ch, s, CH_ANIM_ROOT) & 3))
     return;
   if (!ch_MovesRecord(ch)) {
     d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
     return;
   }
   anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
-                  sizeof(D3ANIMFRAME), 3, 0, s->frame, ch);
+                  sizeof(D3ANIMFRAME), 3, 0, ch_AnimFrame(ch, s), ch);
 }
 
 void ch_TakeMotion(void) {
@@ -1577,10 +1578,10 @@ void ch_TakeMotion(void) {
 
 /* a morph's animation is named by the body's place in this machine's order of creation (ch_MorphName): the clock
    names it alike on every machine */
-static void ch_TakeClock(const CHARACTER *ch, CHANIMCLOCK *c, const D3ANIMSLOT *s) {
+static void ch_TakeClock(CHANIMCLOCK *c, const D3ANIMSLOT *s, int morph) {
   memset(c->name, 0, sizeof(c->name));
   if (s->data != 0)
-    strncpy(c->name, s == ch_Puppet(ch)->morph ? "morph" : s->data->name, sizeof(c->name) - 1);
+    strncpy(c->name, morph ? "morph" : s->data->name, sizeof(c->name) - 1);
   c->frame = s->frame;
   c->nextFrame = s->nextFrame;
   c->subFrame = s->subFrame;
@@ -1662,7 +1663,7 @@ static void ch_TakeAnim(CHARACTER *ch) {
   mine = ch_ClockSlots(ch);
   for (i = 0; i < CH_ANIM_SLOTS; i++)
     if (mine >> i & 1)
-      ch_TakeClock(ch, &a->slots[i], &slots[i]);
+      ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
   if (p->next != 0)
     strncpy(a->next, p->next->name, sizeof(a->next) - 1);
   if ((path = CH_OBJ(ch)->path) != 0) {
@@ -1755,12 +1756,191 @@ void ch_PutAnims(CHARACTER *ch) {
     if (i + 1 == a->sit)
       p->sitSlot = s;
   }
-  if (a->next[0] != 0 && ch_CacheAnim(ch, a->next) && (p->next = d3_FindAnim((char *)a->next)) != 0) {
+  if (a->next[0] != 0 && ch_CacheAnim(ch, a->next))
+    ch_SetNext(ch, d3_FindAnim((char *)a->next));
+  if (p->next != 0) {
     p->next->refs++;
     head = CH_ACTIONS(ch);
     p->nextloops = head != 0 && (head->type == 0x17 || head->type == 0x2e) ? (signed char)max(1, head->play.times) : 1;
   }
   d3anim_PoseBones(CH_OBJ(ch));
+}
+
+/* the record's clock of slot s of the body's model where the shared code keeps the body's place, else 0 */
+static CHANIMCLOCK *ch_Clock(const CHARACTER *ch, const D3ANIMSLOT *s) {
+  const D3ANIMSLOT *first;
+
+  if (s == 0 || !ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
+    return 0;
+  first = CH_OBJ(ch)->material->surf[0].slots;
+  if (s < first || s >= first + CH_ANIM_SLOTS)
+    return 0;
+  return (CHANIMCLOCK *)&ch->anim.slots[s - first];
+}
+
+static unsigned int *ch_ClockWord(CHANIMCLOCK *c, int w) {
+  return w == CH_ANIM_LOOPS ? &c->flags : w == CH_ANIM_ROOT ? &c->rootFlags : &c->playFlags;
+}
+
+static unsigned int ch_SlotWord(const D3ANIMSLOT *s, int w) {
+  unsigned int v;
+
+  memcpy(&v, &s->flags.b[4 * w], sizeof(v));
+  return v;
+}
+
+static void ch_PutSlotWord(D3ANIMSLOT *s, int w, unsigned int v) { memcpy(&s->flags.b[4 * w], &v, sizeof(v)); }
+
+D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph) {
+  D3ANIMSLOT *s = d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f);
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  if (c != 0)
+    ch_TakeClock(c, s, morph);
+  return s;
+}
+
+void ch_ReleaseAnim(CHARACTER *ch, const char *name) {
+  D3SURF *surf = &CH_OBJ(ch)->material->surf[0];
+  CHANIMCLOCK *c;
+  int i;
+
+  for (i = 0; i < CH_ANIM_SLOTS; i++)
+    if (surf->slots[i].data && !strcmp(name, surf->slots[i].data->name) && (c = ch_Clock(ch, &surf->slots[i])) != 0) {
+      memset(c->name, 0, sizeof(c->name));
+      c->playFlags &= ~CH_ANIM_PLAYING;
+    }
+  d3_ReleaseTexture(surf, name);
+}
+
+void ch_ReleaseAnims(CHARACTER *ch) {
+  const D3SURF *surf = &CH_OBJ(ch)->material->surf[0];
+  int i;
+
+  for (i = 0; i < CH_ANIM_SLOTS; i++)
+    if (surf->slots[i].data)
+      ch_ReleaseAnim(ch, surf->slots[i].data->name);
+}
+
+void ch_PlayAnim(CHARACTER *ch, const char *name, int on) {
+  D3SURF *surf = &CH_OBJ(ch)->material->surf[0];
+  CHANIMCLOCK *c;
+  int i;
+
+  for (i = 0; i < CH_ANIM_SLOTS; i++)
+    if (surf->slots[i].data && !strcmp(name, surf->slots[i].data->name) && (c = ch_Clock(ch, &surf->slots[i])) != 0)
+      c->playFlags = on ? c->playFlags | CH_ANIM_PLAYING : c->playFlags & ~CH_ANIM_PLAYING;
+  if (on)
+    d3anim_PlayAnim(surf, (char *)name, 1);
+  else
+    d3anim_PauseAnim(surf, (char *)name);
+}
+
+unsigned int ch_AnimWord(const CHARACTER *ch, const D3ANIMSLOT *s, int w) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  return c != 0 ? *ch_ClockWord(c, w) : ch_SlotWord(s, w);
+}
+
+void ch_SetAnimWord(CHARACTER *ch, D3ANIMSLOT *s, int w, unsigned int clear, unsigned int set) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+  unsigned int *v;
+
+  if (c == 0) {
+    ch_PutSlotWord(s, w, (ch_SlotWord(s, w) & ~clear) | set);
+    return;
+  }
+  v = ch_ClockWord(c, w);
+  *v = (*v & ~clear) | set;
+  ch_PutSlotWord(s, w, *v);
+}
+
+int ch_AnimFrame(const CHARACTER *ch, const D3ANIMSLOT *s) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  return c != 0 ? c->frame : s->frame;
+}
+
+float ch_AnimRadius(const CHARACTER *ch, const D3ANIMSLOT *s) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  return c != 0 ? c->stopRadius : s->stopRadius;
+}
+
+void ch_SetAnimSpeed(CHARACTER *ch, D3ANIMSLOT *s, float speed) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  if (c != 0)
+    c->speed = speed;
+  s->speed = speed;
+}
+
+void ch_SetAnimStop(CHARACTER *ch, D3ANIMSLOT *s, float x, float y, float z) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  if (c != 0) {
+    c->stopPos.x = x;
+    c->stopPos.y = y;
+    c->stopPos.z = z;
+  }
+  s->stopPos.x = x;
+  s->stopPos.y = y;
+  s->stopPos.z = z;
+}
+
+void ch_SetAnimRadius(CHARACTER *ch, D3ANIMSLOT *s, float radius) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  if (c != 0)
+    c->stopRadius = radius;
+  s->stopRadius = radius;
+}
+
+void ch_PutAnimFrame(CHARACTER *ch, D3ANIMSLOT *s, int frame, int nextFrame) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+
+  if (c != 0) {
+    c->frame = frame;
+    c->nextFrame = nextFrame;
+  }
+  s->frame = frame;
+  s->nextFrame = nextFrame;
+}
+
+void ch_SetAnimFrame(CHARACTER *ch, D3ANIMSLOT *s, int frame) {
+  CHANIMCLOCK *c = ch_Clock(ch, s);
+  const D3ANIMDATA *data;
+  D3ANIMFLAGS f;
+  int w;
+
+  if (c == 0) {
+    d3anim_SetFrame(CH_OBJ(ch), s, frame);
+    return;
+  }
+  if (s == 0 || (data = s->data) == 0)
+    return;
+  for (w = CH_ANIM_LOOPS; w <= CH_ANIM_PLAY; w++)
+    memcpy(&f.b[4 * w], ch_ClockWord(c, w), sizeof(unsigned int));
+  if (frame >= data->last)
+    frame = data->last - 1;
+  if (frame < 0)
+    frame = data->last - 1;
+  c->subFrame = frame + 1 >= data->last ? data->frames[frame].count - 1 : 0;
+  c->frame = frame;
+  c->nextFrame = d3anim_NextFrame(f, frame, data->first, data->last, data->nframes);
+  s->subFrame = c->subFrame;
+  s->frame = c->frame;
+  s->nextFrame = c->nextFrame;
+  d3_UpdateObject(CH_OBJ(ch), 1);
+}
+
+void ch_SetNext(CHARACTER *ch, D3ANIMDATA *next) {
+  ch_Puppet(ch)->next = next;
+  if (!ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
+    return;
+  memset(ch->anim.next, 0, sizeof(ch->anim.next));
+  if (next != 0)
+    strncpy(ch->anim.next, next->name, sizeof(ch->anim.next) - 1);
 }
 
 /* the engine object of the body ctx follows its move or turn, to draw it */
@@ -1808,8 +1988,8 @@ static int ch_StepTurn(D3OBJECT *obj, float dt) {
   return r;
 }
 
-/* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body. The shared
-   code's starts and changes write the engine's slot, so the record takes it first */
+/* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body. The record still
+   takes the slot first */
 static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame) {
   CHARACTER *ch = obj->clockOwner;
   D3ANIMSLOT *s = &obj->material->surf[0].slots[j];
@@ -1817,7 +1997,7 @@ static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt,
   CHANIMCLOCK *c = &ch->anim.slots[j];
   int r;
 
-  ch_TakeClock(ch, c, s);
+  ch_TakeClock(c, s, s == ch_Puppet(ch)->morph);
   r = anim_StepClock(ch, c, &data->frames[0].count, (const WVECTOR *)&data->frames[0].move,
                      (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
                      data->nframes, data->relative != 0, now, dt, endFrame, ch);
@@ -2269,9 +2449,9 @@ static void ch_RunAction(CHARACTER *ch, CHACTION *a) {
     ch_ActDefinitionsTbl[a->type].func(a);
     a->count++;
     if (a->callback && (s = ch_Puppet(ch)->slot) && !ch_Puppet(ch)->next &&
-        CH_FRAME(ch) != s->flags.b[0] && s->frame >= a->callbackFrame) {
+        CH_FRAME(ch) != (int)(ch_AnimWord(ch, s, CH_ANIM_LOOPS) & 0xff) && ch_AnimFrame(ch, s) >= a->callbackFrame) {
       cm_FightActionCB(a);
-      CH_FRAME(ch) = ch_Puppet(ch)->slot->flags.b[0];
+      CH_FRAME(ch) = (unsigned char)ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS);
     }
   }
 }
@@ -2287,9 +2467,9 @@ int ch_UpdateAction(CHARACTER *ch) {
     ch_ActDefinitionsTbl[a->type].func(a);
     a->count++;
     if (a->callback && (s = ch_Puppet(ch)->slot) && !ch_Puppet(ch)->next &&
-        CH_FRAME(ch) != s->flags.b[0] && s->frame >= a->callbackFrame) {
+        CH_FRAME(ch) != (int)(ch_AnimWord(ch, s, CH_ANIM_LOOPS) & 0xff) && ch_AnimFrame(ch, s) >= a->callbackFrame) {
       cm_FightActionCB(a);
-      CH_FRAME(ch) = ch_Puppet(ch)->slot->flags.b[0];
+      CH_FRAME(ch) = (unsigned char)ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS);
     }
   }
   return 1;
@@ -2299,10 +2479,10 @@ int ch_UpdateAction(CHARACTER *ch) {
 void ch_PauseAnim(CHARACTER *ch, int pause) {
   if (CH_ACTIONS(ch) && ch_Puppet(ch)->slot) {
     if (pause) {
-      d3anim_PauseAnim(&CH_OBJ(ch)->material->surf[0], ch_Puppet(ch)->slot->data->name);
+      ch_PlayAnim(ch, ch_Puppet(ch)->slot->data->name, 0);
       ch_SetFlag(ch, CH_PAUSED, 1);
     } else {
-      d3anim_PlayAnim(&CH_OBJ(ch)->material->surf[0], ch_Puppet(ch)->slot->data->name, 1);
+      ch_PlayAnim(ch, ch_Puppet(ch)->slot->data->name, 1);
       ch_SetFlag(ch, CH_PAUSED, 0);
     }
   }
@@ -2751,7 +2931,7 @@ static void ch_StartIdle(CHARACTER *ch) {
 static void ch_EndIdle(CHARACTER *ch) {
   char name[272];
 
-  d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], ch_IdleName(ch, ch_Puppet(ch)->idle, name));
+  ch_ReleaseAnim(ch, ch_IdleName(ch, ch_Puppet(ch)->idle, name));
   ch_Puppet(ch)->idle = CH_IDLE_NONE;
 }
 
@@ -2796,11 +2976,11 @@ static void ch_PresStop(CHARACTER *ch) {
     return;
   }
   if (s && s != ch_Puppet(ch)->sitSlot && s->data && CH_OBJ(ch)->material)
-    d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], s->data->name);
+    ch_ReleaseAnim(ch, s->data->name);
   ch_Puppet(ch)->slot = 0;
   if (ch_Puppet(ch)->next) {
     ch_Puppet(ch)->next->refs--;
-    ch_Puppet(ch)->next = 0;
+    ch_SetNext(ch, 0);
   }
   ch_ReleaseMorph(ch);
   if (ch_Puppet(ch)->turnAnim) {
@@ -3068,8 +3248,8 @@ void ch_ActPlay(CHACTION *a) {
   CHARACTER *ch = ch_ActBody(a);
   D3ANIMSLOT *s;
 
-  if (a->stop && (s = ch_Puppet(ch)->slot) && s->flags.b[0] > 2)
-    s->flags.b[0] = 2;
+  if (a->stop && (s = ch_Puppet(ch)->slot) && (ch_AnimWord(ch, s, CH_ANIM_LOOPS) & 0xff) > 2)
+    ch_SetAnimWord(ch, s, CH_ANIM_LOOPS, 0xff, 2);
   if (!a->count) {
     if (a->play.times == -1)
       ch_SetFlag(ch, CH_HOLD_ANIM, 1);
@@ -3083,7 +3263,7 @@ void ch_ActPlay(CHACTION *a) {
     }
   }
   if (ch_Puppet(ch)->slot && a->play.speed != 0.0f)
-    ch_Puppet(ch)->slot->speed = a->play.speed;
+    ch_SetAnimSpeed(ch, ch_Puppet(ch)->slot, a->play.speed);
 }
 /* 0x4057a0, queues the animation name n times */
 
@@ -3134,14 +3314,13 @@ void ch_ActSitDown(CHACTION *a) {
       ch_SetFlag(ch, CH_HOLD_ANIM, 1);
       if (a->sit.atOnce & 1) {
         ch_Puppet(ch)->sitSlot = ch_Puppet(ch)->slot = ch_AttachAni(ch_ActBody(a), a->animName, 1);
-        d3anim_SetFrame(CH_OBJ(ch), ch_Puppet(ch)->slot, -1);
+        ch_SetAnimFrame(ch, ch_Puppet(ch)->slot, -1);
       } else
         ch_Puppet(ch)->sitSlot = ch_Puppet(ch)->slot = ch_AttachAni(ch_ActBody(a), a->animName, 1);
     }
     if (ch_Puppet(ch)->slot) {
-      ch_Puppet(ch)->slot->flags.b[0] = 1;
-      ch_Puppet(ch)->slot->rootFlags &= ~3;
-      ch_Puppet(ch)->slot->flags.b[1] |= 0x10;
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, 0xff, 1 | CH_ANIM_ONCE);
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_ROOT, 3, 0);
     }
   } else if (ch_ActAnim(a) == -1) {
     cur = d3_CurrentScene;
@@ -3176,7 +3355,7 @@ void ch_ReleaseSit(CHARACTER *ch) {
       if (!CH_OBJ(ch)->info)
         ch_InflateModel(ch);
       if (ch_Puppet(ch)->sitSlot->data)
-        d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], ch_Puppet(ch)->sitSlot->data->name);
+        ch_ReleaseAnim(ch, ch_Puppet(ch)->sitSlot->data->name);
       ch_Puppet(ch)->sitSlot = 0;
     }
     ch_SetFlag(ch, CH_SITTING, 0);
@@ -3202,9 +3381,8 @@ void ch_ActStandUp(CHACTION *a) {
       ch_RemoveAction(a);
       return;
     }
-    ch_Puppet(ch)->slot->flags.b[0] = 1;
-    ch_Puppet(ch)->slot->rootFlags &= ~3;
-    ch_Puppet(ch)->slot->flags.b[1] |= 0x10;
+    ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, 0xff, 1 | CH_ANIM_ONCE);
+    ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_ROOT, 3, 0);
   } else if (ch_ActAnim(a) == -1) {
     ch_ReleaseSit(ch);
     ch_RemoveAction(a);
@@ -3310,7 +3488,7 @@ void ch_ActTakingObject(CHACTION *a) {
   if (a->handObject.frame != 99999999) {
     if (ch_Puppet(ch)->next)
       return;
-    if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->frame >= a->handObject.frame) {
+    if (ch_Puppet(ch)->slot && ch_AnimFrame(ch, ch_Puppet(ch)->slot) >= a->handObject.frame) {
       ch_SetHandObject(ch_ActBody(a), a->handObject.hand, a->handObject.object);
       a->handObject.frame = 99999999;
     }
@@ -3401,7 +3579,7 @@ void ch_ActDroppingObject(CHACTION *a) {
     return;
   if (ch_Puppet(ch)->next)
     return;
-  if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->frame >= a->handObject.frame) {
+  if (ch_Puppet(ch)->slot && ch_AnimFrame(ch, ch_Puppet(ch)->slot) >= a->handObject.frame) {
     ch_SetHandObject(ch_ActBody(a), a->handObject.hand, 0);
     a->handObject.frame = 99999999;
   }
@@ -3508,12 +3686,11 @@ void ch_ActPlayOnce(CHACTION *a) {
     ch_Puppet(ch)->slot = ch_AttachAni(ch, a->animName, 1);
     if (ch_Puppet(ch)->slot) {
       ch_SetFlag(ch, CH_HOLD_ANIM, 1);
-      ch_Puppet(ch)->slot->flags.b[0] = 1;
-      ch_Puppet(ch)->slot->rootFlags &= ~3;
-      ch_Puppet(ch)->slot->flags.b[1] |= 0x10;
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS, 0xff, 1 | CH_ANIM_ONCE);
+      ch_SetAnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_ROOT, 3, 0);
     } else
       ch_RemoveAction(a);
-  } else if ((s = ch_Puppet(ch)->slot) && (s->flags.b[1] & 0x20))
+  } else if ((s = ch_Puppet(ch)->slot) && (ch_AnimWord(ch, s, CH_ANIM_LOOPS) & CH_ANIM_FINISHED))
     ch_RemoveAction(a);
 }
 /* 0x406340, d3_ForEachObject callback: collects the dummy objects characters walk to */
@@ -3975,8 +4152,8 @@ void ch_ActTurn(CHACTION *a) {
       a = 0;
     }
   }
-  if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->flags.b[1] & 0x20) {
-    d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
+  if (ch_Puppet(ch)->slot && ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED) {
+    ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
     ch_TurnBody(ch_ActBody(a), d3_WorldVec(&a->turn.rot));
     d3anim_FreePath(CH_OBJ(ch_ActBody(a)));
     ch_Puppet(ch)->turnAnim = 0;
@@ -4518,13 +4695,13 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
 
   if (ch_Puppet(ch)->morph) {
     ch_MorphName(ch, name);
-    d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
+    ch_ReleaseAnim(ch, name);
     ad = d3_FindAnim(name);
     d3anim_Release(ad, 1);
     ch_Puppet(ch)->morph = 0;
   }
-  d3t_ReleaseObjectTextures(CH_OBJ(ch));
-  ch_Puppet(ch)->next = 0;
+  ch_ReleaseAnims(ch);
+  ch_SetNext(ch, 0);
   ch_Puppet(ch)->morph = 0;
   ch_Puppet(ch)->slot = 0;
   ch_Walk(ch)->speedScale = 1.0f;
