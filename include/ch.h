@@ -98,8 +98,8 @@ void ch_SetScene(CHARACTER *ch, D3SCENE *scene);
 /* an action holds the current animation (ch_ActPlay looping until stopped, ch_ActSitDown, ch_ActPlayOnce):
    ch_CheckAniMorph does not end it when it finishes, ch_ActAnim keeps its texture, no idle animation is started */
 #define CH_HOLD_ANIM 0x0002
-/* its animation is paused (ch_PauseAnim); ch_Update leaves it alone. Shared: a fight's pause message, a round's
-   settling and single player's cutscene write it, no machine's view */
+/* its animation is paused (ch_PauseAnim); ch_Update leaves it alone. Shared: the pause messages of a fight and of
+   single player's cutscene and a round's settling write it, no machine's view */
 #define CH_PAUSED 0x0004
 #define CH_WALKING 0x0008  /* a walk moves it */
 #define CH_SITTING 0x0010

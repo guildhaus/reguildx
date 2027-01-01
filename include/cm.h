@@ -506,6 +506,7 @@ void cm_SetRunsHere(const struct CMPARTY *p);
 int cm_PartyRunsHere(const struct CMPARTY *p);
 int cm_PartyPostponeArrived(const int *arg);    /* CMSYS_PARTY_POSTPONE's handler: 0 when the party is gone */
 int cm_PartyAnswerArrived(const int *arg);      /* CMSYS_PARTY_ANSWER's: 0 when the run is not open */
+int cm_ScenePauseArrived(const int *arg);       /* CMSYS_SCENE_PAUSE's: 0 outside single player */
 int cm_TakeOverAnswered(int taken); /* 1: a death's family tree picked the heir taken, its party's answer */
 int cm_RunsShared(const struct CMPARTY *p);      /* 1 when the party resolves in place on every machine */
 /* the words of a shared run's own state: a kind that asks in phases (the trial, the auction) keeps there what it

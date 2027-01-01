@@ -96,8 +96,9 @@ and the drawing between ticks (docs/drawing.md). Nothing shared reads any of it:
   there is its scene, queue, spot and hand (docs/simulation.md, the interiors);
 - a machine's own bodies (a display script's figures, a stand-in, a cutscene's copies, a shown fight's copies after
   its end) take list slots after the shared ones; shared code never finds them, and shared walks never meet them;
-- a cutscene runs on a copy of its party and sends nothing: a question's answer is the player's input
-  (`CMSYS_PARTY_ANSWER`); a fight is simulated on every machine whether or not it is shown;
+- a cutscene runs on a copy of its party and sends only the player's inputs: a question's answer
+  (`CMSYS_PARTY_ANSWER`) and single player's pause of the shared bodies while it plays (`CMSYS_SCENE_PAUSE`); a fight
+  is simulated on every machine whether or not it is shown;
 - news is a local output (`he_Notice`), never a message; every machine counts the event id it would have taken;
 - display scripts, idle animations, flames and fight sounds draw from the presentation generator or rand();
 - what a player picks on the screen becomes a message, which carries no matrix.

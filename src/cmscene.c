@@ -5537,28 +5537,48 @@ void cm_ShowPartyTexts(CMPARTY *party) {
     }
   }
 }
+static void cm_PauseBodies(int shared, int pause) {
+  CHARACTER **pp;
+
+  for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
+    if (*pp != 0 && !CH_LOCAL(*pp) == shared && !ch_Flag(*pp, CH_PAUSED) == pause)
+      ch_PauseAnim(*pp, pause);
+  }
+}
+
+/* the port's: the shared bodies' pause is single player's input (CMSYS_SCENE_PAUSE): ch_Update's ticks leave a paused
+   body alone, so it applies at a turn, where a replay applies it too. This machine's own bodies pause at once, before
+   the scene's copies come */
+static void cm_SendScenePause(int pause) {
+  int arg[CMSYS_ARGS];
+
+  memset(arg, 0, sizeof(arg));
+  arg[CMSYS_SCENE_PAUSE_ON] = pause;
+  cm_SendExSysMessage(CMSYS_SCENE_PAUSE, arg);
+  cm_PauseBodies(0, pause);
+}
+
+int cm_ScenePauseArrived(const int *arg) {
+  if ((ai_GameFlags & GAME_SINGLE) == 0)
+    return 0;
+  cm_PauseBodies(1, arg[CMSYS_SCENE_PAUSE_ON] != 0);
+  netsum_Trace("scene: the shared bodies %s at tick %u", arg[CMSYS_SCENE_PAUSE_ON] != 0 ? "paused" : "resumed",
+               tb_GameTicks);
+  return 1;
+}
+
 /* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
    animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
 
 void cm_PauseSceneChars(void) {
-  CHARACTER **pp;
-
   sv_SetClockOff(1);
-  for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
-    if (*pp != 0 && !ch_Flag(*pp, CH_PAUSED))
-      ch_PauseAnim(*pp, 1);
-  }
+  cm_SendScenePause(1);
 }
 /* 0x4e4020, the reverse: the characters with the bit 4 get ch_PauseAnim(ch, 0) */
 
 void cm_ResumeSceneChars(void) {
-  CHARACTER **pp;
-
   sv_SetClockOff(0);
-  for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
-    if (*pp != 0 && ch_Flag(*pp, CH_PAUSED))
-      ch_PauseAnim(*pp, 0);
-  }
+  cm_SendScenePause(0);
 }
 
 /* 0x4e4060, runs the scene party m, the main function of the cutscenes: clears the scene state cm_SceneState and decides

@@ -914,6 +914,10 @@ typedef struct
    again when they change; only shown (sv_NetworkSyncWait) */
 #define CMSYS_SYNC_LATE 0x4e
 #define CMSYS_SYNC_LATE_INDEXES 0 /* their player index bits */
+/* the port's: single player's cutscene pauses the shared bodies (1) or resumes them (0), at a turn
+   (cmscene.c cm_PauseSceneChars) */
+#define CMSYS_SCENE_PAUSE 0x4f
+#define CMSYS_SCENE_PAUSE_ON 0
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

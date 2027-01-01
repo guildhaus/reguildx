@@ -213,7 +213,9 @@ machine, and what travels is what one machine alone makes:
 - a player's answer to a party's run (`CMSYS_PARTY_ANSWER`, 0x4d): an answer slot's bits or that his slot is done,
   tagged with the run's phase; one for a phase or a run that has ended is refused;
 - a fight's player orders (0x50, 0x51) and single player's pause key (`CMSYS_FIGHT_PAUSE`, 0x48), applied in their
-  fight at the turn. A fight's own orders and commands are made in its step on every machine and never sent.
+  fight at the turn. A fight's own orders and commands are made in its step on every machine and never sent;
+- single player's cutscene's pause of the shared bodies and their resume at its end (`CMSYS_SCENE_PAUSE`, 0x4f),
+  applied at the turn (cmscene.c `cm_PauseSceneChars`); this machine's own bodies pause at once.
 
 An older recording's party messages are refused on arrival, their numbers kept so that no other shifts: the scene
 party notice (`CMSYS_PARTY_NOTICE`, 17), the party end (`CMSYS_PARTY_END`, 0x46) and a fight member's ready

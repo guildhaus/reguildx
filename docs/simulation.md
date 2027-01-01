@@ -259,8 +259,9 @@ message and every change goes by message or is made in place: joins, leaves, the
 ready and the cancel; its end comes in its shared run (below). No machine drops or changes a party on its own. In a
 shared region these messages apply in place: a new party takes its id from every machine's counter and its seed from
 simrng. A send applied in place never goes on the wire, so no change applies twice. A cutscene runs on a copy of the
-record, so a machine that still owes it when the end comes runs it from a kept copy. No cutscene sends: what a player
-answers in it goes out as his input (`CMSYS_PARTY_ANSWER`, below), and no machine waits in it for another.
+record, so a machine that still owes it when the end comes runs it from a kept copy. A cutscene changes no shared state
+itself: what a player answers in it goes out as his input (`CMSYS_PARTY_ANSWER`, below), so does single player's pause
+of the shared bodies while it plays (`CMSYS_SCENE_PAUSE`), and no machine waits in it for another.
 docs/network.md has the messages that travel and the old ones refused. The members' and the host's links to the party
 (`partyId`) clear at its end, not at a cutscene's.
 

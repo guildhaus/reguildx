@@ -4098,6 +4098,10 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       if (cm_FightPauseArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
       break;
+    case CMSYS_SCENE_PAUSE: /* the port's */
+      if (cm_ScenePauseArrived(msg.sys.arg) == 0)
+        ret = CM_SLOT_REFUSED;
+      break;
     case CMSYS_SYNC:
       /* the port's: the server answers each machine with its own sync alone, every one at the same turn's start; a
          sync carries no arguments, so its sequence number names the barrier */
