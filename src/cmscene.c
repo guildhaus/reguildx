@@ -5257,11 +5257,8 @@ void cm_LoadEventScene(char *name) {
 void cm_FadeToBlack(void) {
   if (cm_SkipEvents == 0) {
     cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
-    if (!(cm_SceneFade->flags & 4)) {
-      do {
-        sv_RunFrame(0, cm_DialogFrameFlags | 0x80);
-      } while (!(cm_SceneFade->flags & 4));
-    }
+    while (cm_SceneFade != 0 && !(cm_SceneFade->flags & 4))
+      sv_RunFrame(0, cm_DialogFrameFlags | 0x80);
   }
 }
 /* 0x4e30c0, leaves the event scene (unless replaying or no scene is entered, cm_SceneDepth): stops the script that was the
@@ -5673,7 +5670,7 @@ void cm_ExecCutscene(CMPARTY *m) {
   if (cm_SkipEvents == 0) {
     fl = (sv_FrameMask & ~8) | 0x10080;
     cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
-    while ((cm_SceneFade->flags & 4) == 0)
+    while (cm_SceneFade != 0 && (cm_SceneFade->flags & 4) == 0)
       sv_RunFrame(0, fl);
     pos[0] = sv_CamPos_arr.x;
     pos[1] = sv_CamPos_arr.y;
@@ -6670,11 +6667,16 @@ void cm_TakeLoadedRuns(void) {
 
 int cm_UpdateParties(void) {
   /* the port's: a cutscene runs on cm_RunRecord, which another one started from its frames would overwrite; a
-     question's dialog stands for the cutscene the original asked it in */
-  if (cm_RunningParty != 0 || cm_AskingNow)
+     question's dialog stands for the cutscene the original asked it in. A cutscene's fade to black runs frames
+     before it is the running party, in which a dialog's frames would come back here */
+  static int updating;
+
+  if (cm_RunningParty != 0 || cm_AskingNow || updating)
     return 0;
+  updating = 1;
   cm_RunOwedParties();
   cm_AskOpenParties();
+  updating = 0;
   return 0;
 }
 /* 0x4e5050, the used party of the kind a with the target b (targetId): its record, 0 without */

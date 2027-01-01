@@ -120,7 +120,9 @@ On the ticks:
 - the texture animations' frames (`tex_Animate`, the water's texture): whole frames, a flip at most a tick off;
 - the texture scroll tables (`ts_UpdateScroll`), which the Direct3D 8 renderer does not read;
 - the lights' flicker (d3_light.c `d3_LightFlicker`), a step per tick between random targets;
-- the screen fades and the 2D animations, whose ends the game waits for.
+- the screen fades and the 2D animations, whose ends the game waits for. A fade ends as it is drawn; of the 32 at a
+  time, a new one with the table full takes the oldest slot of a fade removed when it ends (one a view not drawn
+  kept), else it is done at once and not drawn (d2.c `d2_StartFade`).
 
 ## The switches
 

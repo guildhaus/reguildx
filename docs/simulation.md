@@ -375,7 +375,8 @@ the original's stood in those cutscenes: one player waits for nobody, and the ho
 holds alike.
 
 Per frame each machine does only what is its own (`cm_UpdateParties`): it asks its player the open runs' questions and
-shows the cutscenes it owes.
+shows the cutscenes it owes, one at a time: a dialog's frames inside a cutscene, its first fade to black too, start
+no other.
 
 **The fight between machines** (cmfight.c): a fight (kind 3) runs shared on every machine like any party.
 - Its run opens in the minute step. A fight whose attackers or attacker's building are gone, or whose carts hold

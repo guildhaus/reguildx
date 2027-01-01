@@ -5533,7 +5533,26 @@ void d2_FillPaintbox(int x, int y, int w, int h) {
   }
   d2_ClearRect(x, y, w, h, win->surf2);
 }
-/* 0x4767d0, starts a fade of a sprite over a rectangle; NULL if all 0x20 slots are used */
+/* the port's: what d2_StartFade gives with every slot held; in no slot, so never drawn, and released as nothing */
+static D2FADE d2_NoFade;
+
+/* the port's: a full table's slot for a new fade, from the oldest fade removed when done (8), which no caller holds:
+   its view was not drawn often enough to end it. -1 when every fade is held */
+static int d2_ReclaimFadeSlot(void) {
+  D2FADE *f;
+  int i, k = -1;
+
+  for (i = 0; i < 0x20; i++) {
+    f = d2_FadingsArray[i];
+    if ((f->flags & 8) && (k == -1 || (int)(f->start - d2_FadingsArray[k]->start) < 0))
+      k = i;
+  }
+  if (k != -1)
+    d2_ReleaseFade(d2_FadingsArray[k]);
+  return k;
+}
+/* 0x4767d0, starts a fade of a sprite over a rectangle. The original's was NULL with all 0x20 slots used, which its
+   callers read; the port's takes a slot of a fade removed when done, else gives d2_NoFade, done and not drawn */
 
 D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
                      unsigned int flags) {
@@ -5544,8 +5563,11 @@ D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
     if (d2_FadingsArray[i] == 0)
       break;
   }
-  if (i >= 0x20)
-    return 0;
+  if (i >= 0x20 && (i = d2_ReclaimFadeSlot()) == -1) {
+    memset(&d2_NoFade, 0, sizeof(d2_NoFade));
+    d2_NoFade.flags = flags | 4;
+    return &d2_NoFade;
+  }
   f = (D2FADE *)mem_Alloc(sizeof(D2FADE), "d2:fadeinfo");
   f->x = x;
   f->y = y;
@@ -5564,6 +5586,8 @@ D2FADE *d2_StartFade(int x, int y, int w, int h, char *name, int dur,
 void d2_ReleaseFade(D2FADE *f) {
   int i;
 
+  if (f == 0)
+    return;
   for (i = 0; i < 0x20; i++) {
     if (d2_FadingsArray[i] == f) {
       d2_FadingsArray[i] = 0;
