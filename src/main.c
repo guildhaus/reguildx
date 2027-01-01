@@ -4954,7 +4954,7 @@ void main_GameLoop(int ctl) {
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
      ends too, single player's included (docs/network.md, the lockstep clock) */
   netrec_EnterTurns();
-  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) == (GAME_NETWORK | GAME_NETSAVED))
+  if ((ai_GameFlags & (GAME_SOLO() ? GAME_LOADED : GAME_NETSAVED)) != 0)
     netrec_HoldWorld();
   worldguard_Arm();
   main_RoundBegun = 0;

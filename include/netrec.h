@@ -191,8 +191,8 @@ void netrec_EnterTurns(void);
    the turns, where every machine takes the same ticks (the lobby and the loading take each machine's own timer's),
    and not while netrec_HoldWorld holds; before any connection (the engine's start, the menus) at every tick */
 int netrec_SimTicks(void);
-/* a loaded network game, at netrec_EnterTurns: the turns without a minute before its first turn of a minute step no
-   world, so that its ticks go on from the saved tick (docs/network.md, a loaded game's clock) */
+/* a loaded game, single player's too, at netrec_EnterTurns: the turns without a minute before its first turn of a
+   minute step no world, so that its ticks go on from the saved tick (docs/network.md, a loaded game's clock) */
 void netrec_HoldWorld(void);
 
 /* The port's detector of the polls without a frame (docs/network.md, waits for an own message): a poll inside

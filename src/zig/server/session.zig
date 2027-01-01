@@ -3792,6 +3792,28 @@ test "single player: a loaded game's clock starts at its place in the minute, wh
     try testing.expectEqual(0, t.s.solo.?.resume_units);
 }
 
+test "single player: a game saved after its minute's last tick, before the minute's time, gets the time first" {
+    const minute_units = seconds_per_minute * solo_update_ticks;
+    for ([_]u32{ 0, 40 }) |beyond| {
+        var t = try soloTest(false);
+        defer t.deinit();
+        var clock = clockMsg(.{ .year = 1, .hour = 6, .min = 0, .sec = 0 });
+        clock.view(frame.SysMsg).arg[frame.clock_arg.units] = @intCast(minute_units + beyond);
+        try t.send(0, clock);
+        try t.send(0, soloClockMsg(solo_seconds, true));
+        try t.send(0, sysMsg(.end_round, 0));
+        try soloAck(&t, t.now);
+        try testing.expect(t.s.ready);
+        _ = try t.next(0, .sys);
+        _ = try t.next(0, .sys);
+        try testing.expectEqual(Time{ .year = 1, .hour = 6, .min = 1, .sec = 0 }, (try t.next(0, .time)).peek(Time).*);
+        const turn = try t.nextTurn(0);
+        try testing.expectEqual(0, turn.arg[frame.turn_arg.index]);
+        try testing.expectEqual(@as(i32, @intCast(beyond)), turn.arg[frame.turn_arg.units]);
+        try t.nothing(0);
+    }
+}
+
 test "single player paced: a turn carries the ticks whose time has passed, at most a frame's, ending at the minute" {
     var t = try soloTest(true);
     defer t.deinit();

@@ -151,7 +151,8 @@ checked when the next turn is due, so whether a turn is idle follows from the ba
   `netrec_HoldWorld`): their messages run, the world stands at the saved tick.
 
 So the loaded game's next minute comes as many ticks after the load as the saved game's came after the save. The
-minute's length is the session's at the loaded game's speed, with no ms carried from the minute before.
+minute's length is the session's at the loaded game's speed, with no ms carried from the minute before. A loaded
+single player game goes on so too, its place counted in its session's clock units (the in-process transport, below).
 
 **The game's side** (netrec.c). Inside the turns the game's time is a budget of ticks: the turns' ticks. While the
 budget has ticks left, the game runs no message. Once it is used up, the game runs the messages up to the next turn,
@@ -207,8 +208,10 @@ day end and recording are those of a network game, without a lookahead.
   `TB_FRAME_TICKS`; a longer stall is dropped); an unpaced turn carries one tick.
 - Paced, the session's turns are the game's clock: a frame takes their ticks, not the timer's counts, whose phase is
   not the session's.
-- Each turn tells the minute's clock units (`CMSYS_TURN_UNITS`), so a save knows its place in the minute; a loaded
-  game resumes there.
+- Each turn tells the minute's clock units (`CMSYS_TURN_UNITS`), so a save knows its place in the minute: a minute's
+  worth or more once the minute's last turn is used up, until its `CMMSG_TIME` and the next turn run together. A
+  loaded game resumes there (`Solo.resume_units`): with a minute's worth, the `CMMSG_TIME` comes before its first
+  turn. Its idle turns before the first turn of a minute step no world (`netrec_HoldWorld`, as a network game's).
 - At 23:00 the session sends `CMSYS_DAY_END`. Pause, menus and focus loss stop the minutes; idle turns go on and
   messages still run.
 - `GAME_SOLO()` (f3gm.h) names the rules where single player differs on purpose. A single player game sets
