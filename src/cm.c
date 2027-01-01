@@ -622,6 +622,28 @@ static int cm_ApplyUpdateSmoke(void *msg);
 static int cm_ApplySkillsChanged(void *msg);
 static int cm_ApplyDecisionValue(void *msg);
 static int cm_ApplyHeldRounds(void *msg);
+static int cm_ApplyAddStraftat(void *crime);
+static int cm_ApplyRetireCrime(void *msg);
+static int cm_ApplyProofExecuted(const G17PROOFMSG *p);
+static int cm_ApplyDropEvidence(const G17DROPEVIDENCEMSG *d);
+static int cm_ApplyDarkCorner(void *msg);
+static int cm_ApplyHandOverCrimes(void *msg);
+static int cm_HandOverCrimes(const G17HANDOVERMSG *h);
+static int cm_ApplySpyReport(void *msg);
+static int cm_ApplyApplication(void *app);
+static int cm_ApplyOfficeMessage(void *office);
+static int cm_ApplyCreateSermon(void *msg);
+static int cm_CreateSermon(G17OBJMSG *g, AIOBJ **made);
+static int cm_ApplyTableRequest(void *msg);
+static int cm_ApplyOfficeSwap(void *trade);
+static int cm_ApplyGraveOrder(void *order);
+static int cm_ApplyGraveMove(void *move);
+static int cm_ApplyRaiseDead(void *raise);
+static int cm_ApplyCreateAlchemist(void *create);
+static int cm_ApplyAlchemistOrder(void *order);
+static int cm_AlchemistOrder(AHMORDER *o, int *done);
+static int cm_RaiseDead(GVRAISE *r);
+static int cm_CreateAlchemist(AHMCREATEMSG *c);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1692,22 +1714,30 @@ void cm_SendKillCharacter(int netId, int mode) {
 
 int cm_SendCrime(void *crime) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_ADD_STRAFTAT;
   memcpy(&m.crime, crime, sizeof(CRIME));
   m.crime.id = ai_Ids.nextCrimeId;
   m.crime.state = 1;
   m.crime.seed = rand();
+  slot = cm_CallHere(CMMSG_ADD_STRAFTAT, cm_ApplyAddStraftat, &m.crime);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4e90, sends message 0x23 (crime id a, force b: retire the crime record, cm_ExRetireCrime); the send slot of cm_QueueSend */
 
 int cm_SendRetireCrime(int id, int force) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_RETIRE_CRIME;
   m.retireCrime.id = id;
   m.retireCrime.force = force;
+  slot = cm_CallHere(CMMSG_RETIRE_CRIME, cm_ApplyRetireCrime, &m.retireCrime);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4ed0, message 0x24: the proof pair (the crime id, the character's netId) into ai_Evidence */
@@ -1718,6 +1748,10 @@ void cm_SendProofExecuted(int id, int netId) {
   m.type = CMMSG_PROOF_EXECUTED;
   m.proof.netId = netId;
   m.proof.id = id;
+  if (cm_HereWithoutSlot(CMMSG_PROOF_EXECUTED)) {
+    cm_ApplyProofExecuted(&m.proof);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c4f10, message 0x25: drops the proof pair (the crime id, the character's netId) from ai_Evidence */
@@ -1729,6 +1763,10 @@ void cm_SendDropEvidence(int id, int netId, int value) {
   m.type = CMMSG_DROP_EVIDENCE;
   m.dropEvidence.id = id;
   m.dropEvidence.value = value;
+  if (cm_HereWithoutSlot(CMMSG_DROP_EVIDENCE)) {
+    cm_ApplyDropEvidence(&m.dropEvidence);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c4fa0, message 0x27: p (a CMPARTY) as the long message */
@@ -1783,10 +1821,14 @@ int cm_SetPlant(int bldId, unsigned char x, unsigned char z, int type,
 
 int cm_SendCreateSermon(int owner, G17B7 value) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_CREATE_SERMON;
   m.obj.value = value;
   m.obj.owner = owner;
+  slot = cm_CallHere(CMMSG_CREATE_SERMON, cm_ApplyCreateSermon, &m.obj);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5100, message 0x2e: the character netId ("sp_<netId>") walks to the cell (x, z) in scene (0: the
@@ -1977,12 +2019,16 @@ void cm_SendBoss(int charId, int bldId) {
 
 int cm_SendHandOverCrimes(int owner, int culprit, int state, int hand) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_HAND_OVER_CRIMES;
   m.handOver.owner = owner;
   m.handOver.culprit = culprit;
   m.handOver.state = state;
   m.handOver.hand = hand;
+  slot = cm_CallHere(CMMSG_HAND_OVER_CRIMES, cm_ApplyHandOverCrimes, &m.handOver);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c55d0, message 0x3d: hires a character of kind b for the building p (the applicant for title c / job d,
@@ -2088,9 +2134,13 @@ void cm_SendSkillsChanged(int charId) {
 
 int cm_SendApplication(AMTAPP *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_APPLICATION;
   m.app = *p;
+  slot = cm_CallHere(CMMSG_APPLICATION, cm_ApplyApplication, &m.app);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c58e0, message 0x45: sends the 15-byte office record p (amt_SendOfficeMessage's AMTMSG; the int id, the two character ids, the
@@ -2098,9 +2148,13 @@ int cm_SendApplication(AMTAPP *p) {
 
 int cm_SendOfficeRecord(AMTMSG *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_OFFICE_MESSAGE;
   m.office = *p;
+  slot = cm_CallHere(CMMSG_OFFICE_MESSAGE, cm_ApplyOfficeMessage, &m.office);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5930, sends message 0x46, an AI decision record's new value (the 9 bytes of p, a GVDECMSG of gv_SetTableRecord); the send's result */
@@ -2247,6 +2301,8 @@ void cm_SendScriptMessage(void *p) {
 
   m.type = CMMSG_DARK_CORNER;
   memcpy(m.data, p, 0x14);
+  if (cm_CallHere(CMMSG_DARK_CORNER, cm_ApplyDarkCorner, &m.script) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5d80, sends message 0x54, the table request p (a G17TABLEMSG); returns the slot cm_QueueSend gives it
@@ -2254,9 +2310,13 @@ void cm_SendScriptMessage(void *p) {
 
 int cm_SendTableRequest(G17TABLEMSG *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_TABLE_REQUEST;
   m.table = *p;
+  slot = cm_CallHere(CMMSG_TABLE_REQUEST, cm_ApplyTableRequest, &m.table);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5dc0, message 0x55: the command cmd of the fighter slot f of the current fight, with the position and rotation
@@ -2365,9 +2425,13 @@ void cm_SendHeldRounds(int charId, int delta, int all) {
 
 int cm_SendTradeMessage(AMTTRADE *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_OFFICE_SWAP;
   m.trade = *p;
+  slot = cm_CallHere(CMMSG_OFFICE_SWAP, cm_ApplyOfficeSwap, &m.trade);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c6020, sends message 0x5d: the delta c of the skill index b of character a (its handler 0x4ccc20 applies it) */
@@ -2394,51 +2458,73 @@ void cm_SendSpyReport(AIBLD *o, HESPYREPORT *p) {
   m.spy.bldId = o->id;
   m.type = CMMSG_SPY_REPORT;
   m.spy.rep = *p;
+  if (cm_CallHere(CMMSG_SPY_REPORT, cm_ApplySpyReport, &m.spy) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c60b0, message 0x60 (0x1f bytes of p) */
 
 int cm_SendGraveOrder(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_GRAVE_ORDER;
   memcpy(m.data, p, 0x1f);
+  slot = cm_CallHere(CMMSG_GRAVE_ORDER, cm_ApplyGraveOrder, &m.graveOrder);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c60f0, message 0x61 (0x19 bytes of p), the slot handle cm_QueueSend returns */
 
 int cm_SendGraveMove(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_GRAVE_MOVE;
   memcpy(m.data, p, 0x19);
+  slot = cm_CallHere(CMMSG_GRAVE_MOVE, cm_ApplyGraveMove, &m.graveMove);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c6130, message 0x62 (0x19 bytes of p) */
 
 int cm_SendRaiseDead(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_RAISE_DEAD;
   memcpy(m.data, p, 0x19);
+  slot = cm_CallHere(CMMSG_RAISE_DEAD, cm_ApplyRaiseDead, &m.raiseDead);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c6170, message 99 (0x24 bytes of p) */
 
 int cm_SendCreateAlchemist(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_CREATE_ALCHEMIST;
   memcpy(m.data, p, 0x24);
+  slot = cm_CallHere(CMMSG_CREATE_ALCHEMIST, cm_ApplyCreateAlchemist, &m.ahmCreate);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c61b0, message 100 (0x18 bytes of p) */
 
 int cm_SendCommand(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_ALCHEMIST_ORDER;
   memcpy(m.data, p, 0x18);
+  slot = cm_CallHere(CMMSG_ALCHEMIST_ORDER, cm_ApplyAlchemistOrder, &m.ahmOrder);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c61f0, sends message 0x65: the master of party p becomes the character q (its netId; its handler 0x4cd130
@@ -4278,6 +4364,20 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
    a state; the port's: on every machine, a he_Notice); the state 1, kind 6, the record; -1 when ai_Crimes is full */
 
 int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyAddStraftat(&m->crime);
+
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    s->kind = 6;
+    s->ref = cm_HereRef;
+  }
+  return r;
+}
+
+/* the crime stored as the handler's comment says, its record the slot's value (cm_KeepValue); -1 when ai_Crimes is
+   full */
+static int cm_ApplyAddStraftat(void *crime) {
+  const CRIME *cr = crime;
   char buf[0x200];
   CRIME *rec;
   AICHAR *c;
@@ -4290,30 +4390,30 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   ai_Ids.nextCrimeId = ai_Ids.nextCrimeId + 1;
   slot = gv_FreeCrimeSlot();
   if (slot != -1) {
-    c = gm_FindChar(m->crime.culprit);
+    c = gm_FindChar(cr->culprit);
     if (c != 0 && ai_IsHuman(c))
       ai_CountMissionEvent(c, 0x17);
     rec = &ai_Crimes[slot];
-    *rec = m->crime;
+    *rec = *cr;
     rec->id = ai_Ids.nextCrimeId;
     sprintf(
         buf,
         "cm_ExAddStraftat(): Executed---- st_id = %i, taeter = %i, opfer = %i",
-        ai_Ids.nextCrimeId, m->crime.culprit, m->crime.victim);
-    place = m->crime.place;
+        ai_Ids.nextCrimeId, cr->culprit, cr->victim);
+    place = cr->place;
     if (place == -1) {
-      c = gm_FindChar(m->crime.victim);
+      c = gm_FindChar(cr->victim);
       if (c != 0) {
         if (ai_BuildingOf(c->residence) != 0)
           place = ai_BuildingOf(c->residence)->id;
         else if (ai_BuildingOf(c->workplace) != 0)
           place = ai_BuildingOf(c->workplace)->id;
         else
-          util_Seed(m->crime.seed);
+          util_Seed(cr->seed);
       } else
-        util_Seed(m->crime.seed);
+        util_Seed(cr->seed);
     }
-    ord_AddGridAmount(place, m->crime.law, &x, &y);
+    ord_AddGridAmount(place, cr->law, &x, &y);
     gm_FindById(&b, 0, 0, place);
     if (b == 0)
       ord_RandomCellPoint(x, y, &pos.v);
@@ -4333,12 +4433,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
           ai_NotifyPlayerOfChar(c, &ai_Chars[j->charId]);
       }
     }
-    if (s != 0) {
-      s->state = CM_SLOT_DONE;
-      s->kind = 6;
-      s->ref = rec;
-    } else
-      cm_KeepValue(6, rec); /* made in place (cm_RunHere): the slot's value, as the echo's */
+    cm_KeepValue(6, rec);
     return 0;
   }
   return -1;
@@ -4347,7 +4442,17 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
    counts down; gv_RetireCrime's result 1 / 2 / 3 (it stays / is handed over / no such record) is returned as is */
 
 int cm_ExRetireCrime(G17MSG *m, G17STAT *s) {
-  switch (gv_RetireCrime(m->retireCrime.id, m->retireCrime.force)) {
+  int r = cm_ApplyRetireCrime(&m->retireCrime);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+static int cm_ApplyRetireCrime(void *msg) {
+  const G17RETIRECRIMEMSG *c = msg;
+
+  switch (gv_RetireCrime(c->id, c->force)) {
   case 1:
     return 1;
   case 2:
@@ -4355,36 +4460,45 @@ int cm_ExRetireCrime(G17MSG *m, G17STAT *s) {
   case 3:
     return 3;
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c90d0, message 0x24: stores the proof pair (the crime id, the character's netId) in ai_Evidence */
 
 int cm_ExProofExecuted(G17MSG *m, G17STAT *s) {
-  int i;
-
-  i = gv_EvidenceSlot(m->proof.netId, m->proof.id);
-  if (i > -1) {
-    ai_Evidence[i].holder = m->proof.netId;
-    ai_Evidence[i].crime = m->proof.id;
-  }
+  cm_ApplyProofExecuted(&m->proof);
   if (s != 0)
     s->state = CM_SLOT_DONE;
+  return 0;
+}
+
+static int cm_ApplyProofExecuted(const G17PROOFMSG *p) {
+  int i;
+
+  i = gv_EvidenceSlot(p->netId, p->id);
+  if (i > -1) {
+    ai_Evidence[i].holder = p->netId;
+    ai_Evidence[i].crime = p->id;
+  }
   return 0;
 }
 /* 0x4c9110, message 0x25: drops the proof pair (the crime id, the character's netId) from ai_Evidence */
 
 int cm_ExDropEvidence(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyDropEvidence(&m->dropEvidence);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 1: no such pair */
+static int cm_ApplyDropEvidence(const G17DROPEVIDENCEMSG *d) {
   int i;
 
   for (i = 0; i < 0x800; i++) {
-    if (ai_Evidence[i].holder == m->dropEvidence.netId &&
-        ai_Evidence[i].crime == m->dropEvidence.id) {
+    if (ai_Evidence[i].holder == d->netId && ai_Evidence[i].crime == d->id) {
       ai_Evidence[i].holder = -1;
       ai_Evidence[i].crime = -1;
-      if (s != 0)
-        s->state = CM_SLOT_DONE;
       return 0;
     }
   }
@@ -4587,21 +4701,37 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
 
 int cm_ExCreateSermon(G17MSG *m, G17STAT *s) {
   AIOBJ *o;
+  int r = cm_CreateSermon(&m->obj, &o);
+
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    cm_SetSlotValue(s, CM_SLOT_OBJECT, o);
+  }
+  return r;
+}
+
+/* in place the slot gets no value, as the handler gave it none without s */
+static int cm_ApplyCreateSermon(void *msg) {
+  AIOBJ *o;
+
+  return cm_CreateSermon(msg, &o);
+}
+
+/* the sermon object made at *made; 1: none made */
+static int cm_CreateSermon(G17OBJMSG *g, AIOBJ **made) {
+  AIOBJ *o;
   int k;
 
-  k = cm_ResolveId(m->obj.owner);
-  m->obj.owner = k;
+  k = cm_ResolveId(g->owner);
+  g->owner = k;
   o = gm_CreateObject(k, ob_THEMA_PREDIGT, 1);
   if (o == 0)
     return 1;
   cm_LastObjectId = o->objId;
   o->fill = 0x40;
-  o->sermon = m->obj.value.sermon;
+  o->sermon = g->value.sermon;
   o->sermon.enabled = 0;
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    cm_SetSlotValue(s, CM_SLOT_OBJECT, o);
-  }
+  *made = o;
   return 0;
 }
 /* 0x4c97c0, message 0x2e: the character sp_<netId> (data[0]) gets the action 0x2d to walk to the cell (x, z) in the
@@ -5357,14 +5487,24 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
 int cm_ExHandOverCrimes(G17MSG *m, G17STAT *s) {
   char r = 2;
 
-  if (gv_HandOverCrimes(m->handOver.owner, m->handOver.culprit,
-                        m->handOver.state, m->handOver.hand) > 0)
+  if (cm_HandOverCrimes(&m->handOver) > 0)
     r = 1;
   if (s != 0) {
     s->state = r;
     s->kind = 0;
     s->ref = 0;
   }
+  return 0;
+}
+
+/* gv_HandOverCrimes' count of the crimes */
+static int cm_HandOverCrimes(const G17HANDOVERMSG *h) {
+  return gv_HandOverCrimes(h->owner, h->culprit, h->state, h->hand);
+}
+
+/* 0 whatever the count, as the handler returns */
+static int cm_ApplyHandOverCrimes(void *msg) {
+  cm_HandOverCrimes(msg);
   return 0;
 }
 /* 0x4cb250, handler of message 0x3d (cm_SendHire): hires a character for the building bldId: the applicant charId
@@ -5630,30 +5770,34 @@ static int cm_ApplySkillsChanged(void *msg) {
    is 2 when it failed, 1 when it was accepted, and the handler returns 1 on a failure */
 
 int cm_ExApplication(G17MSG *m, G17STAT *s) {
-  int r;
+  int r = cm_ApplyApplication(&m->app);
 
-  r = amt_AcceptApplication(&m->app);
   if (s != 0) {
     s->kind = 0;
-    s->state = (r == 0) + 1;
+    s->state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
     s->ref = 0;
   }
-  return r == 0;
+  return r;
 }
+
+/* 1 when it failed */
+static int cm_ApplyApplication(void *app) { return amt_AcceptApplication(app) == 0; }
 /* 0x4cb8d0, message 0x45 (cm_SendOfficeRecord): executes the office message (amt_ExecuteOfficeMessage); the state is 2
    when it failed, 1 when it went through, and the handler returns 1 on a failure */
 
 int cm_ExOfficeMessage(G17MSG *m, G17STAT *s) {
-  int r;
+  int r = cm_ApplyOfficeMessage(&m->office);
 
-  r = amt_ExecuteOfficeMessage(&m->office);
   if (s != 0) {
     s->kind = 0;
-    s->state = (r == 0) + 1;
+    s->state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
     s->ref = 0;
   }
-  return r == 0;
+  return r;
 }
+
+/* 1 when it failed */
+static int cm_ApplyOfficeMessage(void *office) { return amt_ExecuteOfficeMessage(office) == 0; }
 /* 0x4cb910, message 0x46 (cm_SendDecisionValue): stores the decision record's new value (gv_OnDecisionValue); the
    state is 2 when the record was bad, 1 when it was stored, and the handler returns 0 */
 
@@ -6057,18 +6201,29 @@ int cm_ExFightOrderUpdate(G17MSG *m, G17STAT *s) {
    2 (refused) when the command is, and 1 is returned then */
 
 int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
-  AIBLD *b;
-  AIOBJ *q;
-  AICHAR *c;
-  int i, k;
+  int r;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  if (m->script.op == 'cler') {
-    b = gm_BuildQuery(1, 1, m->script.bldId);
+  r = cm_ApplyDarkCorner(&m->script);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 1 when the command is refused */
+static int cm_ApplyDarkCorner(void *msg) {
+  const G17SCRIPTMSG *g = msg;
+  AIBLD *b;
+  AIOBJ *q;
+  AICHAR *c;
+  int i, k;
+
+  if (g->op == 'cler') {
+    b = gm_BuildQuery(1, 1, g->bldId);
     if (b == 0)
       return 1;
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
@@ -6081,17 +6236,17 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
       q->corner.orderYear = ai_Clock.year - 1;
     } else
       return 1;
-  } else if (m->script.op == 'buy ') {
-    c = gm_FindChar(m->script.netId);
+  } else if (g->op == 'buy ') {
+    c = gm_FindChar(g->netId);
     if (c == 0)
       return 1;
-    b = gm_BuildQuery(1, 1, m->script.bldId);
+    b = gm_BuildQuery(1, 1, g->bldId);
     if (b == 0)
       return 1;
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_DUNKLE_ECKE);
     if (q == 0)
       return 1;
-    k = m->script.offer;
+    k = g->offer;
     for (i = 0; i < 3; i++) {
       if (q->corner.evidence[i] == k)
         break;
@@ -6101,10 +6256,8 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
     q->corner.evidence[i] = -1;
     /* the port's: on every machine (ai_ShowPurchaseNews' he_Notice), where the owner's machine sent it */
     if (b->owner != AI_NO_CHAR)
-      ai_ShowPurchaseNews(c, &ai_Chars[b->owner], b, m->script.price);
+      ai_ShowPurchaseNews(c, &ai_Chars[b->owner], b, g->price);
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4cc510, handler of message 0x54 (cm_SendTableRequest): the seats of the table (object kind 0x12d) in the
@@ -6115,25 +6268,36 @@ int cm_ExDarkCorner(G17MSG *m, G17STAT *s) {
    (refused) unless the request is carried out; returns 1 when refused, 0 when done */
 
 int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
-  AIBLD *b;
-  AIOBJ *q;
-  AICHAR *ch;
-  int i, j;
+  int r;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  if (m->table.op == 'join') {
-    b = gm_BuildQuery(1, 1, m->table.bldId);
+  r = cm_ApplyTableRequest(&m->table);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 1 when the request is refused */
+static int cm_ApplyTableRequest(void *msg) {
+  const G17TABLEMSG *t = msg;
+  AIBLD *b;
+  AIOBJ *q;
+  AICHAR *ch;
+  int i, j;
+
+  if (t->op == 'join') {
+    b = gm_BuildQuery(1, 1, t->bldId);
     if (b == 0)
       return 1;
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (i = 0; i < 4; i++) {
-      if (q->seats[i] == m->table.charId)
+      if (q->seats[i] == t->charId)
         return 1;
     }
     for (j = 0; j < 4; j++) {
@@ -6142,33 +6306,29 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     }
     if (j >= 4)
       return 1;
-    if (s != 0)
-      s->state = CM_SLOT_DONE;
-    he_StammtischCommand(m->table.op, b, q, m->table.charId);
-    q->seats[j] = m->table.charId;
+    he_StammtischCommand(t->op, b, q, t->charId);
+    q->seats[j] = t->charId;
     return 0;
   }
-  if (m->table.op == 'leav') {
-    b = gm_BuildQuery(1, 1, m->table.bldId);
+  if (t->op == 'leav') {
+    b = gm_BuildQuery(1, 1, t->bldId);
     if (b == 0)
       return 1;
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
     for (j = 0; j < 4; j++) {
-      if (q->seats[j] == m->table.charId)
+      if (q->seats[j] == t->charId)
         break;
     }
     if (j >= 4)
       return 1;
-    if (s != 0)
-      s->state = CM_SLOT_DONE;
-    he_StammtischCommand(m->table.op, b, q, m->table.charId);
+    he_StammtischCommand(t->op, b, q, t->charId);
     q->seats[j] = -1;
     return 0;
   }
-  if (m->table.op == 'cler') {
-    b = gm_BuildQuery(1, 1, m->table.bldId);
+  if (t->op == 'cler') {
+    b = gm_BuildQuery(1, 1, t->bldId);
     if (b == 0)
       return 1;
     if (b->owner != 0xffff) {
@@ -6180,11 +6340,9 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
     q = gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH);
     if (q == 0)
       return 1;
-    if (s != 0)
-      s->state = CM_SLOT_DONE;
-    he_StammtischCommand(m->table.op, b, q, m->table.charId);
+    he_StammtischCommand(t->op, b, q, t->charId);
     for (j = 0; j < 4; j++) {
-      if (q->seats[j] == m->table.charId)
+      if (q->seats[j] == t->charId)
         q->seats[j] = -1;
     }
     return 0;
@@ -6462,13 +6620,14 @@ int cm_ExOfficeSwap(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  r = amt_ExecuteSwapMessage(&m->trade);
-  if (s != 0 && r != 0)
+  r = cm_ApplyOfficeSwap(&m->trade);
+  if (s != 0 && r == 0)
     s->state = CM_SLOT_DONE;
-  if (r != 0)
-    return 0;
-  return 1;
+  return r;
 }
+
+/* 1 when the swap was refused */
+static int cm_ApplyOfficeSwap(void *trade) { return amt_ExecuteSwapMessage(trade) == 0; }
 /* 0x4ccc20, handler of message 0x5d: adds data[8] to the skill data[4] (0 .. 4, AICHAR.skills) of the character
    data[0], clamped to 0 .. 252. s->state is 2 (refused) for an unknown character or skill (returns 1), else 1 */
 
@@ -6512,20 +6671,31 @@ static int cm_ApplyAddSkill(const G17SKILLMSG *sk) {
    on being m->spy.rep.bld; s->state 2, then 1; returns 1 when either building is missing, else 0 */
 
 int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
-  AIBLD *a, *b;
-  AIOBJ *q;
-  AIOBJ *r;
-  int v;
+  int r;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  a = gm_FindBuildingById(m->spy.rep.bld);
+  r = cm_ApplySpyReport(&m->spy);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 1 when either building is missing */
+static int cm_ApplySpyReport(void *msg) {
+  const G17SPYMSG *g = msg;
+  AIBLD *a, *b;
+  AIOBJ *q;
+  AIOBJ *r;
+  int v;
+
+  a = gm_FindBuildingById(g->rep.bld);
   if (a == 0)
     return 1;
-  b = gm_FindBuildingById(m->spy.bldId);
+  b = gm_FindBuildingById(g->bldId);
   if (b == 0)
     return 1;
   q = gm_Query(AI_BLD_OBJECTS(b), 1, 0, ob_WEIHPLAKETTE_1);
@@ -6540,18 +6710,16 @@ int cm_ExSpyReport(G17MSG *m, G17STAT *s) {
   cm_LastObjectId = q->objId;
 found:
   r = q;
-  r->report.when = m->spy.rep.when;
-  r->report.bld = m->spy.rep.bld;
-  r->report.goodsValue = m->spy.rep.goodsValue;
-  r->report.burglaryProtection = m->spy.rep.burglaryProtection;
-  r->report.know = r->report.know + m->spy.rep.know;
+  r->report.when = g->rep.when;
+  r->report.bld = g->rep.bld;
+  r->report.goodsValue = g->rep.goodsValue;
+  r->report.burglaryProtection = g->rep.burglaryProtection;
+  r->report.know = r->report.know + g->rep.know;
   if (r->report.know > 0x64)
     v = 0x64;
   else
     v = r->report.know;
   r->report.know = v;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4cce00, the handler table's entry for message 0x5f, the network lobby: the body is cm_ExLobby (0x4cd870), which
@@ -6573,33 +6741,41 @@ int cm_ExGraveOrder(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  switch (m->graveOrder.type) {
+  r = cm_ApplyGraveOrder(&m->graveOrder);
+  if (s != 0 && r == 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+static int cm_ApplyGraveOrder(void *order) {
+  GVORDER *o = order;
+  int r;
+
+  switch (o->type) {
   case 0:
-    r = gv_BuryCharacter((int *)m->data);
+    r = gv_BuryCharacter((int *)o);
     break;
   case 1:
-    r = gv_ReserveGrave(&m->graveOrder);
+    r = gv_ReserveGrave(o);
     break;
   case 2:
-    r = gv_ExtendGrave(&m->graveOrder);
+    r = gv_ExtendGrave(o);
     break;
   case 3:
-    r = gv_SetGraveHolder(&m->graveOrder);
+    r = gv_SetGraveHolder(o);
     break;
   case 4:
-    r = gv_OpenSize(&m->graveOrder);
+    r = gv_OpenSize(o);
     break;
   case 5:
-    r = gv_AdjustEntry(&m->graveOrder);
+    r = gv_AdjustEntry(o);
     break;
   case 6:
-    r = gv_AddNewDead(&m->graveOrder);
+    r = gv_AddNewDead(o);
     break;
   default:
     return -1;
   }
-  if (s != 0 && r == 0)
-    s->state = CM_SLOT_DONE;
   return r;
 }
 /* 0x4cced0, handler of message 0x61, the grave move m->data (a GVMOVE): moves the dead of one grave size to another
@@ -6613,11 +6789,13 @@ int cm_ExGraveMove(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  r = gv_MoveGrave(&m->graveMove);
+  r = cm_ApplyGraveMove(&m->graveMove);
   if (s != 0 && r == 0)
     s->state = CM_SLOT_DONE;
   return r;
 }
+
+static int cm_ApplyGraveMove(void *move) { return gv_MoveGrave(move); }
 /* 0x4ccf10, handler of message 0x62, the raising of a dead person m->data (a GVRAISE): in a net game its objId is the
    server's ai_Ids.nextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed)
    and seeds util_Random; gv_RaiseDead raises the
@@ -6632,9 +6810,7 @@ int cm_ExRaiseDead(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  m->raiseDead.seed = cm_DrawSeed();
-  util_Seed(m->raiseDead.seed);
-  id = gv_RaiseDead(&m->raiseDead);
+  id = cm_RaiseDead(&m->raiseDead);
   if (id == 0xffff)
     return -1;
   if (s != 0) {
@@ -6644,6 +6820,16 @@ int cm_ExRaiseDead(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+/* the raised character's index, 0xffff none */
+static int cm_RaiseDead(GVRAISE *r) {
+  r->seed = cm_DrawSeed();
+  util_Seed(r->seed);
+  return gv_RaiseDead(r);
+}
+
+/* in place the slot gets no value, as the handler gave it none without s */
+static int cm_ApplyRaiseDead(void *raise) { return cm_RaiseDead(raise) == 0xffff ? -1 : 0; }
 /* 0x4ccf90, handler of message 99, the alchemist creation m->data (an AHMCREATEMSG): in a net game its charId is the
    server's ai_Ids.nextObjectId, otherwise its seed is filled with rand() (the port's: on every machine, cm_DrawSeed)
    and seeds util_Random; ahm_CreateAlchemist makes
@@ -6658,12 +6844,9 @@ int cm_ExCreateAlchemist(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
-  m->ahmCreate.seed = cm_DrawSeed();
-  util_Seed(m->ahmCreate.seed);
-  id = ahm_CreateAlchemist(&m->ahmCreate);
+  id = cm_CreateAlchemist(&m->ahmCreate);
   if (id == 0xffff)
     return -1;
-  ahm_ClearHiredStep(&m->ahmCreate);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 1;
@@ -6671,28 +6854,58 @@ int cm_ExCreateAlchemist(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+/* the alchemist's character index, 0xffff none */
+static int cm_CreateAlchemist(AHMCREATEMSG *c) {
+  int id;
+
+  c->seed = cm_DrawSeed();
+  util_Seed(c->seed);
+  id = ahm_CreateAlchemist(c);
+  if (id != 0xffff)
+    ahm_ClearHiredStep(c);
+  return id;
+}
+
+/* in place the slot gets no value, as the handler gave it none without s */
+static int cm_ApplyCreateAlchemist(void *create) { return cm_CreateAlchemist(create) == 0xffff ? -1 : 0; }
 /* 0x4cd010, handler of message 0x64 (the alchemist orders, AHMORDER): the command o->tag ('SmSa' add value,
    'ErFi' delete, 'SsCa' set share, 'cRSa' set a place's value, 'Rdaa' add a place, 'Rdsa' remove a place) is applied
    to the alchemist record of the character o->charId's building. Returns -1 for an unknown character, -2 when it has
    no alchemist record, -3 for an unknown command, else 0; s->state is 1 when the command succeeded, else 2 */
 
 int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
-  AHMORDER *o;
-  AICHAR *c;
-  AIBLD *g;
-  int r;
+  int r, done;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  c = gm_FindChar(m->ahmOrder.charId);
+  r = cm_AlchemistOrder(&m->ahmOrder, &done);
+  if (s != 0 && r == 0 && done)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 0 also where the command did nothing, as the handler returns */
+static int cm_ApplyAlchemistOrder(void *order) {
+  int done;
+
+  return cm_AlchemistOrder(order, &done);
+}
+
+/* the command o applied, *done whether it did something (0 returned); -1 .. -3 as the handler returns */
+static int cm_AlchemistOrder(AHMORDER *o, int *done) {
+  AICHAR *c;
+  AIBLD *g;
+  int r;
+
+  c = gm_FindChar(o->charId);
   if (c == 0)
     return -1;
   if (ahm_HasRecord(c) == 0)
     return -2;
-  o = &m->ahmOrder;
   switch ((unsigned int)o->tag) {
   case AHM_CMD_ADD_CONTENTMENT:
     r = ahm_AddContentment(o, ahm_Record(ai_BuildingOf(c->workplace)));
@@ -6718,8 +6931,7 @@ int cm_ExAlchemistOrder(G17MSG *m, G17STAT *s) {
   default:
     return -3;
   }
-  if (s != 0 && r != 0)
-    s->state = CM_SLOT_DONE;
+  *done = r != 0;
   return 0;
 }
 /* 0x4cd130, handler of message 0x65, the master change m->master (a G17MASTERMSG): the party m->master.partyId gets
