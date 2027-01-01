@@ -251,10 +251,12 @@ The rules:
   View. Its flags are written in the body's flags word, where the original kept them; the rest is not written nor
   hashed.
 - CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves (ch.c
-  `ch_TakePlace` after each) and, in the objects' step of a tick, its animations' root motion and its turn's path, which
-  move the body first and its engine object after it (below). A machine's own body and one inside a building read its
-  engine object's instead (`ch_Pos`, `ch_Rot`), which the presentation moves there. Saved by the body's record in the
-  town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in `pos`.
+  `ch_MoveBody`, `ch_TurnBody`, the root of an animation it ends) and, in the objects' step of a tick, its animations'
+  root motion and its turn's path, which move the body first and its engine object after it (below). A body whose
+  place becomes the shared code's (made, entering a scene, a fight's copy) takes its engine object's (`ch_AdoptPlace`).
+  A machine's own body and one inside a building read its engine object's instead (`ch_Pos`, `ch_Rot`), which the
+  presentation moves there. Saved by the body's record in the town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in
+  `pos`.
 - CHARACTER `anim` (CHANIMATION), where a body's animations stand in the town and in a fight: the clocks of the slots of
   its model that hold its animation, its morph and its sitting, by the slot's index (the engine starts an animation in
   the first free one; another slot's is the presentation's, an idle animation), the animation queued next, its turn's

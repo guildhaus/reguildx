@@ -54,7 +54,7 @@ const Shape = struct {
     }
 };
 
-/// the body's place, which its engine object (ctx) follows
+/// the body's place, which its engine object follows (ch.c, by ctx)
 const Place = struct {
     pos: *Vector,
     rot: *Vector,

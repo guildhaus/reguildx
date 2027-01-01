@@ -67,9 +67,8 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
     rot.z = 0.0f;
     d3_DirToWorld(*dummy, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-    d3_SetObjectRot(CH_OBJ(ch), &rot);
-    d3_SetObjectPos(CH_OBJ(ch), &pos.v);
-    ch_TakePlace(ch);
+    ch_TurnBody(ch, &rot);
+    ch_MoveBody(ch, &pos.v);
     ch->scriptGroup = evt_Cur->group;
   } else
     evt_Error(evt_Cur, evt_Cur->pc,
@@ -745,8 +744,7 @@ int chc_SetCharacterToDummy(CHARACTER **ch, D3OBJECT **dummy) {
     rot.z = 0.0f;
     d3_DirToWorld(*dummy, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-    d3_SetObjectRot(CH_OBJ((*ch)), &rot);
-    ch_TakePlace(*ch);
+    ch_TurnBody(*ch, &rot);
     return 0;
   }
   evt_Error(evt_Cur, evt_Cur->pc,

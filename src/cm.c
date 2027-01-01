@@ -6856,10 +6856,9 @@ static int cm_ApplyTableRequest(void *msg) {
 void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
   if (c != 0 && AI_SCENE(c) != 0) {
     if (d3_VecEqual(ch_Pos(AI_SCENE(c)), pos, 8.0f) == 0)
-      d3_SetObjectPos(CH_OBJ(AI_SCENE(c)), pos);
+      ch_MoveBody(AI_SCENE(c), pos);
     if (d3_VecEqual(ch_Rot(AI_SCENE(c)), rot, 8.0f) == 0)
-      d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), rot);
-    ch_TakePlace(AI_SCENE(c));
+      ch_TurnBody(AI_SCENE(c), rot);
     c->healthOffset = v;
   }
 }

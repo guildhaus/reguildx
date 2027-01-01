@@ -2508,8 +2508,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       }
       c = ls_BodyLoads[i].owner;
       if (c != 0 && c >= &ai_Chars[0] && c < &ai_Chars[768]) {
-        d3_SetObjectRot(CH_OBJ(ch), &ls_BodyLoads[i].rot);
-        ch_TakePlace(ch);
+        ch_TurnBody(ch, &ls_BodyLoads[i].rot);
         sprintf(CH_OBJ(ch)->name, "sp_%i", c->netId);
         CH_OBJ(ch)->owner = c;
         CH_OBJ(ch)->pickId = c->id | 0x3000000;

@@ -163,9 +163,9 @@ pub const Body = extern struct {
     scene_key: i32,
     /// the place a load gave it, zero after a move; a walk to it reads it
     load_pos: Vector,
-    /// its place and angles as the shared code set them (ch.c ch_TakePlace) and, in the town and in a fight, as its
-    /// animations' root motion and its turn moved them in the objects' step (anim_clock.zig), which its engine object
-    /// follows. Inside a building only its engine object moves further, each machine's presentation
+    /// its place and angles as the shared code set them (ch.c ch_MoveBody, ch_TurnBody) and, in the town and in a
+    /// fight, as its animations' root motion and its turn moved them in the objects' step (anim_clock.zig); its engine
+    /// object follows. Inside a building only its engine object moves further, each machine's presentation
     pos: Vector,
     rot: Vector,
     /// the CH_* bits (include/ch.h): ch_Flag, ch_SetFlag

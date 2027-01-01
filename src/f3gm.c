@@ -1805,8 +1805,7 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
       CH_OBJ(AI_SCENE(c))->owner = c;
       CH_OBJ(AI_SCENE(c))->pickId = c->id | 0x3000000;
       if (ori != 0) {
-        d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), ori);
-        ch_TakePlace(AI_SCENE(c));
+        ch_TurnBody(AI_SCENE(c), ori);
       }
       gm_SelectModelVariant(c);
       gm_ShowHeadIcon(c);

@@ -54,7 +54,7 @@ D3SCENE *ch_Scene(const CHARACTER *ch) { return &d3_Scenes_afa5[ch_SceneSlot(ch-
 
 void ch_SetScene(CHARACTER *ch, D3SCENE *scene) {
   ch->sceneKey = ch_SceneKey(d3t_SceneIndex(scene));
-  ch_TakePlace(ch);
+  ch_AdoptPlace(ch);
 }
 
 void ch_HideForView(CHARACTER *ch) {
@@ -252,8 +252,7 @@ void ch_InflateModel(CHARACTER *ch) {
 /* 0x4025c0, moves a character to a position, puts it and its transport on the ground (relight: relight them) */
 
 void ch_SetPos(CHARACTER *ch, D3VECTOR *pos, int relight) {
-  d3_SetObjectPos(CH_OBJ(ch), pos);
-  ch_TakePlace(ch);
+  ch_MoveBody(ch, pos);
   if (relight)
     d3_RelightObject(ch->obj);
   ch_PlaceOnGround(ch, 0);
@@ -279,8 +278,7 @@ void ch_PlaceAtObject(CHARACTER *ch, D3OBJECT *obj) {
     rot.z = 0.0f;
     d3_DirToWorld(obj, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-    d3_SetObjectRot(CH_OBJ(ch), &rot);
-    ch_TakePlace(ch);
+    ch_TurnBody(ch, &rot);
     ch_SetPos(ch, &pos.v, 1);
   }
 }
@@ -1031,6 +1029,7 @@ static D3BGF *ch_MorphMesh(const D3OBJECT *obj) {
     return obj->info->mesh;
   return obj->material ? obj->material->surf[0].mesh : 0;
 }
+static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s);
 /* 0x403c10, ends the current animation, blending from its frame into a morph */
 
 void ch_StopAnim(CHARACTER *ch) {
@@ -1064,9 +1063,7 @@ void ch_StopAnim(CHARACTER *ch) {
           ch_DropMorph(name);
       }
       s = ch_Puppet(ch)->slot;
-      if (!s->data->relative && (s->flags.b[4] & 3))
-        d3anim_ApplyRootMotion(obj, s, 0, s->frame, 3);
-      ch_TakePlace(ch);
+      ch_EndRoot(ch, s);
       d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
       ch_Puppet(ch)->slot = 0;
     } else
@@ -1106,9 +1103,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
   obj = CH_OBJ(ch);
   if (s && (s->flags.b[1] & 0x20) && !(s->flags.b[8] & 8) &&
       !ch_Flag(ch, CH_HOLD_ANIM)) {
-    if (!s->data->relative && (s->flags.b[4] & 3))
-      d3anim_ApplyRootMotion(obj, s, 0, s->frame, 3);
-    ch_TakePlace(ch);
+    ch_EndRoot(ch, s);
     d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
     ch_Puppet(ch)->slot = 0;
   }
@@ -1157,9 +1152,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
       } else
         ch_Puppet(ch)->morph = 0;
     }
-    if (!s->data->relative && (s->flags.b[4] & 3))
-      d3anim_ApplyRootMotion(obj, s, 0, s->frame, 3);
-    ch_TakePlace(ch);
+    ch_EndRoot(ch, s);
     d3_ReleaseTexture(&obj->material->surf[0], s->data->name);
     if (obj->info && obj->info->slots[0].data && obj->info->slots[1].data)
       err_Message("ch_CheckAniMorph(): huston we got a problem...");
@@ -1327,9 +1320,7 @@ int ch_ActAnim(CHACTION *a) {
   }
   if (ch_Puppet(ch)->slot && (ch_Puppet(ch)->slot->flags.b[1] & 0x20)) {
     s = ch_Puppet(ch)->slot;
-    if (!s->data->relative && (s->flags.b[4] & 3))
-      d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
-    ch_TakePlace(ch);
+    ch_EndRoot(ch, s);
     if (!ch_Flag(ch, CH_HOLD_ANIM))
       d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], ch_Puppet(ch)->slot->data->name);
     ch_Puppet(ch)->slot = 0;
@@ -1337,9 +1328,7 @@ int ch_ActAnim(CHACTION *a) {
   }
   if (ch_Puppet(ch)->slot && a->stop) {
     s = ch_Puppet(ch)->slot;
-    if (!s->data->relative && (s->flags.b[4] & 3))
-      d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
-    ch_TakePlace(ch);
+    ch_EndRoot(ch, s);
     if (!ch_Flag(ch, CH_HOLD_ANIM))
       d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], ch_Puppet(ch)->slot->data->name);
     ch_Puppet(ch)->slot = 0;
@@ -1516,11 +1505,57 @@ D3VECTOR *ch_Pos(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)
 
 D3VECTOR *ch_Rot(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)&ch->rot : &CH_OBJ(ch)->rotation; }
 
-void ch_TakePlace(CHARACTER *ch) {
-  if (!ch_PlaceShared(ch) || ch_PresRunning || ch_Display() || !CH_OBJ(ch))
+/* the shared code's moves of the body are its record's: the display's and a presentation's stay the object's */
+static int ch_MovesRecord(const CHARACTER *ch) {
+  return ch_PlaceShared(ch) && !ch_PresRunning && !ch_Display() && CH_OBJ(ch);
+}
+
+void ch_AdoptPlace(CHARACTER *ch) {
+  if (!ch_MovesRecord(ch))
     return;
   ch->pos = d3_ToWorldVec(&CH_OBJ(ch)->pos);
   ch->rot = d3_ToWorldVec(&CH_OBJ(ch)->rotation);
+}
+
+void ch_MoveBody(CHARACTER *ch, const D3VECTOR *pos) {
+  if (!ch_MovesRecord(ch)) {
+    d3_SetObjectPos(CH_OBJ(ch), pos);
+    return;
+  }
+  ch->pos = d3_ToWorldVec(pos);
+  ch_BodyMoved(ch);
+}
+
+void ch_TurnBody(CHARACTER *ch, const D3VECTOR *rot) {
+  if (!ch_MovesRecord(ch)) {
+    d3_SetObjectRot(CH_OBJ(ch), rot);
+    return;
+  }
+  ch->rot = d3_ToWorldVec(rot);
+  ch_BodyTurned(ch);
+}
+
+void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z) {
+  D3VECTOR v;
+
+  v.x = x;
+  v.y = y;
+  v.z = z;
+  ch_TurnBody(ch, &v);
+}
+
+/* the root of ch's ended animation s goes to its frame, as the engine's step ends one (ch_EndClock) */
+static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s) {
+  const D3ANIMDATA *data = s->data;
+
+  if (data->relative || !(s->flags.b[4] & 3))
+    return;
+  if (!ch_MovesRecord(ch)) {
+    d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
+    return;
+  }
+  anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
+                  sizeof(D3ANIMFRAME), 3, 0, s->frame, ch);
 }
 
 void ch_TakeMotion(void) {
@@ -1672,17 +1707,17 @@ static void ch_PutClock(D3ANIMSLOT *s, const CHANIMCLOCK *c) {
   memcpy(&s->flags.b[8], &c->playFlags, sizeof(c->playFlags));
 }
 
-/* the body's engine object ctx follows the root motion's move or turn of the body, to draw it */
+/* the engine object of the body ctx follows its move or turn, to draw it */
 void ch_BodyMoved(void *ctx) {
-  D3OBJECT *obj = ctx;
+  CHARACTER *ch = ctx;
 
-  d3_SetObjectPos(obj, d3_WorldVec(&((CHARACTER *)obj->clockOwner)->pos));
+  d3_SetObjectPos(CH_OBJ(ch), d3_WorldVec(&ch->pos));
 }
 
 void ch_BodyTurned(void *ctx) {
-  D3OBJECT *obj = ctx;
+  CHARACTER *ch = ctx;
 
-  d3_SetObjectRot(obj, d3_WorldVec(&((CHARACTER *)obj->clockOwner)->rot));
+  d3_SetObjectRot(CH_OBJ(ch), d3_WorldVec(&ch->rot));
 }
 
 void ch_TurnEndTangents(void *ctx) { d3path_FlattenEnd(ctx); }
@@ -1729,7 +1764,7 @@ static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt,
   ch_TakeClock(ch, c, s);
   r = anim_StepClock(ch, c, &data->frames[0].count, (const WVECTOR *)&data->frames[0].move,
                      (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
-                     data->nframes, data->relative != 0, now, dt, endFrame, obj);
+                     data->nframes, data->relative != 0, now, dt, endFrame, ch);
   ch_PutClock(s, c);
   return r;
 }
@@ -1741,7 +1776,7 @@ static void ch_EndClock(D3OBJECT *obj, int j, int endFrame) {
   const CHANIMCLOCK *c = &ch->anim.slots[j];
 
   anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
-                  sizeof(D3ANIMFRAME), c->rootFlags, c->lastFrame, endFrame, obj);
+                  sizeof(D3ANIMFRAME), c->rootFlags, c->lastFrame, endFrame, ch);
 }
 
 /* d3anim_PlaceBody: the body's turn places it (its angles with rot), and its engine object follows */
@@ -2165,8 +2200,7 @@ int ch_PlaceOnGround(CHARACTER *ch, int force) {
           pos.y = y + 3.0f;
         else
           pos.y = y;
-        d3_SetObjectPos(obj, &pos.v);
-        ch_TakePlace(ch);
+        ch_MoveBody(ch, &pos.v);
       }
     }
   }
@@ -3567,8 +3601,7 @@ static void ch_EnterTown(CHARACTER *ch, CHACTION *a) {
       }
       break;
     }
-  d3_SetObjectRotXYZ(CH_OBJ(ch), 0.0f, yaw, 0.0f);
-  ch_TakePlace(ch);
+  ch_TurnBodyXYZ(ch, 0.0f, yaw, 0.0f);
   ch_Walk(ch)->speedScale = 1.0f;
   ch_Walk(ch)->contactSteps = 0;
   memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
@@ -3694,10 +3727,10 @@ int ch_FollowGround(CHACTION *a) {
         }
         if (!d3t_SceneIndex(ch_Scene(ch)))
           y += 3.0f;
-        d3_DrawCapture(obj); /* the port's: before the direct write */
-        obj->pos.y += (y - obj->pos.y) * 0.25f;
-        d3_SetObjectPos(obj, &obj->pos);
-        ch_TakePlace(ch);
+        pos.x = obj->pos.x;
+        pos.y = obj->pos.y + (y - obj->pos.y) * 0.25f;
+        pos.z = obj->pos.z;
+        ch_MoveBody(ch, &pos.v);
       }
     }
   }
@@ -3893,8 +3926,7 @@ void ch_ActTurn(CHACTION *a) {
   }
   if (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->flags.b[1] & 0x20) {
     d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
-    d3_SetObjectRot(CH_OBJ(ch_ActBody(a)), d3_WorldVec(&a->turn.rot));
-    ch_TakePlace(ch_ActBody(a));
+    ch_TurnBody(ch_ActBody(a), d3_WorldVec(&a->turn.rot));
     d3anim_FreePath(CH_OBJ(ch_ActBody(a)));
     ch_Puppet(ch)->turnAnim = 0;
     ch_RemoveAction(a);

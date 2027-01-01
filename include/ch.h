@@ -83,9 +83,14 @@ typedef struct CHPUPPET {
   CHWALKSTATE walk;
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
-/* the body takes its engine object's place and angles after shared code moved the object; the display's moves and
-   a presentation's stay the object's */
-void ch_TakePlace(CHARACTER *ch);
+/* a body whose place becomes the shared code's (made, entering a scene, a fight's copy) takes its engine object's
+   place and angles; from then on the shared code moves the body */
+void ch_AdoptPlace(CHARACTER *ch);
+/* the shared code moves or turns the body, and its engine object follows; the display's moves and a presentation's
+   move the object alone */
+void ch_MoveBody(CHARACTER *ch, const D3VECTOR *pos);
+void ch_TurnBody(CHARACTER *ch, const D3VECTOR *rot);
+void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z);
 /* after the engine's step: the town's and the fights' bodies whose models have no animations (no material) take the
    place their objects' paths gave them; the others' root motion and turn moved the bodies (ch_MarkClocks) */
 void ch_TakeMotion(void);

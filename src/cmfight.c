@@ -1258,9 +1258,7 @@ static void cm_TurnFighters(void) {
             if (fabs(ang) > 0.08) {
               ang *= 0.25;
               body = CH_OBJ(g);
-              d3_SetObjectRotXYZ(body, body->rotation.x, body->rotation.y + ang,
-                                 body->rotation.z);
-              ch_TakePlace(g);
+              ch_TurnBodyXYZ(g, body->rotation.x, body->rotation.y + ang, body->rotation.z);
             }
           }
         }
@@ -1999,7 +1997,7 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
       gm_CreateCharModel(&cm_Fight->fighters[i], d3_CurrentScene, 0, 0, 0, dummy);
       AI_SCENE(&cm_Fight->fighters[i])->pathType = 4;
       AI_SCENE(&cm_Fight->fighters[i])->flags |= CH_FIGHT_BODY;
-      ch_TakePlace(AI_SCENE(&cm_Fight->fighters[i]));
+      ch_AdoptPlace(AI_SCENE(&cm_Fight->fighters[i]));
       cm_UpdateHandObject(&cm_Fight->fighters[i]);
       w = cm_CharWeapon(c);
       AI_SCENE(&cm_Fight->fighters[i])->walkSpeed = w->speed * 0.2857142857142857;
@@ -2423,8 +2421,7 @@ void cm_PlaceFighters(int *ids, char *side) {
       rot.z = 0;
       d3_DirToWorld(o, &d3_ZAxis.v, &dir);
       rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-      d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), &rot);
-      ch_TakePlace(AI_SCENE(c));
+      ch_TurnBody(AI_SCENE(c), &rot);
     }
   }
 }
