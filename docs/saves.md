@@ -122,19 +122,20 @@ on where they were (the walk, above; the shared scripts, below), a blend's next 
 ## The shared scripts
 
 The running shared scripts (evt.h `evt_Share`: the construction's builders and tree fellers, the bard's crowd) are
-World: their figures walk in the town, their callback counts the construction's placed trees. The save writes them
-after `RGXSTAT3`'s tables (ls.c `ls_WriteScripts`): `evt_Share`'s count, then each script in the order of its id: its
-record (`LSSCRIPT`: name with its event's mark, id, group, flags, mode, wait, scene and generator; its pointers as
-offsets into its source and its stack, its function by its place in the script's, its command by its place in
-`evt_Builtins`), its preprocessed source and lines, its variables' bytes, the used part of its stack, the waiting
-command's string arguments, and its words that name something (`ls_ScriptWords`: the body it was started for, the
-waiting command's arguments, the int variables' elements, the running frames' locals on the stack), each by where it is
-and what it names: a body by its slot, a shared kind's event by its slot, a place on its stack, a callback, an object
-of the town's scene by its path of names from the top (each with the count of its siblings of that name before it).
-A script whose source includes another, or that holds a place outside its own source or stack, is not written, traced
-("save: the shared script ..."). The load compiles each script from its source in a free slot, puts the bytes and the
-frames back and the named words as the loaded game has them (`ls_ReadScripts`): the script goes on at its statement, in
-its wait, with its generator and id, and the construction's and the bard's records keep the script's id.
+World: their figures walk in the town, their callback counts the construction's placed trees. The save writes them after
+`RGXSTAT3`'s tables (ls.c `ls_WriteScripts`): `evt_Share`'s count, then each script in the order of its id: its record
+(`LSSCRIPT`: name with its event's mark, id, group, flags, mode, wait, scene and generator; its pointers as offsets into
+its source and its stack, its function by its place in the script's, its command by its place in `evt_Builtins`), its
+preprocessed source and lines, its variables' bytes, the used part of its stack, the waiting command's string arguments,
+and its words that name something (`ls_ScriptWords`: the body it was started for, the waiting command's arguments, the
+int variables' elements, the running frames' locals on the stack), each by where it is and what it names: a body by its
+slot, a shared kind's event by its slot, a place on its stack, a callback, an object of the town's scene by its path of
+names from the top, or from a building's model by the building's slot (each with the count of its siblings of that name
+before it); the town is selected meanwhile, whatever scene is shown. A script whose source includes another, or that
+holds a place outside its own source or stack, is not written, traced ("save: the shared script ..."). The load compiles
+each script from its source in a free slot, puts the bytes and the frames back and the named words as the loaded game
+has them (`ls_ReadScripts`): the script goes on at its statement, in its wait, with its generator and id, and the
+construction's and the bard's records keep the script's id.
 
 ## The shared part
 

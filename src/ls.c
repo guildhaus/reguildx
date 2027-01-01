@@ -624,12 +624,14 @@ enum { LS_AT_VAR, LS_AT_STACK, LS_AT_ARG, LS_AT_CHARACTER };
 #define LS_AT(region, var, off) ((region) << 24 | (var) << 16 | (off))
 #define LS_SCRIPT_NAMES 0x1000
 #define LS_PATH_MAX 16
+#define LS_PATH_BUILDING "\001building"
 
 typedef struct LSSCRIPTNAME {
   int at, kind, value;
 } LSSCRIPTNAME;
 
-/* an object's place in the town's scene, from its top: its name and the count of its siblings of that name before it */
+/* an object's place in the town's scene, from its top: its name and the count of its siblings of that name before it;
+   a building's model, which need not hang in the scene's lists, stands first as LS_PATH_BUILDING and its slot */
 typedef struct LSOBJSTEP {
   char name[0x4c];
   int k;
@@ -686,10 +688,29 @@ static int ls_AddressCmp(const void *a, const void *b) {
   return x < y ? -1 : x > y;
 }
 
+/* the town's scene objects and its top list (d3_TopFirst, which the paths start from) are the selected scene's: a
+   save or snapshot made while an interior is shown named none of the town's objects and wrote their addresses */
+static int ls_SelectTown(void) {
+  int scene = d3_CurrentScene;
+
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  return scene;
+}
+
+static D3OBJECT *ls_BuildingModel(int k) {
+  return k >= 0 && k < AI_MAX_BUILDINGS && ai_Buildings[k].type != 0 ? AI_BLD_VIEW(&ai_Buildings[k])->object : 0;
+}
+
 static void ls_CollectSceneObjects(void) {
+  int scene = ls_SelectTown(), k;
+
   ls_NSceneObjs = 0;
   d3_ForEachObject(d3_DefaultScene, 0, 0x1ff, ls_CollectSceneObject, 0);
+  for (k = 0; k < AI_MAX_BUILDINGS; k++)
+    if (ls_BuildingModel(k) != 0)
+      d3_ForEachObject(d3_DefaultScene, ls_BuildingModel(k), 0x3ff, ls_CollectSceneObject, 0);
   qsort(ls_SceneObjs, ls_NSceneObjs, sizeof(ls_SceneObjs[0]), ls_AddressCmp);
+  d3if_SelectScene(scene, 1);
 }
 
 static int ls_IsSceneObject(const void *p) {
@@ -709,15 +730,35 @@ static D3OBJECT *ls_NextSibling(const D3OBJECT *o) {
 static int ls_ObjectPath(const D3OBJECT *o, LSOBJSTEP *path) {
   const D3OBJECT *chain[LS_PATH_MAX];
   const D3OBJECT *s;
-  int n = 0, i, k;
+  int n = 0, i, k, building = -1;
 
-  for (; o != 0; o = o->parent) {
+  for (; o != 0 && building < 0; o = o->parent) {
     if (n == LS_PATH_MAX)
       return 0;
     chain[n++] = o;
+    for (k = 0; k < AI_MAX_BUILDINGS && building < 0; k++)
+      if (ls_BuildingModel(k) == o)
+        building = k;
+  }
+  if (building >= 0) {
+    if (n == LS_PATH_MAX)
+      return 0;
+    chain[n++] = 0;
   }
   for (i = 0; i < n; i++) {
     o = chain[n - 1 - i];
+    if (o == 0) {
+      memset(path[i].name, 0, sizeof(path[i].name));
+      strcpy(path[i].name, LS_PATH_BUILDING);
+      path[i].k = building;
+      continue;
+    }
+    if (i == 1 && building >= 0) {
+      memset(path[i].name, 0, sizeof(path[i].name));
+      strncpy(path[i].name, o->name, sizeof(path[i].name) - 1);
+      path[i].k = 0;
+      continue;
+    }
     k = 0;
     for (s = o->parent != 0 ? o->parent->child : d3_TopFirst; s != 0 && s != o; s = ls_NextSibling(s))
       if (strcmp(s->name, o->name) == 0)
@@ -737,6 +778,12 @@ static D3OBJECT *ls_FindObjectPath(const LSOBJSTEP *path, int n) {
 
   for (i = 0; i < n; i++) {
     k = path[i].k;
+    if (i == 0 && strcmp(path[i].name, LS_PATH_BUILDING) == 0) {
+      if ((o = ls_BuildingModel(k)) == 0 || n < 2 || strcmp(o->name, path[1].name) != 0)
+        return 0;
+      i++;
+      continue;
+    }
     for (s = i == 0 ? d3_TopFirst : o->child; s != 0; s = ls_NextSibling(s))
       if (strcmp(s->name, path[i].name) == 0 && k-- == 0)
         break;
@@ -1011,7 +1058,7 @@ static int ls_WriteScript(VFSFILE *f, EVTSCRIPT *sc) {
 
 /* the running shared scripts in the order of their ids (evt.c evt_StepRunning's), each after a 1, then a 0; before
    them evt_Share's count */
-static int ls_WriteScripts(VFSFILE *f) {
+static int ls_WriteScriptsInTown(VFSFILE *f) {
   EVTSCRIPT *order[128];
   unsigned int starts = evt_SharedStartsValue();
   int zero = 0, n = 0, i, k;
@@ -1031,6 +1078,13 @@ static int ls_WriteScripts(VFSFILE *f) {
       return 0;
   LS_W(&zero, 4)
   return 1;
+}
+
+static int ls_WriteScripts(VFSFILE *f) {
+  int scene = ls_SelectTown(), ok = ls_WriteScriptsInTown(f);
+
+  d3if_SelectScene(scene, 1);
+  return ok;
 }
 
 /* the word a name of sc's stands for, 0 for one the load does not find (traced) */
@@ -1115,7 +1169,7 @@ static void ls_PutScript(EVTSCRIPT *sc, const LSSCRIPT *s) {
 
 /* reads what ls_WriteScripts writes and runs each script on from where it was, in a free slot; one that does not
    compile to the saved variables and frames is traced and dropped */
-static int ls_ReadScripts(VFSFILE *f) {
+static int ls_ReadScriptsInTown(VFSFILE *f) {
   static LSSCRIPT s;
   static unsigned char data[0x10000];
   static char texts[8][0x60];
@@ -1204,6 +1258,13 @@ static int ls_ReadScripts(VFSFILE *f) {
     }
     evt_ShareLoaded(sc, s.id, s.rng);
   }
+}
+
+static int ls_ReadScripts(VFSFILE *f) {
+  int scene = ls_SelectTown(), ok = ls_ReadScriptsInTown(f);
+
+  d3if_SelectScene(scene, 1);
+  return ok;
 }
 
 static void ls_FindBodies(void) {
