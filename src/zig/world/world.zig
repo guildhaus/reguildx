@@ -68,6 +68,9 @@ pub fn read(comptime g: Global) *const g.T {
     return storage.get(g);
 }
 
+/// the player indexes of a network game (aishared.h AI_HOME_SLOTS)
+pub const home_slots = 8;
+
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{
     .{ .c_name = "ai_Clock", .T = Clock },
@@ -97,6 +100,14 @@ pub const globals = [_]Global{
     .{ .c_name = "cm_FightNext", .T = i32 },
     // the first character the goods reserves' walk checks next (lcdom.c lc_UpdateGoodsReserves)
     .{ .c_name = "lc_ReserveCursor", .T = i32 },
+    // the missions' seed, the host's (cm.c CMSYS_MISSION_SEED)
+    .{ .c_name = "ai_nSeedMission", .T = u32 },
+    // each player index's human character, its netId, -1 unknown (aishared.c)
+    .{ .c_name = "ai_HomeChars", .T = [home_slots]i32 },
+    // 1 from the round's start until the next minute makes the day's town routines (he.c he_MakeTownDay)
+    .{ .c_name = "he_TownDayDue", .T = i32 },
+    // the sex of the applicants' event's next new applicant, AMT_FLIP_DRAW: drawn (amt.c amt_CreateApplicant)
+    .{ .c_name = "amt_Flip", .T = i32 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

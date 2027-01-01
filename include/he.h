@@ -231,8 +231,6 @@ void he_MakeGraveyardWorkers(void);
    0x6d, the bard 0x6b and the walk 0x7a where there are none, the routine 0x3a, the market supervisor 0x3b, the
    guard patrol 0xa6 and the night watchman 0x73 anew. The mark is shared state, kept by the save */
 void he_TownDayBegins(void);
-int he_TownDayIsDue(void);
-void he_SetTownDayDue(int due);
 void he_MakeTownDay(void);
 /* after a load whose save held a machine's copies of the day's routines (he_ShareLoadedEvents): the town's records */
 void he_RemakeLoadedTownDay(void);

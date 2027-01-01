@@ -2733,7 +2733,6 @@ void init_ShowStatus(intptr_t t) {
    profile (0x4c46d0), sets up the network scene, gives each town slot its start objects (0x4fec10 / 0x4ff450). Returns
    1 when the city could not be loaded, 2 when 0x520b80 fails, else 0. The remaining difference is the frame (0x310
    against the original's 0x384): 0x74 bytes of locals are missing, every local below ini is shifted. */
-extern unsigned ai_nSeedMission;      /* 0x75e120 */
 extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */
 
 /* 0x510e50, starts a network game: waits for the session flags (cm_NetFlags), the host sends the city file

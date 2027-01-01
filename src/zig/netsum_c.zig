@@ -173,6 +173,8 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("cm_FightNext"), .prefix = "fightNext" },
     // the first character the goods reserves' walk checks next (lcdom.c lc_UpdateGoodsReserves)
     .{ .global = world.global("lc_ReserveCursor"), .prefix = "reserveCursor" },
+    .{ .global = world.global("ai_nSeedMission"), .prefix = "missionSeed" },
+    .{ .global = world.global("ai_HomeChars"), .prefix = "homeChars" },
 };
 
 var hashed_row: netsum.Row = .{};

@@ -62,10 +62,9 @@ struct AICHAR *ai_HomePlayer(const struct AICHAR *c);
 /* the human character of the first index still playing (ai_HomePlayer's rule), for what no character owns */
 struct AICHAR *ai_FirstHomePlayer(void);
 
-/* each player index's human character (its netId, -1 unknown): the creation of the named character (cm.c, by its
-   message's sender) or the save; and the indexes that left (CMSYS_PLAYER_LEFT's sender). ai_ResetHomes at a
-   connection (ai_InitStates) */
-extern int ai_HomeChars[AI_HOME_SLOTS];
+/* the indexes that left (CMSYS_PLAYER_LEFT's sender), and each index's human character (world.h ai_HomeChars): the
+   creation of the named character (cm.c, by its message's sender) or the save. ai_ResetHomes at a connection
+   (ai_InitStates) */
 extern unsigned int ai_HomesLeft;
 void ai_ResetHomes(void);
 void ai_SetHomeChar(int slot, int netId);

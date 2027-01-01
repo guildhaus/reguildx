@@ -455,7 +455,7 @@ static void ns_GlobRow(NSROW *r) {
   int laws[GV_DECISIONS];
 
   /* the round's mark that the next minute makes the town's routines of the day (he.h he_TownDayBegins) */
-  ns_Int(r, "townDayDue", he_TownDayIsDue());
+  ns_Int(r, "townDayDue", he_TownDayDue);
   ns_Uint(r, "numPlayers", ai_NumPlayers);
   /* what the player commands pay in (src/zig/sim/world.zig World.currency, moveMoney): the home town's slot and its
      money good, from the city file and the saves; the object records in use, which a money object made or removed

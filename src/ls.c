@@ -69,7 +69,8 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_WALK "ahm_CandidateWalk"
 #define LS_STATE_TABLES                                                        \
   "simrng_Generators cm_PartyRuns cm_FightStores cm_FightOutcomes "            \
-  "cm_FightNext lc_ReserveCursor"
+  "cm_FightNext lc_ReserveCursor ai_nSeedMission ai_HomeChars "                \
+  "he_TownDayDue amt_Flip"
 #define LS_HMT                                                                 \
   "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
   "hmt_PendingElection"
@@ -1663,18 +1664,15 @@ static int ls_ReadGameTicks(VFSFILE *h) {
          LS_RD(&tb_GameTicks, sizeof(tb_GameTicks));
 }
 /* the port's block after the tick (docs/saves.md, saves): the state of the C's globals that a loaded game needs to
-   go on as the saved one did, then the walked generators and the parties' runs (LS_STATE_TABLES). Not in it: the
+   go on as the saved one did (the animals, the place in the minute), then the World globals it walks
+   (LS_STATE_TABLES). Not in it: the
    presentation's generator (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts
    are not saved, they start again after a load), the fight's (a fight runs inside its scene and is never saved) */
 static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '3'};
 
 typedef struct LSSTATE {
-  unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* the place in the minute (netrec_MinuteUnits) */
-  int homeChars[AI_HOME_SLOTS];
-  int townDayDue;    /* whether the day's town routines are still to be made (he.h he_TownDayBegins) */
-  int applicantFlip; /* the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant) */
 } LSSTATE;
 
 static int ls_WriteGameState(VFSFILE *f) {
@@ -1682,12 +1680,8 @@ static int ls_WriteGameState(VFSFILE *f) {
   unsigned int n = sizeof(s);
 
   memset(&s, 0, sizeof(s));
-  s.mission = ai_nSeedMission;
   anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
-  memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
-  s.townDayDue = he_TownDayIsDue();
-  s.applicantFlip = amt_Flip;
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
@@ -1845,19 +1839,13 @@ static int ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
   LSSTATE s;
-  int k;
 
   if (!LS_RD(tag, sizeof(tag)) || memcmp(tag, ls_StateTag, sizeof(tag)) != 0 || !LS_RD(&n, sizeof(n)) ||
       n != sizeof(s) || !LS_RD(&s, sizeof(s)) || world_LoadTables(h, LS_STATE_TABLES) == 0 || ls_ReadScripts(h) == 0)
     return 0;
-  for (k = 0; k < AI_HOME_SLOTS; k++)
-    ai_SetHomeChar(k, s.homeChars[k]);
   srand(ls_HasLocal ? ls_Local.rand : 0);
-  ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
-  he_SetTownDayDue(s.townDayDue);
-  amt_Flip = s.applicantFlip;
   cm_TakeLoadedRuns();
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, simrng_Draws());

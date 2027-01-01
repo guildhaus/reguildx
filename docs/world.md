@@ -105,7 +105,7 @@ The rules:
   `ownPlayer`, `currency`.
 - `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
-  src/zig/world/simrng.zig, cm.c; save: the walk, in `RGXSTAT3`; netsum: `rng.*` in `glob`.
+  src/zig/world/simrng.zig, world.zig; save: the walk, in `RGXSTAT3`; netsum: `rng.*`, `missionSeed` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
   record's place): View, as `ai_CharScenes`. In anm.c; save: the generator, the clocks, the count, the next one stepped
   and the records in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the walk); netsum: `pos`.
@@ -114,7 +114,8 @@ The rules:
   rows.
 - `ai_HomesLeft` (the session's players who left, by their index): Session: a loaded game's session starts with every
   player who joins it. In aishared.c; save: no; netsum: no.
-- `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT3`; netsum: `glob`.
+- `ai_HomeChars`, `amt_Flip`, the town day's mark (`he_TownDayDue`): World. In src/zig/world/world.zig; save: the
+  walk, in `RGXSTAT3`; netsum: `homeChars`, `amtFlip`, `townDayDue` in `glob`.
 - `lc_ReserveCursor` (the first character the goods reserves' walk checks next, 32 a minute: lcdom.c
   `lc_UpdateGoodsReserves`): World. In src/zig/world/world.zig; save: the walk, in `RGXSTAT3`; netsum:
   `reserveCursor` in `glob`.

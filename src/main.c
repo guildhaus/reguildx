@@ -5906,10 +5906,6 @@ char main_NetSaveName_str
 int main_PlatformNT_dx7; /* 0x75e62c, the OS is NT based (dwPlatformId != VER_PLATFORM_WIN32_WINDOWS) */
 struct SBBANK *
     main_BankWind; /* 0x75e630, the wind sample bank (sb_LoadSampleBank "natur\wind.sbf" at the game start) */
-WORLD_BEGIN
-unsigned int
-    ai_nSeedMission; /* 0x75e120, the random seed of the missions (as mission.h) */
-WORLD_END
 int ai_Rivals[7]; /* 0x75e160 .. */
 char ai_OptionsFileArray
     [288]; /* 0x75e480, the INI the options are read from and written to */

@@ -12,6 +12,7 @@
 #include "worldguard.h"
 
 typedef char ai_HomeSlotsAreThePlayers[AI_HOME_SLOTS == MAIN_NET_PLAYERS_MAX ? 1 : -1];
+_Static_assert(sizeof(ai_HomeChars) == AI_HOME_SLOTS * sizeof(ai_HomeChars[0]), "AI_HOME_SLOTS");
 
 /* ai_Actions' records (amr.c), the ids an action can have */
 #define AI_ACTION_IDS 0x49
@@ -19,7 +20,6 @@ typedef char ai_HomeSlotsAreThePlayers[AI_HOME_SLOTS == MAIN_NET_PLAYERS_MAX ? 1
 /* ---- the home machine --------------------------------------------------------------------------------------- */
 
 WORLD_BEGIN
-int ai_HomeChars[AI_HOME_SLOTS];
 unsigned int ai_HomesLeft;
 WORLD_END
 

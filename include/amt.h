@@ -49,7 +49,6 @@ struct HEEVENT *he_FindEvent(int n, ...);                 /* 0x53e400 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 void cm_SendApDelta(int charId, int delta);                   /* 0x4c5f60 */
 int sv_MessageBox(intptr_t text, unsigned flags);       /* 0x521150, sv.c */
-extern int amt_Flip;                  /* 0x60f118, 2 at the start */
 /* amt_Flip: the next applicant's sex is drawn */
 #define AMT_FLIP_DRAW 2
 #include "am_types.h"                 /* G7GRP */

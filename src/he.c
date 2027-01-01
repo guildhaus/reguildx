@@ -1997,10 +1997,6 @@ static const unsigned char he_OneMachineKinds[] = {
    steps, the credit's days left), which its passive copies never saw, or its passive copies ended before the alloc's
    post came (the domicile's, whose alloc set no due time there), so a network game's copies differ */
 static const unsigned char he_UnpostedKinds[] = {HE_PAMPHLET, HE_ERPRESSUNG, HE_UNI, HE_DOMIZIL, HE_KREDIT};
-/* set by the round (he_TownDayBegins), kept by the save: the next minute makes the day's routines */
-WORLD_BEGIN
-static int he_TownDayDue;
-WORLD_END
 
 static int he_KindIn(int kind, const unsigned char *kinds, unsigned int n) {
   unsigned int k;
@@ -2368,10 +2364,6 @@ static void he_MakeTownRoutines(void) {
 }
 
 void he_TownDayBegins(void) { he_TownDayDue = 1; }
-
-int he_TownDayIsDue(void) { return he_TownDayDue; }
-
-void he_SetTownDayDue(int due) { he_TownDayDue = due != 0; }
 
 void he_MakeTownDay(void) {
   if (!he_TownDayDue)
