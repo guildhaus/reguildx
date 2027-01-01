@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10067: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10068: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -44,8 +44,10 @@ heights and ground types), which the load puts over its own build (`ls_PutTownGr
   trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, the
   place in the running minute (docs/network.md, a loaded game's clock), `ai_HomeChars`, whether the day's town
   routines are due and the applicants' next sex; then the walked generators (`simrng_Generators`: the simulation's
-  and the AI's streams) and the parties' shared runs (`cm_PartyRuns`). A run whose party record the load dropped
-  before is dropped with it (cmscene.c `cm_TakeLoadedRuns`).
+  and the AI's streams), the parties' shared runs (`cm_PartyRuns`) and the fights' stores and outcomes
+  (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run). A run whose party
+  record the load dropped before is dropped with it (cmscene.c `cm_TakeLoadedRuns`); the fights' scenes and views
+  start empty (cmfight.c `cm_FightResetViews`).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header

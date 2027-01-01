@@ -150,7 +150,8 @@ The rules:
   `ls_WriteBuildings`; netsum: no.
 - `cm_FightStores` (CMFIGHT x 9: the slots' fights and the idle store, their fighter copies, their members' orders,
   the flags' holders and the laid bombs), `cm_FightOutcomes` (CMOUTCOME x 96, by the party's record): World. In
-  src/zig/world/fight.zig; save: no: no save holds a running fight; netsum: table `fight`. `cm_Fight`, the store
+  src/zig/world/fight.zig; save: the walk, in `RGXSTAT3` (no save holds a running fight, but an ended fight's
+  outcome waits there for its party's run); netsum: table `fight`. `cm_Fight`, the store
   selected, and the kept store (cmfight.c `cm_KeptStore`, a shown fight's copied at its end for its end dialog and
   outro) are View, outside.
 - `cm_FightViews` (CMFIGHTVIEW x 10, by the fight store): View: the fight's scene slot on this machine and whether

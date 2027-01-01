@@ -6627,7 +6627,7 @@ void cm_TakeLoadedRuns(void) {
 
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
   memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
-  cm_FightResetAll();
+  cm_FightResetViews();
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     r = &cm_PartyRuns[i];
     if (r->stage == CM_RUN_NONE)

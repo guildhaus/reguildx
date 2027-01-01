@@ -4772,28 +4772,42 @@ void cm_FightClose(CMPARTY *a) {
   cm_Fights[f]->nFlags = 0;
   cm_FightRest();
 }
-/* a new or loaded game: no fight, an old game's scenes emptied */
-void cm_FightResetAll(void) {
+/* a loaded game: the fights' scenes emptied, their views none and the kept store, this machine's, empty; the World's
+   stores and outcomes are the save's */
+void cm_FightResetViews(void) {
   int k;
 
   cm_FightSwitch(CM_FIGHT_IDLE);
   for (k = 0; k <= CM_FIGHT_KEPT; k++) {
     if (cm_ViewOf(cm_Fights[k])->scene > 0)
       d3if_FreeScene(cm_ViewOf(cm_Fights[k])->scene);
-    cm_Fights[k]->groundSize = 0;
-    cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
-    cm_Fights[k]->sim.partyId = -1;
     cm_ViewOf(cm_Fights[k])->scene = -1;
     cm_ViewOf(cm_Fights[k])->shown = 0;
   }
-  cm_Fight->sim.phase = CM_FIGHT_NONE;
-  cm_Fight->sim.partyId = -1;
   cm_ViewOf(cm_Fight)->scene = -1;
   cm_ViewOf(cm_Fight)->shown = 0;
-  for (k = 0; k <= CM_FIGHT_IDLE; k++)
-    memset(&cm_Fights[k]->end, 0, sizeof(cm_Fights[k]->end));
+  cm_KeptStore.groundSize = 0;
+  cm_KeptStore.sim.phase = CM_FIGHT_NONE;
+  cm_KeptStore.sim.partyId = -1;
+  memset(&cm_KeptStore.end, 0, sizeof(cm_KeptStore.end));
   cm_FightNext = 0;
   cm_FightDepth = 0;
+}
+
+/* a new game: no fight, an old game's scenes emptied */
+void cm_FightResetAll(void) {
+  int k;
+
+  cm_FightResetViews();
+  for (k = 0; k < CM_FIGHTS; k++) {
+    cm_Fights[k]->groundSize = 0;
+    cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
+    cm_Fights[k]->sim.partyId = -1;
+  }
+  cm_Fight->sim.phase = CM_FIGHT_NONE;
+  cm_Fight->sim.partyId = -1;
+  for (k = 0; k <= CM_FIGHT_IDLE; k++)
+    memset(&cm_Fights[k]->end, 0, sizeof(cm_Fights[k]->end));
   /* the outcomes are a game's: one the last game left in a party record still free would be in this game's state */
   memset(cm_FightOutcomes, 0, sizeof(cm_FightOutcomes));
   cm_Fight->outcome.set = 0;

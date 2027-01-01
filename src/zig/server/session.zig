@@ -117,7 +117,7 @@ pub const save = struct {
     /// once it is sent on
     pub const network = 2;
     pub const oldest = 0x10013;
-    pub const newest = 0x10067;
+    pub const newest = 0x10068;
     /// the header holds the clock from this version on, and the player count before it from has_players on
     pub const has_clock = 0x10028;
     pub const has_players = 0x10033;

@@ -66,7 +66,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_HISTORY "hst_TextsOn hst_Lists"
 #define LS_EFFECTS "gv_LastTime gv_Effects"
 #define LS_WALK "ahm_CandidateWalk"
-#define LS_STATE_TABLES "simrng_Generators cm_PartyRuns"
+#define LS_STATE_TABLES "simrng_Generators cm_PartyRuns cm_FightStores cm_FightOutcomes"
 #define LS_HMT                                                                 \
   "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
   "hmt_PendingElection"
