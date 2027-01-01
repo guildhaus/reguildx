@@ -6903,10 +6903,35 @@ void sv_PopTo(SVSCREEN cb) {
 int sv_GameFrameNest;
 
 int sv_ViewsClosed(void) {
-  return sv_GameFrameNest != 0 && sv_FrameNest == sv_GameFrameNest && sv_Frames[sv_FrameDepth].cb == ai_GameFrame &&
+  return sv_GameFrameNest != 0 && sv_FrameNest >= sv_GameFrameNest - 1 && sv_FrameNest <= sv_GameFrameNest &&
+         sv_Frames[sv_FrameDepth].cb == ai_GameFrame &&
          ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0 && cm_SceneDepth == 0 && cm_RunningParty == 0 &&
          d3_CurrentScene == D3_DEFAULT_SCENE;
 }
+
+int sv_ViewsHeld;
+
+/* the top frame lies above the town's game frame */
+static int sv_AboveGameFrame(void) {
+  int i;
+
+  if (sv_GameFrameNest == 0)
+    return 0;
+  for (i = sv_FrameDepth - 1; i >= 0; i--)
+    if (sv_Frames[i].cb == ai_GameFrame)
+      return 1;
+  return 0;
+}
+
+/* each frame above the game frame is popped as it runs its next frame (sv_RunFrame), one at a time: a count set at
+   once would pop the game frame too once a view ended by itself meanwhile. A test player's dialog command is one
+   click's code, which ends by itself: popped, it would take another path */
+void sv_CloseViews(void) {
+  sv_ViewsHeld = 1;
+  sv_QuickJump.panelFlag = 0;
+}
+
+void sv_ReleaseViews(void) { sv_ViewsHeld = 0; }
 
 /* 0x52fb80, pumps the game window's events (sdl3_PumpEvents); returns 1 */
 
@@ -7514,6 +7539,8 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
         goto l64;
       }
     }
+    if (r != 0 && sv_PopRequest == 0 && sv_ViewsHeld && sv_AboveGameFrame() && !tp_RunsDialog())
+      sv_PopRequest = 1; /* the port's: sv_CloseViews */
     if (sv_PopRequest != 0 && r != 0) {
       sv_PopRequest--;
       if (sv_FrameDepth != 0) {

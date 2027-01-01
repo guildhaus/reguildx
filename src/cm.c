@@ -775,7 +775,9 @@ int cm_QueueSend(G17MSG *src) {
   /* the server takes these, no answer comes: their slots are done at once, or a send group a frame queued one in
      (a message box's frames between cm_BeginSendGroup and cm_EndSendGroup) would wait for it until the ring wraps */
   answered = src->type != CMMSG_SYS ||
-             (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK && src->data[0] != CMSYS_STATE_HASH);
+             (src->data[0] != CMSYS_TURN_DONE && src->data[0] != CMSYS_SOLO_CLOCK && src->data[0] != CMSYS_STATE_HASH &&
+              src->data[0] != CMSYS_RESYNC_REQUEST && src->data[0] != CMSYS_RESYNC_READY &&
+              src->data[0] != CMSYS_RESYNC_LATER && src->data[0] != CMSYS_RESYNC_DONE);
   if (answered)
     cm_LastSent = (int)i;
   cm_TxStates_tbl[i].state = answered ? CM_SLOT_PENDING : CM_SLOT_DONE;
@@ -3111,6 +3113,22 @@ int cm_ExLoadBlock(G17MSG *m, G17STAT *s) {
     s->state = CM_SLOT_DONE;
   return 0;
 }
+/* the port's resync (desync.h): the host's state after CMSYS_RESYNC, into cm_LoadBuf as at the start (cm_ExLoadSize,
+   cm_ExLoadBlock). No turn follows them until the load, so they never run as messages (netrec_Held) */
+void cm_TakeLoadBlocks(void) {
+  G17MSG *m, *next;
+
+  for (m = cm_FifoRecv; m != 0; m = next) {
+    next = m->next;
+    if (m->type == CMMSG_LOAD_SIZE)
+      cm_ExLoadSize(m, 0);
+    else if (m->type == CMMSG_LOAD_BLOCK && cm_LoadBuf != 0 && cm_LoadReceived < cm_dwLoadSize)
+      cm_ExLoadBlock(m, 0);
+    else
+      continue;
+    cm_FreeReceived(m);
+  }
+}
 /* 0x4c6b20, handler of type 10: creates the building the message names (its kind, owner and flags), the owner
    character resolved by id */
 
@@ -4567,6 +4585,12 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
     case CMSYS_FIGHT_PAUSE: /* the port's */
       if (cm_FightPauseArrived(msg.sys.arg) == 0)
         ret = CM_SLOT_REFUSED;
+      break;
+    case CMSYS_RESYNC_CLOSE: /* the port's */
+      desync_ResyncClose();
+      break;
+    case CMSYS_RESYNC: /* the port's */
+      desync_ResyncStop();
       break;
     case CMSYS_SCENE_PAUSE: /* the port's */
       if (cm_ScenePauseArrived(msg.sys.arg) == 0)

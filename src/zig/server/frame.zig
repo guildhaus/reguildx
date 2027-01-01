@@ -152,6 +152,18 @@ pub const Sys = enum(u8) {
     /// the port's, the server's: the players a partial SYNC barrier waits for, to the games waiting at it, args
     /// `sync_late_arg`
     sync_late = 0x4e,
+    /// the port's resync (session.zig `Resync`), the host's: every game is to take the host's state
+    resync_request = 0x50,
+    /// the server's: every game closes its views, then answers `resync_ready`
+    resync_close = 0x51,
+    /// a game's: its views are closed, it waits
+    resync_ready = 0x52,
+    /// the server's, after the last turn it sent: the host uploads its state, every game loads it there
+    resync = 0x53,
+    /// the host's answer to `resync` while a fight is built, which no save holds: the turns go on a while
+    resync_later = 0x54,
+    /// a game's: it loaded the host's state
+    resync_done = 0x55,
     _,
 };
 

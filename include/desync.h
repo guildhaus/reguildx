@@ -22,4 +22,19 @@ void desync_Arrived(int apart, int year, int hour, int min);
 /* each sv_RunFrame with its frame mask: the box opened over the town and closed by its button */
 void desync_Frame(unsigned int mask);
 
+/* The resync (docs/network.md): the host's box has a button [Abgleichen] (RESYNC on its command line presses it at
+   once), which asks the server for it. Every game closes its views (sv.h sv_CloseViews, at CMSYS_RESYNC_CLOSE),
+   then waits in a box over the town while the turns run on until every game waits; the turns stop at a minute's
+   end, the host sends its snapshot (a host in a fight says later: asked again a minute on), every game loads it with
+   its own view and says so, and the turns go on. Its box then says that the games were resynced. */
+void desync_Configure(const char *cmd);
+void desync_ResyncClose(void);
+/* CMSYS_RESYNC, after the last turn before the stop: every turn before it has run */
+void desync_ResyncStop(void);
+/* from CMSYS_RESYNC to the load: no turn comes, so a frame waits for none (netrec.c nr_Wait, nr_AwaitTurn) */
+int desync_ResyncStands(void);
+/* the views closed after CMSYS_RESYNC_CLOSE: the town's game frame (lc.c ai_GameFrame) runs desync_ResyncWait */
+int desync_ResyncDue(void);
+void desync_ResyncWait(void);
+
 #endif

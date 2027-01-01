@@ -363,8 +363,14 @@ extern int sv_FrameNest;
 /* the port's: sv_FrameNest inside the town's game frame (lc.c ai_GameFrame) while it runs, else 0 */
 extern int sv_GameFrameNest;
 /* the port's, for a load over the running game (ls.c ls_SnapshotLoad): nothing is shown above the town's game frame
-   (no interior, cutscene, fight, dialog or wait) at a message point of its own frame */
+   (no interior, cutscene, fight, dialog or wait), at a message point of its own frame or in its loop between them */
 int sv_ViewsClosed(void);
+/* the port's, for the resync (desync.h): every open view asked to close as a load from the menu closes them: each
+   frame above the town's game frame is popped and leaves as the player's exit leaves it, the game running on; none
+   opens again until sv_ReleaseViews (no owed cutscene or question, no quick jump into a building) */
+void sv_CloseViews(void);
+void sv_ReleaseViews(void);
+extern int sv_ViewsHeld;
 extern int sv_PopRequest;                      /* 0x6f22a0 */
 extern int sv_FrameBase;                       /* 0x6f22a4 */
 extern int sv_FocusDepth;                      /* 0x6f22a8 */

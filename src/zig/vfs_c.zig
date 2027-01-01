@@ -7,6 +7,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 const vfs = @import("vfs.zig");
+const zio = @import("zio.zig");
 const Dir = vfs.Dir;
 const Entry = vfs.Entry;
 const File = vfs.File;
@@ -125,6 +126,48 @@ export fn vfs_Tfopen(name: ?[*:0]const u8, mode: ?[*:0]const u8, dir: ?*Dir) cal
     open_count += 1;
     return f;
 }
+
+/// The port's: `size` bytes of `data` as a gzip image in a malloc'd buffer of *out bytes (the resync's upload,
+/// include/desync.h), which a memory file reads back (vfs_MemOpen detects it); null without memory.
+export fn vfs_Gzip(data: ?[*]const u8, size: c_uint, out: *c_uint) callconv(.c) ?[*]u8 {
+    out.* = 0;
+    const d = data orelse return null;
+    var sink: GrowSink = .{};
+    defer sink.bytes.deinit(gpa);
+    const file: zio.File = .{ .ptr = &sink, .vtable = &GrowSink.vtable };
+    const gz = zio.Gz.open(gpa, file, .write) catch return null;
+    gz.write(d[0..size]) catch {
+        gz.close() catch {};
+        return null;
+    };
+    gz.close() catch return null;
+    const n = sink.bytes.items.len;
+    const buf: [*]u8 = @ptrCast(std.c.malloc(@max(n, 1)) orelse return null);
+    @memcpy(buf[0..n], sink.bytes.items);
+    out.* = @intCast(n);
+    return buf;
+}
+
+/// a write-only zio.File that grows in memory
+const GrowSink = struct {
+    bytes: std.ArrayList(u8) = .empty,
+
+    const vtable: zio.File.VTable = .{ .readAt = readAt, .write = write, .size = size };
+
+    fn readAt(_: *anyopaque, _: u32, _: []u8) error{ReadFailed}!usize {
+        return 0;
+    }
+
+    fn write(ptr: *anyopaque, bytes: []const u8) error{WriteFailed}!void {
+        const s: *GrowSink = @ptrCast(@alignCast(ptr));
+        s.bytes.appendSlice(gpa, bytes) catch return error.WriteFailed;
+    }
+
+    fn size(ptr: *anyopaque) error{ReadFailed}!u32 {
+        const s: *GrowSink = @ptrCast(@alignCast(ptr));
+        return @intCast(s.bytes.items.len);
+    }
+};
 
 /// 0x4311d0: a memory buffer as a file. mode: R read (default), W write, Z deflated, N plain; without Z or N a
 /// buffer read is deflated when it starts with the gzip magic (and is longer than its header). Writing needs N.
@@ -335,6 +378,13 @@ test "vfs_c: fread/fwrite count bytes; -1 for no file, no buffer or the wrong di
     try expectEqual(6, vfs_fwrite("abcdef", 2, 3, w));
     try expectEqual(2, vfs_fwrite("ghij", 1, 4, w)); // what fits
     try expectEqual(8, vfs_fclose(w)); // the bytes written
+    var zn: c_uint = 0;
+    const zbuf = vfs_Gzip("hello, hello, hello", 19, &zn).?;
+    defer std.c.free(zbuf);
+    const zr = vfs_MemOpen(zbuf, zn, "r").?;
+    try expectEqual(19, vfs_fread(&buf, 1, 19, zr));
+    try std.testing.expectEqualStrings("hello, hello, hello", buf[0..19]);
+    _ = vfs_fclose(zr);
     try expectEqual(0, open_count);
 }
 

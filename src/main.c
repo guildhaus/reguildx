@@ -163,6 +163,7 @@ void main_FreeSoundBanks(void); /* 0x537db0 */
 #include "rt.h"   /* d2_OpenForm, d2_SetObjValue, d2_RadioAdd ..: the form calls of the round report and the dialogs */
 #include "sdl3_platform.h" /* the window and its event loop */
 #include "netsum.h" /* the port's checksum log: its command line flags */
+#include "desync.h" /* the port's resync: RESYNC */
 #include "aishared.h" /* the port's AI counts */
 #include "netrec.h" /* the port's record and replay */
 #include "netstats.h" /* the port's network overview */
@@ -5521,6 +5522,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
   worldguard_Configure(cmd);
   ls_SnapshotConfigure(cmd);
+  desync_Configure(cmd);
   /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h; its setups' TESTSETUP is the
      host's word, which the session reads and hands to every machine: tp_SetupsOn); DIRECTSTART, the direct single
      player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */

@@ -84,6 +84,7 @@ struct AMTOFFICE; /* file-scope tag for the prototypes below */
 struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 
 #include "ls.h"
+#include "desync.h" /* the port's resync */
 #include "f3init.h"
 #include "d3_engine.h"
 #include "d3_fl.h"
@@ -2640,6 +2641,8 @@ void ai_GameFrame(void) {
   sv_GameFrameNest = sv_FrameNest + 1;
   while (sv_RunFrame(ai_GameFrame, 0x67fff) != 0) {
     sv_FrameBase = sv_FrameDepth;
+    if (desync_ResyncDue())
+      desync_ResyncWait();
     if (ai_Chars[ai_PlayerId].heldRounds > 0)
       lc_PlayerInJail();
     sv_UpdateCamera();

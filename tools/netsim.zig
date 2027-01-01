@@ -1,7 +1,7 @@
 //! Starts a network game on this PC without the menus, the "netsim" step:
 //! `zig build netsim -- [--players N] [--minutes M] [--timeout S] [--ignore name,...] [--record] [--[no-]pace]
 //! [--seed N] [--solo] [--load NAME] [--testplayer K=FILE] [--profession K=N] [--ini K=Section.key=value]
-//! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
+//! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--resync] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
 //! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--view-chaos K=SEED] [--rejoin N]
 //! [--snapshot-test K=N] [game arguments...]`
@@ -105,7 +105,10 @@
 //! The desync records (include/desync.h): every game writes one into desync\ of the run directory when the server
 //! finds the hashes apart, and shows its box. With --desync-test or --desync-state the run fails unless every game
 //! wrote one for the server's minute and showed its box; netsum-diff then compares the records' folders, and with
-//! --desync-state it must name spyPaid. Without them the run fails on any record or box (checkRecords). The cost of
+//! --desync-state it must name spyPaid. Without them the run fails on any record or box (checkRecords). --resync
+//! gives the host RESYNC, which presses its desync box's [Abgleichen] (docs/network.md, the resync): the run fails
+//! unless every game loaded the host's state at the same minute and the logs agree on every minute after it
+//! (checkResync). The cost of
 //! the hashes and the detail lines each game traced last is printed.
 //!
 //! The network saves (docs/saves.md): every machine writes the same shared part, its own view only in the local
@@ -259,6 +262,8 @@ const Options = struct {
     desync_test: [max_players]?u32 = @splat(null),
     /// --desync-state K=N: player k's DESYNCSTATE= (include/netsum.h)
     desync_state: [max_players]?u32 = @splat(null),
+    /// --resync: the host's RESYNC, which presses its desync box's [Abgleichen] (include/desync.h)
+    resync: bool = false,
     /// --crash-test K=N: player k's CRASHTEST= (include/crash.h)
     crash_test: [max_players]?u32 = @splat(null),
     /// --crash-stack K=N: player k's CRASHSTACK= (include/crash.h)
@@ -480,6 +485,8 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             i += 1;
             o.rejoin = try std.fmt.parseInt(u32, args[i], 10);
             if (o.rejoin == 0) return error.BadRejoin;
+        } else if (std.mem.eql(u8, a, "--resync")) {
+            o.resync = true;
         } else if (std.mem.eql(u8, a, "--solo")) {
             o.solo = true;
         } else if (std.mem.eql(u8, a, "--load") and has_value) {
@@ -657,6 +664,7 @@ fn startGame(
     if (o.fps[k]) |hz| try argv.append(arena, try std.fmt.allocPrint(arena, "FPS={d}", .{hz}));
     if (o.desync_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCTEST={d}", .{n}));
     if (o.desync_state[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DESYNCSTATE={d}", .{n}));
+    if (k == 0 and o.resync) try argv.append(arena, "RESYNC");
     if (o.drop[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "DROP={d}", .{n}));
     if (o.crash_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHTEST={d}", .{n}));
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
@@ -949,6 +957,7 @@ fn run(
         if (d != null) break true;
     } else false;
     const log_code: u8 = if (state_test and code == 1) 0 else code;
+    const resync_code = try checkResync(io, arena, dir, games.items, &o, out);
     const server = try std.fmt.allocPrint(arena, "nettrace-{s}-{d}.log", .{
         if (o.solo) "solo" else "server", games.items[0].pid,
     });
@@ -976,7 +985,7 @@ fn run(
     const checks = @max(net_checks, unframed_code, netstats_code, chaos_code, draw_code, region_code, save_code);
     // a game the machine ended is to be run again, whatever else its end left
     if (end_code == environment_code) return end_code;
-    return @max(log_code, checks, load_code, script_code, end_code, crash_code, snapshot_code);
+    return @max(log_code, checks, load_code, script_code, end_code, crash_code, snapshot_code, resync_code);
 }
 
 /// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
@@ -1845,6 +1854,78 @@ fn checkRecords(
     const right = if (state) code == 1 and named else code == 0;
     try out.print("netsim: the records {s}\n", .{if (right) "name what the test changed" else "do not show the test"});
     return if (ok and right) 0 else 1;
+}
+
+/// a game's trace line when it loaded the host's state in a resync (src/desync.c desync_ResyncWait)
+const resync_loaded = "resync: year ";
+
+/// --resync: every game loaded the host's state at the same minute, and their logs agree on every minute after it
+/// (their totals, as netsum-diff compares them). 0 when so or without --resync, else 1.
+fn checkResync(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    if (!o.resync) return 0;
+    var minute: ?[]const u8 = null;
+    var logs: [max_players][]const u8 = @splat("");
+    for (games, 0..) |g, k| {
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const trace = readOptional(io, arena, dir, name) orelse "";
+        const at = std.mem.indexOf(u8, trace, resync_loaded) orelse {
+            try out.print("netsim: player {d} did not resync\n", .{k});
+            return 1;
+        };
+        const line = lineAt(trace[at..]);
+        try out.print("netsim: player {d}: {s}\n", .{ k, line });
+        if (std.mem.indexOf(u8, line, " loaded") == null) return 1;
+        // "resync: year 1 07:12: ..." -> "year 1 07:12"
+        const when = line["resync: ".len .. std.mem.indexOfPos(u8, line, "resync: ".len, ": ") orelse return 1];
+        if (minute) |m| if (!std.mem.eql(u8, m, when)) {
+            try out.print("netsim: the games resynced at different minutes\n", .{});
+            return 1;
+        };
+        minute = when;
+        const log = readOptional(io, arena, dir, try std.fmt.allocPrint(arena, "netsum-p{d}.log", .{k})) orelse "";
+        const from = std.mem.indexOf(u8, log, try std.fmt.allocPrint(arena, "\n{s} ", .{when})) orelse {
+            try out.print("netsim: player {d}'s log has no minute {s}\n", .{ k, when });
+            return 1;
+        };
+        const next = std.mem.indexOfScalarPos(u8, log, from + 1, '\n') orelse log.len;
+        logs[k] = log[@min(next + 1, log.len)..];
+    }
+    var lines: usize = 0;
+    var its: [max_players]std.mem.SplitIterator(u8, .scalar) = undefined;
+    for (0..games.len) |k| its[k] = std.mem.splitScalar(u8, logs[k], '\n');
+    // up to the shorter log's end: a game may have ended a minute before the other
+    done: while (true) {
+        const a = nextMinute(&its[0]) orelse break;
+        for (1..games.len) |k| {
+            const b = nextMinute(&its[k]) orelse break :done;
+            if (!sameTotal(a, b)) {
+                try out.print("netsim: after the resync the logs differ: {s}\n", .{lineAt(a)});
+                return 1;
+            }
+        }
+        lines += 1;
+    }
+    try out.print("netsim: every game resynced at {s}, the {d} minutes after agree\n", .{ minute.?, lines });
+    return if (lines > 0) 0 else 1;
+}
+
+/// a log's next minute line: its notes (# ...) aside, null at its end
+fn nextMinute(it: *std.mem.SplitIterator(u8, .scalar)) ?[]const u8 {
+    while (it.next()) |line| {
+        if (line.len == 0) return null;
+        if (line[0] != '#') return line;
+    }
+    return null;
+}
+
+/// two log lines of the same minute and shared total (total=, what the server's hashes compare)
+fn sameTotal(a: []const u8, b: []const u8) bool {
+    const key = " total=";
+    const x = std.mem.indexOf(u8, a, key) orelse return false;
+    const y = std.mem.indexOf(u8, b, key) orelse return false;
+    const xe = std.mem.indexOfScalarPos(u8, a, x + 1, ' ') orelse a.len;
+    const ye = std.mem.indexOfScalarPos(u8, b, y + 1, ' ') orelse b.len;
+    return std.mem.eql(u8, a[0..xe], b[0..ye]);
 }
 
 /// text's first line, without its line end

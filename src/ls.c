@@ -2010,16 +2010,12 @@ unsigned char *ls_SnapshotWrite(unsigned int *size) {
 /* loads as a game's start does, outside the running game (ai_GameState 0): a scene loaded then draws no frame, which
    would run the turns' ticks inside the load. Only over the town's game frame with no view open (sv_ViewsClosed), as a
    load from the menu: a view's frames would go on over the loaded game with what they held of the old one */
-int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
+static int ls_LoadInPlace(unsigned char *data, unsigned int size) {
   LSSAVE path = ls_stPathSave;
   LSHDR hd = ls_LoadedHeader;
   unsigned char state = ai_GameState;
   int ok;
 
-  if (!sv_ViewsClosed()) {
-    netsum_Trace("snapshot: not loaded: a view is open above the town");
-    return 0;
-  }
   sv_ClosePanel();
   sv_ResetSelection();
   sv_SelectedChrPtr = 0;
@@ -2033,6 +2029,32 @@ int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
   sv_SetupWeather(&ai_Clock, 0);
   ls_stPathSave = path;
   ls_LoadedHeader = hd;
+  return ok;
+}
+
+int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
+  if (!sv_ViewsClosed()) {
+    netsum_Trace("snapshot: not loaded: a view is open above the town");
+    return 0;
+  }
+  return ls_LoadInPlace(data, size);
+}
+
+int ls_ResyncLoad(unsigned char *data, unsigned int size) {
+  unsigned char *own;
+  unsigned int n;
+  int ok = 0;
+
+  if (!sv_ViewsClosed())
+    return 0;
+  own = ls_SnapshotWrite(&n);
+  if (own != 0 && ls_FindLocal(own, n) != 0) {
+    ls_OwnLocal = 1;
+    ok = ls_LoadInPlace(data, size);
+    ls_OwnLocal = 0;
+  }
+  ls_HasLocal = 0;
+  free(own);
   return ok;
 }
 
@@ -3515,6 +3537,18 @@ static void ls_SendBlocks(char *buf, int size) {
     sv_PumpMessages();
     sv_PumpNet();
   }
+}
+
+int ls_ResyncSend(const unsigned char *data, unsigned int size) {
+  unsigned int whole = (size + 0x7f) & ~0x7fu;
+  char *buf = (char *)calloc(whole, 1);
+
+  if (buf == 0)
+    return 0;
+  memcpy(buf, data, size);
+  ls_SendBlocks(buf, (int)whole);
+  free(buf);
+  return 1;
 }
 
 /* 0x520a30, sends the save game file `name` to the other players: opens it "rbn" (vfs_Tfopen), takes its length

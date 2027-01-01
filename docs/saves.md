@@ -199,7 +199,9 @@ A snapshot loads only over the town's game frame with no view open (sv.c `sv_Vie
 frame's own frame, lc.c `ai_GameFrame`, with no interior, cutscene, fight, dialog or wait shown above it), as a load
 from the menu loads only after the game's frames have ended: a view's frames hold what they showed of the old game and
 would go on over the loaded one. Else it is not loaded (traced "snapshot: not loaded: a view is open above the town").
-The load closes the info panel and the selection and leaves the town shown.
+The load closes the info panel and the selection and leaves the town shown. The resync loads the host's snapshot so
+on every machine, each with its own view (ls.c `ls_ResyncLoad`: its own snapshot's local trailer, as a network save's
+load takes the machine's own; docs/network.md, the resync).
 
 A snapshot loaded in place brings back the state saved, as a load from a file does: netsum's total is the one before
 the load. What differs is the machine's view (`loc`): an event's send slot and display (`exSlot`, `gfx`), which a load

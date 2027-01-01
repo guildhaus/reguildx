@@ -57,6 +57,11 @@ int ls_SnapshotLoad(unsigned char *data, unsigned int size);
    without) the game writes its snapshot and loads it in place, and traces whether the netsum state after the load
    is the state before ("snapshot: ...") */
 void ls_SnapshotConfigure(const char *cmd);
+/* the resync's (desync.h): the host's snapshot sent in blocks as the start's game (ls_SendGame), 0 without memory;
+   and loaded over the running game as ls_SnapshotLoad does, with this machine's own view (its local trailer, as
+   ls_LoadNetworkGame), 0 when it cannot be loaded or a view is open */
+int ls_ResyncSend(const unsigned char *data, unsigned int size);
+int ls_ResyncLoad(unsigned char *data, unsigned int size);
 void ls_SnapshotMinute(void);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */
 int ls_LoadScene(struct VFSFILE *f);                   /* 0x51d2d0 */

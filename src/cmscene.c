@@ -6659,7 +6659,7 @@ int cm_UpdateParties(void) {
      before it is the running party, in which a dialog's frames would come back here */
   static int updating;
 
-  if (cm_RunningParty != 0 || cm_AskingNow || updating)
+  if (cm_RunningParty != 0 || cm_AskingNow || updating || sv_ViewsHeld)
     return 0;
   updating = 1;
   cm_RunOwedParties();

@@ -301,18 +301,20 @@ verdict (`CMSYS_DESYNC`) at the same place of the stream and plays on. Each then
   info.txt           the first differing minute, the player, the build's and the game data's hashes
   ```
 
-- opens a box over the town, once per desync, which the player closes with its button; the game runs on beneath it:
+- opens a box over the town, once per desync, which the player closes with its button; the game runs on beneath it.
+  The host's box also has the button [Abgleichen], which resyncs the games (below); the others' boxes say
+  "Der Spieler, der das Spiel erstellt hat, kann die Spiele abgleichen." instead of the host's line:
 
   ```
   Die Spiele sind nicht mehr synchron!
 
   Ab Jahr 0, 06:31 Uhr rechnen die Spieler mit unterschiedlichen Städten. Das Spiel läuft weiter, aber nicht mehr
-  bei allen gleich.
+  bei allen gleich. Mit [Abgleichen] übernehmen alle Spieler deinen Stand.
 
   Jeder Rechner hat seine Daten dazu im Ordner reguildx\desync\2026-12-28_22-26-49_p1 abgelegt. Bitte packt die
   desync-Ordner aller Spieler in ein Zip und schickt es mit einer kurzen Beschreibung an die Entwickler.
 
-                                        [Okay]
+                                 [Abgleichen]    [Okay]
   ```
 
 Every machine's netsum hashes the bodies' positions by their bits: a game flag from the host's `[Network]
@@ -362,3 +364,40 @@ and the fields that differ (tools/netsum_diff.zig rebuilds both states from the 
 after its N-th minute (DESYNCSTATE=, p 0 spyPaid), and the run fails unless every game wrote its record for the
 server's minute and showed its box, and netsum-diff on the records names spyPaid. Without a desync test, a run fails
 on any record or box.
+
+## The resync
+
+Only the host asks for it, with its desync box's [Abgleichen] (RESYNC on its command line presses it as soon as the
+box shows). Every game then takes the host's state where the stream stands (src/desync.c, include/desync.h; the
+server's part is src/zig/server/session.zig `Resync`):
+
+1. The host's request (`CMSYS_RESYNC_REQUEST`) goes to the server, which tells every game to close its views
+   (`CMSYS_RESYNC_CLOSE`, at a turn like any message). Each leaves what it shows as a load from the menu would: the
+   frames above the town's game frame are popped one at a time and leave by their exits (sv.c `sv_CloseViews`), and
+   until the load no owed cutscene or question opens and no quick jump enters a building. A test player's dialog
+   command, one click's code, ends by itself.
+2. Back in the town's game frame (lc.c `ai_GameFrame`) each game says it is ready (`CMSYS_RESYNC_READY`) and waits in
+   a box, "Die Spiele werden abgeglichen...", while the town and the turns run on beneath it.
+3. Once every game is ready, the server stops the turns at the next minute's end, after the last turn of it, and
+   releases no batch; every game gets `CMSYS_RESYNC` there, once it has run every turn before it, and waits for no
+   turn while it stands (netrec.c). The messages of the batches already released stay for the first turn after.
+4. The host writes its snapshot (docs/saves.md, snapshots) and uploads it packed as the start's game goes
+   (`load_size`, `load_block`): some 17 MB of state packed to some 0.7 MB. The server sends it on to every other
+   game. A host in a fight, which no save holds, answers `CMSYS_RESYNC_LATER` instead: the turns go on for a minute's
+   turns, the games waiting in their boxes, and the server stops them again.
+5. Every game loads the host's state over its running game with its own view (its local trailer) and says so
+   (`CMSYS_RESYNC_DONE`); once every game has, the turns go on. Its box then says:
+
+   ```
+   Die Spiele waren nicht mehr synchron und wurden abgeglichen.
+
+   Jeder Rechner hat seine Daten dazu im Ordner reguildx\desync\2026-12-28_22-26-49_p1 abgelegt. Bitte packt die
+   desync-Ordner aller Spieler in ein Zip und schickt es mit einer kurzen Beschreibung an die Entwickler.
+
+                                        [Okay]
+   ```
+
+No input is lost: a command sent during the wait goes in its batch after the load. On this PC the wait from the
+host's button to the turns going on is some 3 s, most of it the load (some 2 s). `zig build netsim --
+--desync-state 1=30 --resync` tests it: the run fails unless every game loaded the host's state at the same minute
+and their logs agree on every minute after it.

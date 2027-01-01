@@ -3856,6 +3856,8 @@ void tp_Minute(void) {
 
 int tp_ClicksCutscene(void) { return tp_On; }
 
+int tp_RunsDialog(void) { return tp_On && tp_InDialog; }
+
 int tp_WantsScreen(void) {
   return tp_On && (tp_InDialog || tp_VisitBld != 0 || (tp_HasDue && testplay_AtFrame(tp_Due.cmd)));
 }

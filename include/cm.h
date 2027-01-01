@@ -1035,6 +1035,8 @@ void cm_FightClose(CMPARTY *a);                     /* its end: the health carri
 int cm_FightCanOpen(const CMPARTY *a);
 /* a fight is built (its run open): no save then, as the original made none during a fight (docs/saves.md) */
 int cm_FightsRunning(void);
+/* the port's resync's state (src/cm.c, desync.h) */
+void cm_TakeLoadBlocks(void);
 void cm_FightResetAll(void); /* a new game */
 void cm_FightResetViews(void); /* a loaded game */
 void cm_FightMarkFought(struct AICHAR *c);         /* the fighter's character fought (AI_STANDING_FOUGHT) */

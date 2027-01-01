@@ -15,6 +15,7 @@
 #include "net.h"
 #include "netsum.h"
 #include "netrec.h"
+#include "desync.h" /* the resync's stop */
 #include "main.h" /* main_Seed */
 #include "tb.h"   /* the time base: d3_Time, tb_Tick */
 #include "err.h"  /* err_Message */
@@ -243,8 +244,11 @@ static void nr_StopUnframed(void) {
   exit(1);
 }
 
-/* a turn's end for the hold: the next turn (the day end's minute has one too, without a minute) */
-static int nr_TurnEnd(const G17MSG *m) { return m->type == CMMSG_SYS && m->data[0] == CMSYS_TURN; }
+/* a turn's end for the hold: the next turn (the day end's minute has one too, without a minute), or the resync's
+   stop, which no turn follows until the load (desync.h) */
+static int nr_TurnEnd(const G17MSG *m) {
+  return m->type == CMMSG_SYS && (m->data[0] == CMSYS_TURN || m->data[0] == CMSYS_RESYNC);
+}
 
 static int nr_TurnEndFrom(const G17MSG *m) {
   for (; m != 0; m = m->next)
@@ -434,7 +438,7 @@ static void nr_WaitOnce(void) {
 static void nr_Wait(void) {
   int count = cm_RecvCount;
 
-  if (nr_InWait)
+  if (nr_InWait || desync_ResyncStands())
     return;
   nr_InWait = 1;
   while (nr_Acked && netrec_Waiting() && NET_ONLINE() && cm_RecvCount == count && !nr_TurnEndFrom(cm_FifoRecv)) {
@@ -1039,7 +1043,7 @@ unsigned int netrec_Frame(void) { return nr_FrameNo; }
 static int nr_AwaitTurn(unsigned int frame) {
   if (nr_Paced || !nr_Clocked || !nr_Budgeted || GAME_SOLO() || nr_Lookahead <= 0 || frame != nr_FrameNo ||
       nr_TurnsRun != nr_SyncTurns || nr_OwnRan || nr_FrameWant == 0 || nr_FrameTaken >= TB_FRAME_TICKS ||
-      !netrec_Waiting() || nr_InWait || nr_TurnEndFrom(cm_FifoRecv))
+      !netrec_Waiting() || nr_InWait || nr_TurnEndFrom(cm_FifoRecv) || desync_ResyncStands())
     return 0;
   nr_InWait = 1;
   while (NET_ONLINE() && !nr_TurnEndFrom(cm_FifoRecv)) {

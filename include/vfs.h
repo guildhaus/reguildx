@@ -34,6 +34,8 @@ unsigned vfs_fwrite(
         f); /* 0x430e30, writes n items of size bytes to the file (the save game writer) */
 int vfs_fseek(struct VFSFILE *f, long offset, int origin); /* 0x430fa0 */
 long vfs_ftell(VFSFILE *f);                                /* 0x431170 */
+/* the port's: size bytes of data as a gzip image in a malloc'd buffer of *out bytes, 0 without memory */
+unsigned char *vfs_Gzip(const unsigned char *data, unsigned int size, unsigned int *out);
 VFSFILE *vfs_MemOpen(unsigned char *buf, unsigned int size,
                      char *mode);    /* 0x4311d0 */
 char vfs_Init(char *root, char unk); /* 0x431490 */

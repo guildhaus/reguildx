@@ -371,6 +371,28 @@ const Hashes = struct {
     };
 };
 
+/// The port's resync (docs/network.md): the host asks from its desync box (`resync_request`), every game closes
+/// its views and says so (`resync_ready`); then the turns stop after the last one sent and no batch goes, the
+/// games get `resync`, and the host uploads its state as at the start (load_size, load_block), which goes to every
+/// other game. Each loads it at that point of the stream and says so (`resync_done`), and the turns go on. A host
+/// in a fight answers `resync_later`: the turns go on a minute's turns, and it is asked again.
+const Resync = struct {
+    stage: Stage = .none,
+    /// the slots' bits: their views closed
+    ready: u32 = 0,
+    /// the slots' bits: the host's state loaded
+    done: u32 = 0,
+    /// closing: the turns stop once this many are sent
+    not_before: u32 = 0,
+
+    const Stage = enum { none, closing, standing, upload, fanout, loading };
+
+    /// the turns and the batches wait
+    fn stopped(r: Resync) bool {
+        return r.stage != .none and r.stage != .closing;
+    }
+};
+
 /// a minute as the traces write it: "year <y> <hh>:<mm>"
 const When = struct {
     t: Time,
@@ -426,6 +448,8 @@ pub const Session = struct {
     solo: ?Solo = null,
     /// the port's desync check (`Hashes`)
     hashes: Hashes = .{},
+    /// the port's resync (`Resync`)
+    resync: Resync = .{},
     /// since when a SYNC barrier waits for a game's sync (apart_sync_ms)
     sync_wait_since: ?u64 = null,
     /// the player index bits the games at the barrier were last told it waits for (tellLate), 0 none
@@ -740,6 +764,7 @@ pub const Session = struct {
         // the batches and the turns alternate, turn n right after batch n - lookahead - 1, so that the stream's order
         // follows from the games' messages alone, whatever the timing (the pacing's too)
         while (true) {
+            try s.resyncStep();
             try s.release();
             // A barrier whose syncs are all in keeps the clock until its release at the next step, so that it is
             // released before the next turn. One still waiting for a sync does not: a game runs messages only at
@@ -808,6 +833,7 @@ pub const Session = struct {
     /// The next turn may go: every game has its town (its first TURN_DONE), and fewer than lookahead + 1 turns
     /// are in flight, those whose batch before is not released yet (`release`)
     fn turnDue(s: *const Session) bool {
+        if (s.resync.stopped()) return false;
         var any = false;
         for (s.conns[0..conn_count]) |c| {
             if (!c.flags.live()) continue;
@@ -1100,6 +1126,8 @@ pub const Session = struct {
         } else if (c.flags.send_game) {
             var refused = Msg.server(.refused);
             try s.push(slot, &refused);
+        } else if (c.flags.host and s.resyncUpload(m.kind())) {
+            try s.resyncBlock(slot, m);
         } else {
             c.flags.loading = false;
             m.sender = c.index orelse slot;
@@ -1389,6 +1417,7 @@ pub const Session = struct {
     /// connection's order, to every connection, batch k once turn k + lookahead has gone: right before turn
     /// k + lookahead + 1. A closed connection's held messages go with their batch.
     fn release(s: *Session) Allocator.Error!void {
+        if (s.resync.stopped()) return;
         var all_done: ?u32 = null;
         for (s.conns[0..conn_count]) |c| {
             if (c.flags.live()) all_done = @min(all_done orelse c.turns_done, c.turns_done);
@@ -1410,7 +1439,7 @@ pub const Session = struct {
     fn consumed(t: *const Msg) bool {
         if (t.kind() != .sys) return false;
         return switch (@as(frame.Sys, @fromBackingInt(t.peek(frame.SysMsg).kind))) {
-            .turn_done, .state_hash, .solo_clock => true,
+            .turn_done, .state_hash, .solo_clock, .resync_request, .resync_ready, .resync_later, .resync_done => true,
             else => false,
         };
     }
@@ -1438,6 +1467,9 @@ pub const Session = struct {
                 },
                 .turn_done, .solo_clock => return,
                 .state_hash => return s.stateHash(slot, t),
+                .resync_request, .resync_ready, .resync_later, .resync_done => {
+                    return s.resyncSys(slot, @fromBackingInt(t.peek(frame.SysMsg).kind));
+                },
                 else => {},
             }
         }
@@ -1562,6 +1594,125 @@ pub const Session = struct {
             sys.arg[frame.hash_arg.hour] = when.hour;
             sys.arg[frame.hash_arg.min] = when.min;
             sys.arg[frame.desync_arg.apart] = @intFromBool(apart);
+            try s.push(@intCast(i), &m);
+        }
+    }
+
+    // ---- the resync (the port's) ------------------------------------------------------------------------------
+
+    fn resyncSys(s: *Session, slot: Slot, kind: frame.Sys) Allocator.Error!void {
+        const r = &s.resync;
+        const c = &s.conns[slot];
+        const bit = @as(u32, 1) << @intCast(slot);
+        switch (kind) {
+            .resync_request => {
+                if (!c.flags.host or r.stage != .none) return;
+                r.* = .{ .stage = .closing };
+                try s.trace("resync: asked by the host, the games close their views", .{});
+                try s.tellGames(.resync_close);
+            },
+            .resync_ready => if (r.stage == .closing) {
+                r.ready |= bit;
+            },
+            .resync_later => if (c.flags.host and r.stage == .standing) {
+                r.stage = .closing;
+                r.not_before = s.turns_sent + @max(s.minute.turns, 1);
+                const turns = r.not_before - s.turns_sent;
+                try s.trace("resync: the host is in a fight, asked again after {d} turns", .{turns});
+            },
+            .resync_done => if (r.stage == .fanout or r.stage == .loading) {
+                r.done |= bit;
+            },
+            else => {},
+        }
+    }
+
+    /// every game connection's bit is in `bits`
+    fn allGames(s: *const Session, bits: u32) bool {
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (c.flags.live() and c.flags.game and bits & (@as(u32, 1) << @intCast(i)) == 0) return false;
+        }
+        return true;
+    }
+
+    fn resyncStep(s: *Session) Allocator.Error!void {
+        const r = &s.resync;
+        switch (r.stage) {
+            .closing => if (s.allGames(r.ready) and s.turns_sent >= r.not_before and s.minuteEnd()) {
+                r.stage = .standing;
+                const last = s.turns_sent;
+                try s.trace("resync: every game is ready, the turns stop at a minute's end, after turn {d}", .{last});
+                try s.tellGames(.resync);
+            },
+            .fanout => try s.resyncFanout(),
+            .loading => if (s.allGames(r.done)) {
+                r.* = .{};
+                try s.trace("resync: every game loaded the host's state, the turns go on", .{});
+            },
+            else => {},
+        }
+    }
+
+    /// the clock runs and its minute's turns are all sent: its ticks are all the games run before the stop
+    fn minuteEnd(s: *const Session) bool {
+        return s.ready and s.minute.sent >= s.minute.turns;
+    }
+
+    /// the host's load_size and load_block are its state's upload while the turns wait
+    fn resyncUpload(s: *const Session, kind: Type) bool {
+        const st = s.resync.stage;
+        return (st == .standing or st == .upload) and (kind == .load_size or kind == .load_block);
+    }
+
+    fn resyncBlock(s: *Session, slot: Slot, m: *Msg) Allocator.Error!void {
+        if (m.kind() == .load_size) s.resync.stage = .upload;
+        if (s.resync.stage != .upload) return;
+        try s.loadMessage(slot, m);
+        if (s.load.buf != null and s.load.received >= s.load.size) {
+            try s.trace("resync: the host's state is in ({d} bytes)", .{s.load.size});
+            s.resync.stage = .fanout;
+        }
+    }
+
+    /// the host's state to every other game, a window at a time as at the start (`sendGameStep`)
+    fn resyncFanout(s: *Session) Allocator.Error!void {
+        const b = s.load.buf orelse return;
+        var done = true;
+        for (s.conns[0..conn_count], 0..) |*c, i| {
+            if (!c.flags.live() or !c.flags.game or c.flags.host) continue;
+            const pos = &s.load.send_pos[i];
+            if (pos.* == not_started) {
+                var m = Msg.server(.load_size);
+                m.view(frame.LoadSizeMsg).size = s.load.size;
+                try s.push(@intCast(i), &m);
+                pos.* = 0;
+            }
+            while (pos.* < s.load.size and c.txq.len < fanout_ahead) {
+                var m = Msg.server(.load_block);
+                const n = @min(frame.block_len, b.len - pos.*);
+                @memcpy(m.data[0..n], b[pos.*..][0..n]);
+                if (!try s.pushOrWait(@intCast(i), &m)) break;
+                pos.* += frame.block_len;
+            }
+            if (pos.* < s.load.size) done = false;
+        }
+        if (!done) {
+            s.out.sleep_ms = fanout_loop_ms;
+            return;
+        }
+        s.gpa.free(b);
+        s.load = .{};
+        s.resync.stage = .loading;
+        try s.trace("resync: the host's state is sent on", .{});
+        try s.resyncStep();
+    }
+
+    /// a sys message of `kind` from the server to every game
+    fn tellGames(s: *Session, kind: frame.Sys) Allocator.Error!void {
+        for (s.conns[0..conn_count], 0..) |c, i| {
+            if (!c.flags.used or !c.flags.game) continue;
+            var m = Msg.server(.sys);
+            m.view(frame.SysMsg).kind = @backingInt(kind);
             try s.push(@intCast(i), &m);
         }
     }
@@ -3963,3 +4114,88 @@ const GzFile = struct {
         return @intCast(m.data.items.len);
     }
 };
+
+test "the resync: the views close, the turns stop at a minute's end, the host's state goes to the others" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(1, sysMsg(.resync_request, 0)); // not the host's: nothing
+    try t.step();
+    try testing.expectEqual(Resync.Stage.none, t.s.resync.stage);
+    t.drain();
+    try t.send(0, sysMsg(.resync_request, 0));
+    try t.step();
+    try testing.expectEqual(Resync.Stage.closing, t.s.resync.stage);
+    var closes: [2]usize = @splat(0);
+    for (0..2) |i| while (t.s.nextSend(@intCast(i))) |m| {
+        if (m.kind() == .sys and m.peek(frame.SysMsg).kind == @backingInt(frame.Sys.resync_close)) closes[i] += 1;
+    };
+    try testing.expectEqual([2]usize{ 1, 1 }, closes);
+    for (0..2) |i| try t.send(@intCast(i), sysMsg(.resync_ready, 0));
+    // the turns run on to the minute's end
+    var stop: ?[2]usize = null;
+    for (0..2000) |_| {
+        try t.turnDone(2);
+        var resyncs: [2]usize = @splat(0);
+        for (0..2) |i| while (t.s.nextSend(@intCast(i))) |m| {
+            if (m.kind() == .sys and m.peek(frame.SysMsg).kind == @backingInt(frame.Sys.resync)) resyncs[i] += 1;
+        };
+        if (resyncs[0] + resyncs[1] > 0) {
+            stop = resyncs;
+            break;
+        }
+    }
+    try testing.expectEqual([2]usize{ 1, 1 }, stop.?);
+    try testing.expectEqual(Resync.Stage.standing, t.s.resync.stage);
+    try testing.expectEqual(t.s.minute.turns, t.s.minute.sent);
+    try testing.expect(t.traced("resync: every game is ready"));
+    const sent = t.s.turns_sent;
+    try t.turnDone(2);
+    try t.step();
+    try testing.expectEqual(sent, t.s.turns_sent);
+    try t.nothing(0);
+    try t.nothing(1);
+    // the host's state, two blocks and a part
+    const state: [2 * frame.block_len + 5]u8 = @splat(7);
+    try t.upload(&state);
+    try testing.expectEqual(Resync.Stage.loading, t.s.resync.stage);
+    try t.nothing(0);
+    try testing.expectEqual(state.len, (try t.next(1, .load_size)).peek(frame.LoadSizeMsg).size);
+    for (0..3) |_| try testing.expectEqual(7, (try t.next(1, .load_block)).data[0]);
+    try t.nothing(1);
+    try t.send(0, sysMsg(.resync_done, 0));
+    try t.step();
+    try testing.expectEqual(Resync.Stage.loading, t.s.resync.stage);
+    try t.send(1, sysMsg(.resync_done, 0));
+    try t.step();
+    try testing.expectEqual(Resync.Stage.none, t.s.resync.stage);
+    try testing.expect(t.traced("resync: every game loaded the host's state, the turns go on"));
+    for (0..50) |_| {
+        try t.turnDone(2);
+        if (t.s.turns_sent > sent) break;
+    }
+    try testing.expect(t.s.turns_sent > sent);
+}
+
+test "the resync: a host in a fight answers later, the turns go on a minute and it is asked again" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    try t.running(2);
+    try t.send(0, sysMsg(.resync_request, 0));
+    for (0..2) |i| try t.send(@intCast(i), sysMsg(.resync_ready, 0));
+    for (0..2000) |_| {
+        try t.turnDone(2);
+        if (t.s.resync.stage == .standing) break;
+    }
+    try testing.expectEqual(Resync.Stage.standing, t.s.resync.stage);
+    const sent = t.s.turns_sent;
+    try t.send(0, sysMsg(.resync_later, 0));
+    try t.step();
+    try testing.expectEqual(Resync.Stage.closing, t.s.resync.stage);
+    for (0..4000) |_| {
+        try t.turnDone(2);
+        if (t.s.resync.stage == .standing) break;
+    }
+    try testing.expectEqual(Resync.Stage.standing, t.s.resync.stage);
+    try testing.expect(t.s.turns_sent >= sent + t.s.minute.turns);
+}

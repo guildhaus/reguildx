@@ -913,6 +913,15 @@ typedef struct
    (cmscene.c cm_PauseSceneChars) */
 #define CMSYS_SCENE_PAUSE 0x4f
 #define CMSYS_SCENE_PAUSE_ON 0
+/* the port's resync (desync.h, src/zig/server/session.zig Resync): the host asks (the server takes it), the server
+   has every game close its views, each says it is ready (taken), the server's RESYNC after the last turn before the
+   stop, the host's answer when a fight is built (taken), a game's load of the host's state done (taken) */
+#define CMSYS_RESYNC_REQUEST 0x50
+#define CMSYS_RESYNC_CLOSE 0x51
+#define CMSYS_RESYNC_READY 0x52
+#define CMSYS_RESYNC 0x53
+#define CMSYS_RESYNC_LATER 0x54
+#define CMSYS_RESYNC_DONE 0x55
 
 /* cm_NetFlags, this client's role in the network game: the server ORs them in with CMMSG_NETFLAGS, the day end
    (CMSYS_DAY_END) swaps CM_NET_MASTER and CM_NET_NOT_MASTER */

@@ -110,7 +110,8 @@ change by themselves, differently on each, and the logs still agree.
 
 src/netsum.c hashes the shared state at every minute's message point, in every game. Every game sends its total
 (`CMSYS_STATE_HASH`); the server compares a minute once every game in it has sent one, traces the first minute that
-differs and tells every game (`CMSYS_DESYNC`), which shows it as a chat line and plays on. A part that runs on every
+differs and tells every game (`CMSYS_DESYNC`), which shows it as a chat line and plays on, until the host resyncs the
+games (docs/network.md, the resync). A part that runs on every
 machine has its fields in the total, so a break shows at its first minute. docs/testing.md has what the total covers
 and how to find the first differing field.
 

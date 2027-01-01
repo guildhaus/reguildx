@@ -75,6 +75,8 @@ void tp_Frame(void);
    view chaos keeps the screen as it is for it (viewchaos.h), and a cutscene owed here waits (cmscene.c
    cm_RunOwedParties) */
 int tp_WantsScreen(void);
+/* 1 while the test player runs a dialog's code, which ends by itself (sv.c sv_CloseViews leaves it to its end) */
+int tp_RunsDialog(void);
 /* 1 when the test player clicks a cutscene shown for presentation alone away at its first wait, as its player may
    (cmscene.c cm_RunOwedParties): its script keeps its times, which the cutscene's real time would push back */
 int tp_ClicksCutscene(void);
