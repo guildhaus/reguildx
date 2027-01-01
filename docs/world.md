@@ -300,9 +300,10 @@ The rules:
   (`ch_EndTurn`, `ch_TurnEnded` reads it), and so does the step when the engine frees a path that ends without hold.
   The cart's place, its angles and its body's place at its last move are written in the record first, and the cart's
   engine object follows (`ch_AttachTransport`, `ch_PlaceTransport`; `d3_YawTo` reads the object, which stands at the
-  record's place). Before and after each tick's step and at the minute before its hash (ch.c `ch_KeepAnims`) the
-  record names the body's slots by their indices and clears the others but for their stop places, as it clears a body
-  whose animations are not the shared code's; a body whose animations become the shared code's (made, entering the
+  record's place). Before and after each tick's step and at the minute before its hash (ch.c `ch_KeepAnims`) the record
+  names the body's slots by their indices and clears the others but for their stop places, and without a morph what a
+  blend was made of, as it clears a body whose animations are not the shared code's; a body whose animations become the
+  shared code's (made, entering the
   town, a fight's copy) takes its model's slots but for their stop places, the animation queued next with its times
   and its path there, and a cart that becomes the shared code's (attached before, brought into the town) its object's
   place, as a body takes its place (`ch_AdoptPlace`). The path's keys and tangents are the engine's, made of the shared

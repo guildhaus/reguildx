@@ -1816,6 +1816,9 @@ static void ch_KeepAnim(CHARACTER *ch) {
   if (a->main != 0 && a->slots[a->main - 1].name[0] == 0)
     a->main = 0;
   a->morph = ch_SlotOf(ch, p->morph);
+  /* an ended blend's source would stay in the record until the next, and a load, which adopts none, drops it */
+  if (a->morph == 0)
+    memset(&a->blend, 0, sizeof(a->blend));
   a->sit = ch_SlotOf(ch, p->sitSlot);
   if (ch_Cart(ch) == 0)
     ch_NoCart(ch);
