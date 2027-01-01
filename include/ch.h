@@ -425,6 +425,10 @@ extern struct D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
    shown */
 extern unsigned char ch_StepFrames[CH_QUEUE + CH_PRES_QUEUE];
 #define CH_STEP_FRAME(a) (ch_StepFrames[ch_ActionSlot(a)])
+/* the port's: whether this machine's display dropped the action's sound callback when it left the action's scene
+   (ch_ClearSceneCallbacks), by its slot, beside the action */
+extern unsigned char ch_SoundsMuted[CH_QUEUE + CH_PRES_QUEUE];
+#define CH_SOUND_MUTED(a) (ch_SoundsMuted[ch_ActionSlot(a)])
 /* queues the turn of ch to the object obj (0x35) */
 CHACTION *ch_TurnToObject(CHARACTER *ch, struct D3OBJECT *obj);
 /* frees the action's walk path */

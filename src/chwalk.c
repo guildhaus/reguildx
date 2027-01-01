@@ -1192,15 +1192,17 @@ CHACTION *ch_AddActionCB(CHARACTER *ch, int callback, unsigned char frame,
     a->queuedArgs[0] = a->type;
   return a;
 }
-/* 0x40b4d0, drops the frame callbacks of all actions of characters in the scene */
+/* 0x40b4d0, drops the frame callbacks of all actions of characters in the scene. The port's: a shared action keeps
+   its callback, which runs alike on every machine whatever each shows; this machine's display only mutes its sound,
+   as the original's drop did */
 
 void ch_ClearSceneCallbacks(D3SCENE *scene) {
   int i;
 
   for (i = 0; i < CH_QUEUE; i++) {
     if (ch_Queue[i].type && ch_Queue[i].inUse && ch_ActBody(&ch_Queue[i]) &&
-        ch_Scene(ch_ActBody(&ch_Queue[i])) == scene && ch_Queue[i].callback)
-      ch_Queue[i].callback = CH_CB_NONE;
+        ch_Scene(ch_ActBody(&ch_Queue[i])) == scene && ch_Queue[i].callback == CH_CB_ANI_SOUND)
+      CH_SOUND_MUTED(&ch_Queue[i]) = 1;
   }
   for (i = 0; i < CH_PRES_QUEUE; i++) {
     if (ch_PresQueue[i].inUse && ch_ActBody(&ch_PresQueue[i]) && ch_Scene(ch_ActBody(&ch_PresQueue[i])) == scene &&

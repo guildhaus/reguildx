@@ -77,6 +77,9 @@ The rules:
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).
+- A machine that leaves the town's display for a building drops the frame callbacks of the presentation's actions
+  there and mutes the sound callbacks of the shared ones (chwalk.c `ch_ClearSceneCallbacks`), as the original dropped
+  them; a shared action's callback itself runs on every machine.
 - A body that comes into the town from another scene faces the town walk queued after its move, with its walk's
   speed scale and contacts afresh (ch.c `ch_EnterTown`): what an interior's walks and display scripts did to it stays
   on the machine that showed the interior.

@@ -229,8 +229,11 @@ int chc_PlayAnimation(CHARACTER **ch, char **name, int *n) {
 
 void chc_AniSoundCB(CHACTION *a) {
   CHARACTER *ch = ch_ActBody(a);
-  void *snd = sb_GetSample(0, a->sound.sample);
+  void *snd;
 
+  if (CH_SOUND_MUTED(a))
+    return;
+  snd = sb_GetSample(0, a->sound.sample);
   if (snd) {
     if (d3_Terrain)
       d3snd_PlayAt(snd, CH_OBJ(ch), 0x7f, 3000.0f);

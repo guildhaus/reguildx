@@ -1463,6 +1463,7 @@ const CHACTCB ch_ActionCallbacks[CH_CB_COUNT] = {
 CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
 unsigned char ch_StepFrames[CH_QUEUE + CH_PRES_QUEUE];
+unsigned char ch_SoundsMuted[CH_QUEUE + CH_PRES_QUEUE];
 
 int ch_ActionSlot(const CHACTION *a) {
   return ch_InPresPool(a) ? CH_QUEUE + (int)(a - ch_PresQueue) : (int)(a - ch_Queue);
@@ -2308,6 +2309,7 @@ static CHACTION *ch_Park(CHARACTER *ch, CHACTION *before, unsigned int type, con
     return 0;
   memset(a, 0, sizeof(*a));
   CH_STEP_FRAME(a) = 0;
+  CH_SOUND_MUTED(a) = 0;
   a->inUse = 1;
   a->type = type;
   a->queuedArgs[0] = args[0];
@@ -2346,6 +2348,7 @@ CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
   }
   memset(a, 0, sizeof(*a));
   CH_STEP_FRAME(a) = 0;
+  CH_SOUND_MUTED(a) = 0;
   ch_Append(ch, list, a);
   if (list == CH_LIST_PRES)
     a->presScene = d3t_SceneIndex(ch_Scene(ch));
@@ -2412,11 +2415,13 @@ void ch_MakeLocal(CHARACTER **ref) {
       CH_WALK_PATH(a) = 0;
       CH_ACTION_OBJECT(b) = CH_ACTION_OBJECT(a);
       CH_STEP_FRAME(b) = CH_STEP_FRAME(a);
+      CH_SOUND_MUTED(b) = CH_SOUND_MUTED(a);
       ch_Append(ch, CH_LIST_SHARED, b);
     } else
       ch_DropWalkPath(a);
     CH_ACTION_OBJECT(a) = 0;
     CH_STEP_FRAME(a) = 0;
+    CH_SOUND_MUTED(a) = 0;
     memset(a, 0, sizeof(*a));
   }
   crash_FindWord((unsigned int)old, old, sizeof(*old), ch_StillNamed);
@@ -2444,6 +2449,7 @@ int ch_RemoveAction(CHACTION *a) {
   ch_DropWalkPath(a);
   CH_ACTION_OBJECT(a) = 0;
   CH_STEP_FRAME(a) = 0;
+  CH_SOUND_MUTED(a) = 0;
   memset(a, 0, sizeof(*a));
   return 1;
 }
@@ -2510,6 +2516,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
     return 0;
   }
   CH_STEP_FRAME(a) = 0;
+  CH_SOUND_MUTED(a) = 0;
   a->queue = before->queue;
   a->presScene = before->presScene;
   prev = ch_ActPrev(before);

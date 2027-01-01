@@ -2288,6 +2288,7 @@ static int ls_ReadBodies(VFSFILE *f) {
     ch_DropWalkPath(&ch_Queue[i]);
     ch_ActionObjects[i] = 0;
     ch_StepFrames[i] = 0;
+    ch_SoundsMuted[i] = 0;
   }
   if (world_LoadTables(f, LS_BODIES) == 0)
     return 0;
