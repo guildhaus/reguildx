@@ -2024,6 +2024,8 @@ static int ls_LoadInPlace(unsigned char *data, unsigned int size) {
   ls_InSession = 1;
   ai_GameState = 0;
   ok = ls_LoadGameMemory(data, size);
+  if (ok)
+    init_LoadTypeBScene(); /* as the game's start does (main.c): else the simulation's first need would load it */
   ai_GameState = state;
   ls_InSession = 0;
   sv_SetupWeather(&ai_Clock, 0);

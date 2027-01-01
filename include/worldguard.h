@@ -44,6 +44,8 @@ void worldguard_Disarm(void);
 /* a write point's begin and end */
 void worldguard_Open(void);
 void worldguard_Close(void);
+/* 1 inside a write point, armed or not: the simulation's code runs (a frame's own code inside one is not in it) */
+int worldguard_AtWritePoint(void);
 /* a frame drawn inside a write point (sv.c sv_RunFrame: the game loop's steps wait in frames) closes it for the
    frame's own code: the write points' depth before, which Resume puts back */
 int worldguard_Suspend(void);

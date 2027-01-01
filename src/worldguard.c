@@ -77,6 +77,8 @@ void worldguard_Close(void) {
     wg_Protect(PAGE_READONLY);
 }
 
+int worldguard_AtWritePoint(void) { return wg_Depth > 0; }
+
 int worldguard_Suspend(void) {
   int depth = wg_Depth;
 

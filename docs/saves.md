@@ -192,8 +192,10 @@ draws no frame while it builds the scenes (`ai_GameState` off meanwhile). Before
 town's view and the load does not is freed (main.c `main_FreeTownView`: the queued quads, the name plates, the scripts,
 the events' marks over the buildings (he.c `he_GraphicsInfos_arr`, whose objects go with the town's), the sounds on the
 scene's objects, the weather's objects, the sky and the sun rays), and the animals' records let go of their bodies
-(`anm_Alloc`), which the load gives back; after it the weather is set up again from the loaded clock. The load takes
-some 2.2 s, most of it the scenes and models it builds again.
+(`anm_Alloc`), which the load gives back. The forest's scene is loaded with the rest, as a game's start loads it
+(f3init.c `init_LoadTypeBScene`): the simulation's first need of it would load it with a fade, whose frames run turns.
+After the load the weather is set up again from the loaded clock. The load takes some 2.2 s, most of it the scenes and
+models it builds again.
 
 A snapshot loads only over the town's game frame with no view open (sv.c `sv_ViewsClosed`: a message point of the game
 frame's own frame, lc.c `ai_GameFrame`, with no interior, cutscene, fight, dialog or wait shown above it), as a load

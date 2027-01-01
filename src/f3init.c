@@ -3329,12 +3329,15 @@ void init_GiveFirstPlayerBuildings(void) {
   }
 }
 /* 0x511dc0, the universe of the scene of the object prototype p (a new one marked dirty (0xfd7f75) is only reserved, named after the prototype, and loaded later; the current prototype 0x6f2310 is loaded at once by 0x50d7f0) */
+/* the port's: the simulation (a write point, worldguard.h) only reserves. The room the panel shows is this machine's
+   view, and the load's fade runs frames, whose turns would step the World inside the simulation's code on this
+   machine alone: a visit's load runs the turns, and one of them sends a body into the room being loaded */
 
 int init_ObjectSceneUniverse(AIOBJ *p) {
   int uni;
 
   if (init_ObjectUniverse[p->proto] == -1) {
-    if (p == sv_PanelShown) {
+    if (p == sv_PanelShown && !worldguard_AtWritePoint()) {
       init_LoadObjectScene(p->proto);
       return init_ObjectUniverse[p->proto];
     }
@@ -3348,6 +3351,8 @@ int init_ObjectSceneUniverse(AIOBJ *p) {
   return init_ObjectUniverse[p->proto];
 }
 /* 0x511e60, the universe of the scene of the building b's type (0x76fa60): reserved (marked dirty, named after the type) when it is not the current building, else loaded at once by 0x50dc30; -1 when no universe is free; both paths reach the one final return, which re-reads init_BuildingUniverse[k] */
+/* the port's: the simulation reserves the shown building's too (init_ObjectSceneUniverse); a forest's scene every
+   machine loads at the game's start and after a load in place (init_LoadTypeBScene) */
 
 int init_BuildingSceneUniverse(AIBLD *b) {
   unsigned k;
@@ -3355,7 +3360,7 @@ int init_BuildingSceneUniverse(AIBLD *b) {
 
   k = ai_BldProtos[b->type].kind;
   if (init_BuildingUniverse[k] == -1) {
-    if (b != ai_FallbackBuilding && b->type != gb_WALDSTUECK) {
+    if ((b != ai_FallbackBuilding || worldguard_AtWritePoint()) && b->type != gb_WALDSTUECK) {
       uni = d3t_FindFreeScene();
       if (uni == -1)
         return -1;

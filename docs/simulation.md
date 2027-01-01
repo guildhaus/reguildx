@@ -91,10 +91,12 @@ Every machine lands a ball at the same step and books its damage and its owner's
 the balls' slots (`cannonBalls`).
 
 **Interiors are each machine's.** An interior is loaded only where it is shown, so positions inside buildings are local:
-shared logic never reads them, and netsum's `pos` covers the town only. A body's shared place is its scene's key
-(`init_SceneKey`), its shared queue, whose head is what it does there, its spot there and the object in its right
-hand: netsum's character row holds them (`scene`, `queue`, `queue.acts`, `spot`, `hand`), and they are alike whatever
-each machine shows. The
+the simulation only reserves a building's or a room's scene (f3init.c `init_ObjectSceneUniverse`), even the one the
+machine shows or is loading: a load's fade runs frames, whose turns would step the World inside the simulation's code
+on that machine alone. Shared logic never reads the positions, and netsum's `pos` covers the town only. A body's
+shared place is its scene's key (`init_SceneKey`), its shared queue, whose head is what it does there, its spot there
+and the object in its right hand: netsum's character row holds them (`scene`, `queue`, `queue.acts`, `spot`, `hand`),
+and they are alike whatever each machine shows. The
 idle animation of a body in the shown interior plays in a slot of its own beside the body's, without root motion
 (`CHPUPPET.idle`). The head a body shows is its own (`CHPUPPET.portrait`); the shared portrait is `AICHAR.portrait`.
 
