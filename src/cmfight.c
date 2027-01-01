@@ -173,12 +173,14 @@ void cm_FightMarkFought(AICHAR *c) {
   if (k != 0)
     k->standing |= AI_STANDING_FOUGHT;
 }
+static CMFIGHT cm_KeptStore;
 /* the port's: a shot or a throw of the fighter c uses up one of its weapon item's uses, in place on every machine,
-   where the original's fight owner sent it */
+   where the original's fight owner sent it. The kept fight (cm_FightKeep) is its machine's outro alone: a throw its
+   copies finish there uses nothing */
 static void cm_FightUseWeapon(AICHAR *c) {
   AIOBJ *item = cm_CharWeaponItem(c);
 
-  if (item != 0)
+  if (item != 0 && cm_Fight != &cm_KeptStore)
     item->weapon.usesLeft--;
 }
 
