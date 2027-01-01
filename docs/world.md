@@ -227,8 +227,9 @@ The rules:
 
 ## The heap blocks of the World
 
-- a fight's ground (the copy of its walk map): made by cmfight.c `cm_FightSaveGround`; freed by cmfight.c
-  `cm_FightDropScene`, `cm_FightResetAll`.
+None. A fight's ground (the copy of its walk map's ground types) is a table in its store (CMFIGHT `ground`,
+`CM_FIGHT_GROUND` cells: 256 x 256, the bound of the scenes' saved ground, ch.c `ch_arGround1`, 256 KB a store); a
+larger map stops the game (cmfight.c `cm_FightSaveGround`).
 
 ## The records in Zig
 

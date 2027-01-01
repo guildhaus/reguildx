@@ -69,6 +69,7 @@
 #include "netsum.h"
 #include "aishared.h" /* ai_InShared */
 #include "testplay.h"
+#include "crash.h" /* crash_Panic */
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -359,9 +360,12 @@ static int cm_FightOfParty(int id) {
 }
 int cm_FightIsShared(int partyId) { return cm_FightOfParty(partyId) != -1; }
 static void cm_FightSaveGround(CMFIGHT *f, const D3SM *h) {
+  static const char full[] = "cm: a fight's walk map is larger than its ground table (CM_FIGHT_GROUND)";
   int i;
 
-  f->ground = mem_Alloc(h->size * h->size * (int)sizeof(int), "cm:FightGround");
+  if (h->size * h->size > CM_FIGHT_GROUND)
+    crash_Panic(full, sizeof(full) - 1);
+  f->groundSize = h->size;
   for (i = 0; i < h->size * h->size; i++)
     f->ground[i] = h->entries[i].type;
 }
@@ -4485,7 +4489,7 @@ int *cm_FightGround(const struct D3SM *hmap) {
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++) {
     idx = cm_Fights[k]->sim.scene;
-    if (idx >= 0 && cm_Fights[k]->ground != 0 && d3_Scenes_afa5[idx].hmap == hmap)
+    if (idx >= 0 && cm_Fights[k]->groundSize != 0 && d3_Scenes_afa5[idx].hmap == hmap)
       return cm_Fights[k]->ground;
   }
   return 0;
@@ -4504,10 +4508,7 @@ static void cm_FightDropScene(CMFIGHT *f) {
     d3io_ReleaseObject(cm_Fight->boots);
     cm_Fight->boots = 0;
   }
-  if (f->ground != 0) {
-    mem_Free(f->ground);
-    f->ground = 0;
-  }
+  f->groundSize = 0;
   if (cm_Fight->sim.scene >= 0) {
     if (ch_Saved1 == &d3_Scenes_afa5[cm_Fight->sim.scene])
       ch_Saved1 = 0;
@@ -4692,9 +4693,7 @@ void cm_FightResetAll(void) {
   for (k = 0; k <= CM_FIGHT_KEPT; k++) {
     if (cm_Fights[k]->sim.scene > 0)
       d3if_FreeScene(cm_Fights[k]->sim.scene);
-    if (cm_Fights[k]->ground != 0)
-      mem_Free(cm_Fights[k]->ground);
-    cm_Fights[k]->ground = 0;
+    cm_Fights[k]->groundSize = 0;
     cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
     cm_Fights[k]->sim.partyId = -1;
     cm_Fights[k]->sim.scene = -1;

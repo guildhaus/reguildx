@@ -390,7 +390,7 @@ shows the cutscenes it owes.
   unseen while no enemy stands within reach (`cm_Unseen`, from the bodies' positions); the display hides him by this
   machine's viewer alone.
 - The end dialog shows the booked end (`cm_FightEndDialog`); on the attacker's machine it asks phase 2's question.
-- Each fight's ground is saved once its map is built, in a buffer of its own (`cm_FightGround`), which its path
+- Each fight's ground is saved once its map is built, in its store's table (`cm_FightGround`), which its path
   searches restore. A thrown bomb's crater lands in the fight's floor at the cell it fell on. An attack on a ground
   cell whose pot or bomb is used up (an order given while the last one was in the air) ends (cmorders.c
   `cm_RunCutOrders`), the throw under way left to finish.

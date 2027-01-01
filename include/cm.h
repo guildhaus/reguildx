@@ -1056,6 +1056,8 @@ typedef struct CMFIGHTEND {
   int nCart; /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
   int cart[CM_END_GOODS][3];
 } CMFIGHTEND;
+/* a fight's walk map's cells at most: the original's bound of a scene's saved ground (ch.c ch_arGround1) */
+#define CM_FIGHT_GROUND 65536
 typedef struct CMBOMB {
   struct D3OBJECT *obj; /* the bomb object "ob_BOMBE", 0 = a free slot */
   unsigned long time;   /* d3_Time when it was laid */
@@ -1080,7 +1082,8 @@ typedef struct CMFIGHT {
   unsigned int autoAt[32];
   CMOUTCOME outcome;
   struct D3BGF *boots;
-  int *ground; /* its walk map's ground types as built (cm_FightGround) */
+  int groundSize; /* its walk map's size as built, 0 none */
+  int ground[CM_FIGHT_GROUND]; /* its walk map's ground types as built (cm_FightGround) */
   CMFIGHTEND end;
 } CMFIGHT;
 /* the store selected: the fight whose code runs, else the one this machine shows, else the idle store */
