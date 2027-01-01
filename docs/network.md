@@ -43,7 +43,7 @@ SYNC after its setup. In between every machine makes the town's characters, buil
 shared region (docs/simulation.md): its draws come from the round's stream, its sends apply in place and their slots
 are done at once, so that the setup's many waits for what a send made (a created character, an office's holder) do
 not wait. A single player game's setup takes the same path on its session, its seed and difficulties in
-`CMSYS_GAME_SEED`. After the next barrier the host fills and shakes the markets by messages.
+`CMSYS_GAME_SEED`. The markets' fill, sync and shake follow there, in the region too (f3init.c `init_SetupMarkets`).
 
 ## The transport
 

@@ -4848,7 +4848,7 @@ void main_GameLoop(int ctl) {
       main_CreateStartCouple();
       init_SetupNewGame(ai_TownSlot);
       init_LocalData();
-      init_FillMarkets(ai_TownSlot);
+      init_SetupMarkets(ai_TownSlot);
       main_SetLoadProgress(0, 100);
       main_SetLoadProgress(0, 100);
       if (init_BonusStart != 0)

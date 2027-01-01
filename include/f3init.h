@@ -53,6 +53,7 @@ void init_RecreateQuadTree(void);                                /* 0x511840 */
 void init_NameBuildings(void);                                   /* 0x511890 */
 void init_LocalData(void);                                       /* 0x511ad0 */
 void init_FillMarkets(int p);                                    /* 0x511bc0 */
+void init_SetupMarkets(int n);
 void init_GiveFirstPlayerBuildings(void);                        /* 0x511c70 */
 int init_ObjectSceneUniverse(struct AIOBJ *p);                   /* 0x511dc0 */
 int init_BuildingSceneUniverse(struct AIBLD *b);                 /* 0x511e60 */

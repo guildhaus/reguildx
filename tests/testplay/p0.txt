@@ -234,9 +234,9 @@ year 1 17:30 DUEL 0 expect issued
 # A quicksave while player 1's inheritance (its DEATH at 20:40, p1.txt) waits for its answer: the save holds the
 # party's run, which a game loaded from it (--load QUICKSAVE) resolves on both machines.
 year 0 21:30 QUICKSAVE expect issued
-year 2 08:58 PEACE expect applied
-year 2 09:00 INSULT 0 expect issued
-year 2 09:05 ANSWER 70 0 expect skipped
+year 2 10:58 PEACE expect applied
+year 2 11:00 INSULT 0 expect issued
+year 2 11:05 ANSWER 70 0 expect skipped
 year 2 10:30 HAUNT 72.0 1 0 expect issued
 year 2 11:20 DEMOLISH 50.1 expect issued
 year 2 11:24 RAID 45.0 50.1 1 expect issued
@@ -323,12 +323,12 @@ year 1 13:05 ALCHEMIST 0 expect skipped
 year 1 13:30 ALCHEMY 0 0 expect issued
 year 1 13:35 ALCHEMY 2 0 expect skipped
 # The ceremonies and offers (docs/events.md, the questions): a title's ceremony 0x69 asks every human, each title
-# once its day comes: the player closes the ceremony of a computer's citizenship (11:41), in year 2 those of two more
+# once its day comes: the player closes the ceremony of a computer's citizenship (15:55), in year 2 those of two more
 # computers' citizenships, the first by id (no, then yes); his own of the title 6 the day's end gave him, which he
 # holds from 06:01 on every machine, stays open as the others do. He trains his talent 2 (26, one action point) once,
 # which five hours later reaches its first level, and closes its ceremony 0x6a; he offers three times its value for the
 # other player's home, whose offer 0x21 asks him at once (p1.txt refuses), not twice.
-year 1 11:45 ANSWER 105 0 expect applied
+year 1 16:14 ANSWER 105 0 expect applied
 year 2 06:10 ANSWER 105 1 expect applied
 year 2 06:12 ANSWER 105 0 expect applied
 year 2 08:00 TALENT 2 expect issued

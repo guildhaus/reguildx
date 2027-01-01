@@ -186,11 +186,11 @@ year 1 14:02 DARKCORNER 53.0 expect issued
 year 1 14:04 DARKCORNER 53.1 expect skipped
 year 2 10:00 HAUNT 72.0 0 1 expect issued
 year 2 11:00 THEFT 72.0 expect issued
-year 2 08:58 PEACE expect applied
-year 2 09:02 LATEINSULT 0 expect issued
-year 2 09:10 INSULT 0 expect skipped
-year 2 09:20 ANSWER 70 0 expect applied
-year 2 09:20 ANSWER 70 0 expect refused Stale
+year 2 10:58 PEACE expect applied
+year 2 11:02 LATEINSULT 0 expect issued
+year 2 11:10 INSULT 0 expect skipped
+year 2 11:20 ANSWER 70 0 expect applied
+year 2 11:20 ANSWER 70 0 expect refused Stale
 year 2 13:30 ANSWER 37 0 expect applied
 year 2 13:30 ANSWER 37 1 expect refused Stale
 year 2 13:32 ANSWER 37 0 expect skipped
@@ -211,7 +211,7 @@ year 1 16:06 SHOW 2 expect issued
 # The gypsy's curses, the secret room's deeds and the used goods' events (docs/events.md): a rumour, and late the
 # skills swapped, both after the year 2 insults, as the gypsy's fee the next morning takes action points; the
 # poisoning, and once its agent is home the spy hunt; the smoke, a petty loss over hours and the event good.
-year 2 09:30 CURSE 1 1 expect issued
+year 2 11:30 CURSE 1 1 expect issued
 year 1 16:20 SECRETROOM 1 0 expect issued
 year 1 16:24 USE 118 1 expect issued
 year 1 16:26 USE 163 0 expect issued
@@ -246,7 +246,7 @@ year 1 12:40 CREDIT 14.0 1 expect issued
 # a computer's workshop, which its master refuses 10 .. 19 minutes later, then ten times its value, which he takes:
 # the workshop is the player's from then on, until player 0 demolishes it at 11:20 (p0.txt; the town has no other
 # computer's joinery, and whether its master builds a new one later is chance).
-year 1 11:45 ANSWER 105 2 expect applied
+year 1 16:14 ANSWER 105 2 expect applied
 year 2 10:00 BUYOFFER 50.1 50 expect issued
 year 2 10:30 BUYOFFER 50.1 1000 expect issued
 year 2 17:10 ANSWER 33 1 expect applied

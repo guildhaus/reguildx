@@ -2869,19 +2869,12 @@ int init_StartNetworkGame(char *name) {
   init_SetupNewGame(ai_TownSlot);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);
   init_LocalData();
+  init_SetupMarkets(ai_TownSlot);
   netsum_Trace("start: second sync wait");
   sv_NetworkSyncWait(0x24087);
   netsum_Trace("start: synced");
-  if (flags != 0) {
-    init_FillMarkets(ai_TownSlot);
-    for (i = 0; i < 4; i++) {
-      if (ai_Towns[i].name[0] == 0)
-        break;
-      gm_SyncMarket(i);
-      gm_RandomMarketShake(i);
-    }
+  if (flags != 0)
     cm_SetSpeedLevel(2);
-  }
   d2_CutsceneActive = 0;
   if (ai_MissionMode > -1 && ai_MissionMode <= 5) {
     saved = d3_CurrentScene;
@@ -3288,6 +3281,25 @@ void init_FillMarkets(int p) {
     g++;
     i--;
   } while (i != 0);
+}
+/* the port's: a new game's markets, after init_LocalData, on every machine alike in the round's shared region (as
+   init_SetupNewGame): the town's goods filled (init_FillMarkets); a network game's every town's market synced and
+   shaken too, as the original's host did and sent it. Single player's sync and shake come with its days
+   (gm_UpdateMarket) */
+void init_SetupMarkets(int n) {
+  AISHARED region = ai_SharedBegin(AI_PART_ROUND);
+  int i;
+
+  init_FillMarkets(n);
+  if (!GAME_SOLO()) {
+    for (i = 0; i < 4; i++) {
+      if (ai_Towns[i].name[0] == 0)
+        break;
+      gm_SyncMarket(i);
+      gm_RandomMarketShake(i);
+    }
+  }
+  ai_SharedEnd(region);
 }
 /* 0x511c70, gives the buildings of the classes 1 / 4 / 2 and of the types 0x13 / 4 / 0x10 / 5 / 9 (not 0xb) to the first character of the kind 6: 64000 in the building's money word (+0x39), the ownership (0x4c54a0), the staff (0x4c55d0) and the object 0x135 */
 
