@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1006e: the original's 0x1005a with a character's
+0x1006f: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -39,21 +39,22 @@ its cells a side, origin, cell size, heights and ground types), which the load p
 wrote them.
 
 The bodies (`ch_Bodies`) and the actions (`ch_Queue`) are walked in their slots with their generations (ls.c
-`ls_WriteBodies`): the bodies of the characters, of the carts and of the animals, the shared queues of the animals and
-of those the engine object names an owner of; another body (a shared script's figure, a duel's or a kidnapping's copy)
-is written as a free slot whose generation the save retires, and another action free: what made them makes them again. A
-body of a building is written hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`). After
-them, by hand: each body's owner (the record names none: a character by its place in `ai_Chars`, a cart by its object's,
-an animal by its record's in `anm_Animals`), then the walks' paths (`ch_WalkPaths`), which a walk searched at its start
-alone. The load takes the records as they are, but a body paused by single player's cutscene (`CH_PAUSED`, which no
-cutscene of the load resumes) goes on, and makes each body's engine objects again (ls.c `ls_MakePuppet`): its model in
-the scene its record's key names (`sceneKey`, which may be another than its building's or room's: a country site's
-workers stand in its outdoor scene, their room a hut; the scene is reserved as play reserved it, `ls_BodyUniverse`) at
-its place and angles, its owner's name and marks, the objects in its hands, a cart's cart where the record's `anim.cart`
-has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`). A blend's morph and a turn's path are
-made of what the record does not hold and are not made again: the next animation starts at once, and a turn ends at its
-angles when its animation ends (at once without one). An action's scene object (`ch_ActionObjects`) and step sound
-frame, each machine's, start none.
+`ls_WriteBodies`): the bodies of the characters, of the carts, of the animals and the shared scripts' figures (the
+bodies the running shared scripts name, below), the shared queues of the animals, of the figures and of those the engine
+object names an owner of; another body (a duel's or a kidnapping's copy) is written as a free slot whose generation the
+save retires, and another action free: what made them makes them again. A body of a building is written hidden, as on
+the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by hand: each body's owner (the record
+names none: a character by its place in `ai_Chars`, a cart by its object's, an animal by its record's in `anm_Animals`;
+the figures last, in the order they were made, which orders the figures of one name in the step, ch.c `ch_Order`), then
+the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are, but
+a body paused by single player's cutscene (`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each
+body's engine objects again (ls.c `ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may
+be another than its building's or room's: a country site's workers stand in its outdoor scene, their room a hut; the
+scene is reserved as play reserved it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the
+objects in its hands, a cart's cart where the record's `anim.cart` has it, and its animations in their slots with their
+clocks (ch.c `ch_PutAnims`). A blend's morph and a turn's path are made of what the record does not hold and are not
+made again: the next animation starts at once, and a turn ends at its angles when its animation ends (at once without
+one). An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
 
 ## The port's blocks
 
@@ -66,7 +67,8 @@ frame, each machine's, start none.
   (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run) and the slot a new
   fight looks from (`cm_FightNext`), and the first character the goods reserves' walk checks next (`lc_ReserveCursor`,
   lcdom.c `lc_UpdateGoodsReserves`). A run whose party record the load dropped before is dropped with it (cmscene.c
-  `cm_TakeLoadedRuns`); the fights' scenes and views start empty (cmfight.c `cm_FightResetViews`).
+  `cm_TakeLoadedRuns`); the fights' scenes and views start empty (cmfight.c `cm_FightResetViews`). Last the running
+  shared scripts (ls.c `ls_WriteScripts`, below).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header
@@ -112,8 +114,25 @@ A save holds records as its machine had them, copy marks included; a load makes 
 - The event bar's records' handlers run once to show their windows again (ls.c `ls_FixupAfterLoad`), but a shared
   kind's: its question's window opens per frame.
 
-A load restarts the scripts; the bodies and their shared actions go on where they were (the walk,
-above), a blend's next animation and a turn afresh.
+A load restarts this machine's own scripts, which display; the shared scripts, the bodies and their shared actions go
+on where they were (the walk, above; the shared scripts, below), a blend's next animation and a turn afresh.
+
+## The shared scripts
+
+The running shared scripts (evt.h `evt_Share`: the construction's builders and tree fellers, the bard's crowd) are
+World: their figures walk in the town, their callback counts the construction's placed trees. The save writes them
+after `RGXSTAT3`'s tables (ls.c `ls_WriteScripts`): `evt_Share`'s count, then each script in the order of its id: its
+record (`LSSCRIPT`: name with its event's mark, id, group, flags, mode, wait, scene and generator; its pointers as
+offsets into its source and its stack, its function by its place in the script's, its command by its place in
+`evt_Builtins`), its preprocessed source and lines, its variables' bytes, the used part of its stack, the waiting
+command's string arguments, and its words that name something (`ls_ScriptWords`: the body it was started for, the
+waiting command's arguments, the int variables' elements, the running frames' locals on the stack), each by where it is
+and what it names: a body by its slot, a shared kind's event by its slot, a place on its stack, a callback, an object
+of the town's scene by its path of names from the top (each with the count of its siblings of that name before it).
+A script whose source includes another, or that holds a place outside its own source or stack, is not written, traced
+("save: the shared script ..."). The load compiles each script from its source in a free slot, puts the bytes and the
+frames back and the named words as the loaded game has them (`ls_ReadScripts`): the script goes on at its statement, in
+its wait, with its generator and id, and the construction's and the bard's records keep the script's id.
 
 ## The shared part
 
@@ -123,9 +142,9 @@ load gives its own machine's player back from the trailer (`ai_LocalHuman`); an 
 kind 7, are read as `AICHAR_HUMAN`. What else each machine has its own way is written alike:
 - the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
   values (0.5, 1, 1); the banks' offers: none;
-- the events: the shared kinds' records in their slots (the walk, `he_Evts`, without a construction's or the bard's
-  script), the other kinds' after them in the order of their ids, not of their slots, which are each machine's; the
-  message boxes go to the trailer; a send slot's event (`CM_SLOT_EVENT`) by its id;
+- the events: the shared kinds' records in their slots (the walk, `he_Evts`), the other kinds' after them in the order
+  of their ids, not of their slots, which are each machine's; the message boxes go to the trailer; a send slot's event
+  (`CM_SLOT_EVENT`) by its id;
 - a cart's job (a pointer into `he_Evts`): 0;
 - the quick list: none;
 - the message queues, in a network game: as a new connection has them (cm.c `ai_ResetMessages`), the last made ids
@@ -173,8 +192,9 @@ some 2.2 s, most of it the scenes and models it builds again. The town is the sc
 shown then (a duel, a wedding: cmscene.c `cm_LoadEventScene`) runs on to its end over the town, its scripts and figures
 gone with the load, and its end empties its own scene, not the selected one (`cm_LeaveEventScene`).
 
-A snapshot loaded in place brings back what a load from a file brings back: the scripts and their
-figures start anew (`pos`, `sevt` construction.script). The old game's lists name none of the loaded objects: the
+A snapshot loaded in place brings back the state saved, as a load from a file does: netsum's total is the one before
+the load. What differs is the machine's view (`loc`): an event's send slot and display (`exSlot`, `gfx`), which a load
+lets go of and makes anew. The old game's lists name none of the loaded objects: the
 cleared object table leaves no building's list naming a slot (f3gmt.c `gm_ClearObjects`), which the load's
 `gm_ClearBuildings` would free after the objects were read into it. Every machine that loads the same snapshot at
 the same point goes on alike. SNAPSHOTTEST= tests it (docs/testing.md).

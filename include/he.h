@@ -323,6 +323,7 @@ struct AIBLD *he_FindMeetingRoom(
 void he_ShowConstruction(
     struct HEEVENT
         *ev); /* 0x56b780, the construction state of the building event ev */
+void he_PlaceGebaeudeObject(struct D3OBJECT *o, struct HEEVENT *ev); /* 0x56b700, the builders' script's callback */
 void he_SpreadGfxInfos(struct D3OBJECT *obj);
 struct D3OBJECT *he_CreateGfxObject(HEGFXINFO *e, char *name,
                                     struct D3OBJECT *obj);

@@ -109,7 +109,9 @@ The rules:
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
   record's place): View, as `ai_CharScenes`. In anm.c; save: the generator, the clocks, the count, the next one stepped
   and the records in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the walk); netsum: `pos`.
-- the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
+- the running shared scripts (`evt_Scripts`' shared ones, their generators and ids, `evt_SharedStarts`): World. In
+  evt.c; save: after `RGXSTAT3` (docs/saves.md, the shared scripts); netsum: `scriptRngs` in `pos`, their figures'
+  rows.
 - `ai_HomesLeft` (the session's players who left, by their index): Session: a loaded game's session starts with every
   player who joins it. In aishared.c; save: no; netsum: no.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT3`; netsum: `glob`.

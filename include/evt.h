@@ -371,5 +371,11 @@ unsigned int evt_Clock(const EVTSCRIPT *sc);
 void evt_StepTick(int locals);
 /* the running shared scripts' count and a sum of their ids and generators, whatever their slots (netsum.c) */
 unsigned int evt_SharedDigest(int *count);
+/* a save's (ls.c): evt_Share's calls so far, a shared script's generator, and a loaded script made shared with its
+   saved id and generator */
+unsigned int evt_SharedStartsValue(void);
+void evt_SetSharedStarts(unsigned int n);
+unsigned int evt_SharedRngOf(const EVTSCRIPT *sc);
+void evt_ShareLoaded(EVTSCRIPT *sc, int id, unsigned int rng);
 
 #endif

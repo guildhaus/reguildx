@@ -1696,6 +1696,18 @@ unsigned int evt_SharedDigest(int *count) {
   return sum;
 }
 
+unsigned int evt_SharedStartsValue(void) { return evt_SharedStarts; }
+
+void evt_SetSharedStarts(unsigned int n) { evt_SharedStarts = n; }
+
+unsigned int evt_SharedRngOf(const EVTSCRIPT *sc) { return evt_SharedRng[sc - evt_Scripts]; }
+
+void evt_ShareLoaded(EVTSCRIPT *sc, int id, unsigned int rng) {
+  evt_Shared[sc - evt_Scripts] = 1;
+  sc->id = id;
+  evt_SharedRng[sc - evt_Scripts] = rng;
+}
+
 /* 0x42af30 */
 
 void evt_Shutdown(void) {

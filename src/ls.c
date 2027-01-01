@@ -110,6 +110,7 @@ extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
 #include "netrec.h" /* netrec_MinuteUnits */
 #include "aishared.h" /* the port's: the homes in the save */
 #include "d3_wr_io.h" /* the port's: the scene's shared part */
+#include "evt.h" /* the shared scripts in the save */
 
 static int ls_WriteCrimes(VFSFILE *f);
 static int ls_ReadCrimes(VFSFILE *f);
@@ -594,9 +595,10 @@ int ls_WriteCharacters(VFSFILE *f) {
   return world_SaveTableFixed(f, LS_CHARS, ls_FixSavedChar);
 }
 /* the bodies the save holds, by their slot: a character's (1 + its place in ai_Chars), a cart's (-1 - its place
-   in ai_Objects) or an animal's (LS_OWNER_ANIMAL + its record), 0 none: their records name no owner. Another body
-   (a shared script's figure, a duel's or a kidnapping's copy) is made again by what made it */
+   in ai_Objects), an animal's (LS_OWNER_ANIMAL + its record) or a shared script's figure (LS_OWNER_FIGURE), 0 none:
+   their records name no owner. Another body (a duel's or a kidnapping's copy) is made again by what made it */
 #define LS_OWNER_ANIMAL (AI_MAX_CHARS + 1)
+#define LS_OWNER_FIGURE (LS_OWNER_ANIMAL + ANM_MAX)
 static int ls_BodyOwners[CH_SHARED_MAX];
 /* the actions the save holds: the shared queues of the bodies it holds; a parked walk and a presentation's action
    are each machine's to show */
@@ -608,6 +610,600 @@ static void ls_SaveActions(const CHARACTER *c) {
 
   for (a = CH_ACTIONS(c), k = 0; a != 0 && k < CH_QUEUE && ch_ActionSlot(a) < CH_QUEUE; a = ch_ActNext(a), k++)
     ls_SavedActions[ch_ActionSlot(a)] = 1;
+}
+
+/* ---- the shared scripts (evt.h evt_Share) ---------------------------------------------------------------------- */
+
+/* what a word of a shared script's state names, as the save writes it: a body by its slot, a shared kind's event by
+   its slot, a place on the script's stack by its offset, an object of the town's scene by its path (LSOBJSTEP), a
+   callback by its place in ls_ScriptCallbacks */
+enum { LS_NAME_BODY = 1, LS_NAME_EVENT, LS_NAME_STACK, LS_NAME_OBJECT, LS_NAME_CALLBACK };
+/* where such a word is: LS_AT_VAR's var and its byte, a byte of the stack, an argument of the waiting command, the
+   body the script was started for */
+enum { LS_AT_VAR, LS_AT_STACK, LS_AT_ARG, LS_AT_CHARACTER };
+#define LS_AT(region, var, off) ((region) << 24 | (var) << 16 | (off))
+#define LS_SCRIPT_NAMES 0x1000
+#define LS_PATH_MAX 16
+
+typedef struct LSSCRIPTNAME {
+  int at, kind, value;
+} LSSCRIPTNAME;
+
+/* an object's place in the town's scene, from its top: its name and the count of its siblings of that name before it */
+typedef struct LSOBJSTEP {
+  char name[0x4c];
+  int k;
+} LSOBJSTEP;
+
+typedef struct LSSCRIPTLOOP {
+  int start, cond, type, braced;
+} LSSCRIPTLOOP;
+
+/* a frame with its pointers as offsets: into the source (ret, a loop's start), onto the stack (sp, locals), its
+   function by its place in the script's; -1 none */
+typedef struct LSSCRIPTFRAME {
+  int func, ret, level, sp;
+  int locals[8];
+  LSSCRIPTLOOP loops[8];
+} LSSCRIPTFRAME;
+
+/* a running shared script as the save holds it, before its source, lines, variables, stack, string arguments, named
+   words and the objects' paths. The offsets as LSSCRIPTFRAME's; the commands by their place in evt_Builtins */
+typedef struct LSSCRIPT {
+  char name[0x100];
+  int id, group, flags, mode, waitStart, ownScene, scene;
+  unsigned int rng;
+  int sourceLen, nLines, nVars, stackUsed;
+  int pc, frame, sp, call, waitFn;
+  int args[8];
+  LSSCRIPTFRAME frames[16];
+} LSSCRIPT;
+
+static void *const ls_ScriptCallbacks[] = {(void *)he_PlaceGebaeudeObject};
+
+/* the town scene's objects, sorted by address, while a save names a script's words */
+static D3OBJECT **ls_SceneObjs;
+static int ls_NSceneObjs, ls_MaxSceneObjs;
+
+static char ls_CollectSceneObject(D3OBJECT *o, void *ctx) {
+  D3OBJECT **grown;
+
+  (void)ctx;
+  if (ls_NSceneObjs == ls_MaxSceneObjs) {
+    grown = (D3OBJECT **)realloc(ls_SceneObjs, (ls_MaxSceneObjs + 0x1000) * sizeof(*grown));
+    if (grown == 0)
+      return 0;
+    ls_SceneObjs = grown;
+    ls_MaxSceneObjs += 0x1000;
+  }
+  ls_SceneObjs[ls_NSceneObjs++] = o;
+  return 1;
+}
+
+static int ls_AddressCmp(const void *a, const void *b) {
+  const char *x = *(const char *const *)a, *y = *(const char *const *)b;
+
+  return x < y ? -1 : x > y;
+}
+
+static void ls_CollectSceneObjects(void) {
+  ls_NSceneObjs = 0;
+  d3_ForEachObject(d3_DefaultScene, 0, 0x1ff, ls_CollectSceneObject, 0);
+  qsort(ls_SceneObjs, ls_NSceneObjs, sizeof(ls_SceneObjs[0]), ls_AddressCmp);
+}
+
+static int ls_IsSceneObject(const void *p) {
+  return ls_SceneObjs != 0 && bsearch(&p, ls_SceneObjs, ls_NSceneObjs, sizeof(ls_SceneObjs[0]), ls_AddressCmp) != 0;
+}
+
+/* the next of o's siblings, 0 after the last: a top object's list ends at the engine's end mark, a child's at a top
+   object (d3_ForEachObject) */
+static D3OBJECT *ls_NextSibling(const D3OBJECT *o) {
+  D3OBJECT *n = o->next;
+
+  if (n == 0 || n == &d3engine_ObjEnd || (o->parent != 0 && (n->state & 1)))
+    return 0;
+  return n;
+}
+
+static int ls_ObjectPath(const D3OBJECT *o, LSOBJSTEP *path) {
+  const D3OBJECT *chain[LS_PATH_MAX];
+  const D3OBJECT *s;
+  int n = 0, i, k;
+
+  for (; o != 0; o = o->parent) {
+    if (n == LS_PATH_MAX)
+      return 0;
+    chain[n++] = o;
+  }
+  for (i = 0; i < n; i++) {
+    o = chain[n - 1 - i];
+    k = 0;
+    for (s = o->parent != 0 ? o->parent->child : d3_TopFirst; s != 0 && s != o; s = ls_NextSibling(s))
+      if (strcmp(s->name, o->name) == 0)
+        k++;
+    if (s == 0)
+      return 0;
+    memset(path[i].name, 0, sizeof(path[i].name));
+    strncpy(path[i].name, o->name, sizeof(path[i].name) - 1);
+    path[i].k = k;
+  }
+  return n;
+}
+
+static D3OBJECT *ls_FindObjectPath(const LSOBJSTEP *path, int n) {
+  D3OBJECT *o = 0, *s;
+  int i, k;
+
+  for (i = 0; i < n; i++) {
+    k = path[i].k;
+    for (s = i == 0 ? d3_TopFirst : o->child; s != 0; s = ls_NextSibling(s))
+      if (strcmp(s->name, path[i].name) == 0 && k-- == 0)
+        break;
+    if (s == 0)
+      return 0;
+    o = s;
+  }
+  return o;
+}
+
+/* what the word v of sc names (LS_NAME_*, its value in *value), 0 nothing: a plain number */
+static int ls_NameWord(const EVTSCRIPT *sc, int v, int *value) {
+  const char *p = (const char *)v;
+  int k;
+
+  if (v == 0)
+    return 0;
+  if (p >= (const char *)ch_Bodies && p < (const char *)(ch_Bodies + CH_SHARED_MAX) &&
+      (p - (const char *)ch_Bodies) % sizeof(CHARACTER) == 0 && ch_List[(const CHARACTER *)p - ch_Bodies] != 0) {
+    *value = (int)((const CHARACTER *)p - ch_Bodies);
+    return LS_NAME_BODY;
+  }
+  if (p >= (const char *)he_Evts && p < (const char *)(he_Evts + HE_EVENTS) &&
+      (p - (const char *)he_Evts) % sizeof(HEEVENT) == 0) {
+    *value = (int)((const HEEVENT *)p - he_Evts);
+    return LS_NAME_EVENT;
+  }
+  if (sc->stack != 0 && p >= sc->stack && p <= sc->stack + 0x400) {
+    *value = (int)(p - sc->stack);
+    return LS_NAME_STACK;
+  }
+  for (k = 0; k < (int)(sizeof(ls_ScriptCallbacks) / sizeof(ls_ScriptCallbacks[0])); k++)
+    if (p == (const char *)ls_ScriptCallbacks[k]) {
+      *value = k;
+      return LS_NAME_CALLBACK;
+    }
+  if (ls_IsSceneObject(p))
+    return LS_NAME_OBJECT;
+  return 0;
+}
+
+typedef void (*LSWORDCB)(EVTSCRIPT *sc, int at, void *word, void *ctx);
+
+/* every word of sc that may name something: the body it was started for, the waiting command's arguments but its
+   strings, its int variables' elements, and of its running frames' locals on the stack each header's data and an int
+   local's elements */
+static void ls_ScriptWords(EVTSCRIPT *sc, LSWORDCB cb, void *ctx) {
+  EVTVAR *v;
+  int i, j, k;
+
+  cb(sc, LS_AT(LS_AT_CHARACTER, 0, 0), &sc->character, ctx);
+  for (k = 0; sc->call != 0 && k < sc->call->nargs; k++)
+    if (sc->call->argtype[k] != 6)
+      cb(sc, LS_AT(LS_AT_ARG, 0, k), &sc->args[k], ctx);
+  for (i = 0; i < sc->nvars; i++) {
+    v = &sc->vars[i];
+    if (v->type == 1 && v->data.i != 0)
+      for (k = 0; k < v->count; k++)
+        cb(sc, LS_AT(LS_AT_VAR, i, k * 4), &v->data.i[k], ctx);
+  }
+  for (i = 0; i < 16; i++) {
+    if (sc->frames[i].func == 0)
+      continue;
+    for (j = 0; j < 8; j++) {
+      v = sc->frames[i].locals[j];
+      if (v == 0 || (char *)v < sc->stack || (char *)(v + 1) > sc->stack + 0x400)
+        continue;
+      cb(sc, LS_AT(LS_AT_STACK, 0, (char *)&v->data - sc->stack), &v->data, ctx);
+      if (v->type == 1 && (char *)v->data.p >= sc->stack)
+        for (k = 0; k < v->count && (char *)v->data.i + (k + 1) * 4 <= sc->stack + 0x400; k++)
+          cb(sc, LS_AT(LS_AT_STACK, 0, (char *)&v->data.i[k] - sc->stack), &v->data.i[k], ctx);
+    }
+  }
+}
+
+static int ls_IsSavedScript(const EVTSCRIPT *sc) { return evt_IsShared(sc) && (sc->flags & 1) && sc->id > 0; }
+
+static void ls_MarkFigure(EVTSCRIPT *sc, int at, void *word, void *ctx) {
+  int v, slot;
+
+  (void)at;
+  (void)ctx;
+  memcpy(&v, word, 4);
+  if (ls_NameWord(sc, v, &slot) == LS_NAME_BODY && ls_BodyOwners[slot] == 0)
+    ls_BodyOwners[slot] = LS_OWNER_FIGURE;
+}
+
+/* the bodies the shared scripts name, which no character, cart or animal owns: their figures */
+static void ls_FindFigures(void) {
+  int i;
+
+  for (i = 0; evt_Scripts != 0 && i < 128; i++)
+    if (ls_IsSavedScript(&evt_Scripts[i]))
+      ls_ScriptWords(&evt_Scripts[i], ls_MarkFigure, 0);
+  for (i = 0; i < CH_SHARED_MAX; i++)
+    if (ls_BodyOwners[i] == LS_OWNER_FIGURE)
+      ls_SaveActions(ch_List[i]);
+}
+
+#define LS_SCRIPT_PATHS 0x80
+
+static LSSCRIPTNAME ls_ScriptNames[LS_SCRIPT_NAMES];
+static LSOBJSTEP ls_ScriptPaths[LS_SCRIPT_PATHS][LS_PATH_MAX];
+static int ls_ScriptPathLen[LS_SCRIPT_PATHS];
+static int ls_NScriptNames, ls_NScriptPaths, ls_ScriptNamed;
+
+static void ls_NameScriptWord(EVTSCRIPT *sc, int at, void *word, void *ctx) {
+  int v, kind, value = 0;
+
+  (void)ctx;
+  memcpy(&v, word, 4);
+  kind = ls_NameWord(sc, v, &value);
+  if (kind == 0)
+    return;
+  if (ls_NScriptNames == LS_SCRIPT_NAMES) {
+    ls_ScriptNamed = 0;
+    return;
+  }
+  if (kind == LS_NAME_OBJECT) {
+    if (ls_NScriptPaths == LS_SCRIPT_PATHS ||
+        (ls_ScriptPathLen[ls_NScriptPaths] = ls_ObjectPath((D3OBJECT *)v, ls_ScriptPaths[ls_NScriptPaths])) == 0) {
+      ls_ScriptNamed = 0;
+      return;
+    }
+    value = ls_NScriptPaths++;
+  }
+  ls_ScriptNames[ls_NScriptNames].at = at;
+  ls_ScriptNames[ls_NScriptNames].kind = kind;
+  ls_ScriptNames[ls_NScriptNames].value = value;
+  ls_NScriptNames++;
+}
+
+static int ls_VarSize(const EVTVAR *v) {
+  int size = v->type == 2 ? 1 : v->type == 6 ? 0x60 : 4;
+
+  return size * v->count;
+}
+
+static int ls_SourceOffset(const EVTSCRIPT *sc, const char *p, int *ok) {
+  if (p == 0)
+    return -1;
+  if (p < sc->source || p >= sc->source + sc->sourcelen)
+    *ok = 0;
+  return (int)(p - sc->source);
+}
+
+static int ls_StackOffset(const EVTSCRIPT *sc, const char *p, int *ok) {
+  if (p == 0)
+    return -1;
+  if (p < sc->stack || p > sc->stack + 0x400)
+    *ok = 0;
+  return (int)(p - sc->stack);
+}
+
+static int ls_BuiltinIndex(const void *fn) {
+  int k;
+
+  for (k = 0; fn != 0 && k < 256; k++)
+    if (evt_Builtins[k].fn == fn)
+      return k;
+  return -1;
+}
+
+/* the words named zeroed in the copy data of the region at, whose var is var (LS_AT_VAR) */
+static void ls_ZeroNamed(unsigned char *data, int size, int region, int var) {
+  int i, off;
+
+  for (i = 0; i < ls_NScriptNames; i++) {
+    off = ls_ScriptNames[i].at & 0xffff;
+    if (ls_ScriptNames[i].at >> 24 == region && (region != LS_AT_VAR || (ls_ScriptNames[i].at >> 16 & 0xff) == var) &&
+        off + 4 <= size)
+      memset(data + off, 0, 4);
+  }
+}
+
+/* sc as LSSCRIPT and what follows it, after a 1; nothing when sc holds what a save cannot name (an include, a place
+   outside its own source or stack, a command not imported), traced */
+static int ls_WriteScript(VFSFILE *f, EVTSCRIPT *sc) {
+  static LSSCRIPT s;
+  static unsigned char data[0x10000];
+  char text[0x60];
+  const EVTFRAME *fr;
+  int one = 1, ok = 1, i, j, size;
+
+  memset(&s, 0, sizeof(s));
+  memcpy(s.name, sc->name, sizeof(s.name));
+  s.id = sc->id;
+  s.group = sc->group;
+  s.flags = (int)sc->flags;
+  s.mode = sc->mode;
+  s.waitStart = sc->waitStart;
+  s.ownScene = sc->ownScene;
+  s.scene = sc->scene;
+  s.rng = evt_SharedRngOf(sc);
+  s.sourceLen = sc->sourcelen;
+  s.nLines = sc->nlines;
+  s.nVars = sc->nvars;
+  s.stackUsed = sc->sp != 0 && sc->sp >= sc->stack && sc->sp <= sc->stack + 0x400 ? (int)(sc->sp - sc->stack) : 0;
+  s.pc = ls_SourceOffset(sc, sc->pc, &ok);
+  s.frame = sc->frame != 0 ? (int)(sc->frame - sc->frames) : -1;
+  s.sp = ls_StackOffset(sc, sc->sp, &ok);
+  s.call = sc->call != 0 ? (int)(sc->call - evt_Builtins) : -1;
+  s.waitFn = ls_BuiltinIndex(sc->waitfn);
+  for (i = 0; i < 8; i++)
+    if (sc->includes[i] != 0)
+      ok = 0;
+  if (sc->source == 0 || sc->stack == 0 || (sc->waitfn != 0 && s.waitFn < 0) || s.frame < -1 || s.frame >= 16)
+    ok = 0;
+  for (i = 0; ok && i < 16; i++) {
+    fr = &sc->frames[i];
+    s.frames[i].func = fr->func != 0 ? (int)(fr->func - sc->funcs) : -1;
+    if (fr->func != 0 && (s.frames[i].func < 0 || s.frames[i].func >= sc->nfuncs))
+      ok = 0;
+    s.frames[i].ret = ls_SourceOffset(sc, fr->ret, &ok);
+    s.frames[i].level = fr->level;
+    s.frames[i].sp = ls_StackOffset(sc, fr->sp, &ok);
+    for (j = 0; j < 8; j++) {
+      s.frames[i].locals[j] = ls_StackOffset(sc, (const char *)fr->locals[j], &ok);
+      s.frames[i].loops[j].start = ls_SourceOffset(sc, fr->loops[j].start, &ok);
+      s.frames[i].loops[j].cond = fr->loops[j].cond;
+      s.frames[i].loops[j].type = fr->loops[j].type;
+      s.frames[i].loops[j].braced = fr->loops[j].braced;
+    }
+  }
+  ls_NScriptNames = ls_NScriptPaths = 0;
+  ls_ScriptNamed = 1;
+  if (ok)
+    ls_ScriptWords(sc, ls_NameScriptWord, 0);
+  if (!ok || !ls_ScriptNamed) {
+    netsum_Trace("save: the shared script %d (%.60s) is not written: it holds what the save cannot name", sc->id,
+                 sc->name + 4);
+    return 1;
+  }
+  memcpy(s.args, sc->args, sizeof(s.args));
+  for (i = 0; sc->call != 0 && i < sc->call->nargs; i++)
+    if (sc->call->argtype[i] == 6)
+      s.args[i] = 0;
+  ls_ZeroNamed((unsigned char *)s.args, sizeof(s.args), LS_AT_ARG, 0);
+  LS_W(&one, 4)
+  LS_W(&s, sizeof(s))
+  LS_W(sc->source, sc->sourcelen)
+  LS_W(sc->lines, sc->nlines * 4)
+  for (i = 0; i < sc->nvars; i++) {
+    size = ls_VarSize(&sc->vars[i]);
+    if (size > (int)sizeof(data))
+      return 0;
+    memcpy(data, sc->vars[i].data.p, size);
+    ls_ZeroNamed(data, size, LS_AT_VAR, i);
+    j = sc->vars[i].type;
+    LS_W(&j, 4)
+    LS_W(&sc->vars[i].count, 4)
+    LS_W(data, size)
+  }
+  memcpy(data, sc->stack, s.stackUsed);
+  ls_ZeroNamed(data, s.stackUsed, LS_AT_STACK, 0);
+  LS_W(data, s.stackUsed)
+  for (i = 0; sc->call != 0 && i < sc->call->nargs; i++)
+    if (sc->call->argtype[i] == 6) {
+      memset(text, 0, sizeof(text));
+      strncpy(text, (const char *)sc->args[i], sizeof(text) - 1);
+      LS_W(text, sizeof(text))
+    }
+  LS_W(&ls_NScriptNames, 4)
+  LS_W(ls_ScriptNames, ls_NScriptNames * (int)sizeof(ls_ScriptNames[0]))
+  LS_W(&ls_NScriptPaths, 4)
+  for (i = 0; i < ls_NScriptPaths; i++) {
+    LS_W(&ls_ScriptPathLen[i], 4)
+    LS_W(ls_ScriptPaths[i], ls_ScriptPathLen[i] * (int)sizeof(LSOBJSTEP))
+  }
+  return 1;
+}
+
+/* the running shared scripts in the order of their ids (evt.c evt_StepRunning's), each after a 1, then a 0; before
+   them evt_Share's count */
+static int ls_WriteScripts(VFSFILE *f) {
+  EVTSCRIPT *order[128];
+  unsigned int starts = evt_SharedStartsValue();
+  int zero = 0, n = 0, i, k;
+
+  ls_CollectSceneObjects();
+  for (i = 0; evt_Scripts != 0 && i < 128; i++) {
+    if (!ls_IsSavedScript(&evt_Scripts[i]))
+      continue;
+    for (k = n; k > 0 && order[k - 1]->id > evt_Scripts[i].id; k--)
+      order[k] = order[k - 1];
+    order[k] = &evt_Scripts[i];
+    n++;
+  }
+  LS_W(&starts, 4)
+  for (i = 0; i < n; i++)
+    if (ls_WriteScript(f, order[i]) == 0)
+      return 0;
+  LS_W(&zero, 4)
+  return 1;
+}
+
+/* the word a name of sc's stands for, 0 for one the load does not find (traced) */
+static int ls_NamedWord(EVTSCRIPT *sc, const LSSCRIPTNAME *n) {
+  D3OBJECT *o;
+
+  switch (n->kind) {
+  case LS_NAME_BODY:
+    if (n->value >= 0 && n->value < CH_SHARED_MAX && ch_List[n->value] != 0)
+      return (int)ch_List[n->value];
+    break;
+  case LS_NAME_EVENT:
+    if (n->value >= 0 && n->value < HE_EVENTS)
+      return (int)he_EventAt((unsigned int)n->value);
+    break;
+  case LS_NAME_STACK:
+    if (n->value >= 0 && n->value <= 0x400)
+      return (int)(sc->stack + n->value);
+    break;
+  case LS_NAME_CALLBACK:
+    if (n->value >= 0 && n->value < (int)(sizeof(ls_ScriptCallbacks) / sizeof(ls_ScriptCallbacks[0])))
+      return (int)ls_ScriptCallbacks[n->value];
+    break;
+  case LS_NAME_OBJECT:
+    if (n->value >= 0 && n->value < ls_NScriptPaths &&
+        (o = ls_FindObjectPath(ls_ScriptPaths[n->value], ls_ScriptPathLen[n->value])) != 0)
+      return (int)o;
+    break;
+  }
+  netsum_Trace("load: the shared script %d names what the load has not: kind %d, %d", sc->id, n->kind, n->value);
+  return 0;
+}
+
+static void *ls_NamedPlace(EVTSCRIPT *sc, int at) {
+  int region = at >> 24, var = at >> 16 & 0xff, off = at & 0xffff;
+
+  switch (region) {
+  case LS_AT_VAR:
+    return var < sc->nvars && off + 4 <= ls_VarSize(&sc->vars[var]) ? (char *)sc->vars[var].data.p + off : 0;
+  case LS_AT_STACK:
+    return off + 4 <= 0x400 ? sc->stack + off : 0;
+  case LS_AT_ARG:
+    return off < 8 ? &sc->args[off] : 0;
+  case LS_AT_CHARACTER:
+    return &sc->character;
+  }
+  return 0;
+}
+
+/* sc, compiled from the saved source, as s has it */
+static void ls_PutScript(EVTSCRIPT *sc, const LSSCRIPT *s) {
+  EVTFRAME *fr;
+  int i, j;
+
+  sc->pc = s->pc < 0 ? 0 : sc->source + s->pc;
+  sc->frame = s->frame < 0 ? 0 : &sc->frames[s->frame];
+  sc->sp = s->sp < 0 ? 0 : sc->stack + s->sp;
+  for (i = 0; i < 16; i++) {
+    fr = &sc->frames[i];
+    fr->func = s->frames[i].func < 0 ? 0 : &sc->funcs[s->frames[i].func];
+    fr->ret = s->frames[i].ret < 0 ? 0 : sc->source + s->frames[i].ret;
+    fr->level = s->frames[i].level;
+    fr->sp = s->frames[i].sp < 0 ? 0 : sc->stack + s->frames[i].sp;
+    for (j = 0; j < 8; j++) {
+      fr->locals[j] = s->frames[i].locals[j] < 0 ? 0 : (EVTVAR *)(sc->stack + s->frames[i].locals[j]);
+      fr->loops[j].start = s->frames[i].loops[j].start < 0 ? 0 : sc->source + s->frames[i].loops[j].start;
+      fr->loops[j].cond = s->frames[i].loops[j].cond;
+      fr->loops[j].type = s->frames[i].loops[j].type;
+      fr->loops[j].braced = (signed char)s->frames[i].loops[j].braced;
+    }
+  }
+  sc->call = s->call < 0 ? 0 : &evt_Builtins[s->call];
+  sc->waitfn = s->waitFn < 0 ? 0 : evt_Builtins[s->waitFn].fn;
+  memcpy(sc->args, s->args, sizeof(sc->args));
+  sc->group = s->group;
+  sc->flags = (unsigned int)s->flags;
+  sc->mode = s->mode;
+  sc->waitStart = s->waitStart;
+  sc->ownScene = s->ownScene;
+  sc->scene = s->scene;
+}
+
+/* reads what ls_WriteScripts writes and runs each script on from where it was, in a free slot; one that does not
+   compile to the saved variables and frames is traced and dropped */
+static int ls_ReadScripts(VFSFILE *f) {
+  static LSSCRIPT s;
+  static unsigned char data[0x10000];
+  static char texts[8][0x60];
+  EVTSCRIPT *sc;
+  unsigned int starts;
+  int more, i, k, type, count, size, fits, value;
+  void *place;
+
+  LS_R(&starts, 4)
+  evt_SetSharedStarts(starts);
+  for (;;) {
+    LS_R(&more, 4)
+    if (more == 0)
+      return 1;
+    LS_R(&s, sizeof(s))
+    if (s.sourceLen <= 0 || s.sourceLen > 64001 || s.nLines < 0 || s.nLines > 0x800 || s.nVars < 0 ||
+        s.nVars > 0x80 || s.stackUsed < 0 || s.stackUsed > 0x400 || s.call >= 256 || s.waitFn >= 256 ||
+        s.frame >= 16)
+      return 0;
+    for (i = 0; i < 128 && evt_Scripts[i].name[0] != 0; i++)
+      ;
+    if (i == 128)
+      return 0;
+    sc = &evt_Scripts[i];
+    memcpy(sc->name, s.name, sizeof(sc->name));
+    sc->name[0] = sc->name[0] != 0 ? sc->name[0] : '?';
+    sc->source = mem_Alloc(s.sourceLen, "evt_LoadScript:sc->SourceCode");
+    sc->sourcelen = s.sourceLen;
+    LS_R(sc->source, s.sourceLen)
+    sc->source[s.sourceLen - 1] = 0;
+    sc->lines = mem_Alloc(s.nLines * 4 + 4, "evt:debuginfo");
+    sc->nlines = s.nLines;
+    LS_R(sc->lines, s.nLines * 4)
+    sc->sp = sc->stack = mem_Alloc(0x400, "evt:stack");
+    memset(sc->stack, 0, 0x400);
+    sc->scene = s.scene;
+    sc->group = s.group;
+    fits = evt_Compile(sc) && sc->nvars == s.nVars;
+    for (k = 0; k < s.nVars; k++) {
+      LS_R(&type, 4)
+      LS_R(&count, 4)
+      size = (type == 2 ? 1 : type == 6 ? 0x60 : 4) * count;
+      if (size < 0 || size > (int)sizeof(data))
+        return 0;
+      LS_R(data, size)
+      if (fits && sc->vars[k].type == type && sc->vars[k].count == count)
+        memcpy(sc->vars[k].data.p, data, size);
+      else
+        fits = 0;
+    }
+    LS_R(sc->stack, s.stackUsed)
+    for (k = 0; s.call >= 0 && k < evt_Builtins[s.call].nargs && k < 8; k++)
+      if (evt_Builtins[s.call].argtype[k] == 6)
+        LS_R(texts[k], sizeof(texts[k]))
+    LS_R(&ls_NScriptNames, 4)
+    if (ls_NScriptNames < 0 || ls_NScriptNames > LS_SCRIPT_NAMES)
+      return 0;
+    LS_R(ls_ScriptNames, ls_NScriptNames * (int)sizeof(ls_ScriptNames[0]))
+    LS_R(&ls_NScriptPaths, 4)
+    if (ls_NScriptPaths < 0 || ls_NScriptPaths > LS_SCRIPT_PATHS)
+      return 0;
+    for (k = 0; k < ls_NScriptPaths; k++) {
+      LS_R(&ls_ScriptPathLen[k], 4)
+      if (ls_ScriptPathLen[k] <= 0 || ls_ScriptPathLen[k] > LS_PATH_MAX)
+        return 0;
+      LS_R(ls_ScriptPaths[k], ls_ScriptPathLen[k] * (int)sizeof(LSOBJSTEP))
+    }
+    for (k = 0; k < 16; k++)
+      if (s.frames[k].func >= sc->nfuncs)
+        fits = 0;
+    if (!fits) {
+      netsum_Trace("load: the shared script %d (%.60s) does not compile as it was saved", s.id, s.name + 4);
+      evt_Unload(sc);
+      continue;
+    }
+    ls_PutScript(sc, &s);
+    for (k = 0; sc->call != 0 && k < sc->call->nargs && k < 8; k++)
+      if (sc->call->argtype[k] == 6) {
+        sc->args[k] = (int)malloc(0x60);
+        memcpy((char *)sc->args[k], texts[k], 0x60);
+      }
+    for (k = 0; k < ls_NScriptNames; k++) {
+      value = ls_NamedWord(sc, &ls_ScriptNames[k]);
+      if ((place = ls_NamedPlace(sc, ls_ScriptNames[k].at)) != 0)
+        memcpy(place, &value, 4);
+    }
+    evt_ShareLoaded(sc, s.id, s.rng);
+  }
 }
 
 static void ls_FindBodies(void) {
@@ -634,6 +1230,8 @@ static void ls_FindBodies(void) {
     ls_BodyOwners[c->id] = LS_OWNER_ANIMAL + i;
     ls_SaveActions(c);
   }
+  ls_CollectSceneObjects();
+  ls_FindFigures();
 }
 
 /* a body as the save holds it: one it does not hold as a free slot, whose references a listed body's retire; one of
@@ -659,23 +1257,38 @@ static void ls_FixSavedAction(void *rec, int i) {
     memset(rec, 0, sizeof(CHACTION));
 }
 
+static int ls_BirthCmp(const void *a, const void *b) {
+  unsigned int x = ch_Birth(ch_List[*(const int *)a]), y = ch_Birth(ch_List[*(const int *)b]);
+
+  return x < y ? -1 : x > y;
+}
+
 /* the bodies in their slots with their generations and the actions in theirs (LS_BODIES), then the bodies' owners
-   (the slot and ls_BodyOwners' word) and the walks' paths (the action's slot, its cells' count and the cells), each
+   (the slot and ls_BodyOwners' word; the figures last, in the order they were made, which orders the figures of one
+   name in the step, ch.c ch_Order) and the walks' paths (the action's slot, its cells' count and the cells), each
    list ended by -1: a path is searched at its walk's start alone */
 static int ls_WriteBodies(VFSFILE *f) {
+  static int figures[CH_SHARED_MAX];
   const CHACTION *a;
   int end = -1;
-  int i;
+  int i, n = 0;
 
   ls_FindBodies();
   if (world_SaveTableFixed(f, "ch_Bodies", ls_FixSavedBody) == 0 ||
       world_SaveTableFixed(f, "ch_Queue", ls_FixSavedAction) == 0)
     return 0;
   for (i = 0; i < CH_SHARED_MAX; i++) {
-    if (ls_BodyOwners[i] == 0)
+    if (ls_BodyOwners[i] == LS_OWNER_FIGURE)
+      figures[n++] = i;
+    if (ls_BodyOwners[i] == 0 || ls_BodyOwners[i] == LS_OWNER_FIGURE)
       continue;
     LS_W(&i, 4)
     LS_W(&ls_BodyOwners[i], 4)
+  }
+  qsort(figures, n, sizeof(figures[0]), ls_BirthCmp);
+  for (i = 0; i < n; i++) {
+    LS_W(&figures[i], 4)
+    LS_W(&ls_BodyOwners[figures[i]], 4)
   }
   LS_W(&end, 4)
   for (i = 0; i < CH_QUEUE; i++) {
@@ -781,19 +1394,6 @@ static int ls_EventsById(HEEVENT **out, int local, int from) {
   return n;
 }
 
-/* a shared kind's record as the save holds it: without the script a construction's builders or the bard run, whose
-   ids count anew in each game (evt.c evt_Share); the next stage starts it again */
-static void ls_FixSavedEvent(void *rec, int i) {
-  HEEVENT *e = (HEEVENT *)rec;
-
-  (void)i;
-  if (e->kind == HE_GEBAEUDE_BAUEN) {
-    e->construction.script = -1;
-    if (e->stage == 6)
-      e->construction.placing = 0;
-  } else if (e->kind == HE_BARDE)
-    e->bard.script = -1;
-}
 
 int ls_WriteEventTables(VFSFILE *f) {
   static HEEVENT *jobs[HE_ALL_EVENTS];
@@ -802,7 +1402,7 @@ int ls_WriteEventTables(VFSFILE *f) {
 
   /* the port's: the shared kinds' records in their slots (LS_EVENTS), the others, which each machine keeps in its own
      slots (he.c he_FreeRecord), in the order of their ids */
-  if (world_SaveTableFixed(f, LS_EVENTS, ls_FixSavedEvent) == 0)
+  if (world_SaveTables(f, LS_EVENTS) == 0)
     return 0;
   n = ls_EventsById(jobs, 0, HE_EVENTS);
   LS_W(&n, 4)
@@ -1027,7 +1627,7 @@ static int ls_WriteGameState(VFSFILE *f) {
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
   LS_W(&s, sizeof(s))
-  return world_SaveTables(f, LS_STATE_TABLES);
+  return world_SaveTables(f, LS_STATE_TABLES) && ls_WriteScripts(f);
 }
 /* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
    its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
@@ -1183,7 +1783,7 @@ static int ls_ReadGameState(VFSFILE *h) {
   int k;
 
   if (!LS_RD(tag, sizeof(tag)) || memcmp(tag, ls_StateTag, sizeof(tag)) != 0 || !LS_RD(&n, sizeof(n)) ||
-      n != sizeof(s) || !LS_RD(&s, sizeof(s)) || world_LoadTables(h, LS_STATE_TABLES) == 0)
+      n != sizeof(s) || !LS_RD(&s, sizeof(s)) || world_LoadTables(h, LS_STATE_TABLES) == 0 || ls_ReadScripts(h) == 0)
     return 0;
   for (k = 0; k < AI_HOME_SLOTS; k++)
     ai_SetHomeChar(k, s.homeChars[k]);
@@ -2202,9 +2802,9 @@ static void ls_MakePuppet(int i) {
   rec = ch_Bodies[i];
   if ((ch = ch_AllocAt(i)) == 0)
     return;
-  if (ls_BodyOwners[i] >= LS_OWNER_ANIMAL)
+  if (ls_BodyOwners[i] >= LS_OWNER_ANIMAL && ls_BodyOwners[i] < LS_OWNER_FIGURE)
     animal = ls_BodyOwners[i] - LS_OWNER_ANIMAL;
-  else if (ls_BodyOwners[i] > 0)
+  else if (ls_BodyOwners[i] > 0 && ls_BodyOwners[i] < LS_OWNER_ANIMAL)
     c = &ai_Chars[ls_BodyOwners[i] - 1];
   else if (ls_BodyOwners[i] < 0)
     o = &ai_Objects[-ls_BodyOwners[i] - 1];
@@ -2256,6 +2856,9 @@ static void ls_MakePuppet(int i) {
   } else if (animal >= 0) {
     CH_OBJ(ch)->mask = 0;
     anm_SetBody(animal, ch);
+  } else if (ls_BodyOwners[i] == LS_OWNER_FIGURE) {
+    memset(CH_OBJ(ch)->name, 0, sizeof(CH_OBJ(ch)->name));
+    strncpy(CH_OBJ(ch)->name, ch->model, sizeof(ch->model));
   }
   for (k = 0; k < 3; k++)
     if (rec.hands[k][0] != 0)
@@ -2298,7 +2901,8 @@ static void ls_MakePuppet(int i) {
    and every held body's engine objects made (ls_MakePuppet); the actions' scene objects and step frames, each
    machine's, start none */
 static int ls_ReadBodies(VFSFILE *f) {
-  int i, n, owner, saved;
+  static int figures[CH_SHARED_MAX];
+  int i, n, owner, saved, nFigures = 0;
 
   for (i = 0; i < CH_SHARED_MAX; i++)
     if (ch_List[i] != 0) {
@@ -2319,9 +2923,11 @@ static int ls_ReadBodies(VFSFILE *f) {
     if (i == -1)
       break;
     LS_R(&owner, 4)
-    if (i < 0 || i >= CH_SHARED_MAX || owner < -AI_MAX_OBJECTS || owner >= LS_OWNER_ANIMAL + ANM_MAX)
+    if (i < 0 || i >= CH_SHARED_MAX || owner < -AI_MAX_OBJECTS || owner > LS_OWNER_FIGURE)
       return 0;
     ls_BodyOwners[i] = owner;
+    if (owner == LS_OWNER_FIGURE)
+      figures[nFigures++] = i;
   }
   for (;;) {
     LS_R(&i, 4)
@@ -2335,8 +2941,11 @@ static int ls_ReadBodies(VFSFILE *f) {
   }
   saved = d3_CurrentScene;
   for (i = 0; i < CH_SHARED_MAX; i++)
-    if (ch_Bodies[i].id == i)
+    if (ch_Bodies[i].id == i && ls_BodyOwners[i] != LS_OWNER_FIGURE)
       ls_MakePuppet(i);
+  for (i = 0; i < nFigures; i++)
+    if (ch_Bodies[figures[i]].id == figures[i])
+      ls_MakePuppet(figures[i]);
   d3if_SelectScene(saved, 1);
   return 1;
 }
