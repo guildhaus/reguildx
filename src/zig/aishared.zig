@@ -9,7 +9,8 @@
 //!   event or a fight, or a cutscene's own (class c), exists on one machine's word, so in a region it is refused,
 //!   unless it makes or changes an event of a shared kind
 //!   (`shared_kinds`), which every machine runs alike; the session's own messages have no place in the AI, but for a
-//!   party's postponement.
+//!   party's postponement. Most plain state is applied by its sender's call, which makes no message; such a type's
+//!   message in a region belongs to a held group, and one outside a group is refused.
 
 const std = @import("std");
 const frame = @import("server/frame.zig");
@@ -39,6 +40,9 @@ pub const SendClass = enum(c_int) {
     event = 3,
     /// the session's and the lobby's messages, the server's own and the numbers nothing sends
     session = 4,
+    /// plain state its sender applies in place by a call (src/cm.c cm_CallHere): a region holds its message only in
+    /// a group; outside one the message means a sender that skipped its call, and it is refused
+    by_call = 5,
 };
 
 /// The event kinds (include/ai_types.h HE_*) whose records are shared simulation (docs/events.md, the shared
@@ -221,12 +225,12 @@ pub fn kindShared(kind: u8) bool {
 }
 
 /// the class of a send that names an event of the kind `kind` (null: none, or a message about no event): the
-/// messages of an event (its creation, its post, a member's leave) apply in place for a shared kind, and so does the
+/// messages of an event (its creation, its post, a member's leave) apply by call for a shared kind, and so does the
 /// leave of a character without a job, which moves nobody (src/sv.c sv_MoveToGroup)
 pub fn sendClassOf(t: frame.Type, kind: ?u8) SendClass {
-    const k = kind orelse return if (t == .change_player_he) .in_place else sendClass(t);
+    const k = kind orelse return if (t == .change_player_he) .by_call else sendClass(t);
     return switch (t) {
-        .long_message, .set_he, .change_player_he => if (kindShared(k)) .in_place else .event,
+        .long_message, .set_he, .change_player_he => if (kindShared(k)) .by_call else .event,
         else => sendClass(t),
     };
 }
@@ -261,7 +265,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         => .session,
         .create_building,
         .create_character,
-        .create_named_character,
         .take_over_character,
         .delete_object,
         .move_goods,
@@ -270,7 +273,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         .make_goods,
         .move_object,
         .remove_goods,
-        .create_object,
         .field_deltas,
         .field_values,
         .desire_deltas,
@@ -289,8 +291,8 @@ pub fn sendClass(t: frame.Type) SendClass {
         .chr_walk_to_dummy,
         .chr_move_to_universe,
         .chr_stop,
-        .chr_set_pos,
         .cart_state,
+        .clear_route,
         .place_on_stage,
         .chr_goto_building,
         .chr_use_gates,
@@ -302,7 +304,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         .hand_over_crimes,
         .hire,
         .char_model,
-        .goods_record,
         .goods_delta,
         .load_statistics,
         .update_smoke,
@@ -315,8 +316,6 @@ pub fn sendClass(t: frame.Type) SendClass {
         .free_object,
         .create_geb,
         .char_halt,
-        .obj_cell,
-        .walk_path,
         .dark_corner,
         .table_request,
         .chr_delete,
@@ -337,9 +336,17 @@ pub fn sendClass(t: frame.Type) SendClass {
         .cancel_party,
         .cutscene_ready,
         .master_change,
+        => .by_call,
+        // applied in place as a message: no sender applies them by call (the setup's and the market's, a fight's
+        // walk, a cannon's effect, a cart's route) or nothing sends them
+        .create_named_character,
+        .create_object,
+        .chr_set_pos,
+        .goods_record,
+        .obj_cell,
+        .walk_path,
         .effect,
         .set_route,
-        .clear_route,
         => .in_place,
         // nothing sends them, their handler refuses them (cm.c cm_ExRefused)
         .alloc_cutscene,
@@ -358,7 +365,7 @@ pub const sys_party_postpone: u8 = 0x45;
 /// the class of a system message of the kind `kind`: the session's, but for a party's postponement, a change of its
 /// record
 pub fn sysClass(kind: u8) SendClass {
-    return if (kind == sys_party_postpone) .in_place else .session;
+    return if (kind == sys_party_postpone) .by_call else .session;
 }
 
 const testing = std.testing;
@@ -375,48 +382,48 @@ test "a home slot that plays runs itself; one that left falls to the first index
     try testing.expectEqual(0, liveSlot(0, 1, 0));
 }
 
-test "an event's messages apply in place for a shared kind only" {
+test "an event's messages apply by call for a shared kind only" {
     for ([_]frame.Type{ .long_message, .set_he, .change_player_he }) |t| {
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x80));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x81));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x66));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x42));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x59));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x04));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x28));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x3c));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x49));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x60));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x8d));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x88));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x8b));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x94));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x43));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x48));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x18));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x19));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x1a));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x74));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x75));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x62));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x3d));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x5b));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x2f));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x46));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x6f));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x37));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x2c));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0xa1));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x9d));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x99));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x82));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0f));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x0d));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x1b));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x23));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x31));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x96));
-        try testing.expectEqual(SendClass.in_place, sendClassOf(t, 0x69));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x80));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x81));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x66));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x42));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x59));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x04));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x28));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x3c));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x49));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x60));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x8d));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x88));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x8b));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x94));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x43));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x48));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x18));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x19));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x1a));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x74));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x75));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x62));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x3d));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x5b));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x2f));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x46));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x6f));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x37));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x2c));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0xa1));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x9d));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x99));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x82));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x0f));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x0d));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x1b));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x23));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x31));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x96));
+        try testing.expectEqual(SendClass.by_call, sendClassOf(t, 0x69));
         // the message box, a tip, the plague's reaper
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x11));
         try testing.expectEqual(SendClass.event, sendClassOf(t, 0x84));
@@ -425,11 +432,11 @@ test "an event's messages apply in place for a shared kind only" {
     try testing.expectEqual(SendClass.event, sendClassOf(.long_message, null));
     try testing.expectEqual(SendClass.event, sendClassOf(.set_he, null));
     // the leave of a character without a job
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.change_player_he, null));
+    try testing.expectEqual(SendClass.by_call, sendClassOf(.change_player_he, null));
     // a fight's message stays class c whatever kind it names; a party's and a plain one stay in place
     try testing.expectEqual(SendClass.event, sendClassOf(.shots, 0x80));
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.new_party, 0x3c));
-    try testing.expectEqual(SendClass.in_place, sendClassOf(.ap_delta, 0x3c));
+    try testing.expectEqual(SendClass.by_call, sendClassOf(.new_party, 0x3c));
+    try testing.expectEqual(SendClass.by_call, sendClassOf(.ap_delta, 0x3c));
     try testing.expectEqual(SendClass.session, sendClassOf(.sys, 0x80));
 }
 
@@ -443,18 +450,18 @@ test "the shared kinds' table holds each listed kind and no other" {
     try testing.expect(!kindShared(0));
 }
 
-test "every type with a handler has a class, the events and the session's apart from the in-place ones" {
+test "every type with a handler has a class, the events and the session's apart from the plain state" {
     try testing.expectEqual(SendClass.event, sendClass(.long_message));
     try testing.expectEqual(SendClass.event, sendClass(.set_he));
     try testing.expectEqual(SendClass.event, sendClass(.shots));
     for ([_]frame.Type{ .grave_order, .grave_move, .raise_dead }) |t|
-        try testing.expectEqual(SendClass.in_place, sendClass(t));
+        try testing.expectEqual(SendClass.by_call, sendClass(t));
     try testing.expectEqual(SendClass.event, sendClass(.fight_command));
-    try testing.expectEqual(SendClass.in_place, sendClass(.ap_delta));
-    try testing.expectEqual(SendClass.in_place, sendClass(.field_deltas));
-    try testing.expectEqual(SendClass.in_place, sendClass(.hire));
+    try testing.expectEqual(SendClass.by_call, sendClass(.ap_delta));
+    try testing.expectEqual(SendClass.by_call, sendClass(.field_deltas));
+    try testing.expectEqual(SendClass.by_call, sendClass(.hire));
     const party = [_]frame.Type{ .new_party, .leave_party, .cancel_party, .cutscene_ready };
-    for (party ++ [_]frame.Type{.master_change}) |t| try testing.expectEqual(SendClass.in_place, sendClass(t));
+    for (party ++ [_]frame.Type{.master_change}) |t| try testing.expectEqual(SendClass.by_call, sendClass(t));
     // a cutscene's own messages stay class c
     for ([_]frame.Type{ .member_state, .fight_order, .fight_order_update, .fight_command }) |t|
         try testing.expectEqual(SendClass.event, sendClass(t));
@@ -471,8 +478,17 @@ test "every type with a handler has a class, the events and the session's apart 
     try testing.expectEqual(frame.type_count, named);
 }
 
-test "a system message is the session's, a party's postponement plain state" {
-    try testing.expectEqual(SendClass.in_place, sysClass(sys_party_postpone));
+test "a sender's call applies the plain state; the setup's, a fight's walk, an effect and a route stay messages" {
+    for ([_]frame.Type{ .remove_goods, .update_smoke, .clear_route, .set_job, .chr_delete, .table_request }) |t|
+        try testing.expectEqual(SendClass.by_call, sendClass(t));
+    for ([_]frame.Type{ .create_named_character, .goods_record, .obj_cell, .effect, .set_route }) |t|
+        try testing.expectEqual(SendClass.in_place, sendClass(t));
+    for ([_]frame.Type{ .create_object, .chr_set_pos, .walk_path }) |t|
+        try testing.expectEqual(SendClass.in_place, sendClass(t));
+}
+
+test "a system message is the session's, a party's postponement plain state by call" {
+    try testing.expectEqual(SendClass.by_call, sysClass(sys_party_postpone));
     try testing.expectEqual(SendClass.session, sysClass(@backingInt(frame.Sys.sync)));
     try testing.expectEqual(SendClass.session, sysClass(@backingInt(frame.Sys.day_end)));
 }

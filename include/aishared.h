@@ -44,6 +44,7 @@ struct AICHAR;
 #define CM_SHARED_GROUP_END 2
 #define CM_SHARED_EVENT 3
 #define CM_SHARED_SESSION 4
+#define CM_SHARED_BY_CALL 5
 int cm_SharedClass(unsigned char type);
 /* the class of a send that names an event of the kind `kind` (-1: none) */
 int cm_SharedClassOf(unsigned char type, int kind);

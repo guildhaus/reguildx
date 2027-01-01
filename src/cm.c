@@ -531,7 +531,8 @@ static int cm_SendEvent(const G17MSG *src) {
   return e != 0 ? e->kind : -1;
 }
 
-/* a send inside a shared region: applied in place, held in its group, or refused (aishared.h) */
+/* a send inside a shared region: applied in place, held in its group, or refused (aishared.h). A type its sender
+   applies by call (cm_CallHere) comes here only inside a group */
 static int cm_SendShared(G17MSG *src) {
   CMSHAREDMSG *g;
   int k, slot, r;
@@ -540,8 +541,12 @@ static int cm_SendShared(G17MSG *src) {
     k = cm_SharedSysClass(src->data[0]);
   else
     k = cm_SharedClassOf(src->type, cm_SendEvent(src));
-  if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION) {
-    ai_SharedRefused(k == CM_SHARED_EVENT ? "a class c send refused" : "a session message refused", src->type);
+  if (k == CM_SHARED_EVENT || k == CM_SHARED_SESSION ||
+      (k == CM_SHARED_BY_CALL && cm_SharedGroupLen == CM_NO_GROUP)) {
+    ai_SharedRefused(k == CM_SHARED_EVENT     ? "a class c send refused"
+                     : k == CM_SHARED_SESSION ? "a session message refused"
+                                              : "a message its sender applies by call refused",
+                     src->type);
     cm_TakeLongText(0);
     if (cm_SharedGroupLen != CM_NO_GROUP)
       cm_SharedGroupFails++;
@@ -727,7 +732,7 @@ typedef struct CMHERETEXT {
 static int cm_CallHereText(G17MSG *m, int (*apply)(void *)) {
   CMHERETEXT t;
 
-  if (!cm_InPlace() || cm_SharedClassOf(m->type, cm_SendEvent(m)) != CM_SHARED_IN_PLACE)
+  if (!cm_InPlace() || cm_SharedClassOf(m->type, cm_SendEvent(m)) != CM_SHARED_BY_CALL)
     return -2;
   t.m = m;
   memcpy(t.text, cm_LongMessage_arr, sizeof(t.text));

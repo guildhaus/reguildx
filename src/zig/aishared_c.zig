@@ -41,6 +41,7 @@ test "include/aishared.h numbers the send classes as aishared.zig" {
     try std.testing.expectEqual(@backingInt(S.group_end), h.CM_SHARED_GROUP_END);
     try std.testing.expectEqual(@backingInt(S.event), h.CM_SHARED_EVENT);
     try std.testing.expectEqual(@backingInt(S.session), h.CM_SHARED_SESSION);
+    try std.testing.expectEqual(@backingInt(S.by_call), h.CM_SHARED_BY_CALL);
 }
 
 test "the C layer's live slot and class" {
@@ -48,12 +49,13 @@ test "the C layer's live slot and class" {
     try std.testing.expectEqual(@as(c_int, 1), ai_LiveSlot(1, 2, 0));
     try std.testing.expectEqual(@as(c_int, 0), ai_LiveSlot(0, -1, 0));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClass(0x1c));
-    try std.testing.expectEqual(@as(c_int, 0), cm_SharedClass(0x5a));
+    try std.testing.expectEqual(@as(c_int, 5), cm_SharedClass(0x5a));
     try std.testing.expectEqual(@as(c_int, 4), cm_SharedClass(0xff));
-    try std.testing.expectEqual(@as(c_int, 0), cm_SharedClassOf(0x1c, 0x80));
+    try std.testing.expectEqual(@as(c_int, 0), cm_SharedClass(0x66));
+    try std.testing.expectEqual(@as(c_int, 5), cm_SharedClassOf(0x1c, 0x80));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, 0x84));
     try std.testing.expectEqual(@as(c_int, 3), cm_SharedClassOf(0x1c, -1));
-    try std.testing.expectEqual(@as(c_int, 0), cm_SharedSysClass(0x45));
+    try std.testing.expectEqual(@as(c_int, 5), cm_SharedSysClass(0x45));
     try std.testing.expectEqual(@as(c_int, 4), cm_SharedSysClass(0x0e));
     try std.testing.expectEqual(@as(c_int, 1), he_KindShared(0x81));
     try std.testing.expectEqual(@as(c_int, 0), he_KindShared(0x84));

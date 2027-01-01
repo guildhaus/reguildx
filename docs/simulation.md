@@ -194,9 +194,12 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
 - Event searches walk the records by id (`he_FindOrdered`) and skip a network game's records of the kinds that are
   not shared (the news boxes, each machine's display).
 - A send's class comes from aishared.zig `sendClass`. A shared kind's event messages, a party record's changes and
-  a graveyard's orders (its entries' leases, holders and care, a burial, a raised dead) are plain state. An event's,
-  a fight's or a cutscene's own message, a session message, a group left open and a wait
-  for an answer are refused and traced "ai: shared region: ..."; netsim fails a run on that line.
+  a graveyard's orders (its entries' leases, holders and care, a burial, a raised dead) are plain state. A type whose
+  sender applies it by call (`by_call`) has a message in a region only as a held group's member; outside a group its
+  message is refused, as a send that skipped its call. The types without such a call apply their message in place
+  (`in_place`): the setup's and the market's, a fight's walk, a cannon's effect, a cart's route. An event's, a
+  fight's or a cutscene's own message, a session message, a group left open and a wait for an answer are refused
+  too. Every refusal is traced "ai: shared region: ..."; netsim fails a run on that line.
 
 Everything else a region sends, the events with their payments in one group, applies in place; its news are
 notices.
