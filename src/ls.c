@@ -52,6 +52,9 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_WEATHER "sv_WinterWx_idx sv_Weather ai_EffectState"
 #define LS_MISSIONS "ai_MissionMode ai_Missions"
 #define LS_SETTINGS "ai_Settings"
+#define LS_PLAYERS "gm_PlayerRecords"
+#define LS_TOWNS "gm_Markets ai_Towns"
+#define LS_OFFICES "amt_Offices"
 #define LS_PARTIES "cm_Parties_arr"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
 #define LS_EFFECTS "gv_LastTime gv_Effects"
@@ -106,6 +109,8 @@ static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
 static int ls_WriteNoBookmarks(VFSFILE *f);
+static int ls_ReadCityTowns(VFSFILE *f);
+static int ls_ReadCityPlayerRecords(VFSFILE *f);
 static void ls_NumberBodies(void);
 
 /* the port's (docs/saves.md, the shared part and the local trailer): a save's shared part is the same on every
@@ -214,10 +219,10 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   }
   LS_STEP(ls_WriteObjects)
   LS_STEP(ls_WriteBuildings)
-  LS_STEP(ls_WritePlayerRecords)
+  LS_TABLES(LS_PLAYERS)
   LS_STEP(ls_WriteCharacters)
   LS_STEP(ls_WritePlayerSlots)
-  LS_STEP(amt_SaveAemter)
+  LS_TABLES(LS_OFFICES)
   LS_STEP(ls_RelinkScene)
   if ((flags & 2) == 0) {
     LS_STEP(ls_WriteCrimes)
@@ -566,55 +571,11 @@ int ls_WriteBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51a1a0, writes the 16 player records gm_PlayerRecords (the counterpart of the reader 0x51db00): each record's
-   fields, buildPaid .. officeSentences only when ls_Version is 0x10014 or later, and 0 for the three ints no reader
-   takes. Returns 1, 0 when a write fails. */
-
 /* the port's: the odds of the dice and poker games (GMPLAYERVIEW.duelBias, tavernChance, pokerChance) are the player's
-   own machine's, which only sets them (main.c, the day's start, to these); the shared part has these, the local
-   trailer the machine's */
+   own machine's, which only sets them (main.c, the day's start, to these); a load without the local trailer takes
+   these, with it the machine's */
 static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
 
-int ls_WritePlayerRecords(VFSFILE *f) {
-  static const char noCam[0x10];
-  int k;
-
-  for (k = 0; k < 0x10; k++) {
-    LS_W(&gm_PlayerRecords[k].familyId, 2)
-    LS_W(gm_PlayerRecords[k].familyName, 0x10)
-    LS_W(&gm_PlayerRecords[k].burglaryTakings, 4)
-    LS_W(&gm_PlayerRecords[k].spyPaid, 4)
-    LS_W(&gm_PlayerRecords[k].lootTakings, 4)
-    LS_W(&gm_PlayerRecords[k].ransomTakings, 4)
-    LS_W(&gm_PlayerRecords[k].missionMoney[0], 4)
-    LS_W(&gm_PlayerRecords[k].missionMoney[1], 4)
-    LS_W(&gm_PlayerRecords[k].missionMoney[2], 4)
-    LS_W(&gm_PlayerRecords[k].missionMoney[3], 4)
-    LS_W(&gm_PlayerRecords[k].upgradeSpent, 4)
-    LS_W(&gm_PlayerRecords[k].renovationSpent, 4)
-    LS_W(&gm_PlayerRecords[k].loansRepaid, 4)
-    LS_W(&gm_PlayerRecords[k].hirePaid, 4)
-    LS_W(&gm_PlayerRecords[k].cartSpent, 4)
-    if (ls_Version >= 0x10014) {
-      LS_W(&gm_PlayerRecords[k].buildPaid, 4)
-      LS_W(&ls_DayOdds[0], 4)
-      LS_W(&ls_DayOdds[1], 4)
-      LS_W(&gm_PlayerRecords[k].missionMoney[4], 4)
-      LS_W(&gm_PlayerRecords[k].coursesFinished, 4)
-      LS_W(noCam, 4)
-      LS_W(&gm_PlayerRecords[k].officeSentences, 4)
-    }
-    LS_W(&ls_DayOdds[2], 4)
-    LS_W(gm_PlayerRecords[k].jobByGroup, 0x11)
-    /* the port's: a player's camera is his machine's, in the local trailer */
-    LS_W(noCam, 4)
-    LS_W(noCam, 0x10)
-    LS_W(noCam, 0xc)
-    LS_W(noCam, 4)
-    LS_W(noCam, 4)
-  }
-  return 1;
-}
 /* 0x51a4b0, writes the characters (the counterpart of ls_ReadCharacters 0x51de70): the player character, the count
    of the used AICHAR records of ai_Chars (a record is used when its id is not 0xffff), the two judges and the eight
    characters of ai_KindBChars as netIds (-1 for none), then each used record field by field (the building, job and
@@ -1059,77 +1020,21 @@ int ls_WriteSceneRecords(VFSFILE *f) {
     return 1;
   /* clang-format on */
 }
-/* the bytes of a town's record in the save that nothing reads, zeros: the history's years; 8 kept bytes, "Land",
+/* the bytes of a town's record in a city file that nothing reads: the history's years; 8 kept bytes, "Land",
    "Sprache"; the ten splendour pairs and 2 kept bytes; the freezing chance, the privileges, 12 kept bytes, the
    Umland entries, 8 kept bytes and the laws */
 #define LS_TOWN_GAP_HISTORY 8
 #define LS_TOWN_GAP_LAND 10
 #define LS_TOWN_GAP_SPLENDOUR 82
 #define LS_TOWN_GAP_REST 387
-static const char ls_TownGap[LS_TOWN_GAP_REST];
 
-/* 0x51b340, writes the five town markets of gm_Markets and the four town slots of ai_Towns: first the
-   record count 0x55, then per market its four header words and its 0x55 goods records of 0x80 bytes (each the fields
-   +0 (2 bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then per town slot of
-   0x2f4 bytes its fields in the order of the reader 0x51f080: the name (0x20), the map position +0x40 (8), +0x48,
-   +0x4c, +0x50, the currency +0x54 (2), +0x58 (8), +0x60, +0x61, the ten pairs +0x64 and the ten pairs +0xb4 (8
-   bytes each), +0x104, +0x105, the four words +0x108 and +0x118, +0x128, the eleven privilege bytes +0x12c, +0x137,
-   the seven bytes +0x138, +0x13f .. +0x142, the eight 0x12-byte entries +0x144, +0x1d4, +0x1d8, the 0xd0 bytes
-   +0x1dc and the map offset +0x2ec (8). Returns 1, 0 when a write fails. The port's: zeros where a market's
-   splendour and its factor, a goods record's +0xc and a town's fields that nothing read were (LS_TOWN_GAP_*); the
-   ten pairs +0x64 are the town's yearly inhabitants (gm_TownInhabitants) */
+/* 0x51b340, writes the town markets and the town slots (LS_TOWNS), then the towns' yearly inhabitants
+   (gm_TownInhabitants, the city's Assets). Returns 1, 0 when a write fails. */
 
 int ls_WritePlayerSlots(VFSFILE *f) {
-  int zero = 0;
-  int n;
-  int j;
-  GMTOWN *t;
-  GMMARKET *b;
-
-  n = 0x55;
-  if (vfs_fwrite(&n, sizeof(n), 1, f) <= 0)
+  if (world_SaveTables(f, LS_TOWNS) == 0)
     return 0;
-  for (n = 0; n < 5; n++) {
-    b = &gm_Markets[n];
-    LS_W(&b->inhabitants, 4)
-    LS_W(&b->inhabitantsFactor, 4)
-    LS_W(&zero, 4)
-    LS_W(&zero, 4)
-    for (j = 0; j < 0x55; j++) {
-      GMSTOCK *s = &b->goods[j];
-
-      LS_W(&s->item, 2)
-      LS_W(&s->traded, 4)
-      LS_W(&s->rate, 4)
-      LS_W(&zero, 4)
-      LS_W(&s->demand, 4)
-      LS_W(&s->currentDemand, 4)
-      LS_W(&s->baseStock, 4)
-      LS_W(&s->stock, 4)
-      LS_W(&s->price, 4)
-      LS_W(&s->marketKind, 2)
-      LS_W(&s->demandCarry, 4)
-    }
-  }
-  for (n = 0; n < 4; n++) {
-    t = &ai_Towns[n];
-    LS_W(t->name, sizeof(t->name))
-    LS_W(&t->mapX, 4)
-    LS_W(&t->mapY, 4)
-    LS_W(&t->maxPlayers, 1)
-    LS_W(ls_TownGap, LS_TOWN_GAP_HISTORY)
-    LS_W(&t->moneyGood, 2)
-    LS_W(ls_TownGap, LS_TOWN_GAP_LAND)
-    LS_W(gm_TownInhabitants[n], sizeof(gm_TownInhabitants[n]))
-    LS_W(ls_TownGap, LS_TOWN_GAP_SPLENDOUR)
-    for (j = 0; j < 4; j++)
-      LS_W(&t->rainChance[j], 4)
-    for (j = 0; j < 4; j++)
-      LS_W(&t->snowChance[j], 4)
-    LS_W(ls_TownGap, LS_TOWN_GAP_REST)
-    LS_W(&t->mapOffsetX, 4)
-    LS_W(&t->mapOffsetY, 4)
-  }
+  LS_W(gm_TownInhabitants, sizeof(gm_TownInhabitants))
   return 1;
 }
 /* the laws' current values (gv_Decisions, C's), then the crimes and the evidence */
@@ -1875,7 +1780,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_HasLocal)
     ls_ApplyLocalPlayer();
   if (ls_ReadPlayerSlots(h) == 0 ||
-      (ls_Version >= 0x10045 && amt_LoadAemter(h, ls_Version) == 0) ||
+      (ls_Version == LS_VERSION && world_LoadTables(h, LS_OFFICES) == 0) ||
+      (ls_Version >= 0x10045 && ls_Version < LS_VERSION && amt_LoadAemter(h, ls_Version) == 0) ||
       ls_LoadScene(h) == 0)
     goto close;
   if (ls_HasLocal && d3if_MegaCam != 0) {
@@ -2208,12 +2114,29 @@ int ls_ReadBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51db00, reads the 16 player records gm_PlayerRecords and their views gm_PlayerViews (the counterpart of the
-   writer 0x51a1a0): the fields, each version gated (spyPaid from 0x1002c, buildPaid .. officeSentences from 0x10014,
-   pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046) jobByGroup bytes from 0x10015, the last unused int
-   from 0x10018). Returns 1, 0 when a read fails. */
+/* 0x51db00, reads the 16 player records gm_PlayerRecords (LS_PLAYERS); their views gm_PlayerViews take no camera and
+   the day's odds until the local trailer gives this machine's (ls_ApplyLocalPlayer). A city file's are read by
+   ls_ReadCityPlayerRecords. Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerRecords(VFSFILE *f) {
+  int k;
+
+  if (ls_Version < LS_VERSION)
+    return ls_ReadCityPlayerRecords(f);
+  if (world_LoadTables(f, LS_PLAYERS) == 0)
+    return 0;
+  for (k = 0; k < 0x10; k++) {
+    memset(&gm_PlayerViews[k], 0, sizeof(gm_PlayerViews[k]));
+    gm_PlayerViews[k].duelBias = ls_DayOdds[0];
+    gm_PlayerViews[k].tavernChance = ls_DayOdds[1];
+    gm_PlayerViews[k].pokerChance = ls_DayOdds[2];
+  }
+  return 1;
+}
+/* a city file's player records and their views, the fields one by one, each version gated (spyPaid from 0x1002c,
+   buildPaid .. officeSentences from 0x10014, pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046)
+   jobByGroup bytes from 0x10015, the last unused int from 0x10018) */
+static int ls_ReadCityPlayerRecords(VFSFILE *f) {
   int k, i, n;
   int unused; /* the save's three ints no reader took */
 
@@ -2698,16 +2621,25 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   } while (i < CH_QUEUE);
   return 1;
 }
-/* 0x51f080, reads what ls_WritePlayerSlots writes: the record count of the town markets (from version 0x10048, else
-   0x3e), the five markets of gm_Markets (four header words, then that many goods records with the fields +0 (2
-   bytes), +4, +8, +0xc, +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of
-   ai_Towns field by field (the map offset +0x2ec from version 0x10037); a market's splendour and its factor, a
-   goods record's +0xc and a town's fields that nothing reads are skipped (LS_TOWN_GAP_*), the yearly inhabitants go
-   to gm_TownInhabitants. Finally the town text of the first
-   slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its +0x20, the slot's own name when
-   there is none. Returns 1, 0 when a read fails. */
+/* 0x51f080, reads what ls_WritePlayerSlots writes: the markets and the towns (LS_TOWNS), then the towns' yearly
+   inhabitants; a city file's by ls_ReadCityTowns. Returns 1, 0 when a read fails. */
 
 int ls_ReadPlayerSlots(VFSFILE *f) {
+  if (ls_Version < LS_VERSION)
+    return ls_ReadCityTowns(f);
+  if (world_LoadTables(f, LS_TOWNS) == 0)
+    return 0;
+  LS_R(gm_TownInhabitants, sizeof(gm_TownInhabitants))
+  return 1;
+}
+/* a city file's markets and towns: the record count of the town markets (from version 0x10048, else 0x3e), the five
+   markets of gm_Markets (four header words, then that many goods records with the fields +0 (2 bytes), +4, +8, +0xc,
+   +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of ai_Towns field by field (the
+   map offset +0x2ec from version 0x10037); a market's splendour and its factor, a goods record's +0xc and a town's
+   fields that nothing reads are skipped (LS_TOWN_GAP_*), the yearly inhabitants go to gm_TownInhabitants. Finally the
+   town text of the first slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its townName, the
+   slot's own name when there is none */
+static int ls_ReadCityTowns(VFSFILE *f) {
   char skip[LS_TOWN_GAP_REST];
   int n;
   int b, j, k;

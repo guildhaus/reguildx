@@ -22,7 +22,6 @@ void ls_IdsToRefs(void);                                   /* 0x519aa0 */
 int ls_RelinkScene(struct VFSFILE *f);                     /* 0x519b50 */
 int ls_WriteObjects(struct VFSFILE *f);                    /* 0x519bf0 */
 int ls_WriteBuildings(struct VFSFILE *f);                  /* 0x519d20 */
-int ls_WritePlayerRecords(struct VFSFILE *f);              /* 0x51a1a0 */
 int ls_WriteCharacters(struct VFSFILE *f);                 /* 0x51a4b0 */
 unsigned ls_ActionIndex(struct CHACTION *p);               /* 0x51ad30 */
 struct CHACTION *ls_ActionAt(int n);                       /* 0x51ad60 */
@@ -84,7 +83,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x10060
+#define LS_VERSION 0x10061
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

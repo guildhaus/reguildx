@@ -2857,39 +2857,9 @@ float amt_GetDistrictLiking(AICHAR *c, int d) {
   }
   return 0.0f;
 }
-/* 0x4ea690, saves the office table to the file f: the count 0x2a, then per record number (1), holder (4), kind (1),
-   applicantCount (4), state (1), challenger (4); 1 when all was written (the original's "amt_fio_SaveAemter") */
-
-int amt_SaveAemter(void *f) {
-  int i;
-  int count;
-  char buf[256];
-
-  count = 0x2a;
-  if (f == 0)
-    return 0;
-  if (vfs_fwrite(&count, sizeof(count), 1, f) == 0)
-    return 0;
-  sprintf(buf, "amt_fio_SaveAemter(): count is %i", count);
-  for (i = 0; i < 42; i++) {
-    if (vfs_fwrite(&amt_Offices[i].number, 1, 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&amt_Offices[i].holder, sizeof(amt_Offices[i].holder), 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&amt_Offices[i].kind, 1, 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&amt_Offices[i].applicantCount, sizeof(amt_Offices[i].applicantCount), 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&amt_Offices[i].state, 1, 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&amt_Offices[i].challenger, sizeof(amt_Offices[i].challenger), 1, f) == 0)
-      return 0;
-  }
-  return 1;
-}
-/* 0x4ea7a0, reads the office table from the file f (amt_InitTable first); the saves up to the version 0x10050 hold 0x25
-   records, later ones 0x2a ("amt_fio_LoadAemter(): count read is %i, expected %i" when the count does not fit); 1 when
-   all was read */
+/* 0x4ea7a0, reads a city file's office table from f (amt_InitTable first; a save walks amt_Offices): the files up
+   to the version 0x10050 hold 0x25 records, later ones 0x2a ("amt_fio_LoadAemter(): count read is %i, expected %i"
+   when the count does not fit); 1 when all was read */
 
 int amt_LoadAemter(void *f, int version) {
   unsigned int expect, i, count;

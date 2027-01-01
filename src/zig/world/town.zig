@@ -9,7 +9,7 @@ pub const Town = extern struct {
 
     /// the city file's "Stadtname"; empty: no town in the slot
     name: [0x20]c_char,
-    /// the name the datelines and the news print, the home town's from the texts (ls_ReadPlayerSlots)
+    /// the name the datelines and the news print, the home town's from the texts (ls.c ls_ReadCityTowns)
     town_name: [0x20]c_char,
     /// its place on the region's map, which the distances between the towns measure (gm_MapDistance)
     map_x: i32,

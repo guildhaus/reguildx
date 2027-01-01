@@ -463,8 +463,7 @@ int ai_CountMissionEvent(AICHAR *c, int ev) {
 }
 /* 0x4b4550, mission condition: the player record's saved money statistic missionMoney[3] (0x38), converted to
    the own player's currency, is above t->goal; no player record: 0. The field has no writer in this build (it
-   comes from saved data, ls_WritePlayerRecords saves it only for ls_Version > 0x10013); the name follows the
-   field it reads, like ai_CondMissionMoney1 */
+   comes from saved data); the name follows the field it reads, like ai_CondMissionMoney1 */
 int ai_CondMissionMoney3(AICHAR *c, G13TYPE *t) {
   AIPLAYERREC *f = gm_PlayerRecord(c);
 

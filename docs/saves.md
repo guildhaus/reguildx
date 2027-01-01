@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10060: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10061: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -22,9 +22,12 @@ one its record's `netsumVariant` names). A pool's records are written in their s
 free ones too. A load reads the blocks in the order they were written (ls.c `world_LoadTables`) and takes the bytes
 as they are; a block whose name, size or count is not this build's global fails the load, which is traced
 ("load: ... the save's ..."). The walked globals, each group at its place in the save (ls.c `LS_CRIMES` and the
-other lists): the crimes and the evidence after the laws' current values (`gv_Decisions`, written by hand), the
-opinions, the statistics, the party records, the history's lists, the weather and the wind, the cannons' effects,
-the missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`).
+other lists): the player records, the markets and the towns (their yearly inhabitants, the city's Assets, written
+by hand after them), the offices, the crimes and the evidence after the laws' current values (`gv_Decisions`,
+written by hand), the opinions, the statistics, the party records, the history's lists, the weather and the wind, the
+cannons' effects, the missions, the production settings, the alchemist candidates' walk and the historical
+characters' state (`hmt_*`). A city file (`ls_LoadCity`) is of an earlier version: its records are read field by
+field, as the original wrote them.
 
 ## The port's blocks
 

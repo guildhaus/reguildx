@@ -57,10 +57,10 @@ The rules:
   save's order; netsum: finds the carts' bodies of table `pos` by it.
 - `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In src/zig/world/object.zig; save: `ls_WriteObjects`, by
   fields; netsum: table `obj`, by objId.
-- `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: `amt_SaveAemter`; netsum: table `off`.
+- `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: the walk; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
   src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
-- `gm_PlayerRecords` (AIPLAYERREC x 16): World. In src/zig/world/player_record.zig; save: `ls_WritePlayerRecords`;
+- `gm_PlayerRecords` (AIPLAYERREC x 16): World. In src/zig/world/player_record.zig; save: the walk;
   netsum: table `plr`.
 - `gm_PlayerViews` (GMPLAYERVIEW x 16): View, a player record's camera and the odds of the dice and poker games,
   which the round change sets on the player's machine and only its games read. In f3gmt.c; save: the trailer;
@@ -88,8 +88,8 @@ The rules:
   the walk; netsum: table `party`.
 - `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties_arr`): World. In src/zig/world/party.zig; save:
   the walk, in `RGXSTAT3`; netsum: in `party`.
-- `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
-- `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: `ls_WritePlayerSlots`; the header; netsum:
+- `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: the walk; netsum: table `mkt`.
+- `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: the walk; the header; netsum:
   `currency` in `glob`.
 - `ai_Opinions`, `ai_OpinionMemory`: World. In src/zig/world/relation.zig, world.zig; save:
   the walk; netsum: in `chars`, a hash of each subject's row.
@@ -195,7 +195,7 @@ The rules:
 - `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In amt.c, gm_jobs.c, f3gmt.c; save:
   no; netsum: no.
 - `gm_TownInhabitants` (GMPOINT x 10 per town, the city file's yearly inhabitants): Assets, read with the towns. In
-  f3gmt.c; save: `ls_WritePlayerSlots`, with its town, as a load reads no city file; netsum: no.
+  f3gmt.c; save: after the walked towns, as a load reads no city file; netsum: no.
 - `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets; the walk takes the player prototypes in its order. In ahm.c;
   save: no; netsum: no.
 - `ai_PlayerId`, `ai_LocalHuman` (its netId): Session: this machine's player; which human is a machine's is no
