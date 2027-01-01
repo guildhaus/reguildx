@@ -93,9 +93,14 @@ void d3anim_ApplyMotionTo(D3OBJECT *obj, D3ANIMSLOT *s, int sub, int frame, int 
 void d3anim_RootPosAt(D3OBJECT *obj, D3ANIMSLOT *s, int frame, int sub, D3VECTOR *out); /* tl:0x42b480 */
 char d3anim_TickObject(D3OBJECT *obj, void *ctx);      /* the port's (the fixed sim tick) */
 /* the port's: steps slot j of the first surface of obj, whose clockOwner is set, by dt ticks at now (ch.c
-   ch_StepClock); *endFrame as the engine's step keeps it. 0 playing, 1 ended (the root to *endFrame, the slot to
-   free), 2 ended and kept */
+   ch_StepClock), its root motion onto the owner's place, which obj follows; *endFrame as the engine's step keeps it.
+   0 playing, 1 ended (the root to *endFrame by d3anim_ClockEnd, the slot to free), 2 ended and kept */
 extern int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
+/* the port's: the ended animation of slot j moves the owner's root to endFrame (ch.c ch_EndClock) */
+extern void (*d3anim_ClockEnd)(D3OBJECT *obj, int j, int endFrame);
+/* the port's: obj's path, its owner's turn, places the owner at v, its angles with rot; obj follows (ch.c
+   ch_PlaceBody) */
+extern void (*d3anim_PlaceBody)(D3OBJECT *obj, const D3VECTOR *v, int rot);
 /* the port's: steps the path of obj, whose clockSlots has D3_CLOCK_PATH, by dt ticks (ch.c ch_StepTurn): 0 playing,
    1 ended (placed at its end, the path to free), 2 ended and kept (placed at its end) */
 extern int (*d3anim_TurnStep)(D3OBJECT *obj, float dt);

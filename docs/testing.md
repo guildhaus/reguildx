@@ -231,7 +231,8 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   minute each machine recomputes its Derived caches (docs/world.md) from the World and compares them with the live
   ones: the object lists (`ai_BuildingObjects`, `ai_ObjectLinks`, `ai_CharObjects`) by the objects' `heldBy`,
   `f3gm_ObjectCount`, the carts' `cart.job` against the transport events, `ai_DefaultEffect` by the wind, the town
-  floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell. The town's
+  floor's divide maps, and at 06:00 `ai_ObjPrices`; a walk's path (`ch_WalkPaths`) is checked for its cell, and a
+  shared body's engine object in the town or a fight for the body's place and angles (ch.c `ch_ModelApart`). The town's
   walk map is built into scratch beside each of its builds (ch.c `ch_SaveTownGround`), since the carts it stamps move
   on, and every minute it is still as built (after a load as the save had it, ch.c `ch_TakeTownGround`). The first
   difference ends the game through the crash record, its message (`cachecheck: <time>: <cache> ...`) in the trace and

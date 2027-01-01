@@ -1527,7 +1527,7 @@ void ch_TakeMotion(void) {
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_PlaceShared(ch_List[i]) && CH_OBJ(ch_List[i])) {
+    if (ch_List[i] && ch_PlaceShared(ch_List[i]) && CH_OBJ(ch_List[i]) && !CH_OBJ(ch_List[i])->material) {
       ch_List[i]->pos = d3_ToWorldVec(&CH_OBJ(ch_List[i])->pos);
       ch_List[i]->rot = d3_ToWorldVec(&CH_OBJ(ch_List[i])->rotation);
     }
@@ -1672,36 +1672,17 @@ static void ch_PutClock(D3ANIMSLOT *s, const CHANIMCLOCK *c) {
   memcpy(&s->flags.b[8], &c->playFlags, sizeof(c->playFlags));
 }
 
-typedef struct CHCLOCKSTEP {
-  D3OBJECT *obj;
-  D3ANIMSLOT *slot;
-} CHCLOCKSTEP;
+/* the body's engine object ctx follows the root motion's move or turn of the body, to draw it */
+void ch_BodyMoved(void *ctx) {
+  D3OBJECT *obj = ctx;
 
-void ch_ClockRootMotion(void *ctx, CHANIMCLOCK *c, int from, int to) {
-  CHCLOCKSTEP *x = ctx;
-
-  ch_PutClock(x->slot, c);
-  d3anim_ApplyRootMotion(x->obj, x->slot, from, to, x->slot->turn);
+  d3_SetObjectPos(obj, d3_WorldVec(&((CHARACTER *)obj->clockOwner)->pos));
 }
 
-void ch_ClockRootPosAt(void *ctx, const CHANIMCLOCK *c, int frame, int sub, WVECTOR *out) {
-  CHCLOCKSTEP *x = ctx;
-  D3VECTOR v;
+void ch_BodyTurned(void *ctx) {
+  D3OBJECT *obj = ctx;
 
-  ch_PutClock(x->slot, c);
-  d3anim_RootPosAt(x->obj, x->slot, frame, sub, &v);
-  out->x = v.x;
-  out->y = v.y;
-  out->z = v.z;
-}
-
-void ch_ClockMotionTo(void *ctx, CHANIMCLOCK *c, int sub, int frame) {
-  CHCLOCKSTEP *x = ctx;
-
-  ch_PutClock(x->slot, c);
-  d3anim_ApplyMotionTo(x->obj, x->slot, sub, frame, x->slot->turn);
-  c->lastFrame = x->slot->lastFrame;
-  c->lastSub = x->slot->lastSub;
+  d3_SetObjectRot(obj, d3_WorldVec(&((CHARACTER *)obj->clockOwner)->rot));
 }
 
 void ch_TurnEndTangents(void *ctx) { d3path_FlattenEnd(ctx); }
@@ -1736,20 +1717,63 @@ static int ch_StepTurn(D3OBJECT *obj, float dt) {
   return r;
 }
 
-/* d3anim_ClockStep: slot j of the body's model stepped in its record. The shared code's starts and changes write the
-   engine's slot, so the record takes it first */
+/* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body. The shared
+   code's starts and changes write the engine's slot, so the record takes it first */
 static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame) {
   CHARACTER *ch = obj->clockOwner;
-  CHCLOCKSTEP x = {obj, &obj->material->surf[0].slots[j]};
-  const D3ANIMDATA *data = x.slot->data;
+  D3ANIMSLOT *s = &obj->material->surf[0].slots[j];
+  const D3ANIMDATA *data = s->data;
   CHANIMCLOCK *c = &ch->anim.slots[j];
   int r;
 
-  ch_TakeClock(ch, c, x.slot);
-  r = anim_StepClock(c, &data->frames[0].count, sizeof(D3ANIMFRAME), data->first, data->last, data->nframes,
-                     data->relative != 0, now, dt, endFrame, &x);
-  ch_PutClock(x.slot, c);
+  ch_TakeClock(ch, c, s);
+  r = anim_StepClock(ch, c, &data->frames[0].count, (const WVECTOR *)&data->frames[0].move,
+                     (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
+                     data->nframes, data->relative != 0, now, dt, endFrame, obj);
+  ch_PutClock(s, c);
   return r;
+}
+
+/* d3anim_ClockEnd: the ended animation of slot j, not relative, moves the body's root to endFrame */
+static void ch_EndClock(D3OBJECT *obj, int j, int endFrame) {
+  CHARACTER *ch = obj->clockOwner;
+  const D3ANIMDATA *data = obj->material->surf[0].slots[j].data;
+  const CHANIMCLOCK *c = &ch->anim.slots[j];
+
+  anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
+                  sizeof(D3ANIMFRAME), c->rootFlags, c->lastFrame, endFrame, obj);
+}
+
+/* d3anim_PlaceBody: the body's turn places it (its angles with rot), and its engine object follows */
+static void ch_PlaceBody(D3OBJECT *obj, const D3VECTOR *v, int rot) {
+  CHARACTER *ch = obj->clockOwner;
+
+  if (rot) {
+    ch->rot = d3_ToWorldVec(v);
+    d3_SetObjectRot(obj, d3_WorldVec(&ch->rot));
+  } else {
+    ch->pos = d3_ToWorldVec(v);
+    d3_SetObjectPos(obj, d3_WorldVec(&ch->pos));
+  }
+}
+
+const CHARACTER *ch_ModelApart(void) {
+  const CHARACTER *ch;
+  const D3OBJECT *o;
+  D3MATRIX m;
+  int i;
+
+  for (i = 0; i < CH_SHARED_MAX; i++) {
+    if ((ch = ch_List[i]) == 0 || (o = CH_OBJ(ch)) == 0 || !ch_PlaceShared(ch))
+      continue;
+    d3_MatFromAngles(&o->rotation, &m);
+    if (memcmp(&ch->pos, &o->pos, sizeof(ch->pos)) || memcmp(&ch->rot, &o->rotation, sizeof(ch->rot)) ||
+        memcmp(&m._11, &o->matrix._11, 3 * sizeof(float)) || memcmp(&m._21, &o->matrix._21, 3 * sizeof(float)) ||
+        memcmp(&m._31, &o->matrix._31, 3 * sizeof(float)) || o->posOffset.x != 0 || o->posOffset.y != 0 ||
+        o->posOffset.z != 0)
+      return ch;
+  }
+  return 0;
 }
 
 void ch_MarkClocks(int on) {
@@ -1757,7 +1781,9 @@ void ch_MarkClocks(int on) {
   int i;
 
   d3anim_ClockStep = ch_StepClock;
+  d3anim_ClockEnd = ch_EndClock;
   d3anim_TurnStep = ch_StepTurn;
+  d3anim_PlaceBody = ch_PlaceBody;
   for (i = 0; i < CH_SHARED_MAX; i++)
     if ((ch = ch_List[i]) != 0 && CH_OBJ(ch) && CH_OBJ(ch)->material) {
       CH_OBJ(ch)->clockOwner = on && ch_PlaceShared(ch) ? ch : 0;

@@ -330,6 +330,16 @@ static void cc_WalkPaths(void) {
   }
 }
 
+/* a shared body's engine object in the town or a fight, which follows the body and which the walks read */
+static void cc_Models(void) {
+  const CHARACTER *ch = ch_ModelApart();
+
+  if (ch != 0)
+    cc_Fail("body %d's model %s stands at %a %a %a, angle %a, apart from the body at %a %a %a, angle %a", ch->id,
+            CH_OBJ(ch)->name, CH_OBJ(ch)->pos.x, CH_OBJ(ch)->pos.y, CH_OBJ(ch)->pos.z, CH_OBJ(ch)->rotation.y,
+            ch->pos.x, ch->pos.y, ch->pos.z, ch->rot.y);
+}
+
 void cachecheck_Minute(void) {
   LARGE_INTEGER t0, t1, f;
 
@@ -345,6 +355,7 @@ void cachecheck_Minute(void) {
   cc_Divide();
   cc_WalkPaths();
   cc_TownMap();
+  cc_Models();
   QueryPerformanceCounter(&t1);
   cc_Ticks += t1.QuadPart - t0.QuadPart;
   if (++cc_Minutes % 600 == 0) {

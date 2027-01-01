@@ -1,14 +1,18 @@
 //! A body's animation clock (body.zig AnimClock) stepped by one tick, as the engine steps a slot of a model
 //! (d3_anim.c d3anim_Step): the weight's fade, the frames' walk with its loops, reversals and end, and the test that
-//! stops a walk's animation at its place. The root motion is the engine's: the step calls motion's functions where
-//! the engine's step moves the object, so that the float operations and their order stay the engine's.
-//!
-//! shape is the animation's data: `first`, `last` and `nframes` (i32), `relative` (bool) and `count(i32) i32`, a
-//! frame's ticks. motion moves the body's object:
+//! stops a walk's animation at its place. The step calls motion's functions where the engine's step moves the
+//! object's root:
 //! - `rootMotion(c, from, to)`: the move from key frame from to to (a wrap or an end of an animation not relative);
 //! - `rootPosAt(c, frame, sub) Vector`: the root's place at frame and sub;
 //! - `motionTo(c, sub, frame)`: a relative animation's move from c's last place to frame and sub, which it sets as
 //!   the last place.
+//!
+//! shape is the animation's data: `first`, `last` and `nframes` (i32), `relative` (bool) and `count(i32) i32`, a
+//! frame's ticks; for the root motion also `move(i32) Vector` and `turn(i32) Vector`, a frame's root place and angles.
+//!
+//! The root motion (`onto`, `rootMotion`, `rootPosAt`, `motionTo`) moves a body's place as the engine moves an
+//! object's, in its float order. place is the body's: `pos` and `rot` (*Vector), `matrix() Matrix`, the rotation of
+//! its angles as the engine builds it, and `moved()` and `turned()`, which the engine's object follows to draw it.
 //!
 //! stepTurn steps a turn's path clock (body.zig TurnClock) as the engine steps an object's path (d3anim_StepPath),
 //! after the engine placed the object by the clock. keys is the path's data: `count() i32`, its keys, and `time(i32)
@@ -185,6 +189,142 @@ pub fn step(c: *AnimClock, shape: anytype, now: u32, dt: u32, end_frame: *i32, m
     setByte(&c.flags, 1, byte(c.flags, 1) | finished);
     return .held;
 }
+
+/// A rotation's rows, the engine's object matrix without its translation: a place moves by v * m.
+pub const Matrix = [3][3]f32;
+
+fn rotate(d: Vector, m: Matrix) Vector {
+    return .{
+        .x = d.x * m[0][0] + d.y * m[1][0] + d.z * m[2][0],
+        .y = d.x * m[0][1] + d.y * m[1][1] + d.z * m[2][1],
+        .z = d.x * m[0][2] + d.y * m[1][2] + d.z * m[2][2],
+    };
+}
+
+fn minus(a: Vector, b: Vector) Vector {
+    return .{ .x = a.x - b.x, .y = a.y - b.y, .z = a.z - b.z };
+}
+
+/// the root's move of shape's frame to the next
+fn frameMove(shape: anytype, i: i32) Vector {
+    return minus(shape.move(i +% 1), shape.move(i));
+}
+
+/// the root flags' move and turn bits
+const moves = 1;
+const turns = 2;
+
+/// The move from key frame from to to, onto place: the frames' root move by place's angles, then their turn.
+pub fn rootMotion(place: anytype, shape: anytype, flags: u32, from: i32, to: i32) void {
+    if (flags & moves != 0) {
+        var v = rotate(minus(shape.move(to), shape.move(from)), place.matrix());
+        v.x += place.pos.x;
+        v.y += place.pos.y;
+        v.z += place.pos.z;
+        place.pos.* = v;
+        place.moved();
+    }
+    if (flags & turns != 0) {
+        var d = minus(shape.turn(to), shape.turn(from));
+        d.x += place.rot.x;
+        d.y += place.rot.y;
+        d.z += place.rot.z;
+        place.rot.* = d;
+        place.turned();
+    }
+}
+
+/// the frames' root move of a relative animation from key's sub0 to frame's sub
+fn relativeMove(shape: anytype, key: i32, sub0: i32, n0: i32, frame: i32, sub: i32, n1: i32) Vector {
+    // zero where the walk starts at or after frame: the engine's place at frame leaves its sum unset there, and
+    // its build starts every local at zero
+    var sum: Vector = .{ .x = 0, .y = 0, .z = 0 };
+    if (key < frame) {
+        const f = 1.0 - @as(f32, @floatFromInt(sub0)) / @as(f32, @floatFromInt(n0));
+        const d = frameMove(shape, key);
+        sum = .{ .x = d.x * f, .y = d.y * f, .z = d.z * f };
+    }
+    var i = key +% 1;
+    while (i < frame) : (i +%= 1) {
+        const d = frameMove(shape, i);
+        sum.x += d.x;
+        sum.y += d.y;
+        sum.z += d.z;
+    }
+    const part: i32 = if (key == frame) sub -% sub0 else sub;
+    const f = @as(f32, @floatFromInt(part)) / @as(f32, @floatFromInt(n1));
+    var d = frameMove(shape, frame);
+    d.x *= f;
+    d.y *= f;
+    d.z *= f;
+    sum.x += d.x;
+    sum.y += d.y;
+    sum.z += d.z;
+    return sum;
+}
+
+/// The root's place at frame and sub: a relative animation's from c's last place, another's between c's frame and
+/// the next at c's sub-frame (a body's model has no offset to add).
+pub fn rootPosAt(place: anytype, shape: anytype, c: *const AnimClock, frame: i32, sub: i32) Vector {
+    if (shape.relative) {
+        const n1 = shape.count(frame);
+        const key = c.last_frame;
+        const sub0 = c.last_sub;
+        const n0 = shape.count(key);
+        if (sub == sub0 and key == frame) return place.pos.*;
+        const d = rotate(relativeMove(shape, key, sub0, n0, frame, sub, n1), place.matrix());
+        return .{ .x = d.x + place.pos.x, .y = d.y + place.pos.y, .z = d.z + place.pos.z };
+    }
+    var d = shape.move(c.frame);
+    const span = minus(shape.move(c.next_frame), d);
+    const t = @as(f32, @floatFromInt(c.sub_frame)) / @as(f32, @floatFromInt(shape.count(c.frame)));
+    d = .{ .x = span.x * t + d.x, .y = span.y * t + d.y, .z = span.z * t + d.z };
+    const v = rotate(d, place.matrix());
+    return .{ .x = v.x + place.pos.x, .y = v.y + place.pos.y, .z = v.z + place.pos.z };
+}
+
+/// A relative animation's move from c's last place to frame and sub, onto place; c's last place is then there.
+pub fn motionTo(place: anytype, shape: anytype, c: *AnimClock, sub: i32, frame: i32) void {
+    const key = c.last_frame;
+    const n1 = shape.count(frame);
+    const sub0 = c.last_sub;
+    const n0 = shape.count(key);
+    if (sub == sub0 and frame == key) return;
+    if (c.root_flags & moves != 0) {
+        var d = rotate(relativeMove(shape, key, sub0, n0, frame, sub, n1), place.matrix());
+        d.x += place.pos.x;
+        d.y += place.pos.y;
+        d.z += place.pos.z;
+        place.pos.* = d;
+        place.moved();
+    }
+    c.last_frame = frame;
+    c.last_sub = sub;
+}
+
+/// step's motion onto place, with shape's frames
+pub fn onto(place: anytype, shape: anytype) Onto(@TypeOf(place), @TypeOf(shape)) {
+    return .{ .place = place, .shape = shape };
+}
+
+pub fn Onto(comptime Place: type, comptime Shape: type) type {
+    return struct {
+        place: Place,
+        shape: Shape,
+
+        pub fn rootMotion(o: @This(), c: *AnimClock, from: i32, to: i32) void {
+            anim_root.rootMotion(o.place, o.shape, c.root_flags, from, to);
+        }
+        pub fn rootPosAt(o: @This(), c: *const AnimClock, frame: i32, sub: i32) Vector {
+            return anim_root.rootPosAt(o.place, o.shape, c, frame, sub);
+        }
+        pub fn motionTo(o: @This(), c: *AnimClock, sub: i32, frame: i32) void {
+            anim_root.motionTo(o.place, o.shape, c, sub, frame);
+        }
+    };
+}
+
+const anim_root = @This();
 
 /// the tangent bits of a path: its keys are a spline, and the end's tangents are flattened once
 const spline = 4;
@@ -462,6 +602,90 @@ test "a relative animation moves its root to each step's place" {
     try std.testing.expectEqual(@as(u32, 1), m.to);
     try std.testing.expectEqual(@as(i32, 0), c.last_frame);
     try std.testing.expectEqual(@as(i32, 1), c.last_sub);
+}
+
+/// frames whose root moves along x by 2 a frame and turns by 0.5 a frame
+const TestFrames = struct {
+    relative: bool = true,
+    counts: []const i32 = &.{ 4, 4, 4, 4 },
+
+    fn count(f: TestFrames, i: i32) i32 {
+        return f.counts[@intCast(i)];
+    }
+    fn move(_: TestFrames, i: i32) Vector {
+        return .{ .x = 2 * @as(f32, @floatFromInt(i)), .y = 0, .z = 0 };
+    }
+    fn turn(_: TestFrames, i: i32) Vector {
+        return .{ .x = 0, .y = 0.5 * @as(f32, @floatFromInt(i)), .z = 0 };
+    }
+};
+
+/// a place turned a quarter round: its x is the world's z
+const TestPlace = struct {
+    pos: *Vector,
+    rot: *Vector,
+    moved_n: *u32,
+    turned_n: *u32,
+
+    fn matrix(_: TestPlace) Matrix {
+        return .{ .{ 0, 0, 1 }, .{ 0, 1, 0 }, .{ -1, 0, 0 } };
+    }
+    fn moved(p: TestPlace) void {
+        p.moved_n.* += 1;
+    }
+    fn turned(p: TestPlace) void {
+        p.turned_n.* += 1;
+    }
+};
+
+test "the root motion moves the place by the frames' move in its angles and turns it" {
+    var pos: Vector = .{ .x = 10, .y = 0, .z = 20 };
+    var rot: Vector = .{ .x = 0, .y = 1, .z = 0 };
+    var moved: u32 = 0;
+    var turned: u32 = 0;
+    const place: TestPlace = .{ .pos = &pos, .rot = &rot, .moved_n = &moved, .turned_n = &turned };
+    rootMotion(place, TestFrames{}, moves, 0, 2);
+    try std.testing.expectEqual(Vector{ .x = 10, .y = 0, .z = 24 }, pos);
+    try std.testing.expectEqual(@as(u32, 1), moved);
+    try std.testing.expectEqual(@as(u32, 0), turned);
+    rootMotion(place, TestFrames{}, moves | turns, 1, 2);
+    try std.testing.expectEqual(Vector{ .x = 10, .y = 0, .z = 26 }, pos);
+    try std.testing.expectEqual(@as(f32, 1.5), rot.y);
+    try std.testing.expectEqual(@as(u32, 1), turned);
+}
+
+test "a relative animation's motion goes from its last place to the frame and sub-frame" {
+    var pos: Vector = .{ .x = 0, .y = 0, .z = 0 };
+    var rot: Vector = .{ .x = 0, .y = 0, .z = 0 };
+    var moved: u32 = 0;
+    var turned: u32 = 0;
+    const place: TestPlace = .{ .pos = &pos, .rot = &rot, .moved_n = &moved, .turned_n = &turned };
+    var c = testClock(0);
+    c.root_flags = moves;
+    c.last_frame = 0;
+    c.last_sub = 2;
+    try std.testing.expectEqual(Vector{ .x = 0, .y = 0, .z = 2 }, rootPosAt(place, TestFrames{}, &c, 1, 2));
+    motionTo(place, TestFrames{}, &c, 2, 1);
+    try std.testing.expectEqual(Vector{ .x = 0, .y = 0, .z = 2 }, pos);
+    try std.testing.expectEqual(@as(i32, 1), c.last_frame);
+    try std.testing.expectEqual(@as(i32, 2), c.last_sub);
+    motionTo(place, TestFrames{}, &c, 2, 1);
+    try std.testing.expectEqual(@as(u32, 1), moved);
+    try std.testing.expectEqual(pos, rootPosAt(place, TestFrames{}, &c, 1, 2));
+}
+
+test "an animation's root place is between its frame and the next at its sub-frame" {
+    var pos: Vector = .{ .x = 1, .y = 0, .z = 0 };
+    var rot: Vector = .{ .x = 0, .y = 0, .z = 0 };
+    var moved: u32 = 0;
+    var turned: u32 = 0;
+    const place: TestPlace = .{ .pos = &pos, .rot = &rot, .moved_n = &moved, .turned_n = &turned };
+    var c = testClock(0);
+    c.frame = 1;
+    c.next_frame = 2;
+    c.sub_frame = 1;
+    const at = rootPosAt(place, TestFrames{ .relative = false }, &c, 0, 0);
+    try std.testing.expectEqual(Vector{ .x = 1, .y = 0, .z = 2.5 }, at);
 }
 
 const TestKeys = struct {

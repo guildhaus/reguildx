@@ -21,7 +21,7 @@ server.
 | File | Responsibility | Sees C |
 |---|---|---|
 | `sim_c.zig` | The game's exports (`pcmd_*`, declared in `include/pcmd.h`): the root of the sim object; ties the steps below together | via `boundary` |
-| `anim_c.zig` | A shared body's animation clock for ch.c (`anim_StepClock`, `include/animclock.h`) | ch.c's root motion |
+| `anim_c.zig` | A shared body's animation clock and root motion for ch.c (`include/animclock.h`) | the matrix builder |
 | `arrive.zig` | A command's arrival: `decode`, `apply`, the trace line, the slot state | via `boundary` |
 | `boundary.zig` | C besides the state: the C record and message types, the local player, sending a message, the slot states, the trace | yes |
 | `world.zig` | The game state: ids, value sets, `Building` / `Object` / `Player` / `Event` handles, `World` lookups, `TestWorld` for tests | yes |

@@ -481,6 +481,8 @@ char tex_Animate(D3OBJECT *obj, unsigned int time); /* 0x460b90 */
 static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second);
 int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
 int (*d3anim_TurnStep)(D3OBJECT *obj, float dt);
+void (*d3anim_ClockEnd)(D3OBJECT *obj, int j, int endFrame);
+void (*d3anim_PlaceBody)(D3OBJECT *obj, const D3VECTOR *v, int rot);
 static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth);
 
 /* the port's (the fixed sim tick, docs/simulation.md): one tick's step (ctx = d3_Time), by one tick whatever
@@ -541,6 +543,21 @@ void d3path_FlattenEnd(D3PATH *P) {
   P->keys[P->nkeys - 2].rotout.z = 0;
 }
 
+/* the port's: a path places its object, a shared body's turn the body, which the object follows */
+static void d3path_SetPos(D3OBJECT *obj, const D3VECTOR *v) {
+  if (obj->clockOwner && (obj->clockSlots & D3_CLOCK_PATH))
+    d3anim_PlaceBody(obj, v, 0);
+  else
+    d3_SetObjectPos(obj, v);
+}
+
+static void d3path_SetRot(D3OBJECT *obj, const D3VECTOR *v) {
+  if (obj->clockOwner && (obj->clockSlots & D3_CLOCK_PATH))
+    d3anim_PlaceBody(obj, v, 1);
+  else
+    d3_SetObjectRot(obj, v);
+}
+
 /* the object at the key the ended path goes to */
 static void d3path_EndPose(D3OBJECT *obj, D3PATH *P) {
   D3VECTOR4 v;
@@ -548,11 +565,11 @@ static void d3path_EndPose(D3OBJECT *obj, D3PATH *P) {
   v.x = P->keys[P->next].pos.x + P->pos.x;
   v.y = P->keys[P->next].pos.y + P->pos.y;
   v.z = P->keys[P->next].pos.z + P->pos.z;
-  d3_SetObjectPos(obj, &v.v);
+  d3path_SetPos(obj, &v.v);
   v.x = P->keys[P->next].rot.x + P->rot.x;
   v.y = P->keys[P->next].rot.y + P->rot.y;
   v.z = P->keys[P->next].rot.z + P->rot.z;
-  d3_SetObjectRot(obj, &v.v);
+  d3path_SetRot(obj, &v.v);
 }
 
 /* the object's path animation (hermite through the keys) by dt ticks: the end of d3anim_Step, its own for the
@@ -597,7 +614,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       tout.x += P->pos.x;
       tout.y += P->pos.y;
       tout.z += P->pos.z;
-      d3_SetObjectPos(obj, &tout.v);
+      d3path_SetPos(obj, &tout.v);
       if (obj->type < 5) {
         tin.x = -P->keys[P->next].rotin.x;
         tin.y = -P->keys[P->next].rotin.y;
@@ -614,7 +631,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
         tout.x += P->rot.x;
         tout.y += P->rot.y;
         tout.z += P->rot.z;
-        d3_SetObjectRot(obj, &tout.v);
+        d3path_SetRot(obj, &tout.v);
       }
     } else {
       v.x = d3_Hermite(P->keys[P->key].pos.x, P->keys[P->next].pos.x,
@@ -626,7 +643,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       v.x += P->pos.x;
       v.y += P->pos.y;
       v.z += P->pos.z;
-      d3_SetObjectPos(obj, &v.v);
+      d3path_SetPos(obj, &v.v);
       if (obj->type < 5) {
         v.x =
             d3_Hermite(P->keys[P->key].rot.x, P->keys[P->next].rot.x,
@@ -640,7 +657,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
         v.x += P->rot.x;
         v.y += P->rot.y;
         v.z += P->rot.z;
-        d3_SetObjectRot(obj, &v.v);
+        d3path_SetRot(obj, &v.v);
       }
     }
   } else {
@@ -659,7 +676,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       v.x += P->pos.x;
       v.y += P->pos.y;
       v.z += P->pos.z;
-      d3_SetObjectPos(obj, &v.v);
+      d3path_SetPos(obj, &v.v);
     }
     if (obj->type < 5) {
       v.x = u * P->keys[P->key].rot.x;
@@ -674,7 +691,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       v.x += P->rot.x;
       v.y += P->rot.y;
       v.z += P->rot.z;
-      d3_SetObjectRot(obj, &v.v);
+      d3path_SetRot(obj, &v.v);
     }
   }
   /* the port's: a shared body's turn is its record's (ch.c ch_StepTurn), its end placed here */
@@ -1019,7 +1036,7 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
               s->flags.b[1] |= 0x20;
           } else if (clock == 1) {
             if (!data->relative)
-              d3anim_ApplyRootMotion(obj, s, s->lastFrame, endFrame, s->turn);
+              d3anim_ClockEnd(obj, j, endFrame);
             d3_ReleaseTexture(&obj->material->surf[i], (char *)data);
           }
         }

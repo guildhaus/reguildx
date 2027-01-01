@@ -250,24 +250,27 @@ The rules:
   the next animation, the turn's path, the cart, the low-poly body; where they stand is the body's `anim`, below):
   View. Its flags are written in the body's flags word, where the original kept them; the rest is not written nor
   hashed.
-- CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves
-  (ch.c `ch_TakePlace` after each) and the engine's root motion after its step (`ch_TakeMotion`). A machine's own
-  body and one inside a building read its engine object's instead (`ch_Pos`, `ch_Rot`), which the presentation moves
-  there. Saved by the body's record in the town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in `pos`.
-- CHARACTER `anim` (CHANIMATION), where a body's animations stand in the town and in a fight: the clocks of the slots
-  of its model that hold its animation, its morph and its sitting, by the slot's index (the engine starts an
-  animation in the first free one; another slot's is the presentation's, an idle animation), the animation queued
-  next, its turn's path and its cart's place. World. The objects' step of a tick steps those clocks in the record
-  (src/zig/world/anim_clock.zig, by ch.c `ch_StepClock` in the engine's step of the model, d3_anim.c `d3anim_Step`;
-  ch.c `ch_MarkClocks` names the bodies and slots), the root motion by the engine's functions where the clock asks
-  for it, and the engine's slots take the clocks back to draw them. The clock of its turn's path, when the
-  path is its turn's (ch.c `ch_StepTurn`), is stepped so too, in the engine's step of the path (`d3anim_StepPath`),
-  after the engine placed the model by it. The shared code's starts and changes still write
-  the engine's slots: the record takes them before each step, after each tick's step and at the minute before its
-  hash (ch.c `ch_TakeAnims`); none elsewhere, where the animations are each machine's presentation. Not saved: a load
-  starts the animations afresh; netsum: the animation's and the cart's columns in the walk state of `pos` and of a
-  fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`, the slots' indices
-  (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`) and the turn's
+- CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves (ch.c
+  `ch_TakePlace` after each) and, in the objects' step of a tick, its animations' root motion and its turn's path, which
+  move the body first and its engine object after it (below). A machine's own body and one inside a building read its
+  engine object's instead (`ch_Pos`, `ch_Rot`), which the presentation moves there. Saved by the body's record in the
+  town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in `pos`.
+- CHARACTER `anim` (CHANIMATION), where a body's animations stand in the town and in a fight: the clocks of the slots of
+  its model that hold its animation, its morph and its sitting, by the slot's index (the engine starts an animation in
+  the first free one; another slot's is the presentation's, an idle animation), the animation queued next, its turn's
+  path and its cart's place. World. The objects' step of a tick steps those clocks in the record
+  (src/zig/world/anim_clock.zig, by ch.c `ch_StepClock` in the engine's step of the model, d3_anim.c `d3anim_Step`; ch.c
+  `ch_MarkClocks` names the bodies and slots), and the engine's slots take the clocks back to draw them. Where a clock
+  asks for root motion, anim_clock.zig moves the body's `pos` and `rot` in the engine's float order, by the matrix the
+  engine builds of the body's angles (d3_mat.c `d3_MatFromAngles`), and the engine object follows the body (ch.c
+  `ch_BodyMoved`, `ch_BodyTurned`); so does an ended animation's last move (`ch_EndClock`). The clock of its turn's
+  path, when the path is its turn's (ch.c `ch_StepTurn`), is stepped so too, in the engine's step of the path
+  (`d3anim_StepPath`), after the engine placed the body by it (`ch_PlaceBody`: the keys are the engine's). The shared
+  code's starts and changes still write the engine's slots: the record takes them before each step, after each tick's
+  step and at the minute before its hash (ch.c `ch_TakeAnims`); none elsewhere, where the animations are each machine's
+  presentation. Not saved: a load starts the animations afresh; netsum: the animation's and the cart's columns in the
+  walk state of `pos` and of a fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`,
+  the slots' indices (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`) and the turn's
   `turnSpeed`, `turnFlags` and `turnPlayFlags`.
 
 ## The heap blocks of the World
