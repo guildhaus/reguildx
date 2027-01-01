@@ -555,12 +555,12 @@ void ch_ActWalkCells(CHACTION *a) {
             ch_RemoveAction(a);
             return;
         }
-        CH_WALK_PATH(a) = mem_Alloc(0x100 * sizeof(CHPATHPT), "ch_t:waypoints");
+        CH_WALK_PATH(a) = mem_Alloc(CH_WALK_CELLS * sizeof(CHPATHPT), "ch_t:waypoints");
         if (!CH_WALK_PATH(a))
             __debugbreak();
-        a->walk.pathLen = 0x100;
+        a->walk.pathLen = CH_WALK_CELLS;
         a->walk.cur = 0;
-        for (i = 0; i < 0x100; i++) {
+        for (i = 0; i < CH_WALK_CELLS; i++) {
             CH_WALK_PATH(a)[i].x = 0;
             CH_WALK_PATH(a)[i].z = 0;
         }

@@ -357,6 +357,8 @@ typedef void (*CHACTCB)(
 #define CH_WALK_ARRIVED                                                        \
   0x80 /* the dest was reached: the action removes itself */
 
+/* the cells of a walk along cells (0x3a, chwalk.c ch_ActWalkCells), which its messages fill (cm.c cm_ExWalkPath) */
+#define CH_WALK_CELLS 0x100
 typedef struct CHPATHPT {
   unsigned char x, z;
 } CHPATHPT;       /* a cell of a walk path (CHACTION.walk.path) */

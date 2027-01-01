@@ -6627,7 +6627,8 @@ int cm_ExObjCell(G17MSG *m, G17STAT *s) {
 }
 /* 0x4cc110, message 0x4f (no sender in the sources; reasoned: the path cells of a walk): writes up to two cells
    of the named character's walk action 0x3a into its path, from the cell "from" up to "to"; 1 when the name is
-   not found, 2 when the character runs no 0x3a action */
+   not found, 2 when the character runs no 0x3a action. The port's: "to" at most the path's cells (CH_WALK_CELLS)
+   and no cell before the first, which the original wrote unchecked */
 
 int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
   CHARACTER *p;
@@ -6642,12 +6643,13 @@ int cm_ExWalkPath(G17MSG *m, G17STAT *s) {
     return 2;
   i = 0;
   if (CH_WALK_PATH(a) != 0) {
-    a->walk.pathLen = m->walkPath.to;
+    a->walk.pathLen = m->walkPath.to < CH_WALK_CELLS ? m->walkPath.to : CH_WALK_CELLS;
     idx = m->walkPath.from;
-    for (; i < 2 && idx < a->walk.pathLen; i++, idx++) {
-      CH_WALK_PATH(a)[idx].x = m->walkPath.cells[i * 2];
-      CH_WALK_PATH(a)[idx].z = m->walkPath.cells[i * 2 + 1];
-    }
+    for (; i < 2 && idx < a->walk.pathLen; i++, idx++)
+      if (idx >= 0) {
+        CH_WALK_PATH(a)[idx].x = m->walkPath.cells[i * 2];
+        CH_WALK_PATH(a)[idx].z = m->walkPath.cells[i * 2 + 1];
+      }
   }
   if (s != 0) {
     s->state = CM_SLOT_DONE;
