@@ -1567,7 +1567,7 @@ void gm_SelectModelVariant(AICHAR *o) {
         v = o->netId % ops->nsets;
       else
         v = o->netId & 3;
-      m->texSet = (unsigned char)v;
+      ch_Puppet(m)->texSet = (unsigned char)v;
     }
     if (ch_CurrentGroup == m->group)
       d3if_SelectTextureSet(m->obj, surf, (unsigned char)v, 1);
@@ -1706,7 +1706,7 @@ int gm_RecordHeadIcon(AICHAR *c) {
   return 0x639;
 }
 
-/* gm_ChooseHeadIcon's choice with a model: the portrait of the head c's body shows (CHARACTER.portrait), the picture
+/* gm_ChooseHeadIcon's choice with a model: the portrait of the head c's body shows (CHPUPPET.portrait), the picture
    0x639 when its texture set names no head icon. A model in the first scene keeps its portrait, as the original kept
    the picture there */
 
@@ -1736,20 +1736,20 @@ void gm_ShowHeadIcon(AICHAR *c) {
         if (gm_IconNames[j * 0x30] == 0)
           break;
         if (stricmp(icon, gm_IconNames + j * 0x30) == 0) {
-          m->portrait = j + 0x639;
+          ch_Puppet(m)->portrait = j + 0x639;
           return;
         }
       }
     }
   }
-  m->portrait = 0x639;
+  ch_Puppet(m)->portrait = 0x639;
 }
 
 /* the portrait the player sees: the head the character's body shows, else its picture */
 
 int gm_Portrait(const AICHAR *c) {
-  if (AI_SCENE(c) != 0 && AI_SCENE(c)->portrait != 0)
-    return AI_SCENE(c)->portrait;
+  if (AI_SCENE(c) != 0 && ch_Puppet(AI_SCENE(c))->portrait != 0)
+    return ch_Puppet(AI_SCENE(c))->portrait;
   return c->portrait;
 }
 /* 0x4fbb80, creates the model of the character c (its model, ch_Create with the model name of its head record)

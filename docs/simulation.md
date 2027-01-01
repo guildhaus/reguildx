@@ -34,7 +34,7 @@ The rules:
   are shared: a machine's own bodies (below) step around its own alone.
 - A body's visibility (`CH_HIDDEN`, ch.c `ch_SetVisible`) is shared: only shared code changes it, at the same step on
   every machine. What one machine alone shows or hides (a shown building's bodies, the group on screen, a fade-in
-  beside the queue, a presentation's action) changes the drawing only (`CHARACTER.unshown`, ch.c `ch_Show`). The walks
+  beside the queue, a presentation's action) changes the drawing only (`CHPUPPET.unshown`, ch.c `ch_Show`). The walks
   of a machine's own bodies and inside a building, which are that machine's, meet the bodies as it draws them.
 - A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
   changes. Another scene's ground (not a fight's, which each fight keeps) is saved at a walk's first mark in it
@@ -90,13 +90,13 @@ shared logic never reads them, and netsum's `pos` covers the town only. A body's
 hand: netsum's character row holds them (`scene`, `queue`, `queue.acts`, `spot`, `hand`), and they are alike whatever
 each machine shows. The
 idle animation of a body in the shown interior plays in a slot of its own beside the body's, without root motion
-(`CHARACTER.idle`). The head a body shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.portrait`.
+(`CHPUPPET.idle`). The head a body shows is its own (`CHPUPPET.portrait`); the shared portrait is `AICHAR.portrait`.
 
 What a shared body does inside a building (a building's or a room's scene, `ch_IsInterior`) takes no shared time, as
 on a machine that never loaded the scene; the machine that shows the building shows it (ch.c ch_PresQueue):
 - A walk the shared code queues there is parked (`CHARACTER.parked`), never stepped by the shared queue. A parked walk
   in the body's scene becomes its presentation once the shared queue is done. One queued before a move out of the
-  shown building is walked by a stand-in (`CHARACTER.ghost`, a local copy of the body) that fades out, while the body
+  shown building is walked by a stand-in (`CHPUPPET.ghost`, a local copy of the body) that fades out, while the body
   is already where the move took it.
 - Its fades end at once, with the visibility it has where the building is not shown: hidden for a body of a building
   (a group), else as the fade has it. Where the building is shown, a fade-in is drawn beside the queue

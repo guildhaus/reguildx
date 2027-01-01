@@ -111,6 +111,9 @@ CHARACTER *ch_List[CH_MAX]; /* 0x1468ae0, the characters by id (CHARACTER.id) */
 /* the port's: the bodies' records by their slot, in place of the original's heap blocks; a slot's record is a body
    while ch_List names it. A deleted one keeps what it held, as a freed block did, until its slot is taken again */
 static CHARACTER ch_Bodies[CH_MAX];
+static CHPUPPET ch_Puppets[CH_MAX];
+
+CHPUPPET *ch_Puppet(const CHARACTER *ch) { return &ch_Puppets[ch - ch_Bodies]; }
 PATHOUT
 ch_Path; /* 0x14696e0, the result of a path search (xy = ch_achPathnameBuf, max 0x200); nothing of the
                   original reads 0x14696ec..0x1469700 */
@@ -219,7 +222,7 @@ void ch_Show(CHARACTER *ch, int show) {
     }
     if (ch->lowPolyBody)
       d3if_Show(ch->lowPolyBody, show);
-    ch->unshown = !show;
+    ch_Puppet(ch)->unshown = !show;
     ch_UpdateLowPoly(ch);
   }
 }
@@ -391,8 +394,8 @@ int ch_Delete(CHARACTER *ch) {
           cur = d3_CurrentScene;
           d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
         }
-        if (ch->onDelete)
-          ch->onDelete(ch);
+        if (ch_Puppet(ch)->onDelete)
+          ch_Puppet(ch)->onDelete(ch);
         d3if_Delete(ch->obj);
         ch->obj = 0;
         if (ch->transport && ch->transport->obj)
@@ -438,6 +441,7 @@ CHARACTER *ch_Alloc(void) {
   if (i < end) {
     ch = &ch_Bodies[i];
     memset(ch, 0, sizeof(CHARACTER));
+    memset(&ch_Puppets[i], 0, sizeof(CHPUPPET));
     ch_List[i] = ch;
     ch->id = i;
     ch->birth = ++ch_Births;
@@ -455,6 +459,7 @@ CHARACTER *ch_AllocAt(int id) {
   if (ch_List[id])
     return 0;
   memset(ch, 0, sizeof(CHARACTER));
+  memset(&ch_Puppets[id], 0, sizeof(CHPUPPET));
   ch_List[id] = ch;
   ch->id = id;
   ch->birth = ++ch_Births;
@@ -532,7 +537,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
   if (ch_LowPoly) {
     ch->lowPolyBody->owner = ch->obj->owner;
     ch->lowPolyBody->pickId = ch->obj->pickId;
-    if (ch_Flag(ch, CH_LOW_POLY)) {
+    if (ch_PFlag(ch, CHP_LOW_POLY)) {
       if (ch->obj->type != 1)
         d3if_Show(ch->obj, 0);
       if (ch->lowPolyBody->type == 1) {
@@ -556,7 +561,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         if ((ch->group == ch_CurrentGroup &&
              ch->scriptGroup == ch_CurrentScriptGroup) ||
             !ch->scriptGroup) {
-          if (ch->lowPolyBody->type == 1 && !ch->unshown) {
+          if (ch->lowPolyBody->type == 1 && !ch_Puppet(ch)->unshown) {
             d3if_Show(ch->lowPolyBody, 1);
             d3_RelightObject(ch->lowPolyBody);
           }
@@ -569,7 +574,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
             !d3_VecEqual(&ch->lowPolyBody->rotation, &ch->obj->rotation, 0.05f))
           d3_SetObjectRot(ch->lowPolyBody, &ch->obj->rotation);
       } else {
-        if (ch->obj->type == 1 && !ch->unshown) {
+        if (ch->obj->type == 1 && !ch_Puppet(ch)->unshown) {
           d3if_Show(ch->obj, 1);
           d3_RelightObject(ch->obj);
         }
@@ -577,16 +582,16 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
           d3if_Show(ch->lowPolyBody, 0);
       }
       anim = ch->lowPolyBody->info;
-      if (!anim || ch_Flag(ch, CH_LOW_POLY_ANIM_FAILED))
+      if (!anim || ch_PFlag(ch, CHP_LOW_POLY_ANIM_FAILED))
         return;
       s = ch->slot;
       if (s && !anim->slots[0].data) {
         if (!strstr(s->data->name, "gehen") &&
             !strstr(ch->slot->data->name, "karren_ziehen"))
           return;
-        sprintf(path, "lowpolycharacter/%s/%s_%s_LOW.baf", ch->lowname, "gehen",
-                ch->lowname);
-        sprintf(name, "%s_%s_LOW.baf", "gehen", ch->lowname);
+        sprintf(path, "lowpolycharacter/%s/%s_%s_LOW.baf", ch_Puppet(ch)->lowname, "gehen",
+                ch_Puppet(ch)->lowname);
+        sprintf(name, "%s_%s_LOW.baf", "gehen", ch_Puppet(ch)->lowname);
         vfs_ToSlashes(name);
         memset(&f, 0, sizeof(f));
         f.u.all = 0;
@@ -600,7 +605,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         s = d3anim_StartAnim(&ch->lowPolyBody->material->surf[0], name, f.anim);
         if (!s) {
           sprintf(msg, "ch_Updatelowpoly(): Could not attach ani: %s", path);
-          ch_SetFlag(ch, CH_LOW_POLY_ANIM_FAILED, 1);
+          ch_SetPFlag(ch, CHP_LOW_POLY_ANIM_FAILED, 1);
           return;
         }
         ch->lowPolyBody->info->slots[0].frame = ch->slot->frame;
@@ -618,13 +623,13 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
     if ((ch->group == ch_CurrentGroup &&
          ch->scriptGroup == ch_CurrentScriptGroup) ||
         !ch->scriptGroup) {
-      if (ch->obj->type == 1 && !ch->unshown) {
+      if (ch->obj->type == 1 && !ch_Puppet(ch)->unshown) {
         d3if_Show(ch->obj, 1);
         d3_RelightObject(ch->obj);
       }
     } else if (ch->obj->type != 1)
       d3if_Show(ch->obj, 0);
-  } else if (ch->obj->type == 1 && !ch->unshown) {
+  } else if (ch->obj->type == 1 && !ch_Puppet(ch)->unshown) {
     d3if_Show(ch->obj, 1);
     d3_RelightObject(ch->obj);
   }
@@ -695,7 +700,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
     ch_LoadLowAnims(ch, 1, "gehen");
     ch_UpdateLowPoly(ch);
   }
-  ch_SetFlag(ch, CH_IDLE_PENDING, 1);
+  ch_SetPFlag(ch, CHP_IDLE_PENDING, 1);
   return 1;
 }
 /* 0x403390, allocates a character and builds its mesh from name at pos (deletes it, 0 when the mesh fails) */
@@ -1219,9 +1224,9 @@ void ch_LoadLowAnims(CHARACTER *ch, int n, ...) {
   for (i = 0; i < n; i++) {
     name = va_arg(args, char *);
     if (*name) {
-      sprintf(file, "lowpolycharacter/%s/%s_%s_LOW.baf", ch->lowname, name,
-              ch->lowname);
-      sprintf(buf, "%s_%s_LOW.baf", name, ch->lowname);
+      sprintf(file, "lowpolycharacter/%s/%s_%s_LOW.baf", ch_Puppet(ch)->lowname, name,
+              ch_Puppet(ch)->lowname);
+      sprintf(buf, "%s_%s_LOW.baf", name, ch_Puppet(ch)->lowname);
       vfs_ToSlashes(buf);
       r = d3_FindAnim(buf);
       memset(&f, 0, sizeof(f));
@@ -1428,7 +1433,7 @@ static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInte
 /* the walks of a machine's own bodies and in a building are that machine's presentation, which meets the bodies as it
    draws them (ch_Show); the others' meet the shared visibility */
 static int ch_HiddenToWalks(const CHARACTER *ch) {
-  return ch->local || ch_SharedInterior(ch) ? ch->unshown : ch_Flag(ch, CH_HIDDEN);
+  return ch->local || ch_SharedInterior(ch) ? ch_Puppet(ch)->unshown : ch_Flag(ch, CH_HIDDEN);
 }
 
 int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch->pres && ch_Display()); }
@@ -1608,6 +1613,7 @@ void ch_MakeLocal(CHARACTER **ref) {
     return;
   ch = &ch_Bodies[i];
   *ch = *old;
+  ch_Puppets[i] = *ch_Puppet(old);
   ch_List[old->id] = 0;
   old->id = -1;
   ch_List[i] = ch;
@@ -2191,7 +2197,7 @@ int ch_DrawLog(char *buf, int size, int n) {
   for (pass = 0; pass < 2; pass++)
     for (k = 0; k < count && len < size; k++) {
       ch = ch_List[order[k]];
-      if (ch->obj == 0 || !ch_InTown(ch) || ch->unshown)
+      if (ch->obj == 0 || !ch_InTown(ch) || ch_Puppet(ch)->unshown)
         continue;
       if (anm_Index(ch) >= 0) {
         if (animals > 0 && ch_Culled(ch->obj) == pass) {
@@ -2284,18 +2290,18 @@ static void ch_StartIdle(CHARACTER *ch) {
     d3_LoadAnimStream(file, name, 0);
   s = d3anim_StartAnim(&ch->obj->material->surf[0], name, f.anim);
   if (!s) {
-    ch->idle = CH_IDLE_NEVER;
+    ch_Puppet(ch)->idle = CH_IDLE_NEVER;
     return;
   }
   s->timeout = d3t_SceneIndex(ch->scene) ? ch_MotionTimeout : -1;
-  ch->idle = idle;
+  ch_Puppet(ch)->idle = idle;
 }
 
 static void ch_EndIdle(CHARACTER *ch) {
   char name[272];
 
-  d3_ReleaseTexture(&ch->obj->material->surf[0], ch_IdleName(ch, ch->idle, name));
-  ch->idle = CH_IDLE_NONE;
+  d3_ReleaseTexture(&ch->obj->material->surf[0], ch_IdleName(ch, ch_Puppet(ch)->idle, name));
+  ch_Puppet(ch)->idle = CH_IDLE_NONE;
 }
 
 /* the port's presentation of a building's interior (docs/simulation.md, interiors; ch_PresQueue) */
@@ -2453,7 +2459,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     last = a;
   }
   g = 0;
-  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch->unshown &&
+  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch_Puppet(ch)->unshown &&
       ch->obj->info) {
     cur = d3_CurrentScene;
     d3if_SelectScene(from, 1);
@@ -2473,15 +2479,15 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     }
     return;
   }
-  g->ghost = 1;
+  ch_Puppet(g)->ghost = 1;
   _snprintf(g->obj->name, 0x3f, "ghost_%s", ch->obj->name);
   netsum_Trace("pres: step %u, %s leaves scene %d by a stand-in in slot %d", netsum_Steps(), ch->obj->name, from,
                g->id);
   g->group = ch->group;
   g->scriptGroup = ch->scriptGroup;
   g->walkSpeed = ch->walkSpeed;
-  g->texSet = ch->texSet;
-  d3if_SelectTextureSet(g->obj, &g->obj->material->surf[0], g->texSet, 1);
+  ch_Puppet(g)->texSet = ch_Puppet(ch)->texSet;
+  d3if_SelectTextureSet(g->obj, &g->obj->material->surf[0], ch_Puppet(g)->texSet, 1);
   d3_SetObjectRot(g->obj, &ch->obj->rotation);
   if (ch->handObject[0])
     ch_SetHandObject(g, 2, ch->handObject);
@@ -2531,7 +2537,7 @@ int ch_Update(void) {
       if (!act && ch_List[i]->parked)
         ch_Unpark(ch_List[i]);
       pres = ch_List[i]->pres;
-      if (ch_List[i]->idle > 0 && (act || pres || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
+      if (ch_Puppet(ch_List[i])->idle > 0 && (act || pres || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
         ch_EndIdle(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);
       if (act) {
@@ -2556,9 +2562,9 @@ int ch_Update(void) {
       if (ch_List[i]->lowPolyBody)
         ch_UpdateLowPoly(ch_List[i]);
       /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
-      if (!act && !pres && ch_List[i]->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene &&
+      if (!act && !pres && ch_Puppet(ch_List[i])->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene &&
           d3_CurrentScene && !ch_List[i]->slot && !ch_List[i]->next && !ch_List[i]->morph &&
-          ch_Flag(ch_List[i], CH_IDLE_PENDING) && !ch_Flag(ch_List[i], CH_HOLD_ANIM) &&
+          ch_PFlag(ch_List[i], CHP_IDLE_PENDING) && !ch_Flag(ch_List[i], CH_HOLD_ANIM) &&
           !(ch_List[i]->obj->material->flags & 0x40))
         ch_StartIdle(ch_List[i]);
       if (ch_List[i] && ch_List[i]->scene != ch_List[i]->obj->scene)
@@ -2568,7 +2574,7 @@ int ch_Update(void) {
     }
   }
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_List[i]->ghost && !CH_ACTIONS(ch_List[i]))
+    if (ch_List[i] && ch_Puppet(ch_List[i])->ghost && !CH_ACTIONS(ch_List[i]))
       ch_Delete(ch_List[i]);
   ch_UpdateFades();
   ch_LastUpdate = d3_Time;
@@ -3249,7 +3255,7 @@ void ch_ActMove2Universe(CHACTION *a) {
   if (!scene && ch_CurrentGroup == ch->group)
     d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], 0, 0);
   else if (ch_CurrentGroup == ch->group)
-    d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], ch->texSet, 1);
+    d3if_SelectTextureSet(ch->obj, &ch->obj->material->surf[0], ch_Puppet(ch)->texSet, 1);
   ch_ReleaseSit(ch);
   if (a->move.hasPos)
     ch_SetPos(ch, d3_WorldVec(&a->move.pos), 0);

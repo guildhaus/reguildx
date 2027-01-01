@@ -763,8 +763,9 @@ CHACTION *ls_ActionAt(int n) {
 int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   float zero[7];
   char blank[0x40];
-  /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue) */
-  unsigned short flags = ch_SharedFlags(c);
+  /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue); with the
+     drawing's bits, which the original kept in the same word */
+  unsigned short flags = ch_SharedFlags(c) | ch_Puppet(c)->flags;
   int id = ls_BodyIds[c->id];
   /* the port's: a body of a building is shown only where its building is (chwalk.c ch_ActFade): written hidden, as
      on the machines that do not show it */
@@ -2603,7 +2604,8 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   if (ls_Version >= 0x1005a)
     LS_R(l->sitAnim, 0x40)
   l->owner = (void *)id;
-  c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED);
+  ch_Puppet(c)->flags = c->flags & CHP_FLAGS;
+  c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED | CHP_FLAGS);
   return c;
 }
 /* a move's scene universe by its building and room: the room's, the building's for its main room (or none) */

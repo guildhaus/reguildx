@@ -3943,7 +3943,7 @@ void init_SetCharacterAnimations(AIBLD *b) {
 /* the port's: a body drawn or not as the shown building's scene sets it up, its shared visibility kept (ch.c
    ch_Show); a town body's drawing it changes is counted for the trace */
 static void init_ShowBody(CHARACTER *t, int show, int *changed) {
-  if (ch_InTown(t) && t->unshown != !show)
+  if (ch_InTown(t) && ch_Puppet(t)->unshown != !show)
     ++*changed;
   ch_Show(t, show);
 }

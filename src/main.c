@@ -1618,7 +1618,7 @@ CHARACTER *main_PlaceFamilyModel(char *dummy, char *model, int k) {
     ch_PreloadAnims(ch, 1, "bewegung/gehen");
     ch->obj->pickId = 0;
     ch->walkSpeed = 0.7f;
-    ch->familySlot = -1;
+    ch_Puppet(ch)->familySlot = -1;
     ch->group = 1;
     ch->pathType = 4;
     sv_RegisterNamePlate(
@@ -2022,7 +2022,7 @@ int main_ChooseFamily(int unused) {
         sv_PopRequest = 1;
       if (ai_ClickedObject != 0 &&
           (sel = (CHARACTER *)ai_ClickedObject->owner) != 0) {
-        if (sel->familySlot == -1) {
+        if (ch_Puppet(sel)->familySlot == -1) {
           v = 0;
           if (sel == o1 || sel == o2)
             v = 2;
@@ -2044,7 +2044,7 @@ int main_ChooseFamily(int unused) {
             k = 4;
           }
           main_Family_gw7.group[k] = v;
-          sel->familySlot = k;
+          ch_Puppet(sel)->familySlot = k;
           at = d3_FindObject(0, 0x100, 0, dn[k]);
           if (at != 0)
             ch_WalkToObjectTurn(sel, at);

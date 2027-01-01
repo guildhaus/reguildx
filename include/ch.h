@@ -77,24 +77,11 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
                      character is (0.5 minimum) and raised again by 0.01 per walk update */
   char handObject
       [0x40]; /* 0x1a8, the model in the right hand (ch_SetHandObject hand 2 on load) */
-  void (*onDelete)(
-      struct CHARACTER *
-          ch); /* 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
   D3OBJECT *lowPolyBody; /* 0x22c, low-poly body */
-  char lowname[0xa];     /* 0x230 */
-  unsigned char
-      texSet; /* 0x23a, the body's texture set (gm_SelectModelVariant: the owner's id modulo the
-                 mesh's set count), selected again when the character changes scene */
-  int familySlot; /* 0x23c, the family-choose slot the character was placed at (0 .. 5,
-                     main_ChooseFamily), -1: not placed */
   unsigned char
       pathType; /* 0x240, the path_Find unit type (selects the terrain cost table
                    path_Terrain[type] for this character; all three readers pass it
                    straight to path_Find's type argument) */
-  int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
-                   only: the original wrote it into the owner's AICHAR.portrait */
-  int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
-  int unshown; /* this machine's drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
   /* the port's: its place in this machine's order of creation, never repeated in the process: it ties ch_Order's
      names (a shared script's figures share a name, "hausbau_char_1", are created in the same order on every machine
      and take slots in another, evt.h evt_Share) and names its morph (ch_MorphName) */
@@ -103,7 +90,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
   struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
   int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
-  int ghost; /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
   int presOn; /* a presentation action runs or ran on the body since it rested; presSaved holds what it changed */
   /* where in its building the shared code last sent the body (ch_SendToSpot), alike on every machine: the scene
      object of that name, or for "" the scene's dummy that spotKey draws (ch_SpotObject); spotScene is the scene's key
@@ -120,6 +106,25 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
     char hands[3][0x40]; /* the names of the objects in the left and right hand and on the head, "" none */
   } presSaved;
 } CHARACTER;
+
+/* this machine's drawing of a body (ch_Puppet), by the body's slot: View */
+typedef struct CHPUPPET {
+  unsigned short flags; /* the CHP_* bits below: ch_PFlag, ch_SetPFlag */
+  /* the original's CHARACTER 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
+  void (*onDelete)(struct CHARACTER *ch);
+  char lowname[0xa]; /* the original's CHARACTER 0x230 */
+  /* the body's texture set (gm_SelectModelVariant: the owner's id modulo the mesh's set count), selected again when
+     the character changes scene */
+  unsigned char texSet;
+  int familySlot; /* the family-choose slot the character was placed at (0 .. 5, main_ChooseFamily), -1: not placed */
+  /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. The original wrote it into the
+     owner's AICHAR.portrait */
+  int portrait;
+  int idle;    /* the idle animation this machine plays on the body (ch_Update): CH_IDLE_* */
+  int unshown; /* the drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
+  int ghost;   /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
+} CHPUPPET;
+CHPUPPET *ch_Puppet(const CHARACTER *ch);
 /* CHARACTER.flags */
 #define CH_DIRTY 0x0001     /* its position changed */
 /* an action holds the current animation (ch_ActPlay looping until stopped, ch_ActSitDown, ch_ActPlayOnce):
@@ -130,21 +135,26 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
 #define CH_PAUSED 0x0004
 #define CH_WALKING 0x0008  /* a walk moves it */
 #define CH_SITTING 0x0010
-/* the shared visibility (ch_SetVisible); this machine's drawing is CHARACTER.unshown (ch_Show) */
+/* the shared visibility (ch_SetVisible); this machine's drawing is CHPUPPET.unshown (ch_Show) */
 #define CH_HIDDEN 0x0020
 #define CH_FADING 0x0040
-#define CH_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
-#define CH_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
 #define CH_FLED 0x0400                 /* the fighter has fled: its escape flag is up (cm_PlantEscapeFlag) */
-/* the body may play its idle animation: ch_CreateMesh sets it, the save loader clears it (the original's ch_Update
-   cleared it when the attach failed; the port's keeps that in CHARACTER.idle) */
-#define CH_IDLE_PENDING 0x1000
 /* the original's idle animation in the body's slot: a save may hold it, nothing sets it */
 #define CH_IDLE_ATTACHED 0x2000
 #define CH_NOFADE 0x4000        /* fade-in pending (met another character) */
 #define CH_FIGHT_BODY 0x8000    /* a fight's body (cmfight.c), which walks on every machine */
 #define ch_Flag(ch, f) (((ch)->flags & (f)) != 0)
 #define ch_SetFlag(ch, f, on) ((ch)->flags = (unsigned short)((on) ? (ch)->flags | (f) : (ch)->flags & ~(f)))
+/* CHPUPPET.flags, the drawing's: their bits are the ones the original kept in CHARACTER.flags, which a save holds */
+#define CHP_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
+#define CHP_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
+/* the body may play its idle animation: ch_CreateMesh sets it, the save loader clears it (the original's ch_Update
+   cleared it when the attach failed; the port's keeps that in CHPUPPET.idle) */
+#define CHP_IDLE_PENDING 0x1000
+#define CHP_FLAGS (CHP_LOW_POLY_ANIM_FAILED | CHP_LOW_POLY | CHP_IDLE_PENDING)
+#define ch_PFlag(ch, f) ((ch_Puppet(ch)->flags & (f)) != 0)
+#define ch_SetPFlag(ch, f, on) \
+  (ch_Puppet(ch)->flags = (unsigned short)((on) ? ch_Puppet(ch)->flags | (f) : ch_Puppet(ch)->flags & ~(f)))
 #define CH_IDLE_NONE 0
 #define CH_IDLE_STAND 1 /* stehen/stehen_newnoise */
 #define CH_IDLE_SIT 2   /* sitzend/sitz_newnoise */

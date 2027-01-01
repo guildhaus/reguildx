@@ -789,9 +789,9 @@ int chc_SetLowPoly(CHARACTER **ch, int *on) {
     return 1;
   }
   if (*on)
-    ch_SetFlag(*ch, CH_LOW_POLY, 1);
+    ch_SetPFlag(*ch, CHP_LOW_POLY, 1);
   else
-    ch_SetFlag(*ch, CH_LOW_POLY, 0);
+    ch_SetPFlag(*ch, CHP_LOW_POLY, 0);
   return 1;
 }
 /* 0x40d0d0, where is passed as the string itself (not a pointer to it) */

@@ -5304,7 +5304,7 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
   b->time = d3_Time;
   b->ch = ch;
   b->text = text;
-  ch->onDelete = sv_ReleaseBubble;
+  ch_Puppet(ch)->onDelete = sv_ReleaseBubble;
   if (name != 0)
     strcpy(b->name, name);
   else

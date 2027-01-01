@@ -222,8 +222,10 @@ The rules:
   Not written; hashed local.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
-- CHARACTER `unshown`, whether this machine draws the body (ch.c `ch_Show`; its visibility `CH_HIDDEN` is World):
-  View. Not written, not hashed.
+- CHPUPPET, a body's drawing beside its record by the slot (ch.c `ch_Puppet`): the low-poly and idle flags, the
+  texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, whether this machine
+  draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World): View. Its flags are written in the
+  body's flags word, where the original kept them; the rest is not written. Not hashed.
 
 ## The heap blocks of the World
 

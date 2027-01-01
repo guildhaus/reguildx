@@ -615,7 +615,7 @@ static int ns_Step(float v);
    offset, visibility (ch_Obstacle), the contacts and the speed its last path search left (ch_GetNewPath), the
    running action (its record, ns_ActionFields) and its walk's path, the animation that moves it (its root motion,
    d3anim_StepObject) and the one queued after, its turn's path animation and its cart. The town's walks step on every
-   machine alike, so all of it is shared but the flags word, whose low-poly and fade bits are each machine's drawing
+   machine alike, so all of it is shared but the flags word, whose fade bits are each machine's drawing
    (the shared bits: hidden), whether the model is inflated, and the action's fields its type names local */
 static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o = ch->obj;
@@ -1360,7 +1360,7 @@ void netsum_Tick(void) {
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
-    if (ch == 0 || ch->obj == 0 || ch->local || ch->ghost || (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
+    if (ch == 0 || ch->obj == 0 || ch->local || ch_Puppet(ch)->ghost || (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
       continue;
     v[0] = ch->obj->pos.x;
     v[1] = ch->obj->pos.y;
