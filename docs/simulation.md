@@ -43,8 +43,8 @@ The rules:
 - A walk map's ground types come from a table made at each build (d3_sm.c `d3sm_Build`), not kept by the terrain's
   address, which a later terrain can take.
 - A walk names its scene by a key (`init_SceneKey`), not a slot. A character's room moves by message (0x30, 0x2f), so
-  every machine moves the body. A move's (0x33) and a walk-to-dummy's (0x39) scene is a key too (ch.c
-  `ch_SceneKey`), as the queuing takes it.
+  every machine moves the body. A move's (0x33), a gate's (0x34) and a walk-to-dummy's (0x39) scene is a key too
+  (ch.c `ch_SceneKey`), as the queuing takes it.
 - A walk's retry after a failed path search, a fade's start and a wait's start are stamps of `tb_GameTicks`, not of
   `ch_Time` or `d3_Time`, which each machine's timer moves from its own start.
 - A walk's animation steps its root motion alike whoever loaded it first into the machine's cache, a display script

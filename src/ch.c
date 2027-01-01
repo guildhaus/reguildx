@@ -1500,7 +1500,7 @@ static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
       *scene = ch_SceneSlot(p->move.scene);
     } else if (p->type == 0x34) {
       n++;
-      *scene = p->gate.scene;
+      *scene = ch_SceneSlot(p->gate.scene);
     }
   return n;
 }
@@ -2746,7 +2746,7 @@ void ch_ActUsingGate(CHACTION *a) {
     return;
   cur = d3_CurrentScene;
   scene = d3t_SceneIndex(ch->scene);
-  if (scene == a->gate.scene) {
+  if (scene == ch_SceneSlot(a->gate.scene)) {
     ch_RemoveAction(a);
     return;
   }
@@ -2767,8 +2767,7 @@ void ch_ActUsingGate(CHACTION *a) {
      its model's type follows the low-poly swap (ch_UpdateLowPoly, the camera's distance) */
   if (ch_SharedInterior(ch) || (ch_InTown(ch) ? !ch_Flag(ch, CH_HIDDEN) : ch->obj->type != 1))
     ch_InsertAction(ch, a, 0x38, 0);
-  b = ch_InsertAction(ch, a, 0x33, a->gate.scene, a->gate.group,
-                      a->gate.scriptGroup);
+  b = ch_InsertAction(ch, a, 0x33, ch_SceneSlot(a->gate.scene), a->gate.group, a->gate.scriptGroup);
   strcpy(b->move.spot, a->gate.spot);
   ch_InsertAction(ch, b, 0x38, 1);
   ch_RemoveAction(a);
@@ -2785,7 +2784,7 @@ CHACTION *ch_UseGate(CHARACTER *ch, char *name, char *gate, int scene,
   a->type = 0x34;
   strcpy(a->gate.spot, name);
   strcpy(a->gate.name, gate);
-  a->gate.scene = scene;
+  a->gate.scene = ch_SceneKey(scene);
   a->gate.group = group;
   if (a->gate.scriptGroup == -1)
     err_Message("ch_UseGate: room_id == ID_NONE");

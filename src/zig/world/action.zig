@@ -179,6 +179,7 @@ pub const KindData = extern union {
     gate: extern struct {
         /// the gate's name
         name: [0x40]c_char,
+        /// the move's scene, by its key (ch.c ch_SceneKey)
         scene: i32,
         group: i32,
         script_group: i32,

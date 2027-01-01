@@ -918,6 +918,9 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   case 0x39:
     rec->walkToDummy.scene = 0;
     break;
+  case 0x34:
+    rec->gate.scene = 0;
+    break;
   }
 }
 /* 0x51aff0, writes the scene records: the count and the scene characters of ai_Chars (ls_WriteSceneCharacter, owner
@@ -2574,6 +2577,17 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED);
   return c;
 }
+/* a move's scene universe by its building and room: the room's, the building's for its main room (or none) */
+static int ls_RoomUniverse(int bldId, int room) {
+  AIBLD *bld = gm_BuildQuery(1, 1, bldId);
+  AIOBJ *part;
+
+  if (bld == 0)
+    return 0;
+  part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, room);
+  return part != 0 && part->proto != ob_AUSSEN_RAUM ? init_ObjectSceneUniverse(part) : init_BuildingSceneUniverse(bld);
+}
+
 /* 0x51e900, reads what ls_WriteSceneRecords writes: two lists of scene characters (ls_ReadCharacter; the owner id of
    the first turned back into its AICHAR with gm_FindChar, of the second into its AIOBJ with gm_Query), then for every
    scene character of ch_List: the universe of its building / object (group / scriptGroup) is selected, its mesh name
@@ -2586,7 +2600,8 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
    characters stay hidden. Then the action records of ch_Queue (0x300, from version 0x10044 0x500, from 0x10058 2000)
    and their links:
    the character, prev / next and the function of the action type; an action without prev becomes its character's
-   queue head ("invalid stockptr" without one), '3' actions get their scene universe (0x39 the one of its '3'),
+   queue head ("invalid stockptr" without one), '3' actions get their scene universe (0x39 the one of its '3'; the
+   port's: a gate's 0x34 by its building and room too),
    walks are reset; an action with a broken link ("invalid next or prev-action pointer") is unlinked and cleared.
    Returns 1, 0 when a read fails. */
 
@@ -2771,17 +2786,10 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         }
       }
       if (a->type == '3') {
-        bld = gm_BuildQuery(1, 1, a->move.group);
-        if (bld != 0) {
-          part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, a->move.scriptGroup);
-          if (part != 0 && part->proto != ob_AUSSEN_RAUM)
-            uni = init_ObjectSceneUniverse(part);
-          else
-            uni = init_BuildingSceneUniverse(bld);
-        } else {
-          uni = 0;
-        }
-        a->move.scene = ch_SceneKey(uni);
+        a->move.scene = ch_SceneKey(ls_RoomUniverse(a->move.group, a->move.scriptGroup));
+      } else if (a->type == 0x34) {
+        /* the port's: ch_UseGate's callers (cm.c) give it the scene of its building and room */
+        a->gate.scene = ch_SceneKey(ls_RoomUniverse(a->gate.group, a->gate.scriptGroup));
       } else if (a->type == 0x39) {
         /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
            (cm_ExChrWalkToDummy), whose universe the writer cleared */

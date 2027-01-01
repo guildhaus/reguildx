@@ -384,8 +384,9 @@ CHACTION *ch_TurnToObject(CHARACTER *ch, struct D3OBJECT *obj);
 void ch_DropWalkPath(const CHACTION *a);
 /* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
 int ch_IsInterior(int slot);
-/* a move's (0x33) and a walk-to-dummy's (0x39) scene is a key every machine gives alike (init_SceneKey), not the
-   slot, which each machine's order of loaded scenes gives; the queuing keys the slot it is given */
+/* a move's (0x33), a gate's (0x34) and a walk-to-dummy's (0x39) scene is a key every machine gives alike
+   (init_SceneKey), not the slot, which each machine's order of loaded scenes gives; the queuing (ch_UseGate for the
+   gate) keys the slot it is given */
 int ch_SceneKey(int slot);
 int ch_SceneSlot(int key);
 void ch_KeyQueuedScene(struct CHACTION *a);
