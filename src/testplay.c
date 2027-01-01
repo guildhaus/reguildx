@@ -1454,6 +1454,19 @@ static void tp_LateInsult(const TPSTEP *st, const char *line) {
   tp_SendDeed(line, &msg, c);
 }
 
+/* the minutes LATEINSULT waits after its time for the quarrel it is sent into: the other's insult that begins it may
+   be late, its dialog waiting for a cutscene that player's machine shows */
+#define TP_LATEINSULT_WAIT 120
+
+static int tp_LateInsultWaits(const TPSTEP *st, unsigned int now) {
+  AICHAR *c;
+
+  if (st->cmd != TP_LATEINSULT || now >= st->time + TP_LATEINSULT_WAIT)
+    return 0;
+  c = tp_OtherPlayer(st->args[0]);
+  return c != 0 && ((ai_Chars[ai_PlayerId].standing | c->standing) & AI_STANDING_QUARREL) == 0;
+}
+
 /* INTIMIDATE: the intimidation order's message 0x4b (lcamt.c) to the k-th other player character, for its 2 action
    points */
 static void tp_Intimidate(const TPSTEP *st, const char *line) {
@@ -3820,7 +3833,7 @@ static void tp_RunDue(int frame) {
     /* the view chaos leaves the building it shows for it (viewchaos.h) */
     if (testplay_AtFrame(tp_Due.cmd) && viewchaos_ShowsBuilding())
       return;
-    if (tp_QuicksaveWaits(&tp_Due, now) || tp_AiCaptureWaits(&tp_Due, now))
+    if (tp_QuicksaveWaits(&tp_Due, now) || tp_AiCaptureWaits(&tp_Due, now) || tp_LateInsultWaits(&tp_Due, now))
       return;
     tp_HasDue = 0;
     tp_DueWaitTraced = 0;

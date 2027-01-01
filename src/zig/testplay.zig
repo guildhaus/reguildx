@@ -395,7 +395,8 @@
 //!   GIFT <k>                       the courtship window's gift k (0 .. 2) of the player's courtship, -1 its close
 //!                                  button (the player command courtship_gift)
 //!   LATEINSULT <k>                 INSULT's letter to the k-th other player character without the panel's check
-//!                                  that neither quarrels: one sent before a quarrel began, refused on arrival
+//!                                  that neither quarrels: one sent before a quarrel began, refused on arrival;
+//!                                  held, up to two hours after its time, until one of the two quarrels
 //!
 //! The trials, feasts and meetings (docs/events.md) go out as their windows send them, from the issuing machine:
 //!

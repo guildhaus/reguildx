@@ -73,8 +73,8 @@
 # ended at noon, the second paying daily; the affair against the second's lover follows, after which no affair runs
 # until her next day. In the year 2 player 0 insults the player (p0.txt), whose duel challenge
 # the player takes up, answering twice in the minute, the second answer refused as stale: the duel would be the next
-# morning, after the run. The player's insult letter of player 0,
-# sent as if before that quarrel began (LATEINSULT), is refused on arrival, as both quarrel; its end leaves their
+# morning, after the run. The player's insult letter of player 0, sent once that quarrel has begun as if before it
+# (LATEINSULT), is refused on arrival, as both quarrel; its end leaves their
 # quarrel's marks, so the panel offers no insult after it. Before it the player ends the quarrels a computer's insult
 # may have brought it (PEACE), as player 0 does.
 year 0 06:04 PROTECT 50.0 expect issued
