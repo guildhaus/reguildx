@@ -127,8 +127,8 @@ are read as `AICHAR_HUMAN`. What else each machine has its own way is written al
   the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
   path as one machine's presentation (a windmill's sails, which scripts that are not shared turn), now or before, at
   its pose before its first such path (d3_anim.c `d3anim_KeepBase`), as on a machine whose scripts never moved it: a
-  path frees itself at its end, and a turn started during another ends where that one was; an object's angles less
-  their whole turns; no group head that is the display's own (a gfx info's model, a body) and saves nothing.
+  path frees itself at its end, and a turn started during another ends where that one was; no group head that is the
+  display's own (a gfx info's model, a body) and saves nothing.
 
 ## Network saves
 

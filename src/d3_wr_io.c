@@ -56,14 +56,9 @@ extern D3OBJECT *d3if_MegaCam;
    followed this machine's frames and the random phase of its lamp (sv.c sv_UpdateSkyPhase), and an object that one
    machine's presentation moved on a path (a windmill's sails, turned by scripts that are not shared) at its pose
    before its first such path (d3anim_PathBase): a path frees itself at its end, and a turn started during another
-   ends where that one was, so one machine has moved it and another not at all; and an angle less its whole turns */
+   ends where that one was, so one machine has moved it and another not at all. An object's angles go out as it has
+   them, whole turns and all: the reader builds its matrix from them, as the game that saved built it */
 char d3_SaveShared;
-
-static float d3_LessTurns(float a) {
-  const float circle = 6.2831855f;
-
-  return a - circle * floorf(a / circle + 0.5f);
-}
 
 void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
   static const D3VECTOR4 origin;
@@ -114,11 +109,6 @@ void d3_WriteObject(VFSFILE *f, D3OBJECT *obj) {
       rot = shared ? origin.v : obj->rotation;
       if (d3_SaveShared && !shared)
         d3anim_PathBase(obj, &pos, &rot);
-      if (d3_SaveShared) {
-        rot.x = d3_LessTurns(rot.x);
-        rot.y = d3_LessTurns(rot.y);
-        rot.z = d3_LessTurns(rot.z);
-      }
       bio_wr_v3(f, &pos);
       bio_wr_v3(f, &rot);
       bio_wr_c(f, obj->flagBits.savedPose);
