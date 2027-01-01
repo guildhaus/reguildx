@@ -652,6 +652,19 @@ static int cm_ApplyGoodsDelta(const G17GOODSMSG *d);
 static int cm_ApplySellObjekt(void *msg);
 static int cm_MakeGoods(G17MAKEMSG *mk, G17STAT *s);
 static int cm_ApplyMakeGoods(void *msg);
+static int cm_ApplyDeleteObject(void *msg);
+static int cm_ApplyOwnership(void *msg);
+static int cm_ApplySetHome(void *msg);
+static int cm_ApplyGebUpgrade(void *msg);
+static int cm_ApplyBuildingDestroyed(void *msg);
+static int cm_ApplyFreeObject(void *msg);
+static int cm_ApplyCartState(void *msg);
+static int cm_ApplyClearRoute(void *msg);
+static int cm_ApplyCreateBuilding(void *msg);
+static int cm_CreateGeb(G17GEBMSG *g, G17STAT *s);
+static int cm_ApplyCreateGeb(void *msg);
+static int cm_PlacePlant(G17PLANTMSG *pl, G17STAT *s);
+static int cm_ApplySetPlant(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1397,6 +1410,7 @@ int cm_EndGroup(const char *s) {
 
 int cm_SendCreateBuilding(unsigned char kind, int owner, short flags) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_CREATE_BUILDING;
   if (kind == 0)
@@ -1406,6 +1420,9 @@ int cm_SendCreateBuilding(unsigned char kind, int owner, short flags) {
   m.build.flags = flags;
   memset(m.build.block, 0, sizeof(m.build.block));
   m.build.hasBlock = 0;
+  slot = cm_CallHere(CMMSG_CREATE_BUILDING, cm_ApplyCreateBuilding, &m.build);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4650, message 0xb */
@@ -1466,6 +1483,8 @@ void cm_SendDeleteObject(int objectId) {
 
   m.type = CMMSG_DELETE_OBJECT;
   m.del.objectId = (unsigned short)objectId;
+  if (cm_CallHere(CMMSG_DELETE_OBJECT, cm_ApplyDeleteObject, &m.del) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c47e0, message 0xf: moves d of the goods / money of player c from a to b (-1: none); returns its send slot (cm_GetSlotState) */
@@ -1838,6 +1857,7 @@ int cm_SendMoveObject(int holder, int objId, int entry) {
 int cm_SetPlant(int bldId, unsigned char x, unsigned char z, int type,
                 unsigned char fall, int fallId) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_SET_PLANT;
   m.plant.bldId = bldId;
@@ -1846,6 +1866,9 @@ int cm_SetPlant(int bldId, unsigned char x, unsigned char z, int type,
   m.plant.type = type;
   m.plant.fall = fall;
   m.plant.fallId = fallId;
+  slot = cm_CallHere(CMMSG_SET_PLANT, cm_ApplySetPlant, &m.plant);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c50b0, message 0x2d: creates an object of kind 0x1b5 in the building owner, its +0x1c set to value;
@@ -1924,6 +1947,8 @@ void cm_SendCartState(int cartId, int state) {
   m.type = CMMSG_CART_STATE;
   m.cart.cartId = cartId;
   m.cart.state = state;
+  if (cm_CallHere(CMMSG_CART_STATE, cm_ApplyCartState, &m.cart) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c52a0, sends message 0x34: its handler (0x4c9d80) places character charId on the stage at building bldId (object objId,
@@ -2011,11 +2036,15 @@ void cm_SendChrUseGates(int charId, int bldId, int objId) {
 
 int cm_SendOwnership(int bldId, int masterId, int ownerId) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_OWNERSHIP;
   m.owner.bldId = bldId;
   m.owner.masterId = masterId;
   m.owner.ownerId = ownerId;
+  slot = cm_CallHere(CMMSG_OWNERSHIP, cm_ApplyOwnership, &m.owner);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c54e0, sends the message 0x3a with a building id (he_RunUpgrade, when the building event 0x1e ends; reasoned:
@@ -2026,6 +2055,8 @@ void cm_SendUpgradeDone(int bldId) {
 
   m.type = CMMSG_GEB_UPGRADE;
   m.upgrade.bldId = bldId;
+  if (cm_CallHere(CMMSG_GEB_UPGRADE, cm_ApplyGebUpgrade, &m.upgrade) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5510, message 0x3b: the building bldId is destroyed - handler 0x4cb100 */
@@ -2035,6 +2066,8 @@ void cm_SendBuildingDestroyed(int bldId) {
 
   m.type = CMMSG_BUILDING_DESTROYED;
   m.destroy.bldId = bldId;
+  if (cm_CallHere(CMMSG_BUILDING_DESTROYED, cm_ApplyBuildingDestroyed, &m.destroy) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5540, message 0x39 (b first) */
@@ -2045,6 +2078,8 @@ void cm_SendBoss(int charId, int bldId) {
   m.type = CMMSG_SET_HOME;
   m.home.charId = charId;
   m.home.bldId = bldId;
+  if (cm_CallHere(CMMSG_SET_HOME, cm_ApplySetHome, &m.home) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5580, message 0x3c */
@@ -2258,6 +2293,8 @@ void cm_SendFreeObject(int objId) {
 
   m.type = CMMSG_FREE_OBJECT;
   m.freeObject.objId = objId;
+  if (cm_CallHere(CMMSG_FREE_OBJECT, cm_ApplyFreeObject, &m.freeObject) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5aa0, message 0x4b (0x80 bytes of p) */
@@ -2274,6 +2311,7 @@ void cm_SendChat(void *p) {
 
 int cm_RequestCreateGeb(int owner, int kind, D3VECTOR4 *pos, int *rot) {
   G17MSG m;
+  int slot;
   char buf[0x100];
   int i;
 
@@ -2287,6 +2325,9 @@ int cm_RequestCreateGeb(int owner, int kind, D3VECTOR4 *pos, int *rot) {
     ((int *)&m.geb.rot)[i] = rot[i];
   sprintf(buf, "cm_RequestCreateGeb(): pos %f   %f   %f", pos->x, pos->y,
           pos->z);
+  slot = cm_CallHere(CMMSG_CREATE_GEB, cm_ApplyCreateGeb, &m.geb);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5b90, sends message 0x4d (character a); the event handlers send it before they walk a character away (reasoned: halts it) */
@@ -2629,6 +2670,8 @@ void cm_SendClearRoute(AIOBJ *o) {
 
   m.type = CMMSG_CLEAR_ROUTE;
   m.route.objId = o->objId;
+  if (cm_CallHere(CMMSG_CLEAR_ROUTE, cm_ApplyClearRoute, &m.route) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c6350, check of message 0xf: 1 when the holder of its to id has less money (the currency of player
@@ -2961,31 +3004,39 @@ int cm_ExLoadBlock(G17MSG *m, G17STAT *s) {
    character resolved by id */
 
 int cm_ExCreateBuilding(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyCreateBuilding(&m->build);
+
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    cm_SetSlotValue(s, CM_SLOT_BUILDING, cm_HereRef);
+  }
+  return r;
+}
+
+/* the building made the slot's value (cm_KeepValue); 1: none made */
+static int cm_ApplyCreateBuilding(void *msg) {
+  G17BUILDMSG *g = msg;
   AIBLD *b;
   unsigned short k;
   int id;
 
-  if (m->build.owner == -1) {
+  if (g->owner == -1) {
     k = 0xffff;
   } else {
-    id = cm_ResolveId(m->build.owner);
-    m->build.owner = id;
+    id = cm_ResolveId(g->owner);
+    g->owner = id;
     for (k = 0; k < 0x300; k++)
       if (ai_Chars[k].id != 0xffff && (int)ai_Chars[k].netId == id)
         break;
     if (k >= 0x300)
       return 1;
   }
-  b = gm_CreateBuilding(m->build.kind, k);
+  b = gm_CreateBuilding(g->kind, k);
   if (b == 0)
     return 1;
   cm_LastBuildingId = b->id;
-  b->marks = m->build.flags;
+  b->marks = g->flags;
   cm_KeepValue(CM_SLOT_BUILDING, b);
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    cm_SetSlotValue(s, CM_SLOT_BUILDING, b);
-  }
   return 0;
 }
 /* 0x4c6bf0, handler of type 0xb: creates the character of the message (gm_CreateCharacter) in the building bldId,
@@ -3093,12 +3144,23 @@ int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
    killed) */
 
 int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyDeleteObject(&m->del);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the object's building freed or its character killed; 1 when none, or an object */
+static int cm_ApplyDeleteObject(void *msg) {
+  G17DELETEMSG *d = msg;
   AIBLD *b;
   AIOBJ *o;
   AICHAR *c;
 
-  m->del.objectId = (unsigned short)cm_ResolveId(m->del.objectId);
-  if (gm_FindById(&b, &o, &c, m->del.objectId) == 0)
+  d->objectId = (unsigned short)cm_ResolveId(d->objectId);
+  if (gm_FindById(&b, &o, &c, d->objectId) == 0)
     return 1;
   if (b != 0) {
     if (gm_FreeBuilding(b) != 0)
@@ -3108,8 +3170,6 @@ int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
       return 1;
     gm_KillSpieler(c->id, 1);
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c6f60, handler of type 0xf: takes the amount of the player's money good from the to holder (the payer
@@ -4732,7 +4792,10 @@ static int cm_ApplyRemoveOwned(void *msg) {
    the plant felled with that id is put back (its object rebuilt, fallId -1). The state 1 (2: nothing set), kind
    5, the plant */
 
-int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
+int cm_ExSetPlant(G17MSG *m, G17STAT *s) { return cm_PlacePlant(&m->plant, s); }
+
+/* the plant set as the handler says, its slot s (0 in place: no value, as without a slot) */
+static int cm_PlacePlant(G17PLANTMSG *pl, G17STAT *s) {
   char r = 2;
   int fits = 0;
   int save = d3_CurrentScene;
@@ -4740,21 +4803,21 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
   AIBLD *b;
   G15TREE *t;
 
-  b = gm_BuildQuery(1, 1, m->plant.bldId);
+  b = gm_BuildQuery(1, 1, pl->bldId);
   if (b != 0) {
-    t = veg_FindType(m->plant.type);
-    if (t != 0 && m->plant.fall == 0) {
-      if (veg_Fits(veg_Plants(b), m->plant.x, m->plant.z, t->size) != 0)
+    t = veg_FindType(pl->type);
+    if (t != 0 && pl->fall == 0) {
+      if (veg_Fits(veg_Plants(b), pl->x, pl->z, t->size) != 0)
         fits = 1;
     } else
       fits = 1;
-    if (m->plant.fall != 0) {
-      o = veg_FindPlantAt(veg_Plants(b), m->plant.x, m->plant.z);
+    if (pl->fall != 0) {
+      o = veg_FindPlantAt(veg_Plants(b), pl->x, pl->z);
       if (o != 0 && o->fallId != -1)
         return 1;
-    } else if (m->plant.fallId != -1) {
-      o = veg_FindPlantAt(veg_Plants(b), m->plant.x, m->plant.z);
-      if (o != 0 && o->fallId == m->plant.fallId) {
+    } else if (pl->fallId != -1) {
+      o = veg_FindPlantAt(veg_Plants(b), pl->x, pl->z);
+      if (o != 0 && o->fallId == pl->fallId) {
         d3if_SelectScene(
             init_BuildingUniverse[(unsigned char)ai_BldProtos[b->type].kind], 1);
         d3if_Delete(*veg_Model(o));
@@ -4773,14 +4836,14 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
     if (fits != 0) {
       d3if_SelectScene(
           init_BuildingUniverse[(unsigned char)ai_BldProtos[b->type].kind], 1);
-      o = veg_SetPlant(veg_Plants(b), m->plant.x, m->plant.z, m->plant.type,
-                       m->plant.fall);
+      o = veg_SetPlant(veg_Plants(b), pl->x, pl->z, pl->type,
+                       pl->fall);
       d3if_SelectScene(save, 1);
     }
     if (o != 0) {
       r = 1;
-      if (m->plant.fall != 0)
-        o->fallId = m->plant.fallId;
+      if (pl->fall != 0)
+        o->fallId = pl->fallId;
     }
   }
   if (s != 0) {
@@ -4790,6 +4853,8 @@ int cm_ExSetPlant(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplySetPlant(void *msg) { return cm_PlacePlant(msg, 0); }
 /* 0x4c9740, message 0x2d: creates the church's sermon object (kind 0x1b5) in the building owner (data[4], resolved
    by cm_ResolveId), copies the sermon settings (data[8], AISERMON) into it and sets it 0x40 percent full */
 
@@ -5023,19 +5088,28 @@ int cm_ExChrSetPos(G17MSG *m, G17STAT *s) {
 /* 0x4c9d00, handler of message 0x33 (cm_SendCartState): the cart "sp_<cartId>" gets the action 0x38 with state */
 
 int cm_ExCartState(G17MSG *m, G17STAT *s) {
-  char buf[0x80];
-  CHARACTER *p;
+  int r;
 
-  sprintf(buf, "sp_%i", m->cart.cartId);
-  p = ch_FindByName(buf);
-  if (p == 0)
-    return 1;
-  ch_AddAction(p, 0x38, m->cart.state);
-  if (s != 0) {
+  r = cm_ApplyCartState(&m->cart);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+/* 1: no such cart body */
+static int cm_ApplyCartState(void *msg) {
+  const G17CARTSTATEMSG *c = msg;
+  char buf[0x80];
+  CHARACTER *p;
+
+  sprintf(buf, "sp_%i", c->cartId);
+  p = ch_FindByName(buf);
+  if (p == 0)
+    return 1;
+  ch_AddAction(p, 0x38, c->state);
   return 0;
 }
 /* 0x4c9d80, handler of message 0x34 (cm_SendPlaceOnStage): places the character charId on the stage of the
@@ -5358,39 +5432,62 @@ int cm_ExChrAnim(G17MSG *m, G17STAT *s) {
    sends -1 when the building's owner is not its master); the decompiled body read the id through the null */
 
 int cm_ExOwnership(G17MSG *m, G17STAT *s) {
-  AIBLD *b;
-  AICHAR *c1, *c2;
+  int r;
 
-  b = gm_BuildQuery(1, 1, m->owner.bldId);
-  if (b == 0)
-    return 1;
-  c1 = gm_FindChar(m->owner.ownerId);
-  if (c1 == 0 && m->owner.ownerId != -1)
-    return 1;
-  c2 = gm_FindChar(m->owner.masterId);
-  if (c2 == 0 && m->owner.masterId != -1)
-    return 2;
-  gm_AssignBuilding(b, c2 != 0 ? c2->id : AI_NO_CHAR, c1 != 0 ? c1->id : AI_NO_CHAR);
-  if (s != 0) {
+  r = cm_ApplyOwnership(&m->owner);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+/* 1 or 2 when the building or a character is unknown */
+static int cm_ApplyOwnership(void *msg) {
+  const G17OWNERMSG *o = msg;
+  AIBLD *b;
+  AICHAR *c1, *c2;
+
+  b = gm_BuildQuery(1, 1, o->bldId);
+  if (b == 0)
+    return 1;
+  c1 = gm_FindChar(o->ownerId);
+  if (c1 == 0 && o->ownerId != -1)
+    return 1;
+  c2 = gm_FindChar(o->masterId);
+  if (c2 == 0 && o->masterId != -1)
+    return 2;
+  gm_AssignBuilding(b, c2 != 0 ? c2->id : AI_NO_CHAR, c1 != 0 ? c1->id : AI_NO_CHAR);
   return 0;
 }
 /* 0x4cab40, handler of message 0x39 (cm_SendBoss): the building bldId becomes the home (residence) of the character
    charId (-1: none); a home building (AIBLDPROTO.kind 1) counts its residents up to the capacity of its ord kind record
    (fails when full), the former home counts one down */
 int cm_ExSetHome(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplySetHome(&m->home);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+/* 1 when the building or the character is unknown or the home is full */
+static int cm_ApplySetHome(void *msg) {
+  const G17HOMEMSG *h = msg;
   ORDKIND kind;
   AIBLD *b, *o;
   AICHAR *c;
 
-  b = gm_BuildQuery(1, 1, m->home.bldId);
+  b = gm_BuildQuery(1, 1, h->bldId);
   if (b == 0)
     return 1;
-  c = gm_FindChar(m->home.charId);
-  if (c == 0 && m->home.charId != -1)
+  c = gm_FindChar(h->charId);
+  if (c == 0 && h->charId != -1)
     return 1;
   if (ai_BldProtos[b->type].kind == gt_PERSONALWOHNUNG) {
     ord_GetKindRecord(b->type, &kind);
@@ -5404,11 +5501,6 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
       o->residents--;
   }
   c->residence = ai_BuildingRef(b);
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4cac40, handler of message 0x3a ("cm_ExGebUpgrade"): the building bldId goes one level up (its type is the next of
@@ -5417,6 +5509,20 @@ int cm_ExSetHome(G17MSG *m, G17STAT *s) {
    is loaded in the town scene and replaces the old object at its place and heading, with the upgrade effect
    script, the hooks, banners, the season's textures, torches, lights and a restarted chimney smoke. */
 int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyGebUpgrade(&m->upgrade);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_REFUSED;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+/* 1 when the building is unknown or at its highest level */
+static int cm_ApplyGebUpgrade(void *msg) {
+  const G17UPGRADEMSG *u = msg;
   char name[0x80];
   char path[0x104];
   char found[0x100];
@@ -5429,7 +5535,7 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
   EVTSCRIPT *sc;
   int i, save, season, size;
 
-  b = gm_BuildQuery(1, 1, m->upgrade.bldId);
+  b = gm_BuildQuery(1, 1, u->bldId);
   if (b == 0)
     return 1;
   t = &ai_BldProtos[b->type];
@@ -5525,11 +5631,6 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
     }
   }
   gm_RefreshGoodsLists(ai_TownSlot);
-  if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4cb100, message 0x3b (cm_SendBuildingDestroyed): destroys the building m->destroy.bldId - frees its carts,
@@ -5537,13 +5638,27 @@ int cm_ExGebUpgrade(G17MSG *m, G17STAT *s) {
    frees the building record */
 
 int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyBuildingDestroyed(&m->destroy);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_REFUSED;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+/* 1: no such building */
+static int cm_ApplyBuildingDestroyed(void *msg) {
+  const G17BLDMSG *d = msg;
   int save = d3_CurrentScene;
   AIBLD *b;
   AIOBJ *o;
   int i;
   EVTSCRIPT *sc;
 
-  b = gm_BuildQuery(1, 1, m->destroy.bldId);
+  b = gm_BuildQuery(1, 1, d->bldId);
   if (b == 0)
     return 1;
   if (b == sv_PickedObject)
@@ -5568,11 +5683,6 @@ int cm_ExBuildingDestroyed(G17MSG *m, G17STAT *s) {
   }
   d3if_SelectScene(save, 1);
   gm_FreeBuilding(b);
-  if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4cb210, message 0x3c (cm_SendHandOverCrimes): hands the crimes over (or reopens them); the state is 2 unless
@@ -6010,17 +6120,26 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
    find returns 1 */
 
 int cm_ExFreeObject(G17MSG *m, G17STAT *s) {
-  AIOBJ *t;
+  int r;
 
-  t = gm_FindObjectInst(m->freeObject.objId);
-  if (t == 0)
-    return 1;
-  gm_FreeObject(t);
-  if (s != 0) {
+  r = cm_ApplyFreeObject(&m->freeObject);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+/* 1: no such object */
+static int cm_ApplyFreeObject(void *msg) {
+  const G17OBJIDMSG *o = msg;
+  AIOBJ *t;
+
+  t = gm_FindObjectInst(o->objId);
+  if (t == 0)
+    return 1;
+  gm_FreeObject(t);
   return 0;
 }
 /* 0x4cbbd0, handler of message 0x4b (cm_SendChat): the chat text is appended to cm_ChatLogList (cleared first once it
@@ -6066,7 +6185,10 @@ int cm_ExChat(G17MSG *m, G17STAT *s) {
    construction site (lc_GetGebaeudeBauplatz); banners and the road follow. s (when given) gets the building
    (state 1, kind 2). Returns 1 when the character or the building is missing, else 0 */
 
-int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
+int cm_ExCreateGeb(G17MSG *m, G17STAT *s) { return cm_CreateGeb(&m->geb, s); }
+
+/* the building made as the handler says, its slot s (0 in place: no value, as without a slot) */
+static int cm_CreateGeb(G17GEBMSG *g, G17STAT *s) {
   char tmp[0x80];
   char path[MAX_PATH];
   char text[0x100];
@@ -6079,10 +6201,10 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
   D3OBJECT *o;
   int scene, i;
 
-  c = gm_FindChar(m->geb.owner);
+  c = gm_FindChar(g->owner);
   if (c == 0)
     return 1;
-  b = gm_CreateBuilding(m->geb.kind, c->id);
+  b = gm_CreateBuilding(g->kind, c->id);
   if (b == 0)
     return 1;
   cm_LastBuildingId = b->id;
@@ -6101,9 +6223,9 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
       if (vfs_GetPath(path, vfs_Root, vfs_Root, found) != 0) {
         scene = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        pos.x = m->geb.pos.x;
-        pos.y = m->geb.pos.y;
-        pos.z = m->geb.pos.z;
+        pos.x = g->pos.x;
+        pos.y = g->pos.y;
+        pos.z = g->pos.z;
         o = d3_LoadGroup(path, 0, 0);
         if (o == 0) {
           sprintf(name,
@@ -6112,7 +6234,7 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
         } else {
           memset(&site, 0, sizeof(site));
           d3_SetObjectPos(o, &pos.v);
-          d3_SetObjectRot(o, &m->geb.rot);
+          d3_SetObjectRot(o, &g->rot);
           ai_DropObjectAt(o, &pos.v);
           init_HookObject(o, b, 2);
           ai_BuildingName(b->type, tmp);
@@ -6148,6 +6270,8 @@ int cm_ExCreateGeb(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyCreateGeb(void *msg) { return cm_CreateGeb(msg, 0); }
 /* 0x4cbff0, message 0x4d (cm_SendCharHalt): stops the event script the character's model runs; an id
    gm_FindChar does not find returns 1 */
 
@@ -7128,19 +7252,28 @@ int cm_ExSetRoute(G17MSG *m, G17STAT *s) {
    (rt_FreeRoute); s->state 2, then 1; returns -1 when the object is gone */
 
 int cm_ExClearRoute(G17MSG *m, G17STAT *s) {
-  AIOBJ *q;
+  int r;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  q = gm_FindObjectInst(m->route.objId);
+  r = cm_ApplyClearRoute(&m->route);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* -1: no such cart */
+static int cm_ApplyClearRoute(void *msg) {
+  const G17ROUTEMSG *r = msg;
+  AIOBJ *q;
+
+  q = gm_FindObjectInst(r->objId);
   if (q == 0)
     return -1;
   rt_FreeRoute(q);
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 
