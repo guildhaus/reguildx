@@ -15,7 +15,6 @@ pub const count = shared_count + local_count;
 pub const Event = extern struct {
     pub const c_name = "HEEVENT";
     pub const c_anonymous = .{ "message_words", "members", "kind_data" };
-    pub const c_includes = .{"he_tail_types.h"};
     /// a record of the local pool takes a slot of each machine's own
     pub const netsum_local = .{"generation"};
     /// what netsum names a reference to it by (reflect.zig)
@@ -411,11 +410,9 @@ pub const Members = extern union {
 };
 
 /// A kind's own data: the variants below, decoded from its message (he.c he_TakeKindData), or for the other kinds
-/// the message's words from its +0x58, whose fields C names per kind (include/he_tail.h). A variant keeps the
-/// offsets of those words: the save and the record's post (message 0x1d) carry the tail as it is.
+/// the message's words from its +0x58 as they are. A variant that he_TakeKindData fills by HE_TAKE keeps the
+/// offsets of the message's words its fields come from.
 pub const KindData = extern union {
-    pub const c_members = "he_tail.h";
-
     tail: [40]i32,
     extraction: Extraction,
     production: Production,
@@ -783,7 +780,7 @@ pub const StoreExtension = extern struct {
     rounds: i32,
 };
 
-/// the rows of a building's personnel book (include/he_tail_types.h HE_HIRE_ROWS)
+/// the rows of a building's personnel book (include/ai_types.h HE_HIRE_ROWS)
 pub const hire_rows = 12;
 
 /// the hire of workers for the rows of a building's personnel book (he_c.c he_RunHireWorker); the building is the

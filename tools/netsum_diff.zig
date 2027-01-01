@@ -9,7 +9,7 @@
 //! "obj 5001 kind=12" an object by its objId with its kind (its fields, its container inBld / inChr, the object holding
 //! it, the next of its list), "o" an office, "p" a player record, "g" the id counters, "pos 3" a body in the town,
 //! "party 2" a scene party record, "e 1234 kind=0xf" an event by its id with its kind (a word of its tail with its
-//! place there, as include/he_tail.h counts: "tail[3] +0xc"), "er 1234 kind=0x4" one of the AI's errands, as an event,
+//! byte offset there: "tail[3] +0xc"), "er 1234 kind=0x4" one of the AI's errands, as an event,
 //! "se 1234 kind=0x80" an event of a shared kind, "m 87" a market's goods record (its block times 86, then the record
 //! + 1), "f 0" the first fight slot's simulation and "f 1" .. "f 32" its fighters' copies, "f 33" the next slot's, "pl
 //! 3" a plant map, "al 3" an alchemist record, "rt 3" a route, by slot.

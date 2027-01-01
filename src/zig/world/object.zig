@@ -52,7 +52,7 @@ pub const KindData = extern union {
     pub const c_anonymous = .{ "store", "table" };
 
     kind_data: [kind_data_size]u8,
-    /// a workshop's store slots, bought by the order ai_BuySlots sends (he_tail.h slotOrder1c / slotOrder1d) and
+    /// a workshop's store slots, bought by the order ai_BuySlots sends (HEEVENT.slotOrder first / second) and
     /// compared with AIENTRY need1c / need20; a market's potential its goods' count, a cargo's its slots
     slots: extern struct {
         first: u8,

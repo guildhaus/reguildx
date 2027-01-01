@@ -156,7 +156,7 @@ int ai_WorkLoad(void) {
 
   n = 0;
   for (j = he_FindEvent(1, 0, HE_AI_WATCH_TRANSPORT); j; j = he_NextEvent()) {
-    if (j->flags == 0)
+    if (j->trade.deferred == 0)
       n++;
   }
   return ai_TradeMsgCount + n;

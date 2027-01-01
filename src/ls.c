@@ -3191,7 +3191,7 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
       return 0;
   }
   if (rec->kind == HE_GEBAEUDE_BAUEN) {
-    LS_R(&rec->cart, size2)
+    LS_R(rec->tail, size2)
     if (rec->stage == 6)
       rec->construction.placing = 0;
     /* the port's: the scripts are not saved, and the shared ones' ids count anew in each game (evt.c
@@ -3199,10 +3199,10 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
        playing, the next stage starts the builders' script again, which the original's stale id kept away */
     rec->construction.script = -1;
   } else if (rec->kind == HE_BARDE) {
-    LS_R(&rec->cart, size2)
+    LS_R(rec->tail, size2)
     rec->bard.script = -1; /* the port's: as the construction's */
   } else {
-    LS_R(&rec->cart, size2)
+    LS_R(rec->tail, size2)
   }
   rec = he_FreeRecord(read.kind);
   if (rec == 0) {
@@ -3373,7 +3373,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
    ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory,
    linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d
    0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2
-   and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x78 / 0x76 / 0x14 get their own fixes), the
+   and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x76 / 0x14 get their own fixes), the
    events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3
    gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's
    character is gone */
@@ -3484,9 +3484,6 @@ int ls_FixupAfterLoad(void) {
       o = gm_FindObjectInst(j->fromId);
       if (o != 0)
         o->cart.job = he_EventRef(j);
-    } else if (j->kind == HE_SENSENMANN) {
-      j->argc8 = 0;
-      j->wordcc = 0;
     } else if (j->kind == HE_KRAEUTER_SAMMELN) {
       sv_CountGroupMembers(j);
       j->herbGathering.count = (unsigned char)(j->rank1Count + j->rank2Count);

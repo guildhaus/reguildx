@@ -4086,7 +4086,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
   if (target == 0)
     return 0;
   for (ev = he_FindEvent(1, 0, HE_SCHUTZGELD); ev != 0; ev = he_NextEvent())
-    if (ev->id2 == target->id)
+    if (ev->protection.victim == target->id)
       break;
   if (ev != 0) {
     txt_Format(text, TXT_MN_RAEUBER_SCHUTZGELD_MSGS + 5, target->owner, target);
@@ -6655,7 +6655,7 @@ void ai_DarkCornerMenu(AIBLD *bld, AIOBJ *room, AIOBJ *corner) {
       found = 0;
       ctl = -1;
       for (ev = he_FindEvent(1, 0, HE_DUNKLE_ECKE); ev != 0; ev = he_NextEvent()) {
-        if (ev->id2 == bld->id) {
+        if (ev->darkCorner.victim == bld->id) {
           found = 1;
           break;
         }

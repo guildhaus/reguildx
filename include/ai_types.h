@@ -9,7 +9,8 @@
 #define AI_FIELD(T, m) ((unsigned int)offsetof(T, m))
 #include "d3_types.h" /* D3VECTOR */
 #include "world.h"    /* AITIME */
-#include "he_tail_types.h" /* HE_HIRE_ROWS */
+/* the personnel book's applicant rows a worker hire asks for (AIMSG.hireRows, HEEVENT.workerHire.requests) */
+#define HE_HIRE_ROWS 12
 /* the AI's desires, by their names in ai_method_addon.ini (amt_ai.c ai_GetDesireByName): AICHAR.desires, the
    avatar's GVAVATAR.desires, the actions' weights (AIACT.w1 .. w3) */
 #define AI_DESIRE_APS 0

@@ -210,8 +210,7 @@ pub const Table = enum(u8) {
 
 pub const table_count = @typeInfo(Table).@"enum".field_names.len;
 
-/// the place in an event's tail of a word of its row ("tail[3]", "~tail[3]"), as include/he_tail.h counts the
-/// kinds' fields over it; null for another field
+/// the byte offset in an event's tail of a word of its row ("tail[3]", "~tail[3]"); null for another field
 pub fn tailWordOffset(field: []const u8) ?u32 {
     const name = if (field.len > 0 and field[0] == '~') field[1..] else field;
     if (!std.mem.startsWith(u8, name, "tail[") or name[name.len - 1] != ']') return null;

@@ -4813,14 +4813,27 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
   return script;
 }
 
+/* a mine worker's job's word +0x1c, which the original read whatever the kind, stops his activity script: of an
+   extraction the work minutes since the workers were rated, of a production its shortage; the deposit searches'
+   data ends before it */
+static int sv_MineJobStopsScript(const HEEVENT *ev) {
+  if (ev == 0)
+    return 0;
+  if (ev->kind == HE_ABBAU)
+    return ev->extraction.minutes != 0;
+  if (ev->kind == HE_PRODUKTION)
+    return ev->production.lacking != 0;
+  return 0;
+}
+
 /* 0x52b500, runs the location scripts of the characters in ai_SceneCharsEntries that stand in the building a (their scene
    character's group is a's id, alive, in the default scene): a character gets the script of its activity
    (sv_ActivityName) or of its role ("besucher" for a visitor of a type 0x16 building's room 0x120, "bewohner" at
    home, "meister" / "pause" / "faulenzen" for an idle one at work), loaded from
    "<evt_Path>locations\<class>\<name><n>_<class>.esc" (n the first number no running script of the scene uses,
-   else 0) and started with "sp_<netId>"; a character whose activity ended (the day window passed or its job's
-   word +0x1c is set: of a production its shortage) stops its activity script. Every 500 ms it fires event 6 of the
-   default scene first */
+   else 0) and started with "sp_<netId>"; a character whose activity ended (the day window passed, or in a mine
+   sv_MineJobStopsScript, elsewhere a production's shortage) stops its activity script. Every 500 ms it fires event 6
+   of the default scene first */
 void sv_RunLocationScripts(AIBLD *a) {
   const AIOBJPROTO *cls;
   const AIBLDPROTO *kind;
@@ -4868,7 +4881,7 @@ void sv_RunLocationScripts(AIBLD *a) {
             goto lstart;
         }
         ok = 1;
-        if (he_EventOf(c->job) != 0 && he_EventOf(c->job)->argc8 != 0)
+        if (sv_MineJobStopsScript(he_EventOf(c->job)))
           ok = 0;
       } else if (kind->kind == gt_KRAEUTERLADEN && sv_PanelShown->proto == ob_KRAEUTERLADEN_MODRIGER_KELLER &&
                  c->jobKind == HE_GETIER_FANGEN) {
@@ -5461,7 +5474,7 @@ void sv_SpeakPicked(void) {
                         TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_UEBERFALL_TRANSPORT);
           break;
         case HE_BETRIEBS_PRUEFUNG:
-          if ((r = gm_FindBuildingById(job->id2)) != 0)
+          if ((r = gm_FindBuildingById(job->audit.building)) != 0)
             txt_Format(text,
                        util_Random(3) +
                            TXT_EINWOHNERKOMMENTARE_TAETIGKEIT_UEBERPRUEFUNG,

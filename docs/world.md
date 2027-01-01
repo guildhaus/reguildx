@@ -73,8 +73,8 @@ The rules:
   src/zig/world/route.zig; save: the walk; netsum: table `route`.
 - `he_Evts` (HEEVENT x 0x400, `HE_EVENTS`): World, the shared kinds' records; `he_LocalEvts` (the same x 0x400): View,
   the other kinds', whose slots follow (world.h `he_EventAt`, `he_EventSlot`). In src/zig/world/event.zig, its tail a
-  kind's variant there (decoded from its message, he.c `he_TakeKindData`) or the message's words, whose fields per kind
-  C names (include/he_tail.h); save: `ls_WriteEventTables`: `he_Evts` the walk, in its slots, the other kinds' by id;
+  kind's variant there (decoded from its message, he.c `he_TakeKindData`) or the message's words; save:
+  `ls_WriteEventTables`: `he_Evts` the walk, in its slots, the other kinds' by id;
   the boxes in the trailer; netsum: `evt`, `errand`, `sevt`, the variant's fields or the words.
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot, `he_EventSlot`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
