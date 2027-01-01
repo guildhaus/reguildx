@@ -163,8 +163,11 @@
 //!
 //! A game that ends on its own fails the run with exit code 4 (checkEnds): with a nonzero exit code (a crash's
 //! NTSTATUS named), before --minutes, or short of them at --timeout. The line names the player, its pid, the game
-//! minute its log reached and the code, then its trace's last line. A --drop game's exit 0 at its minute and a game
-//! closed without --minutes are ends of their own; the games netsim stops at the end are not counted.
+//! minute its log reached and the code, then its trace's last line. A game the machine ended (its trace's "crash:
+//! environment: " line, such as the World's guard's failed VirtualProtect at the system's commit limit) fails it
+//! with exit code 5 and a line of its own: not a bug of the game, the run is to be made again. A --drop game's exit 0
+//! at its minute and a game closed without --minutes are ends of their own; the games netsim stops at the end are not
+//! counted.
 //!
 //! --timescale N runs the game N times faster (TIMESCALE=N: the server's clock gives a minute every 770 / N ms and
 //! every game's time base ticks N times as often, so the game takes the same steps per game minute, in less wall
@@ -207,6 +210,8 @@ const default_dump_on_stall_s = 120;
 const stalled_code = 3;
 /// netsim's exit code for a game that ended on its own before its time (checkEnds)
 const ended_code = 4;
+/// netsim's exit code for a game the machine ended, not the game: its trace's "crash: environment: " line (checkEnds)
+const environment_code = 5;
 /// --loss's percent of every datagram
 const all_lost = 100;
 
@@ -1128,7 +1133,8 @@ fn lastLine(text: []const u8) []const u8 {
 
 /// How each game ended: stopped by netsim, or on its own. A game that ended on its own fails the run with a nonzero
 /// exit code (a crash's NTSTATUS named), or before --minutes (or a timeout) with 0; a --drop game ends at its minute
-/// with 0, and without --minutes a game closed with 0 is the run's end. 0 when every end was one of these, ended_code
+/// with 0, and without --minutes a game closed with 0 is the run's end. 0 when every end was one of these,
+/// environment_code when a game's trace names its end the machine's (a failed VirtualProtect of the guard), ended_code
 /// else.
 fn checkEnds(
     io: Io,
@@ -1149,7 +1155,7 @@ fn checkEnds(
         if (g.exit_code) |c| {
             const dropped = o.drop[k] != null;
             if (c == 0 and (dropped or o.minutes == 0 or minutes >= o.minutes)) continue;
-            code = ended_code;
+            code = @max(code, ended_code);
             if (c != 0) {
                 const name = crashName(c);
                 try out.print("netsim: player {d} (pid {d}) ended on its own at {s} (game minute {d}) ", .{
@@ -1163,8 +1169,15 @@ fn checkEnds(
             const trace_name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
             const trace = readOptional(io, arena, dir, trace_name) orelse "";
             try out.print("netsim: its trace nettrace-{d}.log ends: {s}\n", .{ g.pid, lineAt(lastLine(trace)) });
+            const sign = "crash: environment: ";
+            if (std.mem.lastIndexOf(u8, trace, sign)) |i| {
+                code = environment_code;
+                try out.print("netsim: player {d} ended on an environment failure, not the game's: {s}\n", .{
+                    k, lineAt(trace[i + sign.len ..]),
+                });
+            }
         } else if (timed_out and o.minutes != 0 and o.drop[k] == null and minutes < o.minutes) {
-            code = ended_code;
+            code = @max(code, ended_code);
             try out.print("netsim: player {d} (pid {d}) reached only game minute {d} of {d} by the timeout\n", .{
                 k, g.pid, minutes, o.minutes,
             });

@@ -11,7 +11,8 @@
 
    The write points open it (worldguard_Open / worldguard_Close, nested): a frame's ticks and its turns' messages
    (sv.c sv_RunFrame), the game loop's own steps (main.c). Outside a game (the menus, a new game's setup, a load) it
-   is open. */
+   is open. A VirtualProtect of the section that fails ends the game (crash.h crash_Panic, "environment: worldguard:
+   VirtualProtect failed with error <n> ..."): the machine's failure, not the game's. */
 #ifndef WORLDGUARD_H
 #define WORLDGUARD_H
 

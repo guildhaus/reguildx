@@ -8,6 +8,7 @@
 #include <windows.h>
 #include <dbghelp.h>
 #include "netsum.h"
+#include "crash.h"
 
 /* the section's bounds: lld sorts .world$a before .world$m before .world$z into one section, which begins on a page */
 #pragma clang section bss = ".world$a"
@@ -34,8 +35,17 @@ static void wg_Protect(DWORD prot) {
   LARGE_INTEGER t0, t1;
 
   QueryPerformanceCounter(&t0);
-  if (!VirtualProtect(wg_Lo, wg_Len, prot, &old))
-    netsum_Trace("worldguard: VirtualProtect failed (%lu)", GetLastError());
+  if (!VirtualProtect(wg_Lo, wg_Len, prot, &old)) {
+    char msg[256];
+    DWORD err = GetLastError();
+
+    /* the section left as it was would make the next legal write a stray one: the game ends on the cause. The
+       "environment: " start is netsim's sign (tools/netsim.zig checkEnds) */
+    crash_Panic(msg, (unsigned)snprintf(msg, sizeof(msg),
+                                        "environment: worldguard: VirtualProtect failed with error %lu%s: the "
+                                        "machine's failure, not the game's",
+                                        err, err == ERROR_COMMITMENT_LIMIT ? " (the system's commit limit)" : ""));
+  }
   QueryPerformanceCounter(&t1);
   wg_Ticks += t1.QuadPart - t0.QuadPart;
   wg_Toggles++;
