@@ -113,7 +113,8 @@ void main_RejoinMinute(void); /* cm_ExTime, every game minute */
 /* the town's weather objects, sky and sun rays freed, which a reset of the town's scene would leave dangling */
 void main_FreeWeather(void);
 /* before a load into the running game (ls.c ls_SnapshotLoad), what a game's end frees of the town's view and the
-   load does not: the quads queued, the name plates, the scripts, the sounds on the scene's objects and the weather */
+   load does not: the quads queued, the name plates, the scripts, the events' marks over the buildings, the sounds on
+   the scene's objects and the weather */
 void main_FreeTownView(void);
 void main_RejoinFrame(void);  /* the game screen's frame (sv.c, where the test player's dialogs run) */
 int main_RejoinClicks(void);  /* nonzero while a box between the games is to be clicked away (sv_MessageBox) */

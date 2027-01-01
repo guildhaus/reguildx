@@ -3086,6 +3086,8 @@ void main_FreeTownView(void) {
   d2_QuadCount = 0;
   sv_ClearNamePlates();
   evt_UnloadAll();
+  /* their objects hang on the town's, which the load frees; a game's start clears them (he_InitEvents) */
+  memset(he_GraphicsInfos_arr, 0, sizeof(he_GraphicsInfos_arr));
   if (snd_SfxEnabled != 0) {
     snd_ClearQueue();
     d3snd_DetachAll();

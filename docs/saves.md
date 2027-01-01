@@ -167,9 +167,12 @@ game's kind, plain, some 17 MB in a new two-player game, written in some 20 ms) 
 (`ls_SnapshotLoad`): the load of a save (above) that keeps the session's message queues, as a network game's does,
 and draws no frame while it builds the scenes (`ai_GameState` off meanwhile). Before it, what a game's end frees of
 the town's view and the load does not is freed (main.c `main_FreeTownView`: the queued quads, the name plates, the
-scripts, the sounds on the scene's objects, the weather's objects, the sky and the sun rays), and the animals start
+scripts, the events' marks over the buildings (he.c `he_GraphicsInfos_arr`, whose objects go with the town's), the
+sounds on the scene's objects, the weather's objects, the sky and the sun rays), and the animals start
 anew (`anm_Alloc`); after it the weather is set up again from the loaded clock. The load takes some 2.2 s, most of it
-the scenes and models it builds again.
+the scenes and models it builds again. The town is the scene selected after it; a presentation shown then (a duel, a
+wedding: cmscene.c `cm_LoadEventScene`) runs on to its end over the town, its scripts and figures gone with the
+load, and its end empties its own scene, not the selected one (`cm_LeaveEventScene`).
 
 A snapshot loaded in place brings back what a load from a file brings back: the animals, the scripts and their
 figures start anew (`pos`, `sevt` construction.script). The old game's lists name none of the loaded objects: the
