@@ -58,12 +58,17 @@ void anm_RngEnd(unsigned int *prev);
 /* the port's: the animals' generator state and clock (the checksum log, netsum.c) */
 unsigned int anm_RngState(void);
 unsigned int anm_ClockValue(void);
-/* the port's: the animals' generator, clock and last spawn, for a save game (ls.c); the animals are not saved */
+/* the port's: the animals' generator, clock and last spawn, their count, the next one stepped and their records, for
+   a save game (ls.c), which holds their bodies with the others' */
 typedef struct ANMSTATE {
   unsigned int rng, seeded, clock, lastSpawn;
+  int count, next;
+  ANMREC recs[ANM_MAX];
 } ANMSTATE;
 void anm_GetState(ANMSTATE *s);
 void anm_SetState(const ANMSTATE *s);
+/* the port's: the load's body of the animal i (ls.c ls_ReadBodies) */
+void anm_SetBody(int i, struct CHARACTER *ch);
 int ch_QueueAnim(struct CHARACTER *ch, char *name, int n); /* 0x4057a0, ch.c */
 char d3_GetHeightAt(struct D3SM *h, struct D3VECTOR *pos, int *px, int *pz,
                     float *py);         /* 0x45f170, ch.h: D3SM *, D3VECTOR * */

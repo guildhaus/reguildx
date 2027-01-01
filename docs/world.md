@@ -107,8 +107,8 @@ The rules:
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, cm.c; save: the walk, in `RGXSTAT3`; netsum: `rng.*` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
-  record's place): View, as `ai_CharScenes`. In anm.c; save: the generator and the clocks in `RGXSTAT3`, the records
-  not: a load starts the animals anew; netsum: `pos`.
+  record's place): View, as `ai_CharScenes`. In anm.c; save: the generator, the clocks, the count, the next one stepped
+  and the records in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the walk); netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomesLeft` (the session's players who left, by their index): Session: a loaded game's session starts with every
   player who joins it. In aishared.c; save: no; netsum: no.

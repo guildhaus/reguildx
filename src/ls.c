@@ -593,19 +593,27 @@ int ls_WriteCharacters(VFSFILE *f) {
   }
   return world_SaveTableFixed(f, LS_CHARS, ls_FixSavedChar);
 }
-/* the bodies the save holds, by their slot: a character's (1 + its place in ai_Chars) or a cart's (-1 - its place
-   in ai_Objects), 0 none: their records name no owner. Another body (a shared script's figure, a duel's or a
-   kidnapping's copy) is made again by what made it */
+/* the bodies the save holds, by their slot: a character's (1 + its place in ai_Chars), a cart's (-1 - its place
+   in ai_Objects) or an animal's (LS_OWNER_ANIMAL + its record), 0 none: their records name no owner. Another body
+   (a shared script's figure, a duel's or a kidnapping's copy) is made again by what made it */
+#define LS_OWNER_ANIMAL (AI_MAX_CHARS + 1)
 static int ls_BodyOwners[CH_SHARED_MAX];
 /* the actions the save holds: the shared queues of the bodies it holds; a parked walk and a presentation's action
    are each machine's to show */
 static unsigned char ls_SavedActions[CH_QUEUE];
 
+static void ls_SaveActions(const CHARACTER *c) {
+  CHACTION *a;
+  int k;
+
+  for (a = CH_ACTIONS(c), k = 0; a != 0 && k < CH_QUEUE && ch_ActionSlot(a) < CH_QUEUE; a = ch_ActNext(a), k++)
+    ls_SavedActions[ch_ActionSlot(a)] = 1;
+}
+
 static void ls_FindBodies(void) {
   CHARACTER *c;
-  CHACTION *a;
   AIOBJ *o;
-  int i, k;
+  int i;
 
   memset(ls_BodyOwners, 0, sizeof(ls_BodyOwners));
   memset(ls_SavedActions, 0, sizeof(ls_SavedActions));
@@ -617,8 +625,14 @@ static void ls_FindBodies(void) {
     ls_BodyOwners[c->id] = o == 0 ? i + 1 : AI_MAX_CHARS - 1 - i;
     if (CH_OBJ(c) == 0 || CH_OBJ(c)->owner == 0)
       continue;
-    for (a = CH_ACTIONS(c), k = 0; a != 0 && k < CH_QUEUE && ch_ActionSlot(a) < CH_QUEUE; a = ch_ActNext(a), k++)
-      ls_SavedActions[ch_ActionSlot(a)] = 1;
+    ls_SaveActions(c);
+  }
+  for (i = 0; anm_Live && i < ANM_MAX; i++) {
+    c = anm_Body(i);
+    if (c == 0 || CH_LOCAL(c) || ls_BodyOwners[c->id] != 0)
+      continue;
+    ls_BodyOwners[c->id] = LS_OWNER_ANIMAL + i;
+    ls_SaveActions(c);
   }
 }
 
@@ -1337,7 +1351,7 @@ int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
   int ok;
 
   main_FreeTownView();
-  anm_Alloc(); /* the animals' records name bodies the load deletes: it starts without animals, as a game's start */
+  anm_Alloc(); /* the animals' records name bodies the load deletes; the save holds them */
   ls_InSession = 1;
   ai_GameState = 0;
   ok = ls_LoadGameMemory(data, size);
@@ -2183,12 +2197,14 @@ static void ls_MakePuppet(int i) {
   unsigned char colour;
   char buf[0x80], file[0x104], path[0x104];
   char *u;
-  int uni, k;
+  int uni, k, animal = -1;
 
   rec = ch_Bodies[i];
   if ((ch = ch_AllocAt(i)) == 0)
     return;
-  if (ls_BodyOwners[i] > 0)
+  if (ls_BodyOwners[i] >= LS_OWNER_ANIMAL)
+    animal = ls_BodyOwners[i] - LS_OWNER_ANIMAL;
+  else if (ls_BodyOwners[i] > 0)
     c = &ai_Chars[ls_BodyOwners[i] - 1];
   else if (ls_BodyOwners[i] < 0)
     o = &ai_Objects[-ls_BodyOwners[i] - 1];
@@ -2237,6 +2253,9 @@ static void ls_MakePuppet(int i) {
     init_HookObject(CH_OBJ(ch), o, 1);
     sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
     AI_OBJ_VIEW(o)->sceneObj = ch;
+  } else if (animal >= 0) {
+    CH_OBJ(ch)->mask = 0;
+    anm_SetBody(animal, ch);
   }
   for (k = 0; k < 3; k++)
     if (rec.hands[k][0] != 0)
@@ -2300,7 +2319,7 @@ static int ls_ReadBodies(VFSFILE *f) {
     if (i == -1)
       break;
     LS_R(&owner, 4)
-    if (i < 0 || i >= CH_SHARED_MAX || owner < -AI_MAX_OBJECTS || owner > AI_MAX_CHARS)
+    if (i < 0 || i >= CH_SHARED_MAX || owner < -AI_MAX_OBJECTS || owner >= LS_OWNER_ANIMAL + ANM_MAX)
       return 0;
     ls_BodyOwners[i] = owner;
   }

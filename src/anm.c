@@ -25,7 +25,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* the port's: the animals are every machine's in a network game (docs/simulation.md, the fixed sim tick):
    the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
    alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
-   in the lobby and the loading. Not saved: a game's start or load begins without animals on every machine. */
+   in the lobby and the loading. A save holds them, their bodies with the others' (ls.c ls_WriteBodies). */
 WORLD_BEGIN
 static unsigned int anm_Rng;
 static int anm_Seeded;
@@ -72,6 +72,9 @@ void anm_GetState(ANMSTATE *s) {
   s->seeded = (unsigned int)anm_Seeded;
   s->clock = anm_Clock;
   s->lastSpawn = anm_LastSpawn;
+  s->count = anm_NAnimals;
+  s->next = anm_NextAnimal;
+  memcpy(s->recs, anm_Animals, sizeof(s->recs));
 }
 
 void anm_SetState(const ANMSTATE *s) {
@@ -79,7 +82,12 @@ void anm_SetState(const ANMSTATE *s) {
   anm_Seeded = s->seeded != 0;
   anm_Clock = s->clock;
   anm_LastSpawn = s->lastSpawn;
+  anm_NAnimals = s->count;
+  anm_NextAnimal = s->next;
+  memcpy(anm_Animals, s->recs, sizeof(anm_Animals));
 }
+
+void anm_SetBody(int i, struct CHARACTER *ch) { anm_Bodies[i] = ch; }
 
 /* anm_Clock from which the record may be flagged for removal (remove): 2100 ticks after its birth */
 #define ANM_AGE_TIME(rec) ((rec).birth + 0x834)
