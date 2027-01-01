@@ -52,6 +52,10 @@ void netsum_Configure(const char *cmd);
 /* the clock reached a new game minute (cm_ExTime, the server's message 0x1e, before the minute's world steps):
    hashes the state, writes the minute's line when the log is on, and returns the total */
 unsigned long long netsum_Minute(void);
+/* with NETSUMDETAIL: the state hashed as at a minute, now (a save written, a load done: ls.c), into
+   <prefix>-p<player>.<name>.log and .detail, one minute's line named by the clock's minute with every field of every
+   entry, which netsum-diff compares as a log's; the minutes' sums, lines and detail values are left as they were */
+void netsum_Snapshot(const char *name);
 /* a sim step done (sv_SimTick): in a network game, the town bodies' places and angles into the tick ring
    (netsumfmt.h ns_TickBegin), which a desync record writes as netsum-p<k>.ticks */
 void netsum_Tick(void);

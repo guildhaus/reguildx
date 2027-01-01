@@ -6,6 +6,7 @@ struct D3SM;
 #include <stdlib.h>
 #include <string.h>
 #include <stddef.h>
+#include <ctype.h>
 #include <windows.h>
 #include "f3gm.h"
 #include "d3.h"
@@ -165,8 +166,24 @@ int ls_SaveGame(char *name, char *path, unsigned flags) {
   return ok;
 }
 
+/* the netsum snapshot of the state a save writes (netsum.h netsum_Snapshot), named "save-<title>" with the title's
+   letters and digits */
+static void ls_SnapshotSave(const char *title) {
+  char name[40];
+  int n = 0;
+
+  strcpy(name, "save-");
+  n = 5;
+  for (; *title != 0 && n < (int)sizeof(name) - 1; title++)
+    if (isalnum((unsigned char)*title))
+      name[n++] = *title;
+  name[n] = 0;
+  netsum_Snapshot(name);
+}
+
 int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   strcpy(ls_stPathSave.path, path);
+  ls_SnapshotSave(path);
   ls_RefsToIds();
   ls_NumberBodies();
   if (ls_WriteSaveHeader(f, flags) == 0) {
@@ -1935,6 +1952,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   init_AfterTownLoad();
   init_SetDetailLevel(d3_Terrain, 1);
   strcpy(ls_stPathSave.path, ls_LoadedHeader.title);
+  netsum_Snapshot("load");
   return 1;
 close:
   vfs_fclose(h);

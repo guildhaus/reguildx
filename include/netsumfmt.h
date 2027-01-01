@@ -84,6 +84,11 @@ int ns_KeyMinute(void);
 void ns_Note(FILE *log, const char *text);
 /* the minute's end: its lines to the files open (0: none) and into the ring */
 void ns_MinuteEnd(FILE *log, FILE *detail);
+/* a snapshot at another point than a minute's, named by the clock's minute: the minute's sums and lines kept aside,
+   every field of every entry into the detail lines; ns_SnapshotEnd writes them to log and detail and gives the
+   minute's back */
+void ns_SnapshotBegin(int year, unsigned int hour, int min);
+void ns_SnapshotEnd(FILE *log, FILE *detail);
 /* the ring's minutes from its oldest key minute on: head and the summary lines to the file log, the detail lines to
    the file detail; the minutes written, 0 for none */
 int ns_RingDump(const char *head, const char *log, const char *detail);

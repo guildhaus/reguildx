@@ -376,8 +376,15 @@ export fn ns_DetailReset() callconv(.c) void {
 /// (ns_KeyMinute) also all its fields into the key lines
 export fn ns_WriteDetail(t: c_int, i: c_int, key: c_int, r: ?*NSROW) callconv(.c) void {
     const table: netsum.Table = @fromBackingInt(@intCast(t));
-    const p = &prev[@intCast(t)][@intCast(i)];
     const x = if (r) |v| rowOf(v) else null;
+    if (snapping) {
+        var fresh: netsum.Prev = .{};
+        var aw: Writer.Allocating = .fromArrayList(gpa(), &minute.detail);
+        defer minute.detail = aw.toArrayList();
+        netsum.writeDetail(&aw.writer, when, table, @bitCast(key), x, &fresh) catch {};
+        return;
+    }
+    const p = &prev[@intCast(t)][@intCast(i)];
     {
         var aw: Writer.Allocating = .fromArrayList(gpa(), &minute.detail);
         defer minute.detail = aw.toArrayList();
@@ -431,6 +438,38 @@ fn minuteBegin() void {
 
 /// the detail memory a minute's slot keeps: a common minute's lines fit
 const detail_keep = 64 * 1024;
+
+/// A snapshot in progress (ns_SnapshotBegin): the minute's sums, line start and lines wait in their copies, the
+/// detail lines hold every field of every entry, and the previous values stay the last minute's.
+var snapping = false;
+var kept_sums: netsum.Sums = .{};
+var kept_when_buf: [32]u8 = undefined;
+var kept_when_len: usize = 0;
+var kept_minute: Lines = .{};
+
+/// A snapshot of the state at another point than a minute's (src/netsum.c netsum_Snapshot), its line start that of
+/// the clock's minute: the minute's sums and lines are kept aside until ns_SnapshotEnd.
+export fn ns_SnapshotBegin(year: c_int, hour: c_uint, min: c_int) callconv(.c) void {
+    kept_sums = sums;
+    @memcpy(kept_when_buf[0..when.len], when);
+    kept_when_len = when.len;
+    std.mem.swap(Lines, &kept_minute, &minute);
+    minute.clear();
+    when = netsum.formatWhen(&when_buf, year, hour, min);
+    sums = .{};
+    snapping = true;
+}
+
+/// the snapshot's summary line to log and its detail lines to detail, then the minute's sums and lines back
+export fn ns_SnapshotEnd(log: *FILE, detail: *FILE) callconv(.c) void {
+    put(log, minute.summary.items);
+    put(detail, minute.detail.items);
+    std.mem.swap(Lines, &kept_minute, &minute);
+    sums = kept_sums;
+    @memcpy(when_buf[0..kept_when_len], kept_when_buf[0..kept_when_len]);
+    when = when_buf[0..kept_when_len];
+    snapping = false;
+}
 
 /// the minute's end: its lines to the files that are open, and into the ring when it is on
 export fn ns_MinuteEnd(log: ?*FILE, detail: ?*FILE) callconv(.c) void {

@@ -1350,21 +1350,11 @@ void netsum_Tick(void) {
   ns_TickCost += b.QuadPart - a.QuadPart;
 }
 
-unsigned long long netsum_Minute(void) {
+/* every table's rows into the sums begun, with their detail lines; compare: each World row compared with C's */
+static void ns_HashState(int compare) {
   NSROW *r;
   int t, i, used;
-  unsigned long long total;
-  LARGE_INTEGER a, b;
 
-  if (ns_TraceMsgs && ns_TraceFile != 0) {
-    netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Clock.year, ai_Clock.hour,
-                 ai_Clock.min);
-    ns_TraceMsgs = 0;
-  }
-  QueryPerformanceCounter(&a);
-  if (!ns_Opened)
-    ns_Open();
-  ns_MinuteStart(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
   ns_CollectCarts();
   ns_CollectFigures();
   ns_CollectObjects();
@@ -1384,7 +1374,7 @@ unsigned long long netsum_Minute(void) {
     for (i = 0; i < ns_Count[t]; i++) {
       r = ns_RowStart();
       used = ns_FillRow(t, i, r);
-      if (used && ns_Compare)
+      if (used && compare)
         ns_WorldCompare(t, i, r);
       if (ns_Details)
         ns_WriteDetail(t, i, i, used ? r : 0);
@@ -1393,6 +1383,50 @@ unsigned long long netsum_Minute(void) {
     }
   }
   ns_WriteSummary(rng_State(), simrng_State());
+}
+
+void netsum_Snapshot(const char *name) {
+  char path[MAX_PATH + 40], ext[80];
+  FILE *log, *detail;
+
+  int details = ns_Details;
+
+  if (!ns_Enabled || !ns_Detail)
+    return;
+  snprintf(ext, sizeof(ext), "%s.log", name);
+  ns_FileName(path, sizeof(path), ext);
+  log = fopen(path, "w");
+  snprintf(ext, sizeof(ext), "%s.detail", name);
+  ns_FileName(path, sizeof(path), ext);
+  detail = fopen(path, "w");
+  if (log != 0 && detail != 0) {
+    fprintf(log, "%s", netsum_Head());
+    ns_SnapshotBegin(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
+    ns_Details = 1; /* a snapshot's detail lines take no previous values: it needs none before the first minute */
+    ns_HashState(0);
+    ns_Details = details;
+    ns_SnapshotEnd(log, detail);
+  }
+  if (log != 0)
+    fclose(log);
+  if (detail != 0)
+    fclose(detail);
+}
+
+unsigned long long netsum_Minute(void) {
+  unsigned long long total;
+  LARGE_INTEGER a, b;
+
+  if (ns_TraceMsgs && ns_TraceFile != 0) {
+    netsum_Trace("the clock runs (year %d %02u:%02d): no more message lines", ai_Clock.year, ai_Clock.hour,
+                 ai_Clock.min);
+    ns_TraceMsgs = 0;
+  }
+  QueryPerformanceCounter(&a);
+  if (!ns_Opened)
+    ns_Open();
+  ns_MinuteStart(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
+  ns_HashState(ns_Compare);
   ns_MinuteEnd(ns_Log, ns_DetailLog);
   total = ns_Total();
   if (++ns_Minutes == ns_DesyncTest) {
