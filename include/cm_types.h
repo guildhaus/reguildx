@@ -894,13 +894,8 @@ typedef struct
    generator when it comes back (f3init.c init_SetupNewGame), so that a recording holds it (netrec.h). A network
    game's seed comes with CMSYS_MISSION_MODE */
 #define CMSYS_GAME_SEED 0x4b
-/* the port's: an AP event, which only an older save's message queues hold: its load registers it (ls.c
-   ls_TakeQueuedApEvents), no machine sends one and its arrival does nothing. The number is not given to another */
+/* the port's: an AP event; no machine sends one and its arrival does nothing. The number is not given to another */
 #define CMSYS_AP_EVENT 0x4c
-#define CMSYS_AP_KEY 0
-#define CMSYS_AP_INCOME 1
-#define CMSYS_AP_COST 2
-#define CMSYS_AP_NAME 3 /* the name's bytes from this arg on (HEAPEVENT.name) */
 /* the port's: a player's answer to a party's shared run (cmscene.c cm_SendPartyInput), after CMSYS_PARTY_ID: the
    bits CMSYS_ANSWER_MASK of the answer slot CMSYS_ANSWER_SLOT become CMSYS_ANSWER_VALUE's */
 #define CMSYS_PARTY_ANSWER 0x4d

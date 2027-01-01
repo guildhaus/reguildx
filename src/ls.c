@@ -114,7 +114,7 @@ extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
 static int ls_WriteCrimes(VFSFILE *f);
 static int ls_ReadCrimes(VFSFILE *f);
 static int ls_WriteGameTicks(VFSFILE *f);
-static void ls_ReadGameTicks(VFSFILE *h);
+static int ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
@@ -682,6 +682,7 @@ static int ls_WriteBodies(VFSFILE *f) {
 #define LS_TOWN_GAP_LAND 10
 #define LS_TOWN_GAP_SPLENDOUR 82
 #define LS_TOWN_GAP_REST 387
+#define LS_CITY_JOB_GROUPS 0x11 /* a city's player record's jobByGroup bytes */
 
 /* 0x51b340, writes the town markets and the town slots (LS_TOWNS), then the towns' yearly inhabitants
    (gm_TownInhabitants, the city's Assets). Returns 1, 0 when a write fails. */
@@ -967,8 +968,7 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
   } /* a late reader failed: the file closed, the load buffer freed */
 /* the port's block at the end of a full save (docs/saves.md): a tag and the game's
    tick (tb_GameTicks), which the stamps in the saved records count (the reaper's flight, he_person.c; the fire's
-   voice, he_c.c). The original and the port's earlier versions stop reading before it, and their saves end without
-   it */
+   voice, he_c.c) */
 static const char ls_TicksTag[8] = {'R', 'G', 'X', 'T', 'I', 'C', 'K', '1'};
 
 static int ls_WriteGameTicks(VFSFILE *f) {
@@ -976,27 +976,12 @@ static int ls_WriteGameTicks(VFSFILE *f) {
   LS_W(&tb_GameTicks, sizeof(tb_GameTicks))
   return 1;
 }
-/* the game's tick from the save's end. A save without it (the original's, a city file, the port's before step 8)
-   holds the saving process's clocks in those stamps: they restart at the loaded game's tick 0 (the reaper's next
-   step covers the time since the load, the fire's voice waits its pause) */
-static void ls_ReadGameTicks(VFSFILE *h) {
+/* the reader of ls_WriteGameTicks: a block of another tag fails the load */
+static int ls_ReadGameTicks(VFSFILE *h) {
   char tag[sizeof(ls_TicksTag)];
-  unsigned ticks;
-  HEEVENT *j;
-  int i;
 
-  if (LS_RD(tag, sizeof(tag)) && memcmp(tag, ls_TicksTag, sizeof(tag)) == 0 && LS_RD(&ticks, sizeof(ticks))) {
-    tb_GameTicks = ticks;
-    return;
-  }
-  tb_GameTicks = 0;
-  for (i = 0; i < HE_ALL_EVENTS; i++) {
-    j = he_EventAt((unsigned)i);
-    if (j->kind == HE_SENSENMANN)
-      j->reaper.clock = 0;
-    else if (j->kind == HE_EVT_BRAND)
-      j->burning.voiceAt = 0;
-  }
+  return LS_RD(tag, sizeof(tag)) && memcmp(tag, ls_TicksTag, sizeof(tag)) == 0 &&
+         LS_RD(&tb_GameTicks, sizeof(tb_GameTicks));
 }
 /* the port's block after the tick (docs/saves.md, saves): the state of the C's globals that a loaded game needs to
    go on as the saved one did, then the walked generators and the parties' runs (LS_STATE_TABLES). Not in it: the
@@ -1005,8 +990,6 @@ static void ls_ReadGameTicks(VFSFILE *h) {
 static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '3'};
 
 typedef struct LSSTATE {
-  /* rand(): the machine's own generator (netrec.h); 0 in a save with the trailer RGXLOCL2, which holds it */
-  unsigned int rand;
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* the place in the minute (netrec_MinuteUnits) */
@@ -1034,11 +1017,8 @@ static int ls_WriteGameState(VFSFILE *f) {
 }
 /* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
    its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
-   leaves it out. A save's trailer of the first version (RGXLOCL1) has no rand() state, which its shared part has;
-   one before the third (RGXLOCL3) no cannon window state, which its shared part has */
+   leaves it out */
 static const char ls_LocalTag[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '3'};
-static const char ls_LocalTag2[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '2'};
-static const char ls_LocalTag1[8] = {'R', 'G', 'X', 'L', 'O', 'C', 'L', '1'};
 
 typedef struct LSLOCALREC { /* a player's view (GMPLAYERVIEW): its camera and odds (ls_DayOdds) */
   float angle;
@@ -1059,14 +1039,9 @@ typedef struct LSLOCAL {
   AIBOOKMARK books[11]; /* the quick list's function keys (svtip.c) */
   int blds;             /* the LSLOCALBLD records that follow */
   int boxes;            /* the message boxes after them, as the event table's records (ls_WriteEvent) */
-  /* appended in RGXLOCL2: rand()'s state, which presentation and other local draws move on one machine alone */
-  unsigned int rand;
-  /* appended in RGXLOCL3: the cannon window's sliders, aim and selection, which the shared part holds fixed */
-  GVCANNON cannon;
+  unsigned int rand; /* rand()'s state, which presentation and other local draws move on one machine alone */
+  GVCANNON cannon;   /* the cannon window's sliders, aim and selection, which the shared part holds fixed */
 } LSLOCAL;
-/* the sizes of a RGXLOCL1 and a RGXLOCL2 trailer's record */
-#define LS_LOCAL_V1 offsetof(LSLOCAL, rand)
-#define LS_LOCAL_V2 offsetof(LSLOCAL, cannon)
 
 typedef struct LSLOCALBLD { /* a building's own view: its panel's room (lc.c ai_PanelRoom) and, a bank's, the offers
                                kept for this machine's player (AIBLDVIEW.credits) */
@@ -1082,8 +1057,6 @@ static const LSLOCALBLD *ls_LocalBlds;
 static const unsigned char *ls_LocalBoxes;
 static unsigned int ls_LocalBoxesSize;
 static int ls_HasLocal;
-static int ls_LocalRand;   /* the trailer holds rand()'s state (RGXLOCL2) */
-static int ls_LocalCannon; /* the trailer holds the cannon window's state (RGXLOCL3) */
 
 /* the quick list in the save's place: none, its keys in the local trailer */
 static int ls_WriteLocal(VFSFILE *f) {
@@ -1153,22 +1126,15 @@ static int ls_WriteLocal(VFSFILE *f) {
   LS_W(ls_LocalTag, sizeof(ls_LocalTag))
   return 1;
 }
-/* the version of the trailer at the end of the save's bytes data: 3, 2, 1, 0 none */
-static int ls_LocalVersion(const unsigned char *data, unsigned int size) {
-  const unsigned char *tag = data + size - sizeof(ls_LocalTag);
-
-  if (size < sizeof(ls_LocalTag) + sizeof(unsigned int))
-    return 0;
-  if (memcmp(tag, ls_LocalTag, sizeof(ls_LocalTag)) == 0)
-    return 3;
-  if (memcmp(tag, ls_LocalTag2, sizeof(ls_LocalTag2)) == 0)
-    return 2;
-  return memcmp(tag, ls_LocalTag1, sizeof(ls_LocalTag1)) == 0;
+/* the save's bytes data end in the trailer's tag */
+static int ls_EndsInLocal(const unsigned char *data, unsigned int size) {
+  return size >= sizeof(ls_LocalTag) + sizeof(unsigned int) &&
+         memcmp(data + size - sizeof(ls_LocalTag), ls_LocalTag, sizeof(ls_LocalTag)) == 0;
 }
 unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
   unsigned int len;
 
-  if (ls_LocalVersion(data, size) == 0)
+  if (!ls_EndsInLocal(data, size))
     return size;
   memcpy(&len, data + size - sizeof(ls_LocalTag) - sizeof(len), sizeof(len));
   if (len > size - sizeof(ls_LocalTag) - sizeof(len))
@@ -1179,19 +1145,13 @@ unsigned int ls_SharedSize(const unsigned char *data, unsigned int size) {
 static int ls_FindLocal(const unsigned char *data, unsigned int size) {
   unsigned int shared = data != 0 ? ls_SharedSize(data, size) : size;
   unsigned int len = size - shared - sizeof(ls_LocalTag) - sizeof(unsigned int);
-  unsigned int rec;
-  int v;
+  unsigned int rec = sizeof(LSLOCAL);
 
   ls_HasLocal = 0;
   if (shared == size)
     return 0;
-  v = ls_LocalVersion(data, size);
-  ls_LocalRand = v >= 2;
-  ls_LocalCannon = v >= 3;
-  rec = v >= 3 ? sizeof(LSLOCAL) : v == 2 ? LS_LOCAL_V2 : LS_LOCAL_V1;
   if (len < rec)
     return 0;
-  memset(&ls_Local, 0, sizeof(ls_Local));
   memcpy(&ls_Local, data + shared, rec);
   if (ls_Local.blds < 0 || ls_Local.blds > 0x100 || len < rec + ls_Local.blds * sizeof(LSLOCALBLD))
     return 0;
@@ -1213,7 +1173,7 @@ static int ls_ReadGameState(VFSFILE *h) {
     return 0;
   for (k = 0; k < AI_HOME_SLOTS; k++)
     ai_SetHomeChar(k, s.homeChars[k]);
-  srand(ls_HasLocal && ls_LocalRand ? ls_Local.rand : s.rand);
+  srand(ls_HasLocal ? ls_Local.rand : 0);
   ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
@@ -1224,8 +1184,8 @@ static int ls_ReadGameState(VFSFILE *h) {
                tb_GameTicks, s.minuteUnits, simrng_Draws());
   return 1;
 }
-/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 ..
-   LS_VERSION; an earlier one than LS_VERSION only of a city, ls_LoadCity) and the fixed globals, then the readers
+/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (LS_VERSION, or a city file of
+   the original's, ls_LoadCity and ls_IsCity) and the fixed globals, then the readers
    of the subsystems in the writer's order (a map-only save, header flag 2, stops after the scene); a failed reader
    closes the file (the late ones also free cm_LoadBuf) and returns 0. At the end the town scene is prepared and the
    save path kept in ls_stPathSave. Returns 1 */
@@ -1244,6 +1204,11 @@ int ls_LoadGame(char *name) {
 
 /* 1 while ls_LoadCity reads a city file, which may be of an earlier version than a save */
 static int ls_City;
+
+/* the header hd is a map-only save of the original's city files' versions, whose records are read field by field */
+static int ls_IsCity(const LSHDR *hd) {
+  return (hd->flags & 2) != 0 && hd->version >= LS_CITY_OLDEST && hd->version <= LS_CITY_NEWEST;
+}
 
 int ls_LoadCity(char *name) {
   int ok;
@@ -1496,8 +1461,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   ai_JudgeProtestant = 0;
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
-      ls_LoadedHeader.version > LS_VERSION || ls_LoadedHeader.version < 0x10026 ||
-      (ls_LoadedHeader.version < LS_VERSION && !ls_City) ||
+      (ls_LoadedHeader.version != LS_VERSION && !(ls_City && ls_IsCity(&ls_LoadedHeader))) ||
       !LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
       !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
@@ -1505,17 +1469,12 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     goto close;
   if (ls_HasLocal)
     ls_ApplyLocalHeader(&ls_LoadedHeader);
-  if (ls_Version >= 0x10022)
-    LS_RD(&ls_SpareInt, 4);
+  LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
   if ((ls_LoadedHeader.flags & 2) == 0)
     ai_Difficulty = ls_LoadedHeader.difficulty;
-  if (ls_Version >= 0x10030)
-    LS_RD(&ai_Ids.nextPartyId, 4);
-  if (ls_Version >= 0x1003d)
-    LS_RD(&ai_Ids.nextCrimeId, 4);
-  else
-    ai_Ids.nextCrimeId = 1000000;
+  LS_RD(&ai_Ids.nextPartyId, 4);
+  LS_RD(&ai_Ids.nextCrimeId, 4);
   if (ls_ReadObjects(h) == 0)
     LS_CLOSEFAIL
   if (ls_ReadBuildings(h) == 0)
@@ -1530,7 +1489,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     ls_ApplyLocalPlayer();
   if (ls_ReadPlayerSlots(h) == 0 ||
       (ls_Version == LS_VERSION && world_LoadTables(h, LS_OFFICES) == 0) ||
-      (ls_Version >= 0x10045 && ls_Version < LS_VERSION && amt_LoadAemter(h, ls_Version) == 0) ||
+      (ls_Version < LS_VERSION && amt_LoadAemter(h) == 0) ||
       ls_LoadScene(h) == 0)
     goto close;
   if (ls_HasLocal && d3if_MegaCam != 0) {
@@ -1545,10 +1504,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
       goto close; /* the original closes the file a second time on this path */
     return 1;
   }
-  if ((ls_Version < 0x10045 && amt_LoadAemter(h, ls_Version) == 0) ||
-      ls_ReadCrimes(h) == 0 || world_LoadTables(h, LS_RELATIONS) == 0 ||
-      world_LoadTables(h, LS_STATISTICS) == 0 ||
-      (ls_Version >= 0x1002a && ls_ReadAvatars((void *)h) == 0))
+  if (ls_ReadCrimes(h) == 0 || world_LoadTables(h, LS_RELATIONS) == 0 || world_LoadTables(h, LS_STATISTICS) == 0 ||
+      ls_ReadAvatars((void *)h) == 0)
     goto close;
   if (ls_ReadEventTables(h) == 0)
     LS_CLOSEFAIL
@@ -1565,7 +1522,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_ReadEnvironment(h) == 0 ||
       ls_FixupAfterLoad() == 0)
     goto close;
-  if (ls_HasLocal && ls_LocalCannon) {
+  if (ls_HasLocal) {
     gv_Cannon = ls_Local.cannon;
   } else {
     memset(&gv_Cannon, 0, sizeof(gv_Cannon));
@@ -1590,13 +1547,11 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   if (world_LoadTables(h, LS_HMT) == 0)
     LS_LOADFAIL
-  if (ls_Version == LS_VERSION ? world_LoadTables(h, LS_ROUTES) == 0
-                                : ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
+  if (world_LoadTables(h, LS_ROUTES) == 0)
     LS_LOADFAIL
   if (ls_ReadTownGround(h) == 0)
     LS_LOADFAIL
-  ls_ReadGameTicks(h);
-  if (ls_ReadGameState(h) == 0)
+  if (ls_ReadGameTicks(h) == 0 || ls_ReadGameState(h) == 0)
     LS_LOADFAIL
   /* after the streams: the records' alloc handlers run in the events' region */
   he_RemakeLoadedTownSims();
@@ -1758,7 +1713,7 @@ static int ls_ReadCityObjects(VFSFILE *f) {
     LS_R(&o->flags, 1)
     LS_R(o->kindData, sizeof(o->kindData))
     if (ai_ObjProtos[o->proto].type == 0x1d)
-      o->cart.route = WORLD_REF_NONE; /* the routes come after (rt_LoadRoutes) */
+      o->cart.route = WORLD_REF_NONE; /* a city file holds no routes */
     if (ls_UpgradeMarkable(o) && (o->flags & AI_OBJ_UPGRADE_MARK) != 0) {
       o->flags &= ~AI_OBJ_UPGRADE_MARK;
       init_MarkUpgrade(o->objId);
@@ -1818,12 +1773,10 @@ int ls_ReadBuildings(VFSFILE *f) {
   }
   return 1;
 }
-/* a city file's buildings: for each of n AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor
-   from 0x10028, the round sums from 0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map
-   (veg_AllocMap, 64 places, their models 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist
-   record (gv_ReadGraveyard / ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes),
-   else the 0x30 kind bytes; then the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travelWeight
-   = 5000 and no smoke effect */
+/* a city file's buildings: for each of n AIBLD records the fields (treatment above 4 is reset to 2; the round sums
+   from 0x10057), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their models 0), for the types
+   0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard / ahm_ReadRecord), else the 0x30
+   kind bytes; then the work settings, travelWeight = 5000 and no smoke effect */
 
 static int ls_ReadCityBuildings(VFSFILE *f) {
   int n, k, j;
@@ -1853,10 +1806,7 @@ static int ls_ReadCityBuildings(VFSFILE *f) {
     if (b->treatment > 4)
       b->treatment = 2;
     LS_R(&b->storePriceRate, 4)
-    if (ls_Version >= 0x10028)
-      LS_R(&b->storePriceFactor, 4)
-    if (ls_Version < 0x10032)
-      LS_R(&dummy, 4)
+    LS_R(&b->storePriceFactor, 4)
     if (ls_Version >= 0x10057) {
       LS_R(&b->roundIncome, 4)
       LS_R(&dummy, 4)
@@ -1886,36 +1836,15 @@ static int ls_ReadCityBuildings(VFSFILE *f) {
           ai_Ids.nextPlantId = p->id + 1;
       }
     } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
-      if (ls_Version >= 0x10047) {
-        if (gv_ReadGraveyard((void *)f, b) == 0)
-          return 0;
-      } else {
-        LS_R(b->kindData, 0x30)
-        gv_AllocGraveyard(b);
-      }
+      if (gv_ReadGraveyard((void *)f, b) == 0)
+        return 0;
     } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
-      if (ls_Version >= 0x10049) {
-        if (ahm_ReadRecord((void *)f, b) == 0)
-          return 0;
-      } else {
-        LS_R(b->kindData, 0x30)
-        AHMREC *r = ahm_AllocRecord();
-
-        if (r == 0)
-          return 0;
-        b->alchemist = ahm_AlchemistRef(r);
-        r->alchemist = -1;
-      }
+      if (ahm_ReadRecord((void *)f, b) == 0)
+        return 0;
     } else {
       LS_R(b->kindData, 0x30)
     }
-    if (ls_Version >= 0x10043) {
-      LS_R(&b->workSet, 0x10)
-    } else {
-      memset(&b->workSet, 0, sizeof(b->workSet));
-      b->workSet.target = -1;
-      b->workSet.flags |= AI_WORK_ORDER_ACTIVE;
-    }
+    LS_R(&b->workSet, 0x10)
     b->travelWeight = 5000;
     AI_BLD_VIEW(b)->smokeEffect = -1;
   }
@@ -1940,19 +1869,16 @@ int ls_ReadPlayerRecords(VFSFILE *f) {
   }
   return 1;
 }
-/* a city file's player records and their views, the fields one by one, each version gated (spyPaid from 0x1002c,
-   buildPaid .. officeSentences from 0x10014, pokerChance = 1.0 below 0x10056, the 0x11 (0x0e below 0x10046)
-   jobByGroup bytes from 0x10015, the last unused int from 0x10018) */
+/* a city file's player records and their views, the fields one by one (pokerChance = 1.0 below 0x10056) */
 static int ls_ReadCityPlayerRecords(VFSFILE *f) {
-  int k, i, n;
+  int k, i;
   int unused; /* the save's three ints no reader took */
 
   for (k = 0; k < 0x10; k++) {
     LS_R(&gm_PlayerRecords[k].familyId, 2)
     LS_R(gm_PlayerRecords[k].familyName, 0x10)
     LS_R(&gm_PlayerRecords[k].burglaryTakings, 4)
-    if (ls_Version >= 0x1002c)
-      LS_R(&gm_PlayerRecords[k].spyPaid, 4)
+    LS_R(&gm_PlayerRecords[k].spyPaid, 4)
     LS_R(&gm_PlayerRecords[k].lootTakings, 4)
     LS_R(&gm_PlayerRecords[k].ransomTakings, 4)
     LS_R(&gm_PlayerRecords[k].missionMoney[0], 4)
@@ -1964,41 +1890,33 @@ static int ls_ReadCityPlayerRecords(VFSFILE *f) {
     LS_R(&gm_PlayerRecords[k].loansRepaid, 4)
     LS_R(&gm_PlayerRecords[k].hirePaid, 4)
     LS_R(&gm_PlayerRecords[k].cartSpent, 4)
-    if (ls_Version >= 0x10014) {
-      LS_R(&gm_PlayerRecords[k].buildPaid, 4)
-      LS_R(&gm_PlayerViews[k].duelBias, 4)
-      LS_R(&gm_PlayerViews[k].tavernChance, 4)
-      LS_R(&gm_PlayerRecords[k].missionMoney[4], 4)
-      LS_R(&gm_PlayerRecords[k].coursesFinished, 4)
-      LS_R(&unused, 4)
-      LS_R(&gm_PlayerRecords[k].officeSentences, 4)
-    }
+    LS_R(&gm_PlayerRecords[k].buildPaid, 4)
+    LS_R(&gm_PlayerViews[k].duelBias, 4)
+    LS_R(&gm_PlayerViews[k].tavernChance, 4)
+    LS_R(&gm_PlayerRecords[k].missionMoney[4], 4)
+    LS_R(&gm_PlayerRecords[k].coursesFinished, 4)
+    LS_R(&unused, 4)
+    LS_R(&gm_PlayerRecords[k].officeSentences, 4)
     if (ls_Version >= 0x10056) {
       LS_R(&gm_PlayerViews[k].pokerChance, 4)
     } else {
       gm_PlayerViews[k].pokerChance = 1.0f;
     }
-    if (ls_Version >= 0x10015) {
-      n = (((ls_Version >= 0x10046) - 1) & 0xfffffffd) + 0x11;
-      for (i = 0; i < n; i++)
-        LS_R(&gm_PlayerRecords[k].jobByGroup[i], 1)
-    }
+    for (i = 0; i < LS_CITY_JOB_GROUPS; i++)
+      LS_R(&gm_PlayerRecords[k].jobByGroup[i], 1)
     LS_R(&gm_PlayerViews[k].camAngle, 4)
     LS_R(&gm_PlayerViews[k].camPos, 0x10)
     LS_R(&gm_PlayerViews[k].camRot, 0xc)
     LS_R(&unused, 4)
-    if (ls_Version >= 0x10018)
-      LS_R(&unused, 4)
+    LS_R(&unused, 4)
   }
   return 1;
 }
 /* 0x51de70, reads the characters (the counterpart of the header writer 0x5194c0 and the character writer 0x51a4b0):
    ai_PlayerId, ai_CharCount, the two judge pointers ai_JudgeCatholic / ai_JudgeProtestant and the eight slots of
-   ai_KindBChars (from 0x10016), then a save's walked table (LS_CHARS) or a city file's ai_CharCount records of the
-   0x21c bytes of ai_Chars (the id word first, it picks the record): each field from its version (the reference
-   fields +0x54 / +0x18c get their base 0x59a / 0x639 added, +0x174 is 2 instead of 4 below 0x10020), some fields
-   with their defaults for older versions (+0x20c = -1 and +0x190 = 4 below 0x1003e, the earlier flag words skipped
-   below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036. A city file holds the buildings' and the job's ids,
+   ai_KindBChars, then a save's walked table (LS_CHARS) or a city file's ai_CharCount records of the 0x21c bytes of
+   ai_Chars (the id word first, it picks the record), field by field (the reference fields +0x54 / +0x18c get their
+   base 0x59a / 0x639 added, the original's flag words skipped). A city file holds the buildings' and the job's ids,
    a save the job's (ls_FixSavedChar), which ls_FixupAfterLoad turns back. Returns 1, 0 when a read fails. */
 
 int ls_ReadCharacters(VFSFILE *f) {
@@ -2014,10 +1932,8 @@ int ls_ReadCharacters(VFSFILE *f) {
   ai_CharCount = cnt;
   LS_R(&ai_JudgeCatholic, 4)
   LS_R(&ai_JudgeProtestant, 4)
-  if (ls_Version >= 0x10017) {
-    for (i = 0; i < 8; i++)
-      LS_R(&ai_KindBChars[i], 4)
-  }
+  for (i = 0; i < 8; i++)
+    LS_R(&ai_KindBChars[i], 4)
   if (ls_Version == LS_VERSION) {
     if (world_LoadTables(f, LS_CHARS) == 0)
       return 0;
@@ -2027,11 +1943,7 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&id, 2)
     c = &ai_Chars[id];
     c->id = id;
-    if (ls_Version >= 0x1003e) {
-      LS_R(&c->partyId, 4)
-    } else {
-      c->partyId = -1;
-    }
+    LS_R(&c->partyId, 4)
     LS_R(&c->kind, 1)
     if (c->kind == AICHAR_HUMAN + 1)
       c->kind = AICHAR_HUMAN;
@@ -2047,20 +1959,16 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->vitality, 4)
     LS_R(&c->adultAge, 4)
     LS_R(&c->healthOffset, 4)
-    if (ls_Version >= 0x1003b) {
-      LS_R(&c->deathYear, 2)
-      LS_R(&c->ailments, 4)
-    }
+    LS_R(&c->deathYear, 2)
+    LS_R(&c->ailments, 4)
     LS_R(c->firstName, 0x10)
-    if (ls_Version >= 0x10031)
-      LS_R(c->familyName, 0x10)
+    LS_R(c->familyName, 0x10)
     LS_R(&c->familyId, 2)
     LS_R(&c->crestPicture, 4)
     c->crestPicture += AI_CREST_PICTURE;
     LS_R(&c->familyGeneration, 1)
     LS_R(c->relatives, 0x20)
-    if (ls_Version >= 0x10024)
-      LS_R(&c->pregnancy, 4)
+    LS_R(&c->pregnancy, 4)
     LS_R(c->skills, 5)
     for (k = 0; k < AI_DESIRES; k++) {
       LS_R(&c->desires[k].growth, 4)
@@ -2077,19 +1985,13 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->workplace, 4)
     c->residence = WORLD_REF_NONE;
     LS_R(&c->residence, 4)
-    if (ls_Version >= 0x10020) {
-      LS_R(&c->jobDays, 4)
-    } else {
-      LS_R(&c->jobDays, 2)
-    }
+    LS_R(&c->jobDays, 4)
     c->job = 0; /* the job id, resolved after the load */
     LS_R(&c->job, 4)
     LS_R(&c->jobKind, 1)
     LS_R(&c->portrait, 4)
     c->portrait += 0x639;
     LS_R(&c->apPerRoundShown, 4)
-    if (ls_Version < 0x1003e)
-      c->apPerRoundShown = 4;
     LS_R(&c->actionPoints, 4)
     LS_R(&c->goodsBought, 4)
     LS_R(&c->earnings, 4)
@@ -2103,38 +2005,27 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->workSet.budget, 4)
     LS_R(&c->workSet.prod, 4)
     LS_R(&c->workSet.target, 4)
-    if (ls_Version >= 0x1005c) {
-      LS_R(&c->roundDeeds, 4)
-      LS_R(&c->standing, 4)
-      LS_R(&c->elections, 2)
-    } else {
-      /* a city's (ls_LoadCity, a network game's city sent): its characters start without flags */
-      unsigned int words;
+    {
+      /* the original's flag words: a city's characters start without flags */
+      unsigned int words[2];
 
-      LS_R(&words, 4)
-      if (ls_Version >= 0x10049)
-        LS_R(&words, 4)
+      LS_R(words, sizeof(words))
     }
     LS_R(&c->loyalty, 4)
     LS_R(c->worthHistory, 0x10)
     LS_R(&c->moneyDesireRate, 4)
     LS_R(&c->aiConduct, 4)
     LS_R(&c->goodsMask, 4)
-    if (ls_Version >= 0x1002a)
-      LS_R(&c->avatarId, 4)
-    if (ls_Version >= 0x10021)
-      LS_R(&c->weaponWear, 1)
+    LS_R(&c->avatarId, 4)
+    LS_R(&c->weaponWear, 1)
     LS_R(&model, 4)
-    if (ls_Version >= 0x10021)
-      LS_R(c->ownName, 0x18)
-    if (ls_Version >= 0x10036) {
-      LS_R(&c->feudRival, 4)
-      LS_R(&c->feudStartMemory, 1)
-      LS_R(&c->feudStep, 1)
-      LS_R(&c->feudLength, 1)
-      LS_R(&c->warActionMask, 1)
-      LS_R(&c->actionMask, 1)
-    }
+    LS_R(c->ownName, 0x18)
+    LS_R(&c->feudRival, 4)
+    LS_R(&c->feudStartMemory, 1)
+    LS_R(&c->feudStep, 1)
+    LS_R(&c->feudLength, 1)
+    LS_R(&c->warActionMask, 1)
+    LS_R(&c->actionMask, 1)
   }
   ai_LocalHuman = ai_PlayerId < AI_MAX_CHARS ? (int)ai_Chars[ai_PlayerId].netId : -1;
   return 1;
@@ -2297,10 +2188,10 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
   LS_R(gm_TownInhabitants, sizeof(gm_TownInhabitants))
   return 1;
 }
-/* a city file's markets and towns: the record count of the town markets (from version 0x10048, else 0x3e), the five
+/* a city file's markets and towns: the record count of the town markets, the five
    markets of gm_Markets (four header words, then that many goods records with the fields +0 (2 bytes), +4, +8, +0xc,
-   +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of ai_Towns field by field (the
-   map offset +0x2ec from version 0x10037); a market's splendour and its factor, a goods record's +0xc and a town's
+   +0x20, +0x24, +0x30, +0x34, +0x38, +0x3c (2 bytes), +0x2c), then the four town slots of ai_Towns field by field; a
+   market's splendour and its factor, a goods record's +0xc and a town's
    fields that nothing reads are skipped (LS_TOWN_GAP_*), the yearly inhabitants go to gm_TownInhabitants. Finally the
    town text of the first slot ("_STADTAUSWAHL_<name>_INFO+0", upper case, txt_FindKey) is copied to its townName, the
    slot's own name when there is none */
@@ -2312,9 +2203,7 @@ static int ls_ReadCityTowns(VFSFILE *f) {
   GMTOWN *t;
   char buf[0x100];
 
-  n = 0x3e;
-  if (ls_Version >= 0x10048)
-    LS_R(&n, 4)
+  LS_R(&n, 4)
   for (b = 0; b < 5; b++) {
     blk = &gm_Markets[b];
     LS_R(&blk->inhabitants, 4)
@@ -2352,10 +2241,8 @@ static int ls_ReadCityTowns(VFSFILE *f) {
     for (j = 0; j < 4; j++)
       LS_R(&t->snowChance[j], 4)
     LS_R(skip, LS_TOWN_GAP_REST)
-    if (ls_Version >= 0x10037) {
-      LS_R(&t->mapOffsetX, 4)
-      LS_R(&t->mapOffsetY, 4)
-    }
+    LS_R(&t->mapOffsetX, 4)
+    LS_R(&t->mapOffsetY, 4)
   }
   sprintf(buf, "_STADTAUSWAHL_%s_INFO+0", ai_Towns[0].name);
   strupr(buf);
@@ -2371,7 +2258,7 @@ static int ls_ReadCityTowns(VFSFILE *f) {
 int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
 /* 0x51fb90, the load game step that reads the event tables (the counterpart of ls_WriteEventTables): the count
    and then each of the n used HEEVENT records of he_Evts (kind, id, chr, netId, from, the 12 words, the three
-   clocks, stage, opts, the eight ids from version 0x1002f, the text's size and buffer (mem_Alloc "messagebox")
+   clocks, stage, opts, the eight ids, the text's size and buffer (mem_Alloc "messagebox")
    or 0, and the kind-specific block +0xac: the kind 0xc gets a 0x58-byte "f3_alwin_t:d" record at +0xbc, the
    kind 0xd -1 in it and, for stage 6, the byte +0xd0 = 0); the records flagged 8 go to he_QuickList; then the
    used gm_CarryRecords records and the used he_ApEvents (roundsLeft, chr, apIncome, cost and name). Returns 1, 0 when a
@@ -2398,12 +2285,7 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
   LS_R(&rec->workClock, 0xe)
   LS_R(&rec->stage, 4)
   LS_R(&rec->opts, 1)
-  if (ls_Version >= 0x1002f) {
-    int i;
-
-    for (i = 0; i < 8; i++)
-      LS_R(&rec->ids[i], 4)
-  }
+  LS_R(rec->ids, sizeof(rec->ids))
   LS_R(&text.size, 4)
   if (text.size != 0) {
     tb = (char *)mem_Alloc(0x400, "messagebox");
@@ -2521,34 +2403,11 @@ int ls_ReadHistory(VFSFILE *f) {
   else                                                                         \
     (dst) = &(table)[(                                                         \
         int)(idx)]; /* a saved record index back to its record (-1: none) */
-typedef char ls_ApNameFits[CMSYS_AP_NAME * sizeof(int) + sizeof(he_ApEvents[0].name) <= CMSYS_ARGS * sizeof(int) ? 1
-                                                                                                         : -1];
-
-/* the port's: an older save's queues may hold a CMSYS_AP_EVENT, received or still to send, whose arrival registered
-   its AP event. That arrival does nothing now (every AP event is registered in place), so the load registers it, on
-   the machine whose save holds it */
-static void ls_TakeQueuedApEvents(void) {
-  G17MSG *queue[2], *m;
-  char name[sizeof(he_ApEvents[0].name)];
-  int i;
-
-  queue[0] = cm_FifoRecv;
-  queue[1] = cm_SendFifo_ptr;
-  for (i = 0; i < 2; i++)
-    for (m = queue[i]; m != 0; m = m->next)
-      if (m->type == CMMSG_SYS && m->sys.kind == CMSYS_AP_EVENT) {
-        memcpy(name, &m->sys.arg[CMSYS_AP_NAME], sizeof(name) - 1);
-        name[sizeof(name) - 1] = 0;
-        he_AddApEvent(m->sys.arg[CMSYS_AP_KEY], name, m->sys.arg[CMSYS_AP_INCOME], m->sys.arg[CMSYS_AP_COST]);
-        netsum_Trace("ls: a queued AP event of %d registered", m->sys.arg[CMSYS_AP_KEY]);
-      }
-}
 /* 0x520310, reads cm's message queues, the counterpart of ls_WriteMessageQueues 0x51c560: the 0x2000 records of
-   cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then (all 0x8000 cm_SendStates reset first: free, idx -1, value
-   0) the records of cm_SendRing (0x2000 of them before version 0x1003c, 0x8000 from it) and its head cm_SendQueue,
-   cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and the three ids
-   cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved as record
-   indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
+   cm_RecvPool and the heads cm_RecvQueue / cm_RecvFree, then the 0x8000 records of cm_SendRing and its head
+   cm_SendQueue, cm_LastSeq, as many states of cm_SendStates, the group bounds cm_GroupFirstSeq / cm_GroupEndSeq and
+   the three ids cm_LastCharId / cm_LastBuildingId / cm_LastObjectId. The records' prev / next and the heads are saved
+   as record indices (-1 for none) and turned back into pointers. Returns 1, 0 when a read fails. */
 
 static int ls_SkipMessageQueues(VFSFILE *f) {
   G17MSG m;
@@ -2557,10 +2416,9 @@ static int ls_SkipMessageQueues(VFSFILE *f) {
 
   for (i = 0; i < 0x2000 + 2; i++)
     LS_R(&m, i < 0x2000 ? sizeof(G17MSG) : 4)
-  n = ls_Version >= 0x1003c ? 0x8000 : 0x2000;
-  for (i = 0; i < n + 2; i++)
-    LS_R(&m, i < n ? sizeof(G17MSG) : 4)
-  for (i = 0; i < n; i++)
+  for (i = 0; i < CM_SEND_SLOTS + 2; i++)
+    LS_R(&m, i < CM_SEND_SLOTS ? sizeof(G17MSG) : 4)
+  for (i = 0; i < CM_SEND_SLOTS; i++)
     LS_R(&st, sizeof(G17STAT))
   LS_R(&n, 4)
   LS_R(&n, 4)
@@ -2584,13 +2442,7 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   LS_MSG_SET(cm_FifoRecv, n, cm_RxPoolArr)
   LS_R(&n, 4)
   LS_MSG_SET(cm_FreeRecv, n, cm_RxPoolArr)
-  n = ls_Version >= 0x1003c ? 0x8000 : 0x2000;
-  for (i = 0; i < 0x8000; i++) {
-    cm_TxStates_tbl[i].value = 0;
-    cm_TxStates_tbl[i].idx = -1;
-    cm_TxStates_tbl[i].state = CM_SLOT_DONE;
-  }
-  for (i = 0; i < n; i++) {
+  for (i = 0; i < CM_SEND_SLOTS; i++) {
     LS_R(&cm_SendRing[i], sizeof(G17MSG))
     LS_MSG_SET(cm_SendRing[i].prev, cm_SendRing[i].prevIdx, cm_SendRing)
     LS_MSG_SET(cm_SendRing[i].next, cm_SendRing[i].nextIdx, cm_SendRing)
@@ -2598,8 +2450,7 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   LS_R(&n, 4)
   LS_MSG_SET(cm_SendFifo_ptr, n, cm_SendRing)
   LS_R(&cm_TailSeqNo, 4)
-  n = ls_Version >= 0x1003c ? 0x8000 : 0x2000;
-  for (i = 0; i < n; i++)
+  for (i = 0; i < CM_SEND_SLOTS; i++)
     LS_R(&cm_TxStates_tbl[i], sizeof(G17STAT))
   LS_R(&cm_FirstSeqGroup, 4)
   LS_R(&cm_GroupEndSeqNo, 4)
@@ -2607,7 +2458,6 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   LS_R(&cm_LastCharId, 4)
   LS_R(&cm_LastBuildingId, 4)
   LS_R(&cm_LastObjectId, 4)
-  ls_TakeQueuedApEvents();
   return 1;
 }
 /* the reader of ls_WriteEnvironment: the weather and the wind, then the effects, whose views then report to their
@@ -2621,7 +2471,7 @@ int ls_ReadEnvironment(VFSFILE *f) {
 }
 /* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids
    back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by
-   gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars, from version 0x10017), the reference fields
+   gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars), the reference fields
    of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of
    ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory,
    linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d
@@ -2642,10 +2492,8 @@ int ls_FixupAfterLoad(void) {
   if (ai_TownChar == 0)
     return 0;
   ai_MarketRef = ai_BuildingRef(gm_BuildQuery(1, 5, gt_MARKTPLATZ));
-  if (ls_Version >= 0x10017) {
-    for (i = 0; i < 8; i++)
-      ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);
-  }
+  for (i = 0; i < 8; i++)
+    ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff) {
@@ -2835,10 +2683,10 @@ int ls_SendGame(char *name) {
 
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
-   (header flag bit 1) of a version up to LS_VERSION, the globals as ls_LoadGame does (the id counters, the clock, the
-   own player and its character, the counters, the update block, the party / crime ids
-   by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
-   5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the
+   (header flag bit 1) of LS_VERSION or a city file of the original's (ls_IsCity), the globals as ls_LoadGame does
+   (the id counters, the clock, the own player and its character, the counters, the update block, the party / crime
+   ids), then the objects, buildings, player records and characters (the characters of kind 6 become kind 5), the
+   town slots, the offices, the scene (unless header flag bit 2) and the fix-up. Closes the
    file and frees the buffer; returns 1, 0 when a step fails. */
 
 void ls_AwaitGame(void) {
@@ -2871,7 +2719,7 @@ int ls_ReceiveGame(void) {
   }
   ai_TownChar = 0;
   ls_ReadSaveHeader(h, &hdr);
-  if ((hdr.flags & 2) == 0 || hdr.version > LS_VERSION)
+  if ((hdr.flags & 2) == 0 || (hdr.version != LS_VERSION && !ls_IsCity(&hdr)))
     LS_LOADFAIL
   if (!LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
@@ -2880,12 +2728,8 @@ int ls_ReceiveGame(void) {
     LS_LOADFAIL
   LS_RD(&ls_SpareInt, 4);
   LS_RD(&ai_UpdateInfo, sizeof(AIUPDATE)); /* 0xf89580 */
-  if (ls_Version >= 0x10030)
-    LS_RD(&ai_Ids.nextPartyId, 4);
-  if (ls_Version >= 0x1003d)
-    LS_RD(&ai_Ids.nextCrimeId, 4);
-  else
-    ai_Ids.nextCrimeId = 1000000;
+  LS_RD(&ai_Ids.nextPartyId, 4);
+  LS_RD(&ai_Ids.nextCrimeId, 4);
   /* the port's: the game sent holds no message queues, so every machine starts the last created ids alike
      (cm_ResolveId, src/zig/sim/README.md); the original's each kept its process's, and its server resolved them */
   cm_LastCharId = -1;
@@ -2905,7 +2749,7 @@ int ls_ReceiveGame(void) {
   }
   if (ls_ReadPlayerSlots(h) == 0)
     LS_LOADFAIL
-  if (ls_Version >= 0x10045 && amt_LoadAemter(h, ls_Version) == 0)
+  if (ls_Version < LS_VERSION ? amt_LoadAemter(h) == 0 : world_LoadTables(h, LS_OFFICES) == 0)
     LS_LOADFAIL
   if ((hdr.flags & 4) == 0 && ls_LoadScene(h) == 0)
     LS_LOADFAIL

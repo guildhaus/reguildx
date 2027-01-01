@@ -142,7 +142,7 @@ int amt_ExecuteMayorPowerMessage(struct AICHAR *c, struct G8REQ *m, int inPlace)
 
 void amt_ChangeDistrictOpinion(struct AICHAR *c, int d, int v); /* 0x4ea550 */
 float amt_GetDistrictLiking(struct AICHAR *c, int d);           /* 0x4ea5c0 */
-int amt_LoadAemter(void *f, int version);                       /* 0x4ea7a0 */
+int amt_LoadAemter(void *f);                       /* 0x4ea7a0 */
 struct AICHAR;
 void amt_TellOpenOffices(struct AICHAR *c);  /* 0x4ea8e0 */
 void amt_AnnounceOfficeFree(unsigned int k); /* 0x4eaa00 */

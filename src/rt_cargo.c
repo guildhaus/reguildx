@@ -165,38 +165,3 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
     s++;
   }
 }
-/* 0x4c0040, "rt_load": reads the route points of a city file from f (a save walks rt_Routes): a count, then per
-   point its cartId, buildingId, loadSlots, unloadSlots; makes each cart's route of the consecutive points with its
-   id (rt_SetRoute); returns 0 on a read error or when no route is left */
-
-int rt_LoadRoutes(void *f) {
-  RTPOINT *buf;
-  AIOBJ *c;
-  int i, k;
-  int n;
-
-  if (!ls_Read(&n, sizeof(n), 1, f))
-    return 0;
-  buf = mem_Alloc(n << 6, "rt_load");
-  for (i = 0; i < n; i++) {
-    if (!ls_Read(&buf[i].cartId, sizeof(buf[i].cartId), 1, f))
-      return 0;
-    if (!ls_Read(&buf[i].buildingId, sizeof(buf[i].buildingId), 1, f))
-      return 0;
-    if (!ls_Read(buf[i].loadSlots, sizeof(buf[i].loadSlots), 1, f))
-      return 0;
-    if (!ls_Read(buf[i].unloadSlots, sizeof(buf[i].unloadSlots), 1, f))
-      return 0;
-  }
-  for (i = 0; i < n; i += k) {
-    for (k = 1; i + k < n && buf[i + k].cartId == buf[i].cartId; k++)
-      ;
-    c = gm_FindObjectInst(buf[i].cartId);
-    if (rt_SetRoute(c, &buf[i], k) == 0) {
-      mem_Free(buf);
-      return 0;
-    }
-  }
-  mem_Free(buf);
-  return 1;
-}

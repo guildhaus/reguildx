@@ -238,7 +238,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   start followed its count down; after END_ROUND every machine takes each human's entries' cost from him while his
   player plays (`main_EndRound`).
   Netsum's character rows carry each character's sums (`apIncome`, `apEventCost`, `apRounds`). `CMSYS_AP_EVENT` (0x4c)
-  stays reserved: only an older save's message queues hold one, and its load registers it.
+  stays reserved: no machine sends one.
 
 **The day's turn** (main.c `main_DayTurn`): the original day master's daily steps run in place on every machine, in
 the round's region, at the day's barrier. The barrier is a sync every machine sends (`cm_SendDayBarrier`) while it

@@ -2857,15 +2857,13 @@ float amt_GetDistrictLiking(AICHAR *c, int d) {
   }
   return 0.0f;
 }
-/* 0x4ea7a0, reads a city file's office table from f (amt_InitTable first; a save walks amt_Offices): the files up
-   to the version 0x10050 hold 0x25 records, later ones 0x2a ("amt_fio_LoadAemter(): count read is %i, expected %i"
-   when the count does not fit); 1 when all was read */
+/* 0x4ea7a0, reads a city file's office table from f (amt_InitTable first; a save walks amt_Offices): its 0x2a
+   records ("amt_fio_LoadAemter(): count read is %i, expected %i" when the count does not fit); 1 when all was read */
 
-int amt_LoadAemter(void *f, int version) {
-  unsigned int expect, i, count;
+int amt_LoadAemter(void *f) {
+  unsigned int expect = 0x2a, i, count;
   char buf[256];
 
-  expect = (((version < 0x10051) - 1) & 5) + 0x25;
   amt_InitTable();
   if (f == 0)
     return 0;

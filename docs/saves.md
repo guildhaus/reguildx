@@ -1,16 +1,17 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1006b: the original's 0x1005a with a character's
+0x1006c: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
 single player save's message queues may hold a message that sets a character's field by its offset in the record (cm.c
-`cm_AddFieldValues`), the offset of the record's layout (src/zig/world/character.zig): a save of an earlier version
-holds another layout's offsets. A network game of another version is refused at its start
-(f3init.c `init_JoinNetworkGame`), and so is any other save of another version (ls.c `ls_LoadGameFrom`). A city
-file of a new game (`ls_LoadCity`, a network game's city by `ls_ReceiveGame`) may be of an earlier version: its
-actions are all free and its characters start without flags. A refused save, and one that cannot be read, shows the
+`cm_AddFieldValues`), the offset of the record's layout (src/zig/world/character.zig). A network game of another
+version is refused at its start (f3init.c `init_JoinNetworkGame`), and so is any other save of another version (ls.c
+`ls_LoadGameFrom`). A city file of a new game (`ls_LoadCity`, a network game's city by `ls_ReceiveGame`) is a
+map-only save of this version or of the original's city files' (0x10053 to 0x1005a, `LS_CITY_OLDEST`,
+`LS_CITY_NEWEST`: the install's are 0x10053 and 0x10056), any other is refused: an original's has its actions all
+free and its characters start without flags. A refused save, and one that cannot be read, shows the
 box of a wrong version and the game ends (main.c `main_RefuseSave`, traced "load: the save is refused" after the
 reason); a network game's host save that a machine cannot load is refused so too.
 
@@ -34,8 +35,8 @@ history's lists, the weather and the wind, the cannons' effects, the bodies and 
 missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`),
 the carts' routes, then the town's walk map as its last build made it, written by hand (ls.c `ls_WriteTownGround`:
 its cells a side, origin, cell size, heights and ground types), which the load puts over its own build
-(`ls_PutTownGround`). A city file (`ls_LoadCity`) is of an earlier version: its records are read field by field, as
-the original wrote them.
+(`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its records read field by field, as the original
+wrote them.
 
 The bodies (`ch_Bodies`) and the actions (`ch_Queue`) are walked in their slots with their generations (ls.c
 `ls_WriteBodies`): the bodies of the characters and of the carts, the shared queues of those the engine object names an
@@ -56,8 +57,7 @@ none.
 
 - `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
   this tick.
-- `RGXSTAT3`, its length first, which must be this version's: a word for rand()'s state that only saves with the
-  trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, the
+- `RGXSTAT3`, its length first, which must be this version's: `ai_nSeedMission`, the animals' generator and clocks, the
   place in the running minute (docs/network.md, a loaded game's clock), `ai_HomeChars`, whether the day's town
   routines are due and the applicants' next sex; then the walked generators (`simrng_Generators`: the simulation's
   and the AI's streams), the parties' shared runs (`cm_PartyRuns`) and the fights' stores and outcomes
@@ -77,8 +77,7 @@ none.
   (`HE_MESSAGEBOX`, made only where their player plays) and rand()'s state, which the presentation and the machine's
   other own draws move on it alone, and the cannon window's sliders, aim and selection (gv.c `gv_Cannon`), which the
   shared part holds as a new game's reset leaves them. A load reads the save whole first and lays the trailer over the
-  shared part; a save without one loads as written, one with a `RGXLOCL1` trailer takes rand()'s state from the shared
-  part, and one with a `RGXLOCL1` or `RGXLOCL2` trailer the cannon window's state.
+  shared part; a save without one loads as written, rand() seeded with 0.
 
 The upgrade effect's mark lives in f3init.c's table while the game runs (`init_MarkUpgrade`); the save writes it into
 flags (0xa0) as the original did, and a load moves it back out.
@@ -112,9 +111,6 @@ A save holds records as its machine had them, copy marks included; a load makes 
 - The event bar's records' handlers run once to show their windows again (ls.c `ls_FixupAfterLoad`), but a shared
   kind's: its question's window opens per frame.
 
-- An older save's message queues may hold an AP event's message (`CMSYS_AP_EVENT`, received or still to send),
-  which nothing takes on arrival: the load registers its AP event (ls.c `ls_TakeQueuedApEvents`).
-
 A load restarts the animals and the scripts; the bodies and their shared actions go on where they were (the walk,
 above), a blend's next animation and a turn afresh.
 
@@ -122,8 +118,8 @@ above), a blend's next animation and a turn afresh.
 
 Every machine of a network game writes the same shared part. It is written as the machine of the first human still
 playing (`ai_FirstHomePlayer`) has the game: his character is the header's player and the saved `ai_PlayerId`. A
-load gives its own machine's player back from the trailer (`ai_LocalHuman`); an older save's other humans, kind 7,
-are read as `AICHAR_HUMAN`. What else each machine has its own way is written alike:
+load gives its own machine's player back from the trailer (`ai_LocalHuman`); an original's city file's other humans,
+kind 7, are read as `AICHAR_HUMAN`. What else each machine has its own way is written alike:
 - the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
   values (0.5, 1, 1); the banks' offers: none;
 - the events: the shared kinds' records in their slots (the walk, `he_Evts`, without a construction's or the bard's
