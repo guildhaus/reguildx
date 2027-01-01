@@ -609,6 +609,8 @@ static int cm_CallHere(int type, int (*apply)(void *), void *arg) {
 
 static int cm_ApplyFieldValues(void *fields);
 
+int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
+
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
    zero after them, by the sender's player index */
 static void cm_EchoHere(const G17MSG *m) {

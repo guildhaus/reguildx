@@ -1713,7 +1713,7 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
   } else
     newkind = 0;
   if ((ch->job != 0 && g == 0) || newkind != 0 || kindWay == SV_KIND_SET) {
-    if (kindWay == SV_KIND_SEND) {
+    if (kindWay == SV_KIND_SEND && !cm_InPlace()) {
       cm_BeginFieldBlock(ch, ch->netId);
       cm_AddFieldValue(1, 1, AI_FIELD(AICHAR, jobKind), &newkind);
       cm_SendFieldValues();

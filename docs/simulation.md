@@ -168,7 +168,9 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
 **The region.** Between `ai_SharedBegin(part)` and `ai_SharedEnd` a part of the AI runs on every machine alike:
 - Draws come from the part's stream.
 - A send is applied in place (cm.c `cm_RunHere`): its handler runs at once as another machine's message would, with
-  the query cursors kept and the region suspended.
+  the query cursors kept and the region suspended. A send with an apply function of its own (the field block's
+  values) runs it the same way without the message (`cm_CallHere`). Code that reads no slot writes the change itself
+  where a send would apply at once (`cm_InPlace`): a worker's job kind at his move (sv.c `sv_MoveMember`).
 - Each send's slot takes its final state. A handler that gives its slot a value keeps it (`cm_KeepValue`: a hired or
   created character, a bought object); without `cm_KeepValue` it gives none in place.
 - A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole. A group its

@@ -316,6 +316,9 @@ int cm_SendCartRoute(int to, int from, int objId); /* 0x4c4920 */
 void cm_SendRemoveGoods(int objId, int item);     /* 0x4c4960 */
 int cm_SendFieldDeltas(void);              /* 0x4c49a0 */
 int cm_SendFieldValues(void); /* 0x4c49e0, returns the cm slot of the send */
+/* 1 when a send now is applied at once in place: inside a shared region, no group held, the connection open. Code
+   there writes a change itself where nothing reads the send's slot */
+int cm_InPlace(void);
 void ai_SendDesireBlock(void);  /* 0x4c4a20 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 int cm_SendFloatDelta(int id, int field, float delta);  /* 0x4c4ac0 */
