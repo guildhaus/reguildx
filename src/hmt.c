@@ -378,7 +378,7 @@ void hmt_Update(void) {
         if (ce != 0) {
           txt_Format(text, TXT_NEW_KAISER_TOD, ce->id);
           for (i = 0; i < 768; i++) {
-            if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
+            if (ai_IsHuman(&ai_Chars[i]))
               he_Notice(ai_Chars[i].netId, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_00");
           }
         }
@@ -392,7 +392,7 @@ void hmt_Update(void) {
         if (cp != 0) {
           txt_Format(text, TXT_NEW_PAPST_TOD, cp->id);
           for (i = 0; i < 768; i++) {
-            if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
+            if (ai_IsHuman(&ai_Chars[i]))
               he_Notice(ai_Chars[i].netId, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_02");
           }
         }
@@ -489,7 +489,7 @@ void hmt_Election(void) {
           c = &ai_Chars[i];
           if ((excl & c->elections) == 0 && (mask & c->elections) != 0 &&
               c->titleLevel >= 7 &&
-              (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_FOUNDER ||
+              (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_FOUNDER ||
                c->kind == AICHAR_CITIZEN || c->kind == AICHAR_MASTER)) {
             s = hmt_Score(c, obj, type, 0);
             for (j = 4; j != 0; j--) {
@@ -513,7 +513,7 @@ void hmt_Election(void) {
           if (c == 0)
             return;
           cm_SendSetField(c->netId, AI_FIELD(AICHAR, elections), 2, office, 0);
-          if (AICHAR_IS_HUMAN(c->kind)) {
+          if (ai_IsHuman(c)) {
             txt_Format(text, TXT_NEW_AMT_ANNOUNCE,
                        (c->sex ? TXT_AEMTER_WEIBLICH : TXT_AEMTER_MAENNLICH) + type);
             he_Notice(c->netId, -1, text, 0, 0x5fd, "_NACHRICHTEN_NEU_14");
@@ -618,7 +618,7 @@ void hmt_DecideElection(void) {
         }
         if (win != 0) {
           amt_SendOfficeMessage(o.number, win, 0, 1, 0xff);
-          if (win->kind == AICHAR_PLAYER || win->kind == AICHAR_NETPLAYER || win->kind == AICHAR_COMPUTER) {
+          if (ai_IsHuman(win) || win->kind == AICHAR_COMPUTER) {
             AIMSG msg;
 
             memset(&msg, 0, sizeof(msg));
@@ -632,7 +632,7 @@ void hmt_DecideElection(void) {
             cm_SendLongMessage(&msg);
             for (i = 0; i < 768; i++) {
               if (ai_Chars[i].id != 0xffff && &ai_Chars[i] != win &&
-                  AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+                  ai_IsHuman(&ai_Chars[i])) {
                 msg.to = ai_Chars[i].netId;
                 cm_SendLongMessage(&msg);
               }
@@ -688,7 +688,7 @@ void hmt_FillCouncils(void) {
   titles[2] = 0x1b;
   for (j = 0; j < 768; j++) {
     p = &ai_Chars[j];
-    if (p->titleLevel >= 7 && (p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER || p->kind == AICHAR_COMPUTER ||
+    if (p->titleLevel >= 7 && (ai_IsHuman(p) || p->kind == AICHAR_COMPUTER ||
                           p->kind == AICHAR_FOUNDER || p->kind == AICHAR_CITIZEN || p->kind == AICHAR_MASTER)) {
       for (n = 3; n != 0; n--) {
         i = n - 1;

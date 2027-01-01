@@ -262,10 +262,10 @@ pub const Office = struct {
 
 test "player: the first used human with the network id" {
     var chars = [_]c.AICHAR{ .{}, .{}, .{}, .{} };
-    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_PLAYER, .netId = 3 }; // free slot
+    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_HUMAN, .netId = 3 }; // free slot
     chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .netId = 3 }; // not human
-    chars[2] = .{ .id = 2, .kind = c.AICHAR_NETPLAYER, .netId = 3 };
-    chars[3] = .{ .id = 3, .kind = c.AICHAR_PLAYER, .netId = 4 };
+    chars[2] = .{ .id = 2, .kind = c.AICHAR_HUMAN, .netId = 3 };
+    chars[3] = .{ .id = 3, .kind = c.AICHAR_HUMAN, .netId = 4 };
     const w: World = .{ .buildings = &.{}, .building_objects = &.{}, .chars = &chars };
     try std.testing.expectEqual(&chars[2], w.player(@fromBackingInt(@intCast(3))).?.raw);
     try std.testing.expectEqual(&chars[3], w.player(@fromBackingInt(@intCast(4))).?.raw);

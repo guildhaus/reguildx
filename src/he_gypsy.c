@@ -463,7 +463,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
 
   if (amt_GetKind(per->officeKind, &kind) != 0 && (district = kind.col) != 0) {
     amt_ChangeDistrictOpinion(per, district, -0x14 - util_Random(0x10));
-  } else if (per->kind != AICHAR_PLAYER && per->kind != AICHAR_NETPLAYER && per->kind != AICHAR_COMPUTER) {
+  } else if (!ai_IsHuman(per) && per->kind != AICHAR_COMPUTER) {
     amt_ChangeDistrictOpinion(per, 1 + util_Random(3),
                               0x14 + util_Random(0x10));
   } else {
@@ -471,7 +471,7 @@ void he_GypsyRumour(AICHAR *pl, AICHAR *per) {
     for (i = 0, ch = ai_Chars; ch < ai_Chars + 768; ch++, i++) {
       if (i == per->id)
         continue;
-      if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER || ch->kind == AICHAR_COMPUTER)
+      if (ai_IsHuman(ch) || ch->kind == AICHAR_COMPUTER)
         cm_SendRelations(per->netId, ch->netId, delta, 1);
     }
   }
@@ -1201,7 +1201,7 @@ void he_RunPettyLoss(HEEVENT *e) {
   else
     x = per->actionPoints;
   gm_SendApDelta(per->netId, -x);
-  if (AICHAR_IS_HUMAN(per->kind)) {
+  if (ai_IsHuman(per)) {
     txt_Format(text, TXT_OBJ_SUB_MB_OPFER_VOODOOPUPPE_ERFOLG, x);
     he_Notice(per->netId, -1, text, 0, 0x5fb, 0);
   }

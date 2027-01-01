@@ -480,7 +480,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
     row->ctl[0] = d2_WinOpenPic(left, y, 0x5da, d2_LastWindow);
     if (row->rec == 0)
       continue;
-    if (row->rec->kind == 6 || row->rec->kind == 7 || row->rec->kind == 5)
+    if (ai_IsHuman(row->rec) || row->rec->kind == 5)
       d2_WinOpenPic(left - 0x20, y, row->rec->crestPicture, d2_LastWindow);
     row->portrait = d2_WinOpenPic(x - d2_Pics[gm_Portrait(row->rec)].w / 2 - 3,
                                   y + 1, gm_Portrait(row->rec), d2_LastWindow);
@@ -512,10 +512,10 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
       txt_Format(text, (intptr_t)"%1N5", row->rec->id);
       ai_CentredText(text, x, row->y + 0xf, 0xca, 0x56);
     }
-    if (row->rec != viewer && row->rec->kind != 6) {
+    if (row->rec != viewer && !ai_IsLocalPlayer(row->rec)) {
       row->ctl[1] = d2_WinOpenSlider(x - 0x23, d2_Pics[0x5da].h + y + 5, 0x40,
                                      0, 100, 0x75, 0x442, d2_LastWindow);
-      if (row->rec->kind == 7)
+      if (ai_IsRemoteHuman(row->rec))
         d2_SetObjValue(row->ctl[1], 0, 100, 0, 1);
       else
         d2_SetObjValue(row->ctl[1], 0, 100,
@@ -523,7 +523,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
       d2_SetObjEnabled(row->ctl[1], 1);
       d2_Objs_ptr[row->ctl[1]].interactive = 1;
     }
-    if (viewer != 0 && viewer->kind == AICHAR_PLAYER && row->rec->feudRival == (int)viewer->netId)
+    if (viewer != 0 && ai_IsLocalPlayer(viewer) && row->rec->feudRival == (int)viewer->netId)
       d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
     if (filter == 0 ||
         ai_PassesPartnerFilter(ai_PlayerId, row->rec->id, filter, 0) != 0) {
@@ -600,7 +600,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
     rows[i].ctl[0] = d2_WinOpenPic(left, y, 0x5da, d2_LastWindow);
     rows[i].ctl[1] = -1;
     if (rows[i].rec != 0) {
-      if (rows[i].rec->kind == 6 || rows[i].rec->kind == 7 ||
+      if (ai_IsHuman(rows[i].rec) ||
           rows[i].rec->kind == 5)
         d2_WinOpenPic(left - 0x20, y, rows[i].rec->crestPicture, d2_LastWindow);
       rows[i].portrait =
@@ -644,11 +644,11 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
                 office);
         ai_CentredText(text, x, rows[i].y + 0xf, 0xca, 0x56);
       }
-      if (rows[i].rec != viewer && rows[i].rec->kind != 6) {
+      if (rows[i].rec != viewer && !ai_IsLocalPlayer(rows[i].rec)) {
         rows[i].ctl[1] =
             d2_WinOpenSlider(x - 0x23, d2_Pics[0x5da].h + y + 5, 0x40, 0, 100,
                              0x75, 0x442, d2_LastWindow);
-        if (rows[i].rec->kind == 7)
+        if (ai_IsRemoteHuman(rows[i].rec))
           d2_SetObjValue(rows[i].ctl[1], 0, 100, 0, 1);
         else
           d2_SetObjValue(rows[i].ctl[1], 0, 100,
@@ -656,7 +656,7 @@ int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
         d2_SetObjEnabled(rows[i].ctl[1], 1);
         d2_Objs_ptr[rows[i].ctl[1]].interactive = 1;
       }
-      if (viewer != 0 && viewer->kind == AICHAR_PLAYER &&
+      if (viewer != 0 && ai_IsLocalPlayer(viewer) &&
           rows[i].rec->feudRival == (int)viewer->netId)
         d2_WinOpenPic(d2_Pics[0x5da].w + left, y, 0x6d3, d2_LastWindow);
       if (filter == 0 || ai_PassesPartnerFilter(ai_PlayerId, rows[i].rec->id,
@@ -771,10 +771,10 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
     ai_CentredText(text, cx, row->y, 0xca, font);
     txt_Format(text, (intptr_t)"%1N5", row->rec->id);
     ai_CentredText(text, cx, row->y + 0xe, 0xca, font);
-    if (row->rec->kind != 6) {
+    if (!ai_IsLocalPlayer(row->rec)) {
       row->ctl[1] = d2_WinOpenSlider(cx - 0x23, d2_Pics[0x5da].h + y + 0x1e,
                                      0x40, 0, 100, 0x75, 0x442, d2_LastWindow);
-      if (row->rec->kind == 7)
+      if (ai_IsRemoteHuman(row->rec))
         d2_SetObjValue(row->ctl[1], 0, 100, 0, 1);
       else
         d2_SetObjValue(row->ctl[1], 0, 100,
@@ -786,7 +786,7 @@ int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row,
       d2_Objs_ptr[row->ctl[0]].style = 3;
       d2_Objs_ptr[row->ctl[0]].user = row->rec;
     }
-    if (row->rec->kind == 5 || row->rec->kind == 6 || row->rec->kind == 7)
+    if (row->rec->kind == 5 || ai_IsHuman(row->rec))
       d2_WinOpenPic(x - 0x20, frameY, row->rec->crestPicture, d2_LastWindow);
   } else {
     d2_WinOpenPic(cx - d2_Pics[0x4fb].w / 2 - 3, y + 0x1d, 0x4fb,
@@ -820,10 +820,10 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
                     d2_LastWindow);
     d2_WinOpenPic(d2_Pics[0x5da].w + x - 0x10, d2_Pics[0x5da].h + y - 0x13,
                   row->icons[3], d2_LastWindow);
-    if (row->rec->kind != 6) {
+    if (!ai_IsLocalPlayer(row->rec)) {
       row->ctl[1] = d2_WinOpenSlider(cx - 0x23, d2_Pics[0x5da].h + y + 2, 0x40,
                                      0, 100, 0x75, 0x442, d2_LastWindow);
-      if (row->rec->kind == 7)
+      if (ai_IsRemoteHuman(row->rec))
         d2_SetObjValue(row->ctl[1], 0, 100, 0, 1);
       else
         d2_SetObjValue(row->ctl[1], 0, 100,
@@ -837,7 +837,7 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
       d2_Objs_ptr[row->ctl[0]].style = 3;
       d2_Objs_ptr[row->ctl[0]].user = row->rec;
     }
-    if (row->rec->kind == 5 || row->rec->kind == 6 || row->rec->kind == 7)
+    if (row->rec->kind == 5 || ai_IsHuman(row->rec))
       d2_WinOpenPic(x - 0x20, y, row->rec->crestPicture, d2_LastWindow);
   } else {
     d2_WinOpenPic(cx - d2_Pics[0x4fb].w / 2 - 3, y + 1, 0x4fb, d2_LastWindow);
@@ -920,7 +920,7 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
         n = 0;
         for (i = 0; i < 0x300 && n < 8; i++) {
           c = &ai_Chars[i];
-          if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)
+          if (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER)
             rows[n++].rec = c;
         }
       } else if (kind > 0 && kind < 7) {
@@ -1946,8 +1946,8 @@ void ai_AmountLikingRows(AICHAR *me, unsigned count, int *rows) {
   for (; count > 0; count--) {
     chr = (AICHAR *)*rows;
     if (chr != 0 && chr->id != 0xffff && rows[2] != -1) {
-      if (AICHAR_IS_HUMAN(me->kind) &&
-          AICHAR_IS_HUMAN(chr->kind))
+      if (ai_IsHuman(me) &&
+          ai_IsHuman(chr))
         d2_SetObjValue(rows[2], 0, 100, 0);
       else
         d2_SetObjValue(rows[2], 0, 100, (int)gm_Liking(me->id, chr->id, 1));
@@ -3288,8 +3288,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
       if (ai_Chars[id].kind != AICHAR_WORKER)
         goto reject;
     }
-    if ((cfg->mode & 0x100) && ai_Chars[id].kind != AICHAR_PLAYER &&
-        ai_Chars[id].kind != AICHAR_NETPLAYER && ai_Chars[id].kind != AICHAR_COMPUTER &&
+    if ((cfg->mode & 0x100) && !ai_IsHuman(&ai_Chars[id]) && ai_Chars[id].kind != AICHAR_COMPUTER &&
         ai_Chars[id].officeKind == 0 && ai_Chars[id].secondOffice == 0)
       goto reject;
     if ((cfg->mode & 0x200) && gm_IsUnderAge(id) == 0)
@@ -3299,10 +3298,10 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     mask = cfg->mode;
     if ((mask & 0x2000) && AI_SCENE(&ai_Chars[id]) != 0)
       goto reject;
-    if ((mask & 0x4000) && (ai_Chars[id].kind == AICHAR_PLAYER || ai_Chars[id].kind == AICHAR_NETPLAYER ||
+    if ((mask & 0x4000) && (ai_IsHuman(&ai_Chars[id]) ||
                             ai_Chars[id].kind == AICHAR_COMPUTER))
       goto reject;
-    if ((mask & 0x8000) && ai_Chars[id].kind != AICHAR_PLAYER && ai_Chars[id].kind != AICHAR_NETPLAYER &&
+    if ((mask & 0x8000) && !ai_IsHuman(&ai_Chars[id]) &&
         ai_Chars[id].kind != AICHAR_COMPUTER)
       goto reject;
     if ((mask & 0x800) && ai_Chars[id].officeKind == 0 &&
@@ -3322,7 +3321,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
   if (mask & PF_ONE_OF) {
     any = 0;
     any |= (mask & PF_KIND67) &&
-           AICHAR_IS_HUMAN(ai_Chars[id].kind);
+           ai_IsHuman(&ai_Chars[id]);
     any |= (mask & PF_KIND5) && ai_Chars[id].kind == AICHAR_COMPUTER;
     any |= (mask & PF_SERVANT) && ai_Chars[id].kind != AICHAR_COMPUTER &&
            ai_WorksForMaster(&ai_Chars[id]);
@@ -4594,7 +4593,7 @@ int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
       break;
     }
   }
-  if (ch->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(ch)) {
     if (ev != 0)
       return 0x20;
     p = gm_FindChar(m->target);
@@ -5368,7 +5367,7 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
 
   (void)m;
   ret = 2;
-  if (!AICHAR_IS_HUMAN(ch->kind)) {
+  if (!ai_IsHuman(ch)) {
     if (ch->actionPoints < LC_MEDICUS_COST)
       return 0;
     heal = abs(ch->healthOffset) / 2;
@@ -5460,7 +5459,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
   (void)m;
   none = -1;
   done = 0;
-  if (!AICHAR_IS_HUMAN(ch->kind)) {
+  if (!ai_IsHuman(ch)) {
     if (ch->actionPoints < LC_DIVORCE_COST)
       return 0x22;
     worth = (float)gm_GetWorth(ch->id);
@@ -5541,7 +5540,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
 
   if (me == 0 || victim == 0)
     return 0;
-  if (!AICHAR_IS_HUMAN(me->kind))
+  if (!ai_IsHuman(me))
     return 0;
   held = gv_HeldCrimeIdsOf(victim->netId, crimes, me->id);
   win = d2_OpenForm(0, 0, "privillegien\\erpressung2");
@@ -5627,7 +5626,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
   char warn[0x200];
   LCAMOUNTROW rows[0x20];
 
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     victim = gm_FindChar(m->target);
     if (victim == 0)
       return 0x60;
@@ -5819,7 +5818,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
   AMOUNTCFG cfg;
 
   ret = 2;
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     victim = gm_FindChar(m->target);
     if (victim == 0)
       return 0x60;
@@ -5921,7 +5920,7 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
   AICHAR *victim;
 
   ret = 0;
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     victim = gm_FindChar(m->target);
     if (victim == 0)
       return 0x60;
@@ -5985,7 +5984,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
     flag = AI_DEED_LAW2_USED;
   else
     return 0x60;
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     AIDEC rec;
 
     if (me->actionPoints < 2)
@@ -5998,7 +5997,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
     cm_SendApDelta(me->netId, -2);
     cm_SendSetField(owner->netId, AI_FIELD(AICHAR, roundDeeds), 4, flag, 0);
   }
-  if (me->kind == AICHAR_PLAYER) {
+  if (ai_IsLocalPlayer(me)) {
     int base = 0;
     int apply = 1;
     int ctrl2 = -1;
@@ -6136,7 +6135,7 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
   }
   if (amt_GetKind(officeKind, &ownerKind) == 0)
     return 0x60;
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     AMTKIND kind;
     AMTOFFICE office;
 
@@ -6234,7 +6233,7 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
     return 0x60;
   }
   sum = lc_EmbezzleSum(owner);
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if (me->actionPoints < LC_EMBEZZLE_COST)
       return 0x20;
     cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
@@ -6342,7 +6341,7 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
   int n;
 
   ret = 0;
-  if (AICHAR_IS_HUMAN(me->kind)) {
+  if (ai_IsHuman(me)) {
     memset(&cfg, 0, sizeof(cfg));
     cfg.mode = 0x400;
     cfg.kind = 6;
@@ -6395,7 +6394,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
 
   (void)m;
   ret = 2;
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     if (me->actionPoints < 4)
       return 0x20;
     memset(&msg, 0, sizeof(msg));
@@ -6475,7 +6474,7 @@ int ai_SwapSeats(AICHAR *requester, AICHAR *b, AICHAR *c) {
 
   h = amt_SendOfficeSwap(requester, b, c);
   if (h != -1) {
-    if (requester->kind == AICHAR_PLAYER)
+    if (ai_IsLocalPlayer(requester))
       return cm_AwaitSlot(h, SV_FRAME_WAIT) != CM_SLOT_REFUSED;
     return 1;
   }
@@ -6536,7 +6535,7 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
       n--;
     }
   }
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     if (me->actionPoints < 6 || n > 0)
       return 0x20;
     return ai_SwapSeats(me, second, first) ? 0x10 : 0x20;
@@ -6603,7 +6602,7 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
   AICHAR *b;
   int t;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     int r1, r2, o1, o2;
     /* clang-format off */
     int price = 0;      /* @original: the initializer (no code) moves VC6's first-reference tie key so that
@@ -6629,12 +6628,12 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
     cm_SendRelations(b->netId, a->netId, r2 - o2 - 0x7f, 1);
     cm_SendMoveGoods(-1, me->netId, ai_TownSlot, price);
     cm_SendApDelta(me->netId, -4);
-    if (AICHAR_IS_HUMAN(a->kind)) {
+    if (ai_IsHuman(a)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, b->id,
                  b->id);
       he_Notice(a->netId, a->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
-    if (AICHAR_IS_HUMAN(b->kind)) {
+    if (ai_IsHuman(b)) {
       txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER, a->id,
                  a->id);
       he_Notice(b->netId, b->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
@@ -6681,13 +6680,13 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
           cm_SendApDelta(me->netId, -4);
           txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_JA, a->id, b->id);
           sv_MessageBox((intptr_t)text, 0);
-          if (AICHAR_IS_HUMAN(a->kind)) {
+          if (ai_IsHuman(a)) {
             txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER,
                        b->id, b->id);
             he_ShowNews(a->netId, a->netId, text, 0, 0x5fb,
                         "_NACHRICHTEN_HS_20");
           }
-          if (AICHAR_IS_HUMAN(b->kind)) {
+          if (ai_IsHuman(b)) {
             txt_Format(text, TXT_PA_UNIQUE_HASS_ERZEUGEN_MENUE_EVENT_OPFER,
                        a->id, a->id);
             he_ShowNews(b->netId, b->netId, text, 0, 0x5fb,
@@ -6726,7 +6725,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
   int t;
   int h;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if (me->actionPoints < 2)
       return 0x20;
     if (me->roundDeeds & AI_DEED_HEARING_USED)
@@ -6737,7 +6736,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
     cm_SendApDelta(me->netId, -2);
     cm_SendApDelta(target->netId, -3);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_HEARING_USED, 0);
-    if (AICHAR_IS_HUMAN(target->kind)) {
+    if (ai_IsHuman(target)) {
       txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_EVENT_OPFER, me->id, 3);
       he_Notice(target->netId, target->netId, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
@@ -6778,7 +6777,7 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
           txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_JA, target->id,
                      target->id, 3, target->id, 3);
           sv_MessageBox((intptr_t)text, 0);
-          if (AICHAR_IS_HUMAN(target->kind)) {
+          if (ai_IsHuman(target)) {
             txt_Format(text, TXT_PA_UNIQUE_VERHOER_MENUE_EVENT_OPFER, me->id,
                        3);
             he_ShowNews(target->netId, target->netId, text, 0, 0x5fb,
@@ -6828,7 +6827,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   int i;
   int n;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if (me->actionPoints < 5)
       return 0x20;
     /* @original the AI branch tests the bit as a signed int (0x80 in cl, test byte ptr [..],cl); the
@@ -6850,7 +6849,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
       return 0x60;
     cm_SendApDelta(me->netId, -5);
     cm_SendSetField(holder->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_EXPEL_USED, 0);
-    if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+    if (ai_IsHuman(&ai_Chars[bld->owner])) {
       txt_Format(news, TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
                  me->id, bld, target->id);
       /* the port's: fixes the original's news to the owner's record id (0x5cbf14: `mov ax, word [bld + 0x27]` pushed
@@ -6915,7 +6914,7 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
             }
           }
           if (worker != 0) {
-            if (AICHAR_IS_HUMAN(owner->kind)) {
+            if (ai_IsHuman(owner)) {
               txt_Format(news,
                          TXT_PA_UNIQUE_ARBEITER_AUSWEISEN_MENUE_EVENT_OPFER,
                          me->id, bld, worker->id);
@@ -6959,7 +6958,7 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
   int r2;
   int t;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     r1 = util_Random(0x28) + 0xf;
     r2 = util_Random(0x28) + 0xf;
     if (me->actionPoints < 3)
@@ -6973,12 +6972,12 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
     cm_SendRelations(a->netId, b->netId, r1, 1);
     cm_SendRelations(b->netId, a->netId, r2, 1);
     cm_SendApDelta(me->netId, -3);
-    if (AICHAR_IS_HUMAN(a->kind)) {
+    if (ai_IsHuman(a)) {
       txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER, b->id,
                  me->id);
       he_Notice(a->netId, a->netId, text, 0, 0x5ec, "");
     }
-    if (AICHAR_IS_HUMAN(b->kind)) {
+    if (ai_IsHuman(b)) {
       txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER, a->id,
                  me->id);
       he_Notice(b->netId, b->netId, text, 0, 0x5ec, "");
@@ -7019,12 +7018,12 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
           txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_JA, a->id,
                      b->id);
           sv_MessageBox((intptr_t)text, 0);
-          if (AICHAR_IS_HUMAN(a->kind)) {
+          if (ai_IsHuman(a)) {
             txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER,
                        b->id, me->id);
             he_ShowNews(a->netId, a->netId, text, 0, 0x5ec, 0);
           }
-          if (AICHAR_IS_HUMAN(b->kind)) {
+          if (ai_IsHuman(b)) {
             txt_Format(text, TXT_PA_UNIQUE_FRIEDEN_STIFTEN_MENUE_EVENT_OPFER,
                        a->id, me->id);
             he_ShowNews(b->netId, b->netId, text, 0, 0x5ec, 0);
@@ -7064,7 +7063,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
   char text[0x100];
 
   (void)m;
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     int faith;
     unsigned char skill;
 
@@ -7079,7 +7078,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
     cm_SendApDelta(me->netId, -6);
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
-      if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER &&
+      if (c->id != 0xffff && c->kind < AICHAR_FIRST_SPECIAL && !ai_IsHuman(c) &&
           c->faith != me->faith &&
           skill > (int)(util_Random(0x7e) + c->skills[AI_SKILL_RHETORIC])) {
         cm_BeginFieldBlock(c, c->netId);
@@ -7160,13 +7159,13 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
   int n;
   int done;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if (m->amount < 1 || m->amount > 9 || m->amount > me->actionPoints)
       return 0x60;
     gv_RetireCrimesOf(me->netId, m->amount, ai_NoticeEvidenceVoid);
     cm_SendApDelta(me->netId, -m->amount);
   }
-  if (me->kind == AICHAR_PLAYER) {
+  if (ai_IsLocalPlayer(me)) {
     done = 0;
     win = d2_OpenForm(0, 0, "privillegien\\abbitte");
     d2_SetPointerSprite(0, 0);
@@ -7272,12 +7271,12 @@ void ai_Miracle(AICHAR *me, int which,
           cm_BeginFieldBlock(c, c->netId);
           cm_AddFieldDelta(4, 1, AI_FIELD(AICHAR, healthOffset), &v);
           cm_SendFieldDeltas();
-          if (AICHAR_IS_HUMAN(c->kind))
+          if (ai_IsHuman(c))
             show(c->netId, -1, healed, 1, 0x601, 0);
-        } else if (AICHAR_IS_HUMAN(c->kind)) {
+        } else if (ai_IsHuman(c)) {
           show(c->netId, -1, unhealed, 1, 0x601, 0);
         }
-      } else if (AICHAR_IS_HUMAN(c->kind)) {
+      } else if (ai_IsHuman(c)) {
         show(c->netId, -1, title, 1, 0x601, 0);
       }
     }
@@ -7364,7 +7363,7 @@ void ai_Miracle(AICHAR *me, int which,
       if (n >= 8)
         break;
       c = &ai_Chars[i];
-      if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)
+      if (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER)
         chars[n++] = c;
     }
     c = chars[0];
@@ -7391,7 +7390,7 @@ void ai_Miracle(AICHAR *me, int which,
   }
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (AICHAR_IS_HUMAN(c->kind))
+    if (ai_IsHuman(c))
       show(c->netId, -1, title, 1, 0x5fe, 0);
   }
 }
@@ -7412,14 +7411,14 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
   (void)m;
   ch = chp;
 
-  if (!AICHAR_IS_HUMAN(ch->kind)) {
+  if (!ai_IsHuman(ch)) {
     if (ch->actionPoints < 4)
       return 0x20;
     cm_SendApDelta(ch->netId, 0xfffffffc);
     ai_Miracle(ch, util_Random(6), he_Notice);
     return 0x10;
   }
-  if (ch->kind == AICHAR_PLAYER) {
+  if (ai_IsLocalPlayer(ch)) {
     ret = 0;
     win = d2_OpenForm(0, 0, "privillegien\\wunder");
     d2_SetPointerSprite(0, 0);
@@ -7493,7 +7492,7 @@ int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
   int cost;
 
   (void)m;
-  if (me->kind == AICHAR_PLAYER) {
+  if (ai_IsLocalPlayer(me)) {
     ret = 0;
     ai_CampaignStep(9, 0, 0, 0);
     win = d2_OpenForm(0, 0, "privillegien\\CHOOSEPROFESSION2");

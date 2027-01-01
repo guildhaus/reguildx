@@ -97,12 +97,6 @@ static int ls_ViewOf(void) {
 
   return c != 0 ? (int)(c - ai_Chars) : ai_PlayerId;
 }
-/* a human's kind as the view's machine has it */
-static unsigned char ls_SharedKind(const AICHAR *c) {
-  if (!AICHAR_IS_HUMAN(c->kind))
-    return c->kind;
-  return c - ai_Chars == ls_View ? AICHAR_PLAYER : AICHAR_NETPLAYER;
-}
 
 /* he_EventTop: view of ai_Ids.nextEventId (tools/data_views.py) */
 
@@ -610,7 +604,6 @@ static void ls_NumberBodies(void) {
 }
 
 int ls_WriteCharacters(VFSFILE *f) {
-  unsigned char kind;
   int none;
   int model;
   int cnt;
@@ -618,7 +611,7 @@ int ls_WriteCharacters(VFSFILE *f) {
   AICHAR *c;
 
   none = -1;
-  LS_W(&ls_View, 2) /* the port's: the view's (ls_View), as the humans' kinds below */
+  LS_W(&ls_View, 2) /* the port's: the view's (ls_View) */
   cnt = 0;
   for (i = 0; i < 768; i++) {
     if (ai_Chars[i].id != 0xffff)
@@ -650,8 +643,7 @@ int ls_WriteCharacters(VFSFILE *f) {
     if (c->id != 0xffff) {
       LS_W(&c->id, 2)
       LS_W(&c->partyId, 4)
-      kind = ls_SharedKind(c);
-      LS_W(&kind, 1)
+      LS_W(&c->kind, 1)
       LS_W(&c->netId, 4)
       LS_W(&c->lifeState, 1)
       LS_W(&c->sex, 1)
@@ -1951,7 +1943,6 @@ static void ls_ApplyLocalBuildings(void) {
 }
 
 static void ls_ApplyLocalPlayer(void) {
-  AICHAR *c;
   int k;
 
   for (k = 0; k < 0x10; k++) {
@@ -1963,9 +1954,7 @@ static void ls_ApplyLocalPlayer(void) {
     gm_PlayerViews[k].pokerChance = ls_Local.recs[k].pokerChance;
   }
   ai_PlayerId = (unsigned short)ls_Local.playerId;
-  for (c = ai_Chars; c < &ai_Chars[AI_MAX_CHARS]; c++)
-    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind))
-      c->kind = c - ai_Chars == ai_PlayerId ? AICHAR_PLAYER : AICHAR_NETPLAYER;
+  ai_LocalHuman = ai_PlayerId < AI_MAX_CHARS ? (int)ai_Chars[ai_PlayerId].netId : -1;
 }
 
 int ls_ReadOwnSave(char *name, LSHDR *hd) {
@@ -2453,6 +2442,8 @@ int ls_ReadCharacters(VFSFILE *f) {
       c->partyId = -1;
     }
     LS_R(&c->kind, 1)
+    if (c->kind == AICHAR_HUMAN + 1)
+      c->kind = AICHAR_HUMAN;
     LS_R(&c->netId, 4)
     LS_R(&c->lifeState, 1)
     LS_R(&c->sex, 1)
@@ -2547,6 +2538,7 @@ int ls_ReadCharacters(VFSFILE *f) {
       LS_R(&c->actionMask, 1)
     }
   }
+  ai_LocalHuman = ai_PlayerId < AI_MAX_CHARS ? (int)ai_Chars[ai_PlayerId].netId : -1;
   return 1;
 }
 /* 0x51e750, reads one ch.c CHARACTER record from the save (allocated by ch_AllocAt from the id read first): its name
@@ -2700,7 +2692,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         if (cart != 0) {
           keeper = gm_ObjectOwnerChar(o);
           if (keeper != 0 && keeper->crestPicture != 0 &&
-              (keeper->kind == AICHAR_COMPUTER || keeper->kind == AICHAR_PLAYER || keeper->kind == AICHAR_NETPLAYER))
+              (keeper->kind == AICHAR_COMPUTER || ai_IsHuman(keeper)))
             colour = (unsigned char)keeper->crestPicture + 'g';
           else
             colour = 0;
@@ -3561,7 +3553,7 @@ int ls_ReceiveGame(void) {
   if (ls_ReadCharacters(h) == 0)
     LS_LOADFAIL
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].id != 0xffff && ai_Chars[i].kind == AICHAR_PLAYER)
+    if (ai_Chars[i].id != 0xffff && ai_IsLocalPlayer(&ai_Chars[i]))
       ai_Chars[i].kind = AICHAR_COMPUTER;
   }
   if (ls_ReadPlayerSlots(h) == 0)

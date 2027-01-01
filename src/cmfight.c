@@ -546,7 +546,7 @@ char cm_FightWeaponLoss(AICHAR *ch) {
       cm_SendFieldDeltas();
       if (ai_BuildingOf(c->workplace) != 0 && ai_BuildingOf(c->workplace)->owner != 0xffff) {
         owner = &ai_Chars[ai_BuildingOf(c->workplace)->owner];
-        if (AICHAR_IS_HUMAN(owner->kind) && w->id != 0) {
+        if (ai_IsHuman(owner) && w->id != 0) {
           txt_Format(buf, TXT_NEV_WAFFE_WEG, w->id * 2 + TXT_OBJ_KEIN_OBJEKT_NAME, c->id, ai_BuildingOf(c->workplace));
           he_Notice(owner->netId, -1, buf, 0, 0x5f2, 0);
         }
@@ -3688,7 +3688,7 @@ int cm_FightStartDialog(CMPARTY *a) {
   home = gm_BuildQuery(1, 1, a->fight.attackerBld);
   role = cm_FightRole(home);
   d2_SetForm(win, 1);
-  if (cm_FightAttacker->kind == 6 && (int)cm_FightAttacker->netId == mine) {
+  if (ai_IsLocalPlayer(cm_FightAttacker) && (int)cm_FightAttacker->netId == mine) {
     if (a->fight.flags & CM_FIGHT_ASSAULT) {
       io_PrintText(TXT_K_B1_EVENT_LOCATION, role + TXT_K_ALLGEMEIN_ORGAS, home,
                    cm_FightDefender->id, place);
@@ -3751,7 +3751,8 @@ int cm_FightStartDialog(CMPARTY *a) {
       }
     }
   }
-  if ((a->fight.flags & CM_FIGHT_AMBUSH) && cm_FightDefender->kind == 6 && (int)cm_FightDefender->netId == mine) {
+  if ((a->fight.flags & CM_FIGHT_AMBUSH) && ai_IsLocalPlayer(cm_FightDefender) &&
+      (int)cm_FightDefender->netId == mine) {
     AIGOODSLIST rc = {0};
 
     total = 0;
@@ -3883,7 +3884,7 @@ int cm_FightCaptures(CMPARTY *a) {
     return 0;
   cm_FightSwitch(k, 0);
   r = (cm_Sim.phase == CM_FIGHT_OVER && cm_FightTaken(cm_FightRecord) != 0 &&
-       AICHAR_IS_HUMAN(cm_FightAttacker->kind) && cm_HumanPlaying(cm_FightAttacker));
+       ai_IsHuman(cm_FightAttacker) && cm_HumanPlaying(cm_FightAttacker));
   cm_FightRest();
   return r;
 }
@@ -4034,7 +4035,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
         e->nCart++;
       }
     }
-    if (AICHAR_IS_HUMAN(cm_FightAttacker->kind)) {
+    if (ai_IsHuman(cm_FightAttacker)) {
       for (v = 0, i = 0; i < e->nCart; i++)
         if (side == cm_FightAttacker || e->cart[i][2] == cm_FightAttacker->id)
           v = (int)(gm_GoodsPrice(e->cart[i][0], ai_TownSlot) * e->cart[i][1] + v);
@@ -4064,7 +4065,7 @@ void cm_FightFinish(CMPARTY *p, int answer) {
         cm_SendExSellObject(obj->objId, ids[j][2], ids[j][0], ids[j][1], ai_TownSlot, 0);
     }
   } else if (ca != 0 && (a->fight.flags & CM_FIGHT_ASSAULT) && side == cm_FightAttacker &&
-             AICHAR_IS_HUMAN(cm_FightAttacker->kind)) {
+             ai_IsHuman(cm_FightAttacker)) {
     /* the attacker's choice: 1 the building taken, 2 the robbery, 3 the riot, 0 honour, as the box gives it */
     n = answer >= 0 && answer <= 4 ? answer : 0;
     /* @original a wood, mine or quarry's box offers no possession, so its values were moved up by one; honour's 0 was
@@ -4987,7 +4988,7 @@ void cm_RunFight(CMPARTY *a) {
     cm_MessageBox((intptr_t)buf, 0);
   }
   if (cm_Sim.settled) {
-    if (cm_Sim.loot != 0 && me == 0 && cm_FightAttacker->kind == AICHAR_PLAYER) {
+    if (cm_Sim.loot != 0 && me == 0 && ai_IsLocalPlayer(cm_FightAttacker)) {
       box = 0;
       bld = gm_BuildQuery(1, 1, cm_FightRecord->fight.attackerBld);
       if (bld != 0)
@@ -5460,7 +5461,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
         d3t_PlayAnim(r, "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
         side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
         if (side != 0 && side->crestPicture != 0 &&
-            (side->kind == AICHAR_COMPUTER || side->kind == AICHAR_PLAYER || side->kind == AICHAR_NETPLAYER))
+            (side->kind == AICHAR_COMPUTER || ai_IsHuman(side)))
           k = side->crestPicture + 'g';
         else
           k = 0;

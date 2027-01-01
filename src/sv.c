@@ -665,7 +665,7 @@ int sv_PanelImage(void) {
   img = 0x534;
   if (ai_GamePanel.byte[0] == 0) {
     for (i = 0; i < AI_MAX_CHARS; i++)
-      if (ai_Chars[i].kind == 6 || ai_Chars[i].kind == 7)
+      if (ai_IsHuman(&ai_Chars[i]))
         break;
     k = gm_TitleGroup((unsigned char)ai_Chars[i].professionTitle);
     if (k == 1 || k == 2 || k == 10)
@@ -1175,7 +1175,7 @@ void sv_UpdateCityPanel(unsigned char a, int b) {
   int h, n, who;
   D2WIN *win;
 
-  if (ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
+  if (!ai_IsLocalPlayer(&ai_Chars[ai_PlayerId]))
     return;
   /* 0x522f42: the grabbed view shape back onto the screen at the view rectangle. The skeleton called
      d2_ShpBlit(0, 0, 0), so the shape was whatever the stack held (a click on "Weiter" then crashed in
@@ -3438,7 +3438,7 @@ void sv_CreateBanners(AIBLD *b) {
   m = AI_BLD_VIEW(bld)->object;
   if (m != 0 && bld->owner != 0xffff) {
     c = ai_Chars[bld->owner].kind;
-    if (c == 6 || c == 7 || c == 5) {
+    if (c == AICHAR_HUMAN || c == 5) {
       if ((m->state & 1) == 0) {
         save = m->next;
         m->next = 0;
@@ -3475,7 +3475,7 @@ void sv_ColourBanners(int c) {
     if (m != 0) {
       d3if_SelectScene(d3t_SceneIndex(m->scene), 1);
       if (ch != 0 && ch->crestPicture != 0 &&
-          (ch->kind == AICHAR_COMPUTER || ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER)) {
+          (ch->kind == AICHAR_COMPUTER || ai_IsHuman(ch))) {
         set = ch->crestPicture - 0x599;
         if (set != 0)
           d3if_SelectTextureSet(m->transport->obj, m->transport->obj->info, set,
@@ -3603,7 +3603,7 @@ void sv_RefreshBanners(void) {
     if (o->owner != 0xffff)
       c = &ai_Chars[o->owner];
     if (c != 0 && (char *)c != (char *)ai_TownChar &&
-        ((t = c->kind) == 6 || t == 7 || t == 5) && (o->marks & AIBLD_FL_UNBUILT) == 0) {
+        ((t = c->kind) == AICHAR_HUMAN || t == 5) && (o->marks & AIBLD_FL_UNBUILT) == 0) {
       sv_RemoveBanners(o);
       sv_CreateBanners(o);
     }
@@ -3894,7 +3894,7 @@ void sv_OpenPersonPanel(AICHAR *c) {
         d2_WinOpenSlider(0x18, 0x6c, 0x30, 0, 100, 0x75, 0x442, d2_LastWindow);
     d2_SetObjValue(sv_PanelHealthBar, -127, 0x7f, opinion);
     kind = c->kind;
-    if (kind == 5 || kind == 6 || kind == 7)
+    if (kind == 5 || kind == AICHAR_HUMAN)
       d2_WinOpenPic(x - 8, 0x30, c->crestPicture, d2_LastWindow);
     if (group == 0xb || group == 0xc || group == 10) {
       skill = c->skills[AI_SKILL_STEALTH];
@@ -7037,7 +7037,7 @@ void sv_ChatConsole(void) {
   d2_SetForm(f, 3);
   i = 0;
   for (k = 0; k < 768; k++) {
-    if (ai_Chars[k].kind == AICHAR_NETPLAYER) {
+    if (ai_IsRemoteHuman(&ai_Chars[k])) {
       w = d2_WinOpenPic(i * 0x30 + 100, 4, ai_Chars[k].crestPicture, d2_LastWindow);
       ids[i] = w;
       d2_Objs_ptr[w].checkable = 1;
@@ -7457,8 +7457,7 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
          its run on this machine alone (0x4e4f80). Not the round loop's own frame: a game loaded while his death's
          party runs has it open at the first game frame, before ai_GameFrame set the base (lc.c), and the pop would
          end the loop */
-      if ((ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER ||
-           ai_Chars[ai_PlayerId].kind == AICHAR_NETPLAYER) &&
+      if ((ai_IsHuman(&ai_Chars[ai_PlayerId])) &&
           ai_Chars[ai_PlayerId].lifeState == 0 && sv_FrameDepth > sv_FrameBase &&
           sv_Frames[sv_FrameDepth].cb != main_GameLoop &&
           ((party = cm_RunningParty) != 0 || (party = cm_PartyById(ai_Chars[ai_PlayerId].partyId)) != 0) &&

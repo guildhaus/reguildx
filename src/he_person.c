@@ -227,12 +227,12 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       pm = mem[j];
       cm_SendMoveGoodsUnchecked(boss->netId, pm->netId, ai_TownSlot, amt);
       total += amt;
-      if (AICHAR_IS_HUMAN(pm->kind))
+      if (ai_IsHuman(pm))
         he_NoticeQuickjump(pm->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
       cm_SendRelations(boss->netId, pm->netId, 3, 1);
       cm_SendRelations(pm->netId, boss->netId, 3, 1);
     }
-    if (AICHAR_IS_HUMAN(boss->kind)) {
+    if (ai_IsHuman(boss)) {
       txt_Format(big, TXT_MN_STAMMTISCH_MB_WIRT_EXEC, inn, total);
       he_NoticeQuickjump(boss->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
@@ -248,7 +248,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
   case 'cler':
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_DEL, inn);
     for (j = 0; j < n; j++) {
-      if (mem[j]->kind == 6 || mem[j]->kind == 7)
+      if (ai_IsHuman(mem[j]))
         he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     break;
@@ -258,10 +258,10 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       break;
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_ADD, inn, fig->id);
     for (j = 0; j < n; j++) {
-      if (mem[j]->kind == 6 || mem[j]->kind == 7)
+      if (ai_IsHuman(mem[j]))
         he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
-    if (AICHAR_IS_HUMAN(boss->kind)) {
+    if (ai_IsHuman(boss)) {
       if (++n == 4) {
         char s1[0x100];
         char s2[0x100];
@@ -281,11 +281,11 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       break;
     txt_Format(big, TXT_MN_STAMMTISCH_MB_MBER_SUB, inn, fig->id);
     for (j = 0; j < n; j++) {
-      if ((mem[j]->kind == 6 || mem[j]->kind == 7) &&
+      if ((ai_IsHuman(mem[j])) &&
           mem[j]->netId != fig->netId)
         he_NoticeQuickjump(mem[j]->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
-    if (AICHAR_IS_HUMAN(boss->kind)) {
+    if (ai_IsHuman(boss)) {
       if (n - 1 == 0) {
         char s1[0x100];
         char s2[0x100];
@@ -302,7 +302,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
       txt_Format(big, TXT_MN_STAMMTISCH_MB_HPLR_POS, inn);
       for (i = 0; i < 768; i++) {
         c = &ai_Chars[i];
-        if (AICHAR_IS_HUMAN(c->kind) && c->netId != boss->netId) {
+        if (ai_IsHuman(c) && c->netId != boss->netId) {
           for (k = 0; k < 4; k++) {
             if (c->netId == mem[k]->netId)
               break;
@@ -317,7 +317,7 @@ void he_StammtischCommand(unsigned cmd, AIBLD *inn, AIOBJ *table, int figId) {
     txt_Format(big, TXT_MN_STAMMTISCH_MB_HPLR_NEW, inn);
     for (i = 0; i < 768; i++) {
       c = &ai_Chars[i];
-      if (AICHAR_IS_HUMAN(c->kind) && c->netId != boss->netId)
+      if (ai_IsHuman(c) && c->netId != boss->netId)
         he_NoticeQuickjump(c->netId, -1, big, 0, 0x5ec, inn->id, -1, 0, "");
     }
     break;
@@ -461,7 +461,7 @@ void he_RunChurchService(HEEVENT *e) {
   sermon = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_THEMA_PREDIGT);
   switch (e->stage) {
   case 0:
-    if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+    if (ai_IsHuman(&ai_Chars[bld->owner])) {
       if (sermon != 0 && sermon->sermon.enabled != 0) {
         gm_AddTime(&e->end, 1, 0, 0);
         cm_SendExSetHE(1, e);
@@ -507,7 +507,7 @@ void he_RunChurchService(HEEVENT *e) {
       cm_AddFieldDelta(4, 1, AI_FIELD(AIOBJ, sermon.target), &noTarget);
       cm_SendFieldDeltas();
       if (gm_TakeChurchCollection(bld, &out) != 0) {
-        if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+        if (ai_IsHuman(&ai_Chars[bld->owner])) {
           txt_Format(buf, TXT_MN_GOTTESDIENST_ABRECHNUNG, out.count, out.sum);
           he_Notice(ai_Chars[bld->owner].netId, -1, buf, 0, 0x5ff, "");
         }
@@ -570,8 +570,8 @@ void he_AllocTrial(HEEVENT *e) {
 /* whether the trial's accuser hears of its answer: the original asked its active copy's machine, the accuser's home,
    whether he is its player or the accused another machine's (0x542dd8, 0x542f7c) */
 static int he_TrialAccuserTold(AICHAR *accuser, AICHAR *accused) {
-  return AICHAR_IS_HUMAN(accuser->kind) ||
-         (AICHAR_IS_HUMAN(accused->kind) && accused != ai_HomePlayer(accuser));
+  return ai_IsHuman(accuser) ||
+         (ai_IsHuman(accused) && accused != ai_HomePlayer(accuser));
 }
 /* 0x542b60, a Ghidra miss (disassembled): the run handler of the trial event (see 0x542960; HEEVENT.trial*). Stage 0
    waits for the answer to the hand-over (cm_GetSlotState of its slot: 1 accepted, 2 refused). Accepted: the end
@@ -614,7 +614,7 @@ void he_RunTrial(HEEVENT *e) {
     }
     if (ok == CM_SLOT_DONE) {
       e->end = e->trial.at.clock;
-      if (AICHAR_IS_HUMAN(accused->kind)) {
+      if (ai_IsHuman(accused)) {
         txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_OPFER, accuser->id, &e->end,
                    e->end.hour, judge->id, assessor1->id, assessor2->id);
         he_Notice(accused->netId, accused->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_16");
@@ -626,15 +626,15 @@ void he_RunTrial(HEEVENT *e) {
       }
       txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_BEISITZER, accuser->id,
                  accused->id, &e->end, e->end.hour);
-      if (AICHAR_IS_HUMAN(assessor1->kind))
+      if (ai_IsHuman(assessor1))
         he_Notice(assessor1->netId, assessor1->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
-      if (AICHAR_IS_HUMAN(assessor2->kind))
+      if (ai_IsHuman(assessor2))
         he_Notice(assessor2->netId, assessor2->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_11");
       txt_Format(buf, TXT_NEV_PROZESS_NACHRICHT_AN_RICHTER, accuser->id,
                  accused->id, &e->end, e->end.hour);
-      if (AICHAR_IS_HUMAN(judge->kind))
+      if (ai_IsHuman(judge))
         he_Notice(judge->netId, judge->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
-      if (officeHolder != 0 && AICHAR_IS_HUMAN(officeHolder->kind))
+      if (officeHolder != 0 && ai_IsHuman(officeHolder))
         he_Notice(officeHolder->netId, officeHolder->netId, buf, 0, 0x5f5, "_NACHRICHTEN_HS_12");
       cm_SendExSetHE(1, e);
       return;
@@ -698,7 +698,7 @@ void he_AllocThreat(HEEVENT *e) {
   gm_AddTime(&e->end, 0x30, 0, 0);
   cm_SendExSetHE(0, e);
   cm_SendRelations(b->netId, a->netId, -20, 1);
-  if (AICHAR_IS_HUMAN(a->kind)) {
+  if (ai_IsHuman(a)) {
     txt_Format(buf, TXT_MN_DROHBRIEF_EVENT_OPFER, b->id, b->id);
     he_Notice(a->netId, -1, buf, 0, 0x5fb, "");
   }
@@ -750,7 +750,7 @@ static void he_AllocDenounce(HEEVENT *e) {
   AICHAR *judge = gm_FindChar(e->denunciation.judge);
 
   he_RunDueNow(e);
-  if (judge != 0 && AICHAR_IS_HUMAN(judge->kind))
+  if (judge != 0 && ai_IsHuman(judge))
     he_AskQuestion(e, 0x18);
 }
 
@@ -805,7 +805,7 @@ void he_RunDenounceMsg(HEEVENT *e) {
     he_FreeEvent(e);
     return;
   }
-  if (e->stage == -1 || !AICHAR_IS_HUMAN(r->kind))
+  if (e->stage == -1 || !ai_IsHuman(r))
     e->stage = 2;
   switch (e->stage) {
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
@@ -854,7 +854,7 @@ void he_AllocFeast(HEEVENT *e) {
         msg.arg[4] = 1;
         msg.inviteWhen = e->end;
         msg.arg[5] = e->id;
-        if (AICHAR_IS_HUMAN(c->kind))
+        if (ai_IsHuman(c))
           msg.flags = 9;
         else
           msg.flags = 1;
@@ -918,7 +918,7 @@ void he_RunFeast(HEEVENT *e) {
     }
     g.n = (unsigned char)n;
     if (ai_EvalFest(&g, 1) == 0 &&
-        (g.leader->kind == 6 || g.leader->kind == 7)) {
+        (ai_IsHuman(g.leader))) {
       txt_Format(text, TXT_MN_FEST_EVENT_AUSGANG, g.cost);
       for (k = 0; k < g.n; k++) {
         verdict = util_Random(3) + TXT_MN_FEST_NEUTRAL +
@@ -960,7 +960,7 @@ void he_AllocDueInTwo(HEEVENT *e);
    day (the original's stage 0, which the window's per-frame run took at once) */
 void he_AllocFeastInvitation(HEEVENT *e) {
   he_AllocDueInTwo(e);
-  if (e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
+  if (e->charId != AI_NO_CHAR && ai_IsHuman(&ai_Chars[e->charId]))
     he_AskQuestion(e, HE_INVITATION_ASK_HOURS);
 }
 /* the examiner of the feast invitation e and where its guests are: the owner of the building e->from with its feast
@@ -1074,7 +1074,7 @@ void he_RunFeastInvitation(HEEVENT *e) {
     return;
   }
   cand = &ai_Chars[e->charId];
-  if (!AICHAR_IS_HUMAN(cand->kind))
+  if (!ai_IsHuman(cand))
     e->stage = HE_INVITATION_EXAM;
   switch (e->stage) {
   case 0:
@@ -1291,7 +1291,7 @@ int ai_MarriageTest(int param_1, int param_2);
    22 o'clock) is sent with the event posted with key 4; else a player a hears the family text again.
    The port's: a shared kind, run in the events' region on every machine: its draws from the events' stream, its sends
    and posts in place (the grave entry's order too), its news notices. Where the original's active
-   copy read its own player, it reads a human a (AICHAR_IS_HUMAN), and the wedding party's host is a's home's human
+   copy read its own player, it reads a human a (ai_IsHuman), and the wedding party's host is a's home's human
    (ai_HomePlayer), the active copy's machine's. The interface's posts (lcamt.c ai_CourtshipWindow) reach every
    machine as messages */
 void he_RunCourtship(HEEVENT *e) {
@@ -1339,7 +1339,7 @@ void he_RunCourtship(HEEVENT *e) {
         break;
       }
       if (r == -0x403) {
-        if (AICHAR_IS_HUMAN(a->kind)) {
+        if (ai_IsHuman(a)) {
           AICHAR *c1, *c2;
           char line[0x200];
 
@@ -1371,7 +1371,7 @@ void he_RunCourtship(HEEVENT *e) {
         break;
       }
       if (r == 0) {
-        if (AICHAR_IS_HUMAN(a->kind)) {
+        if (ai_IsHuman(a)) {
           AICHAR *c1;
           char line[0x200];
 
@@ -1411,7 +1411,7 @@ void he_RunCourtship(HEEVENT *e) {
         cm_SendExSetHE(1, e);
         return;
       }
-      if (AICHAR_IS_HUMAN(a->kind)) {
+      if (ai_IsHuman(a)) {
         char line[0x200];
 
         txt_Format(line, TXT_PA_WERBUNG_EVENT_WERBUNG);
@@ -1450,7 +1450,7 @@ void he_RunCourtship(HEEVENT *e) {
       /* each other's relatives[0]: the original tests both, bitwise (and edx, eax; test dl, 1) */
       if (!((a->relatives[0] == (int)b->netId) & (b->relatives[0] == (int)a->netId) &
             1)) {
-        if (AICHAR_IS_HUMAN(a->kind)) {
+        if (ai_IsHuman(a)) {
           AICHAR *c1, *c2;
           char line[0x200];
 
@@ -1492,7 +1492,7 @@ void he_RunCourtship(HEEVENT *e) {
                          1);
         cm_SendRelations(b->netId, a->netId, 0x7f - ai_Opinions[b->id][a->id],
                          1);
-        if (AICHAR_IS_HUMAN(a->kind) || a->kind == AICHAR_COMPUTER) {
+        if (ai_IsHuman(a) || a->kind == AICHAR_COMPUTER) {
           who = a;
           if (a->sex != 1)
             who = b;
@@ -2008,7 +2008,7 @@ void he_RunRaid(HEEVENT *e) {
       txt_Format(text, TXT_K_B2B_EVENT_ANGREIFER_TARNUNG_NICHT_DURCHSCHAUT,
                  role, b->owner, b, role);
       he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5f0, (char *)0);
-      if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
+      if (ai_IsHuman(&ai_Chars[b->owner])) {
         txt_Format(text, TXT_NEV_KAMPF_TARNUNG, b);
         he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
       }
@@ -2018,11 +2018,11 @@ void he_RunRaid(HEEVENT *e) {
     home = gm_BuildQuery(1, 1, e->raid.start);
     b = gm_BuildQuery(1, 1, e->raid.target);
     loot = cm_LootStock(b, home, &ai_Chars[e->charId], &ai_Chars[b->owner]);
-    if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
+    if (ai_IsHuman(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_OPFER, b, loot);
       he_NoticeQuickjump(ai_Chars[b->owner].netId, -1, text, 0, 0x5f0, b->id, -1, 0, (char *)0);
     }
-    if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+    if (ai_IsHuman(&ai_Chars[e->charId])) {
       txt_Format(text, TXT_NEV_KAMPF_UEBERFALL_KEINE_SOELDNER_TAETER, b->owner,
                  b, loot);
       he_Notice(ai_Chars[e->charId].netId, -1, text, 0, 0x5f0, (char *)0);
@@ -2102,7 +2102,7 @@ void he_AllocBlackmail(HEEVENT *e) {
   if (e->blackmail.interrogation != 0) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.min = 0;
-    if (AICHAR_IS_HUMAN(b->kind)) {
+    if (ai_IsHuman(b)) {
       txt_Format(text, TXT_PA_STADTRAT_EINFLUSS_EVENT_OPFER, a->id);
       he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_04");
     }
@@ -2111,7 +2111,7 @@ void he_AllocBlackmail(HEEVENT *e) {
     gm_AddTime(&e->end, 0x60, 0, 0);
     e->end.min = 0;
     code = -2;
-    if (AICHAR_IS_HUMAN(b->kind)) {
+    if (ai_IsHuman(b)) {
       txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_ERPRESST, a->id, a->id);
       he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_21");
     }
@@ -2130,7 +2130,7 @@ void he_AllocBlackmail(HEEVENT *e) {
     gm_Shuffled(n < 0x10 ? n : 0x10, pick);
     for (i = 0; i < 3 && n != 0; i++, n--)
       cm_SendDropEvidence(crimes[pick[i]], a->netId, 0);
-    if (AICHAR_IS_HUMAN(a->kind))
+    if (ai_IsHuman(a))
       ai_CountMissionEvent(a, 0xb);
   }
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_BLACKMAILER, 0);
@@ -2184,24 +2184,24 @@ void he_RunBlackmail(HEEVENT *e) {
     b = gm_FindChar(e->blackmail.victim);
     if (a != 0 && b != 0) {
       if (e->blackmail.interrogation == 1) {
-        if (AICHAR_IS_HUMAN(b->kind)) {
+        if (ai_IsHuman(b)) {
           txt_Format(text, TXT_PA_STADTRAT_EINFLUSS_EVENT_OPFER + 1, a->id);
           he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
         }
       } else if (e->blackmail.interrogation == 2) {
-        if (AICHAR_IS_HUMAN(b->kind)) {
+        if (ai_IsHuman(b)) {
           txt_Format(text, TXT_PA_KIRCHE_EINFLUSS_EVENT_OPFER + 1, a->id);
           he_Notice(b->netId, -1, text, 0, 0x5fb, (char *)0);
         }
       } else {
         cm_SendRelations(a->netId, b->netId, -0x68, 1);
-        if (AICHAR_IS_HUMAN(b->kind)) {
+        if (ai_IsHuman(b)) {
           txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_OPFER_ERPRESSUNG_BEENDET,
                      a->id);
           he_Notice(b->netId, b->netId, text, 0, 0x5fb, (char *)0);
         }
         /* fixes the original's bug: the news went to b (0x54708e), so a never heard it */
-        if (AICHAR_IS_HUMAN(a->kind)) {
+        if (ai_IsHuman(a)) {
           txt_Format(text, TXT_PA_ERPRESSUNG_EVENT_TAETER_ERPRESSUNG_BEENDET,
                      b->id);
           he_Notice(a->netId, a->netId, text, 0, 0x5fb, (char *)0);
@@ -2240,13 +2240,13 @@ void he_DuelAccepted(HEEVENT *e, AICHAR *p2, AICHAR *p3) {
   cm_SendSetField(p2->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
   cm_SendSetField(p3->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_QUARREL, 0);
   e->insult.marks = 1;
-  if (AICHAR_IS_HUMAN(p2->kind)) {
+  if (ai_IsHuman(p2)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, p3->id, &e->end,
                p3->id);
     he_Notice(p2->netId, p2->netId, buf, 0, 0x5fa,
               "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
   }
-  if (AICHAR_IS_HUMAN(p3->kind)) {
+  if (ai_IsHuman(p3)) {
     txt_Format(buf, TXT_PA_BELEIDIGUNG_OPFER_JA, p2->id, &e->end, p2->id);
     he_Notice(p3->netId, -1, buf, 0, 0x5fb,
               "_DUELL_INTRO_EVENT_DUELLANTEN_HS_00");
@@ -2284,7 +2284,7 @@ void he_DuelDeclined(HEEVENT *ev, AICHAR *p, AICHAR *q) {
   AMTOFFICE seat;
   int district = 0, txt;
 
-  if (AICHAR_IS_HUMAN(p->kind)) {
+  if (ai_IsHuman(p)) {
     if (q->sex != 0)
       txt = TXT_PA_BELEIDIGUNG_MENU_SEINENIHREN + 1;
     else
@@ -2413,7 +2413,7 @@ void he_AllocInsult(HEEVENT *e) {
   else if (ai_BuildingOf(b->residence) != 0)
     place = ai_BuildingOf(b->residence)->id;
   gv_Accuse(4, 1, a->netId, b->netId, place);
-  if (AICHAR_IS_HUMAN(b->kind)) {
+  if (ai_IsHuman(b)) {
     AIMSG msg;
 
     memset(&msg, 0, sizeof(msg));
@@ -2441,7 +2441,7 @@ void he_AllocInsult(HEEVENT *e) {
     gm_AddTime(&e->end, 0x18, 0, 0);
     e->end.hour = 6;
     e->end.min = 0x1e;
-    if (AICHAR_IS_HUMAN(a->kind)) {
+    if (ai_IsHuman(a)) {
       char text[0x100];
 
       txt_Format(text, TXT_PA_BELEIDIGUNG_EVENT_TAETER_JA, b->id, &e->end,
@@ -2453,7 +2453,7 @@ void he_AllocInsult(HEEVENT *e) {
     return;
   }
   district = 0;
-  if (AICHAR_IS_HUMAN(a->kind)) {
+  if (ai_IsHuman(a)) {
     char text[0x100];
     int txt;
 
@@ -2613,7 +2613,7 @@ void he_AllocIntimidate(HEEVENT *e) {
     cm_SendExSetHE(-1, e);
     return;
   }
-  if (AICHAR_IS_HUMAN(b->kind)) {
+  if (ai_IsHuman(b)) {
     txt_Format(text, TXT_PA_FURCHT_EINFLOESSEN_EVENT_OPFER, a->id, &e->end, a->id);
     he_Notice(b->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_HS_20");
   }
@@ -2724,15 +2724,15 @@ void he_RunTownFestival(HEEVENT *ev) {
   for (i = 0; i < 0x300; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff && c->lifeState >= 2 &&
-        (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)) {
+        (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER)) {
       if (ai_PickActionBuilding(c, 4, kinds.q, 0, 100.0f, &at) != 0)
         gm_FindById(&bld, 0, 0, at);
-      if (AICHAR_IS_HUMAN(c->kind))
+      if (ai_IsHuman(c))
         he_Notice(c->netId, -1, news, 0x20, 0x601, (char *)0);
       if (bld != 0) {
         amount = (int)(gm_GetWorth(c->id) * 0.01f) * (util_Random(4) + 2);
         cm_SendMoveGoodsUnchecked(c->netId, -1, ai_TownSlot, amount);
-        if (AICHAR_IS_HUMAN(c->kind)) {
+        if (ai_IsHuman(c)) {
           txt_Format(line, TXT_H2_FEST + 1, bld, amount);
           he_Notice(c->netId, -1, line, 0, 0x5ff, (char *)0);
         }
@@ -2778,7 +2778,7 @@ static void he_DonationWindow(HEEVENT *e) {
 void he_RunDonation(HEEVENT *e) {
   AICHAR *c = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
-  if (c == 0 || !AICHAR_IS_HUMAN(c->kind) || ai_HumanLeft(c)) {
+  if (c == 0 || !ai_IsHuman(c) || ai_HumanLeft(c)) {
     he_FreeEvent(e);
     return;
   }
@@ -2828,7 +2828,7 @@ void he_RunInvestmentOffer(HEEVENT *e) {
   AICHAR *c = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
   AIMSG m;
 
-  if (c == 0 || !AICHAR_IS_HUMAN(c->kind)) {
+  if (c == 0 || !ai_IsHuman(c)) {
     he_FreeEvent(e);
     return;
   }
@@ -2953,7 +2953,7 @@ void he_RunMercenaryPlunder(HEEVENT *e) {
       }
     }
   }
-  if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) && total != 0) {
+  if (ai_IsHuman(&ai_Chars[e->charId]) && total != 0) {
     txt_Format(text, TXT_H2_SOELDNER_PLUENDERN, b, total);
     he_NoticeQuickjump(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
   }
@@ -3003,7 +3003,7 @@ void he_RunMercenaryMarauding(HEEVENT *e) {
   b = sel[util_Random(n)];
   if (b != 0)
     gm_ChangeBuildingCondition(b, -50);
-  if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+  if (ai_IsHuman(&ai_Chars[e->charId])) {
     txt_Format(text, TXT_H2_SOELDNER_MARODIEREN, b);
     he_NoticeQuickjump(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5ec, b->id, -1, 0, (char *)0);
   }
@@ -3128,7 +3128,7 @@ void he_RunOffspring(HEEVENT *e) {
   if (e->stage != 0) {
     if (e->stage == 1) {
       if (s->offspring.progress >= 3.0) {
-        if (c->kind == AICHAR_PLAYER) {
+        if (ai_IsLocalPlayer(c)) {
           CMPARTY party;
 
           memset(&party, 0, sizeof(party));
@@ -3409,7 +3409,7 @@ void he_RunTraining(HEEVENT *e) {
     if ((float)(cur + rise) > 252.0f)
       rise = (int)(252.0f - (float)cur);
     cm_SendAddSkill(c->netId, skill, rise);
-    if (AICHAR_IS_HUMAN(c->kind)) {
+    if (ai_IsHuman(c)) {
       /* the skill before the rise, which the in-place send has added already; the original read it here, before
          its message came back */
       level = (int)((cur + rise) * (1.0f / 42.0f));
@@ -3488,7 +3488,7 @@ void he_BeginPlague(HEEVENT *e) {
       msg.flags = 9;
       msg.time = ai_Clock;
       for (i = 0; i < 768; i++) {
-        if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+        if (ai_IsHuman(&ai_Chars[i])) {
           msg.to = ai_Chars[i].netId;
           he_ShowReaper(&msg);
         }
@@ -3844,14 +3844,14 @@ void he_RunGang(HEEVENT *e) {
         if (victim != 0) {
           diff = victim->skills[AI_SKILL_STEALTH] - member->skills[AI_SKILL_STEALTH];
           if (diff > util_Random(0x7e)) {
-            if (AICHAR_IS_HUMAN(victim->kind)) {
+            if (ai_IsHuman(victim)) {
               txt_Format(text,
                          TXT_MN_DIEBESGILDE_TDIEBSTAHL_EVENT_OPFER_ABWEHR);
               he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, (char *)0);
             }
           } else {
             cm_SendMoveGoodsUnchecked(-1, victim->netId, ai_TownSlot, v);
-            if (AICHAR_IS_HUMAN(victim->kind)) {
+            if (ai_IsHuman(victim)) {
               txt_Format(text, TXT_MN_DIEBESGILDE_TDIEBSTAHL_EVENT_OPFER, v);
               he_Notice(victim->netId, victim->netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_19");
             }
@@ -4070,7 +4070,7 @@ void he_RunProtection(HEEVENT *e) {
     }
     e->protection.amount = (int)((float)gm_EquipmentValue(b, 100) * 0.065f);
     owner = b->owner;
-    if (AICHAR_IS_HUMAN(ai_Chars[owner].kind)) {
+    if (ai_IsHuman(&ai_Chars[owner])) {
       AIMSG msg;
 
       memset(&msg, 0, sizeof(msg));
@@ -4234,12 +4234,12 @@ void he_RunAudit(HEEVENT *e) {
     fine = (int)(gm_EquipmentValue(b, 100) * shortfall * 0.07f);
     cm_SendMoveGoodsUnchecked(ai_Chars[e->charId].netId, ai_Chars[b->owner].netId,
                               0, fine);
-    if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+    if (ai_IsHuman(&ai_Chars[e->charId])) {
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_PRUEFER, fine,
                  b->owner, b);
       he_Notice(ai_Chars[e->charId].netId, ai_Chars[e->charId].netId, text, 0, 0x5f0, "_NACHRICHTEN_HS_87");
     }
-    if (AICHAR_IS_HUMAN(ai_Chars[b->owner].kind)) {
+    if (ai_IsHuman(&ai_Chars[b->owner])) {
       txt_Format(text, TXT_MN_STADTWACHE_BETRIEBSPRUEFUNG_MB_BESITZER, e->charId,
                  b, fine);
       he_NoticeQuickjump(ai_Chars[b->owner].netId, ai_Chars[b->owner].netId, text, 0, 0x5f0, b->id, -1, 0,
@@ -4585,7 +4585,7 @@ void he_RunLeaseAuction(HEEVENT *e) {
     }
     txt_Format(text, TXT_CUTSCENES_MB_PACHT, b, a->leaseAuction.price);
     for (k = 0; k < 0x300; k++) {
-      if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
+      if (ai_IsHuman(&ai_Chars[k]) &&
           ai_Chars[k].lifeState > 0)
         he_Notice(ai_Chars[k].netId, ai_Chars[k].netId, text, 0, 0x601, (char *)0);
     }
@@ -4600,7 +4600,7 @@ void he_RunLeaseAuction(HEEVENT *e) {
     memset(&party, 0, sizeof(party));
     n = 0;
     for (k = 0; k < 0x300 && n < 8; k++) {
-      if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
+      if (ai_IsHuman(&ai_Chars[k]) &&
           ai_Chars[k].lifeState > 0 && ai_Chars[k].heldRounds == 0 &&
           gm_CharCash(&ai_Chars[k]) >= a->leaseAuction.price)
         party.members[n++] = ai_Chars[k].netId;
@@ -4671,7 +4671,7 @@ static int he_TitleCeremonyHolds(HEEVENT *e) {
   HEEVENT *t = e;
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
-  return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
+  return own != 0 && own->id != 0xffff && ai_IsHuman(own) && !ai_HumanLeft(own) &&
          gm_FindChar(t->titleCeremony.character) != 0;
 }
 
@@ -5028,7 +5028,7 @@ static void he_SkillUpWindow(HEEVENT *e) {
 
 void he_RunSkillUp(HEEVENT *e) {
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
-  int holds = own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own);
+  int holds = own != 0 && own->id != 0xffff && ai_IsHuman(own) && !ai_HumanLeft(own);
 
   if (e->stage == 0 && holds) {
     he_AskQuestion(e, 0);
@@ -5090,7 +5090,7 @@ void he_RunBard(HEEVENT *e) {
     txt_Format(text, TXT_GEDICHT_MSG);
     for (i = 0; i < 768; i++) {
       if (ai_Chars[i].id != 0xffff &&
-          AICHAR_IS_HUMAN(ai_Chars[i].kind))
+          ai_IsHuman(&ai_Chars[i]))
         he_Notice(ai_Chars[i].netId, e->id, text, 0, 0x601, "");
     }
     gm_AddTime(&e->end, 0, 5, 0);
@@ -5543,7 +5543,7 @@ void he_RunDiseaseSim(HEEVENT *e) {
         if (b != 0 && b->owner != 0xffff && &ai_Chars[b->owner] != 0)
           he_CharIllness(e, c, &ai_Chars[b->owner], b, kind, health);
         else if (gm_CharacterHealth(c) > health &&
-                 AICHAR_IS_HUMAN(ai_Chars[cur].kind)) {
+                 ai_IsHuman(&ai_Chars[cur])) {
           txt_Format(text, TXT_NEV_SPIELER_KRANK,
                      kind + TXT_NEV_ARBEITER_KRANK_TOD);
           he_Notice(ai_Chars[cur].netId, -1, text, 0, 0x5f7, "");
@@ -6528,7 +6528,7 @@ void he_RunRanking(HEEVENT *e) {
       line.worth = gm_ConvertMoney(recs[i].worth, ai_TownSlot);
       line.points = recs[i].points;
       line.count = (unsigned char)cnt;
-      if (AICHAR_IS_HUMAN(c->kind))
+      if (ai_IsHuman(c))
         line.player = 1;
       else
         line.player = 2;
@@ -6949,7 +6949,7 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
     else
       txt_Format(text, TXT_H2_AUFSTAND, ai_Towns[ai_TownSlot].townName);
     for (i = 0; i < 768; i++) {
-      if (AICHAR_IS_HUMAN(ai_Chars[i].kind))
+      if (ai_IsHuman(&ai_Chars[i]))
         he_Notice(ai_Chars[i].netId, -1, text, 0x20, 0x600, "");
     }
     ev->stage = 0;
@@ -6979,7 +6979,7 @@ void he_RunSixGroupEvent(HEEVENT *ev) {
                              -util_Random(kind.level * 3) - kind.level * 3, 1);
           }
         }
-        if (hit != 0 && AICHAR_IS_HUMAN(p->kind)) {
+        if (hit != 0 && ai_IsHuman(p)) {
           if (ev->riot.mode == 0) {
             txt_Format(text, TXT_H2_AUFRUHR + 1, p->id);
             he_Notice(p->netId, -1, text, 1, 0x5fd, "");
@@ -7344,7 +7344,7 @@ void he_StartOfficeAward(HEEVENT *e) {
   e->end = ai_Clock;
   a->officeAward.when = ai_Clock;
   e->stage = 0;
-  if (e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
+  if (e->charId != AI_NO_CHAR && ai_IsHuman(&ai_Chars[e->charId]))
     he_AskQuestion(e, 0);
 }
 
@@ -7352,7 +7352,7 @@ void he_StartOfficeAward(HEEVENT *e) {
 static int he_OfficeAwardHolds(HEEVENT *e) {
   AICHAR *own = e->charId != AI_NO_CHAR ? &ai_Chars[e->charId] : 0;
 
-  return own != 0 && own->id != 0xffff && AICHAR_IS_HUMAN(own->kind) && !ai_HumanLeft(own) &&
+  return own != 0 && own->id != 0xffff && ai_IsHuman(own) && !ai_HumanLeft(own) &&
          gm_FindChar(e->officeAward.character) != 0;
 }
 

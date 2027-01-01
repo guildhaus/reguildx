@@ -227,7 +227,7 @@ void ai_FillNearRing(AICHAR *c) {
       f = 0;
       if (p == o || o->id == 0xffff)
         continue;
-      if ((o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER || o->kind == AICHAR_COMPUTER) && p->kind == AICHAR_COMPUTER)
+      if ((ai_IsHuman(o) || o->kind == AICHAR_COMPUTER) && p->kind == AICHAR_COMPUTER)
         f = 1;
       if (o->appliedOffice == p->appliedOffice)
         f |= 4;
@@ -252,7 +252,7 @@ void ai_FillNearRing(AICHAR *c) {
   step = (4 - ai_Difficulty) * 5;
   for (i = 0; i < cnt; i++) {
     k = ai_NearRing[i].who->kind;
-    if (k == 6 || k == 7)
+    if (k == AICHAR_HUMAN)
       ai_NearRing[i].dist = (float)step + ai_NearRing[i].dist;
   }
   ai_NearRingCount = cnt;
@@ -1033,7 +1033,7 @@ unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
   i = util_Random(0x300);
   while (cnt < n && k != 0) {
     t = ai_Chars[i].kind;
-    if (t != 8 && t != 7 && t != 5 && t != 9 && t != 0x14 &&
+    if (t != 8 && t != AICHAR_HUMAN && t != 5 && t != 9 && t != 0x14 &&
         ai_Chars[i].professionTitle != 0 && ai_Chars[i].professionTitle != 'R' &&
         ai_PassesPartnerFilter(p->id, (unsigned short)i, &q, 0) != 0 &&
         abs(rank - gm_CharPrevLevel((unsigned short)i, 0)) < 6 &&
@@ -1047,7 +1047,7 @@ unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
   i = util_Random(0x300);
   while (cnt < n && k != 0) {
     t = ai_Chars[i].kind;
-    if (t != 8 && t != 7 && t != 5 && t != 9 && t != 0x14 &&
+    if (t != 8 && t != AICHAR_HUMAN && t != 5 && t != 9 && t != 0x14 &&
         ai_Chars[i].professionTitle == 0 &&
         ai_PassesPartnerFilter(p->id, (unsigned short)i, &q, 0) != 0 &&
         abs(rank - gm_CharPrevLevel((unsigned short)i, 0)) < 6 &&

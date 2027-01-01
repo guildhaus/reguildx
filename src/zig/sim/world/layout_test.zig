@@ -48,7 +48,7 @@ test "the character kinds are the AICHAR_* defines" {
             named += 1;
         }
     }
-    // every AICHAR_* name but AICHAR_FIRST_SPECIAL (a bound) and AICHAR_IS_HUMAN (a macro) is a kind
+    // every AICHAR_* name but AICHAR_FIRST_SPECIAL (a bound) is a kind
     const defines = comptime blk: {
         const decls = @typeInfo(c).@"struct".decl_names;
         @setEvalBranchQuota(decls.len * 8);
@@ -58,9 +58,9 @@ test "the character kinds are the AICHAR_* defines" {
         }
         break :blk n;
     };
-    try std.testing.expectEqual(defines, named + 2);
-    try std.testing.expectEqual(fields.len, named + 2); // unknown_9, unknown_18
-    try std.testing.expect(CharKind.player.isHuman() and CharKind.net_player.isHuman());
+    try std.testing.expectEqual(defines, named + 1);
+    try std.testing.expectEqual(fields.len, named + 3); // unknown_7, unknown_9, unknown_18
+    try std.testing.expect(CharKind.human.isHuman() and !CharKind.unknown_7.isHuman());
     try std.testing.expect(!CharKind.computer.isHuman());
 }
 

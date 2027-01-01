@@ -3178,7 +3178,7 @@ void main_RundenBeginn(void) {
   for (i = 0; i < 768; i++) {
     ch = &ai_Chars[i];
     if (ch->id != 0xffff && ch->kind >= 1 && ch->kind <= 8) {
-      if (AICHAR_IS_HUMAN(ch->kind) || ch->kind == AICHAR_COMPUTER) {
+      if (ai_IsHuman(ch) || ch->kind == AICHAR_COMPUTER) {
         rec = gm_PlayerRecord(ch);
         k = 0;
         do {
@@ -3289,7 +3289,7 @@ static void main_DayElections(void) {
     return;
   memset(&party, 0, sizeof(party));
   for (i = 0, n = 0; i < 0x300; i++)
-    if (ai_Chars[i].kind == AICHAR_PLAYER || ai_Chars[i].kind == AICHAR_NETPLAYER)
+    if (ai_IsHuman(&ai_Chars[i]))
       party.members[n++] = ai_Chars[i].netId;
   host = ai_FirstHomePlayer();
   party.host = host != 0 ? host->netId : -1;
@@ -3378,7 +3378,7 @@ void main_CloseRoundFigures(void) {
   int slot, i;
 
   for (i = 0; i < AI_MAX_CHARS; i++) {
-    if (!AICHAR_IS_HUMAN(ai_Chars[i].kind))
+    if (!ai_IsHuman(&ai_Chars[i]))
       continue;
     fin = gm_PlayerRecord(&ai_Chars[i]);
     if (fin == 0)
@@ -3609,8 +3609,7 @@ void main_EndRound(void) {
   region = ai_SharedBegin(AI_PART_ROUND);
   k = 0;
   do {
-    if (ai_Chars[k].id != 0xffff && ai_Chars[k].kind != AICHAR_PLAYER &&
-        ai_Chars[k].kind != AICHAR_NETPLAYER) {
+    if (ai_Chars[k].id != 0xffff && !ai_IsHuman(&ai_Chars[k])) {
       int value;
       float cost, budget;
 
@@ -4004,7 +4003,7 @@ void main_UpdateFigure(int i) {
   AIMSG msg;
   char txt[256];
 
-  if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL) {
+  if (!ai_IsHuman(&ai_Chars[i]) && ai_Chars[i].kind < AICHAR_FIRST_SPECIAL) {
     int one, counted;
 
     c = &ai_Chars[i];
@@ -4046,7 +4045,7 @@ void main_UpdateFigure(int i) {
         gm_SendApDelta(c->netId, -4);
       }
     }
-  } else if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+  } else if (ai_IsHuman(&ai_Chars[i])) {
     int one = 1;
 
     c = &ai_Chars[i];
@@ -4149,7 +4148,7 @@ void main_SettleRound(unsigned short pl) {
 
           for (i = 0; i < 3; i++)
             AI_BLD_VIEW(c)->credits[i].amount = 0;
-          if (ai_Chars[pl].kind != AICHAR_PLAYER && ai_Chars[pl].kind != AICHAR_NETPLAYER &&
+          if (!ai_IsHuman(&ai_Chars[pl]) &&
               gm_CharCash(&ai_Chars[pl]) < 160000) {
             cm_SendMoveGoods(ai_Chars[pl].netId, -1, ai_TownSlot,
                              (unsigned char)bt->level * 16000);
@@ -4423,7 +4422,7 @@ void main_BeginPlayerRound(void) {
   for (i = 0; i < 0x300; i++) {
     ai_DebugDumpPerson(&ai_Chars[i]);
     ai_Chars[i].roundDeeds = 0;
-    if (ai_Chars[i].kind == AICHAR_PLAYER)
+    if (ai_IsLocalPlayer(&ai_Chars[i]))
       cur = i;
   }
   ai_PlayerId = (unsigned short)cur;
@@ -4897,7 +4896,7 @@ void main_GameLoop(int ctl) {
         iv = (5 - ai_Difficulty) * 0xfa;
       for (i = 0; i < 0x300; i++) {
         if (ai_Chars[i].lifeState != 0 &&
-            AICHAR_IS_HUMAN(ai_Chars[i].kind))
+            ai_IsHuman(&ai_Chars[i]))
           cm_SendMoveGoods(ai_Chars[i].netId, -1, ai_TownSlot,
                            gm_PlayerFactor(iv, ai_TownSlot));
       }
@@ -4938,7 +4937,7 @@ void main_GameLoop(int ctl) {
     }
   }
   while (ai_PlayerId < 0x300 && ai_GameOver == 0 &&
-         ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
+         !ai_IsLocalPlayer(&ai_Chars[ai_PlayerId]))
     ai_PlayerId++;
   if ((ai_GameFlags & GAME_TUTORIAL) != 0) {
     ai_TutorialStart();
@@ -4970,14 +4969,14 @@ void main_GameLoop(int ctl) {
       main_RoundBegun = 0;
     } else {
       for (i = 0; i < ai_PlayerId; i++) {
-        if (ai_Chars[i].kind == AICHAR_PLAYER)
+        if (ai_IsLocalPlayer(&ai_Chars[i]))
           ai_CurrentPlayer++;
       }
     }
     while (ai_PlayerId < 0x300 && ai_GameOver == 0 &&
-           ai_Chars[ai_PlayerId].kind != AICHAR_PLAYER)
+           !ai_IsLocalPlayer(&ai_Chars[ai_PlayerId]))
       ai_PlayerId++;
-    if (ai_Chars[ai_PlayerId].kind == AICHAR_PLAYER) {
+    if (ai_IsLocalPlayer(&ai_Chars[ai_PlayerId])) {
       if ((ai_GameFlags & (GAME_LOADED | GAME_NETWORK | GAME_NETSAVED)) == 0) {
         memset(&clk, 0, sizeof(clk));
         clk.time = ai_Clock;
@@ -5778,6 +5777,7 @@ unsigned char main_GameEnded =
 unsigned char sv_MenuOpen = 0; /* 0x6f25ae, 1 while a menu screen runs */
 int main_QuitProgram =
     0; /* 0x6f25b4, set by quit / Escape / WM_QUIT: WinMain exits */
+int ai_LocalHuman = -1;
 unsigned short ai_PlayerId =
     0; /* 0x6f25b8: the local player's character id (the owner field of the building records); main.c's by place (main's .bss block 0x6f23f8 .. 0x6f2640) */
 int main_ScreenSaverOff =

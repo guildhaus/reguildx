@@ -317,8 +317,8 @@ typedef union AILEAF {
 #define AI_PLAYER_RECORD 0x8000
 #define AI_PLAYER_RECORD_SLOT 0xf
 
-/* AICHAR.kind, what a character is (gm_CreateCharacter). 5 / 6 / 7 are the dynasty heads with a player record;
-   the creation kinds marked "becomes" are only passed to the creators */
+/* AICHAR.kind, what a character is (gm_CreateCharacter). 5 / 6 are the dynasty heads with a player record; the
+   creation kinds marked "becomes" are only passed to the creators */
 #define AICHAR_WORKER 0     /* a plain worker or inhabitant: a building's staff kind, no job */
 #define AICHAR_FOREMAN 1    /* an employee who runs a building's job for its owner (hired with a staff kind and job) */
 #define AICHAR_MASTER 2     /* a computer-run business owner (hired with a job, then given the building) */
@@ -326,8 +326,10 @@ typedef union AILEAF {
 #define AICHAR_FOUNDER 4    /* a computer-run entrepreneur: founds the businesses the town lacks (he_SpawnFounders); also
                                an heir who takes over a dead owner's buildings. Ranked with the players */
 #define AICHAR_COMPUTER 5  /* a computer player */
-#define AICHAR_PLAYER 6    /* the player of this machine (the named character its own message created) */
-#define AICHAR_NETPLAYER 7 /* another machine's player in a network game */
+/* a human player, the same on every machine: the named character a machine's message created. Which machine's it
+   is, is each machine's own (ai_IsLocalPlayer); the original told it by the kind, 6 its own machine's and 7 another's,
+   and an older save holds 7 (ls.c ls_ReadCharacters reads it as 6) */
+#define AICHAR_HUMAN 6
 #define AICHAR_CHILD 8     /* a child born to a couple; AICHAR_CITIZEN when grown up without its parents */
 #define AICHAR_GAMBLER 10   /* a stand-in of the games of chance (the bank made at the start, the poker opponents, the dice duel's
                               computer side); never hurt (gm_AddHealth) */
@@ -343,8 +345,6 @@ typedef union AILEAF {
 #define AICHAR_UNDEAD 0x14 /* a dead person raised from a grave (gv_RaiseDead), decays daily */
 #define AICHAR_NEW_HISTEVENT 0x15  /* the character of a historical event (hmt_Create); becomes AICHAR_CITIZEN */
 #define AICHAR_NEW_HISTPERSON 0x16 /* a historical person (hmt_Create); becomes AICHAR_CITIZEN */
-/* a human player's kind (AICHAR_PLAYER or AICHAR_NETPLAYER, tested in that order) */
-#define AICHAR_IS_HUMAN(k) ((k) == AICHAR_PLAYER || (k) == AICHAR_NETPLAYER)
 /* offices (AICHAR.officeKind; the AI's "Buergermeister" / "Baumeister" callbacks, amr_b.c) */
 #define AI_OFFICE_BUILDER 0xa
 #define AI_OFFICE_MAYOR 0xf
@@ -643,6 +643,15 @@ typedef struct AICHAR { /* 0x21c bytes, ai_Chars[768] */
                                warActionMask at war */
   char pad219[3];
 } AICHAR;
+
+/* the netId of this machine's player's character, -1 none: Session (main.c). Its creation message (cm.c
+   cm_ExCreateNamedCharacter) sets it on the machine that sent it, a load from the player the save names */
+extern int ai_LocalHuman;
+static inline int ai_IsHuman(const AICHAR *c) { return c->kind == AICHAR_HUMAN; }
+/* this machine's human, or a copy of him */
+static inline int ai_IsLocalPlayer(const AICHAR *c) { return ai_IsHuman(c) && (int)c->netId == ai_LocalHuman; }
+/* another machine's human */
+static inline int ai_IsRemoteHuman(const AICHAR *c) { return ai_IsHuman(c) && (int)c->netId != ai_LocalHuman; }
 
 typedef char ai_AssertAICHAR[sizeof(AICHAR) == 0x21c ? 1 : -1];
 

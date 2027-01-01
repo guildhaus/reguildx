@@ -742,7 +742,7 @@ void he_RunPlunder(HEEVENT *e) {
       worth = gm_ConvertMoney(gm_GetWorth(idx), ai_TownSlot);
       p->plunder.victims[p->plunder.at] = idx;
       if (worth > price && !(ai_Chars[idx].standing & AI_STANDING_DEATH_PACT)) {
-        if (AICHAR_IS_HUMAN(ai_Chars[idx].kind)) {
+        if (ai_IsHuman(&ai_Chars[idx])) {
           msg.type = HE_PAKT_ANGEBOT;
           msg.to = ai_Chars[idx].netId;
           msg.fromId = ai_Chars[idx].netId;
@@ -1051,7 +1051,7 @@ void he_RunMasterWork(HEEVENT *e) {
                      p->masterwork.good * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
       }
       strcat(text, what);
-      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+      if (ai_IsHuman(&ai_Chars[e->charId])) {
         if (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE))
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
@@ -1066,7 +1066,7 @@ void he_RunMasterWork(HEEVENT *e) {
                    TXT_MN_ZUTATEN_SUCHEN_UEBERSCHRIFT, TXT_PERSONAL_MAENNLICH + 27, bld);
         strcpy(voice, "_NACHRICHTEN_FRIEDHOF_01");
       }
-      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind)) {
+      if (ai_IsHuman(&ai_Chars[e->charId])) {
         if (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE))
           he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, voice);
       }
@@ -1177,7 +1177,7 @@ void he_RunGraveCare(HEEVENT *e) {
       master = gm_FindCharacterByMaster(bld);
       txt_Format(text, TXT_MN_GRABPFLEGE_EVENT_ENDE,
                  TXT_MN_GRABPFLEGE_UEBERSCHRIFT, w->id, bld);
-      if (AICHAR_IS_HUMAN(ai_Chars[e->charId].kind) &&
+      if (ai_IsHuman(&ai_Chars[e->charId]) &&
           (master == 0 || !(master->workSet.flags & AI_WORK_ORDER_ACTIVE)))
         he_NoticeQuickjump(ai_Chars[e->charId].netId, -1, text, 0, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_FRIEDHOF_02");
     }
@@ -1537,7 +1537,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       if (v != 0) {
         if (mode == 3)
           he_CharIllness(0, ch, owner, rec, v, f);
-        else if (mode == 1 && AICHAR_IS_HUMAN(ch->kind)) {
+        else if (mode == 1 && ai_IsHuman(ch)) {
           txt_Format(text, TXT_NEV_SPIELER_KRANK,
                      v + TXT_NEV_ARBEITER_KRANK_TOD);
           he_Notice(ch->netId, -1, text, 0, 0x5f7, "");
@@ -1688,7 +1688,7 @@ void he_AnswerGraveLease(HEEVENT *e) {
   gv_OrderExtendGrave(per, bld, l->graveLease.size, l->graveLease.entry, l->graveLease.years, l->graveLease.price);
   if (per == &ai_Chars[bld->owner])
     return;
-  if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
+  if (!ai_IsHuman(&ai_Chars[bld->owner]))
     return;
   n = (int)((float)l->graveLease.price * gv_SaleShares[l->graveLease.size]);
   ai_ShowGraveOrderExtended(&ai_Chars[bld->owner], per, (int)bld, l->graveLease.size,

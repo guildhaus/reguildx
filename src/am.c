@@ -67,7 +67,7 @@ int ai_FindMasterBuilding(AICHAR *p, int *out) {
     for (i = 0; i < 768; i++) {
       AICHAR *c = &ai_Chars[i];
 
-      if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)
+      if (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER)
         ai_NumPlayerChars++;
     }
     ai_PlayerCountYear = ai_Clock.year;

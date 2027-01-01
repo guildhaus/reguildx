@@ -1442,7 +1442,7 @@ void init_OpenBuilding(AIBLD *b) {
       if (k == 0x1d) {
         h = gv_SendGrave(b);
       } else {
-        if (!AICHAR_IS_HUMAN(ai_Chars[b->owner].kind))
+        if (!ai_IsHuman(&ai_Chars[b->owner]))
           cm_SendHire(b, AICHAR_WORKER, p->apprenticeKind, 0);
         h = cm_SendHire(b, AICHAR_WORKER, p->apprenticeKind, 0);
       }
@@ -2213,7 +2213,7 @@ void init_OpenTown(void) {
   do {
     if (ncl >= 8)
       break;
-    if (c->id != 0xffff && (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER)) {
+    if (c->id != 0xffff && (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER)) {
       pl[ncl] = c;
       ncl++;
     }
@@ -2221,7 +2221,7 @@ void init_OpenTown(void) {
   } while (c < ai_Chars + 0x300);
   for (i = 0; i < ncl; i++) {
     c = pl[i];
-    if (c == 0 || !(c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER))
+    if (c == 0 || !(ai_IsHuman(c) || c->kind == AICHAR_COMPUTER))
       continue;
     ok = 0;
     k = 0;
@@ -2469,7 +2469,7 @@ void init_OpenTown(void) {
     AITIME *clock = &ai_Clock;
 
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].kind == AICHAR_PLAYER)
+      if (ai_IsLocalPlayer(&ai_Chars[i]))
         break;
     }
     memset(&m2, 0, sizeof(m2));
@@ -2487,11 +2487,11 @@ void init_OpenTown(void) {
   he_PostChurchServices();
   for (i = 0; i < 0x2ff; i++) {
     c = &ai_Chars[i];
-    if (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_CITIZEN ||
+    if (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER || c->kind == AICHAR_CITIZEN ||
         c->kind == AICHAR_FOUNDER || c->kind == AICHAR_MASTER) {
       m = 0;
       for (j = i + 1; j < 0x300; j++) {
-        if (ai_Chars[j].kind == AICHAR_PLAYER || ai_Chars[j].kind == AICHAR_NETPLAYER ||
+        if (ai_IsHuman(&ai_Chars[j]) ||
             ai_Chars[j].kind == AICHAR_COMPUTER || ai_Chars[j].kind == AICHAR_CITIZEN ||
             ai_Chars[j].kind == AICHAR_FOUNDER || ai_Chars[j].kind == AICHAR_MASTER) {
           cm_SendRelations(c->netId, ai_Chars[j].netId,
@@ -2996,7 +2996,7 @@ int init_SetupNewGame(int n) {
       tab[0] = 0x12;
     } else {
       for (c = ai_Chars; c < ai_Chars + 0x300; c++) {
-        if (c->kind == 6 || c->kind == 7) {
+        if (ai_IsHuman(c)) {
           i = 0;
           do {
             if (c->professionTitle == tab[i]) {
@@ -3271,7 +3271,7 @@ void init_GiveFirstPlayerBuildings(void) {
 
   c = &ai_Chars[0];
   for (i = 0; i < 0x300; i++) {
-    if (c->kind == AICHAR_PLAYER)
+    if (ai_IsLocalPlayer(c))
       break;
     c += 1;
   }

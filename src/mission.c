@@ -939,7 +939,7 @@ void ai_PlayerShare(int k, G13STAT *s) {
   n = 0;
   for (; b != 0; b = gm_BuildNext(), n++) {
     w = b->owner;
-    if (w != 0xffff && AICHAR_IS_HUMAN(ai_Chars[w].kind))
+    if (w != 0xffff && ai_IsHuman(&ai_Chars[w]))
       same++;
   }
   s->same = same;

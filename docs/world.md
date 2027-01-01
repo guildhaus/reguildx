@@ -180,8 +180,9 @@ The rules:
   f3gmt.c; save: `ls_WritePlayerSlots`, with its town, as a load reads no city file; netsum: no.
 - `ai_PlayerPrototypes`, `ai_RecipePrototypes`: Assets; the walk takes the player prototypes in its order. In ahm.c;
   save: no; netsum: no.
-- `ai_PlayerId`: Session: this machine's player. In main.c; save: the trailer; the shared part has the first human's;
-  netsum: `ownKind`, local.
+- `ai_PlayerId`, `ai_LocalHuman` (its netId): Session: this machine's player; which human is a machine's is no
+  part of the World, whose humans are all `AICHAR_HUMAN` (`ai_IsLocalPlayer`, `ai_IsRemoteHuman`). In main.c; save:
+  the trailer; the shared part has the first human's; netsum: no.
 - `ai_NumPlayers`, `ai_NetPlayer`: Session. In main.c, cm.c; save: the header; netsum: `numPlayers`.
 - `cm_RxPoolArr`, `cm_SendRing`, `cm_TxStates_tbl`, `cm_SaveAcks`, the last ids: Session. In cm.c, ls.c; save:
   `ls_WriteMessageQueues`, reset in a network game; netsum: no. A send slot's value names a building, an object, an
@@ -195,8 +196,6 @@ The rules:
 
 ## The records' fields that are not World
 
-- AICHAR `kind` (PLAYER on its own machine, NETPLAYER on the others): Session. Written as the first human's machine has
-  it; hashed as one kind, the raw kind local.
 - AICHAR `sideId`: World, of a fighter copy (`cm_FightersTbl`) only: its side by its leader's place in `ai_Chars`
   plus 1 (cmfight.c `cm_SideId`), 0 none. Not written: no save holds a running fight.
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.

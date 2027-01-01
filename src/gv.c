@@ -175,7 +175,7 @@ int gv_EffectNotifyOwner(GVEFFARG *a) {
         }
         /* the port's: every machine lands the ball (gv_UpdateEffects), so the news goes to any human owner as a
            local output; the original's machines told only their own player */
-        if (ch->kind == AICHAR_PLAYER || ch->kind == AICHAR_NETPLAYER)
+        if (ai_IsHuman(ch))
           ai_DomizilMessage12(ch, b, m);
       }
     }

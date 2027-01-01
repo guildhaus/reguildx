@@ -53,8 +53,7 @@ static int ai_WorksForOwner(const AICHAR *c) {
   return c->kind == AICHAR_MASTER && c->professionTitle != 0;
 }
 
-/* a human's index from the table, else (a save without it) its netId share: the same on every machine, where the
-   human's kind is not (AICHAR_PLAYER on its own machine only) */
+/* a human's index from the table, else (a save without it) its netId share: the same on every machine */
 static int ai_HumanSlot(const AICHAR *h) {
   int k;
 
@@ -72,7 +71,7 @@ int ai_HomeSlot(const AICHAR *c) {
 
   if (ai_WorksForOwner(c))
     o = &ai_Chars[ai_BuildingOf(c->workplace)->owner];
-  slot = AICHAR_IS_HUMAN(o->kind) ? ai_HumanSlot(o) : (int)(o->netId % (unsigned int)ai_Players());
+  slot = ai_IsHuman(o) ? ai_HumanSlot(o) : (int)(o->netId % (unsigned int)ai_Players());
   return ai_LiveSlot(slot, ai_Players(), ai_HomesLeft);
 }
 
@@ -82,12 +81,12 @@ static AICHAR *ai_SlotPlayer(int slot) {
   AICHAR *p, *first = 0;
   int i;
 
-  if (ai_HomeChars[slot] != -1 && (p = gm_FindChar(ai_HomeChars[slot])) != 0 && AICHAR_IS_HUMAN(p->kind))
+  if (ai_HomeChars[slot] != -1 && (p = gm_FindChar(ai_HomeChars[slot])) != 0 && ai_IsHuman(p))
     return p;
   /* a save without the table: the human whose share the slot is, else the first, in the order of ai_Chars */
   for (i = 0; i < AI_MAX_CHARS; i++) {
     p = &ai_Chars[i];
-    if (p->id == 0xffff || !AICHAR_IS_HUMAN(p->kind))
+    if (p->id == 0xffff || !ai_IsHuman(p))
       continue;
     if ((int)(p->netId % (unsigned int)ai_Players()) == slot)
       return p;

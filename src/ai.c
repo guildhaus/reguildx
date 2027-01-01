@@ -194,7 +194,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
       o = &ai_Chars[i];
       id = c->id;
       /* @original i != id held only for the first kind: a character with an office could pick itself */
-      if (i != id && (o->kind == AICHAR_PLAYER || o->kind == AICHAR_NETPLAYER ||
+      if (i != id && (ai_IsHuman(o) ||
                       (ai_WorksForMaster(o) && (o->officeKind || o->secondOffice)))) {
         d = abs(gm_CharLevel(i, 0) - gm_CharLevel(id, 0));
         if (ai_OpinionMemory[i][c->id] * (f = (10.0f - (float)d * 0.5f) * 0.1f) <
@@ -229,7 +229,7 @@ AICHAR *ai_StepFeud(AICHAR *c) {
   p = gm_FindChar(c->feudRival);
   k = 0;
   if ((c->officeKind || c->secondOffice || c->kind == AICHAR_COMPUTER) && p &&
-      (p->secondOffice || p->officeKind || p->kind == AICHAR_PLAYER || p->kind == AICHAR_NETPLAYER ||
+      (p->secondOffice || p->officeKind || ai_IsHuman(p) ||
        p->kind == AICHAR_COMPUTER) &&
       c->feudStep <= c->feudLength + 5) {
     if (c->feudStep >= c->feudLength)
@@ -458,11 +458,11 @@ void ai_ResetJob(AICHAR *c) {
    master on the machine of its owner's netId share and an unowned building's on none (0x47e8b0, ai_IsLocalJob) */
 int ai_BuildingRunsMasters(const AIBLD *b) { return b != 0 && b->owner != 0xffff; }
 
-/* the original's test of the owner's kind 6 (AICHAR_PLAYER) in a master's step, true on the owner's machine alone,
+/* the original's test of the owner's kind 6 (its own player) in a master's step, true on the owner's machine alone,
    where the original ran a human's master as the owner's netId share fell (0x47e8b0): the master follows the human's
    production setting (lcmap.c ai_DrawSettingGood, ai_SettingFactor) on every machine */
 static int ai_HumanBusiness(const AICHAR *ch) {
-  return AICHAR_IS_HUMAN(ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind);
+  return ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner]);
 }
 
 int ai_MasterRuns(const AICHAR *c) {
@@ -1436,7 +1436,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     return;
   }
   kind = ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind;
-  if (kind != 6 && kind != 7) {
+  if (kind != AICHAR_HUMAN) {
     if (!(util_RandomF() > 0.85) || idle < 3 ||
         ai_Clock.year < 7 - ai_Difficulty)
       r = util_Random(3);
@@ -1904,8 +1904,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
             ch->first);
     return;
   }
-  if (ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
-      ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) {
+  if (ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) {
     r = util_Random(2);
     if (r && ch->workSet.target != -1 && util_Random(2))
       r = 0;
@@ -2200,8 +2199,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
             ch->first);
     return;
   }
-  if (ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
-      ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) {
+  if (ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) {
     r = util_Random(2);
     if (r && ch->workSet.target != -1 && util_Random(2))
       goto lauer;
@@ -2398,7 +2396,7 @@ void ai_CalcMeisterBank(AICHAR *ch) {
   m = ch->workSet.budget;
   if (!(v < m * 1.5) || m - sum <= 0) {
     b = ai_BuildingOf(ch->workplace);
-    if (ai_Chars[b->owner].kind != AICHAR_PLAYER && ai_Chars[b->owner].kind != AICHAR_NETPLAYER &&
+    if (!ai_IsHuman(&ai_Chars[b->owner]) &&
         v > m * 2)
       cm_SendMoveGoods(ai_Chars[b->owner].netId, b->id, ai_TownSlot,
                        (int)(v - m * 2.25));
@@ -4065,8 +4063,7 @@ void ai_UpdateStaff(AICHAR *ch) {
   if (!(fl & 0x40)) {
     fl |= 0x40;
     ch->workSet.flags = fl;
-    if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind != AICHAR_PLAYER &&
-         ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind != AICHAR_NETPLAYER) ||
+    if ((!ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) ||
         (fl & AI_WORK_ORDER_STAFF)) {
       bt = &ai_BldProtos[ai_BuildingOf(ch->workplace)->type];
       for (i = 0; i < 768; i++) {
@@ -4146,7 +4143,7 @@ void ai_OfferGrave(AICHAR *ch) {
       bld = ai_BuildingOf(ch->workplace);
       fl |= 0x40;
       ch->workSet.flags = fl;
-      if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) ||
+      if (!ai_IsHuman(&ai_Chars[bld->owner]) ||
           (fl & AI_WORK_ORDER_STAFF)) {
         n = 0;
         for (i = 0; i < 768; i++) {
@@ -4195,7 +4192,7 @@ void ai_BuyUpgrade(AICHAR *ch) {
   bld = ai_BuildingOf(ch->workplace);
   flags |= 0x400;
   ch->workSet.flags = flags;
-  if (!AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind))
+  if (!ai_IsHuman(&ai_Chars[bld->owner]))
     return;
   if (!(flags & AI_WORK_ORDER_UPGRADES))
     return;
@@ -5028,8 +5025,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
       }
     } else {
       if (n == 0) {
-        if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
-             ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) &&
+        if ((ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) &&
             !(ch->workSet.flags & AI_WORK_ORDER_CARTS))
           return;
         cm_SendMoveGoods(-1, ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId, ai_TownSlot,
@@ -5039,8 +5035,7 @@ void ai_MeisterCollectTrans(AICHAR *ch) {
                 ai_BuildingOf(ch->workplace)->name);
         return;
       }
-      if ((ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_PLAYER ||
-           ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind == AICHAR_NETPLAYER) &&
+      if ((ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) &&
           !(ch->workSet.flags & AI_WORK_ORDER_CARTS))
         return;
       if (ch->roundDeeds & AI_DEED_MASTER_DONE)

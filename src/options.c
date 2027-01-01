@@ -1004,7 +1004,7 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   ai_NumPlayers = 0;
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
-    if (c->id != 0xffff && AICHAR_IS_HUMAN(c->kind))
+    if (c->id != 0xffff && ai_IsHuman(c))
       ai_NumPlayers++;
   }
   strcpy(ls_stPathSave.path, name);

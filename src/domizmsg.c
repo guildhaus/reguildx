@@ -157,7 +157,7 @@ void ai_DomizilMessageResearch(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   AICHAR *c;
 
   to = toRec;
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   c = cRec;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ATTR_VERBESSERT, c->first,
@@ -175,7 +175,7 @@ void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   AICHAR *c;
 
   to = toRec;
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   c = cRec;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_REZ_VERBESSERT, c->first,
@@ -189,7 +189,7 @@ void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
    the id of c's building, the object's id and the sound "_NACHRICHTEN_DOMIZIL_01" */
 
 void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ERFUNDEN, c->first,
              c->family, level * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -203,7 +203,7 @@ void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
    day runs on every machine, as the age's, the task's and the place's messages below */
 
 void ai_DomizilMessage04(AICHAR *to, AICHAR *c, AIBLD *bld) {
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_GEB_SCHADEN, c->first,
              c->family, bld);
@@ -220,7 +220,7 @@ void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
   AIBLD *bld;
 
   to = toRec;
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   c = cRec;
   bld = bldRec;
@@ -235,7 +235,7 @@ void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
    +0x20 fields and sends it */
 
 void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->first,
              c->family, bld, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
@@ -247,7 +247,7 @@ void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
    "_NACHRICHTEN_DOMIZIL_04"; he_LabIncident's pick 4 sends it after ahm_SendSetRecipeProgress lowered a recipe's progress */
 
 void ai_DomizilMessageRecipe(AICHAR *to, AICHAR *c, AIBLD *bld, int recipeId) {
-  if (!AICHAR_IS_HUMAN(to->kind))
+  if (!ai_IsHuman(to))
     return;
   txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->first,
              c->family, recipeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);

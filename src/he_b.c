@@ -542,8 +542,7 @@ void he_RunProduktion(HEEVENT *ev) {
             else if (bt->kind == gt_SCHNEIDEREI || bt->kind == gt_ZIGEUNERLAGER || bt->kind == gt_FRIEDHOF)
               strcpy(name, "_NACHRICHTEN_ROHSTOFFMANGEL_HS_20");
           }
-          if (ai_Chars[bld->owner].kind == AICHAR_PLAYER ||
-              ai_Chars[bld->owner].kind == AICHAR_NETPLAYER) {
+          if (ai_IsHuman(&ai_Chars[bld->owner])) {
             news = 0x5f1;
             master = gm_FindCharacterByMaster(bld);
             if (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE))
@@ -576,7 +575,7 @@ void he_RunProduktion(HEEVENT *ev) {
     master = gm_FindCharacterByMaster(bld);
     if (master == 0)
       master = &ai_Chars[bld->owner];
-    f += master->kind == AICHAR_PLAYER || master->kind == AICHAR_NETPLAYER
+    f += ai_IsHuman(master)
              ? (float)(master->skills[AI_SKILL_CRAFT] * 0.000992063492063492)
              : 0.0f;
     if ((bld->marks & AIBLD_FL_UNKENDUNK) && ai_BuildingHasItem(bld, 0x178))
@@ -709,7 +708,7 @@ void he_RunProduktion(HEEVENT *ev) {
     }
     mainObj = gm_BuildingMainObject(bld);
     if (p->production.lacking == 0 &&
-        AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+        ai_IsHuman(&ai_Chars[bld->owner])) {
       news = 0x5f1;
       master = gm_FindCharacterByMaster(bld);
       if (master != 0 && (master->workSet.flags & AI_WORK_ORDER_ACTIVE))
@@ -1869,8 +1868,8 @@ void he_RunConstruction(HEEVENT *e) {
         d3q_Rebuild(AI_BLD_VIEW(bld)->object, d3_QuadTree);
       if (AI_BLD_VIEW(bld)->object != 0 && AI_BLD_VIEW(bld)->object->type == 1)
         d3if_ShowTree(AI_BLD_VIEW(bld)->object, 1);
-      if (ai_Chars[bld->owner].kind == AICHAR_PLAYER || ai_Chars[bld->owner].kind == AICHAR_COMPUTER ||
-          ai_Chars[bld->owner].kind == AICHAR_NETPLAYER)
+      if (ai_IsLocalPlayer(&ai_Chars[bld->owner]) || ai_Chars[bld->owner].kind == AICHAR_COMPUTER ||
+          ai_IsRemoteHuman(&ai_Chars[bld->owner]))
         sv_CreateBanners(bld);
       ai_CheckBuildSites();
       if (AI_BLD_VIEW(bld)->object->material != 0 &&
@@ -1894,7 +1893,7 @@ void he_RunConstruction(HEEVENT *e) {
         cm_AddFieldDelta(1, 0xe, AI_FIELD(AIBLD, created), &now);
         cm_SendFieldDeltas();
       }
-      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind)) {
+      if (ai_IsHuman(&ai_Chars[bld->owner])) {
         if (bld->type >= 4 && bld->type <= 7) {
           txt_Format(text, TXT_NEV_WOHNSITZ_FERTIG, bld);
           he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->fromId, text, 1, 0x5f6, bld->id, -1, 0,
@@ -1904,12 +1903,12 @@ void he_RunConstruction(HEEVENT *e) {
           he_NoticeQuickjump(ai_Chars[bld->owner].netId, e->fromId, text, 0, 0x5f6, bld->id, -1, 0,
                              "_NACHRICHTEN_HS_49");
         }
-        if (ai_Chars[bld->owner].kind == AICHAR_PLAYER)
+        if (ai_IsLocalPlayer(&ai_Chars[bld->owner]))
           sb_PlaySample(snd_SystemBank, "NeuesGebaeude_s", 1, 0x3f, 0x7f, 0, 0);
       }
-      if (AICHAR_IS_HUMAN(ai_Chars[bld->owner].kind) || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
+      if (ai_IsHuman(&ai_Chars[bld->owner]) || ai_Chars[bld->owner].kind == AICHAR_COMPUTER) {
         for (ch = ai_Chars; ch < ai_Chars + 0x300; ch++) {
-          if (AICHAR_IS_HUMAN(ch->kind) &&
+          if (ai_IsHuman(ch) &&
               ch->netId != ai_Chars[bld->owner].netId) {
             txt_Format(text, TXT_NEV_GEGNER_UPGRADE_NEUBAU, bld->owner,
                        bld->type * 14 + TXT_GEB_KEIN_GEBAEUDE_NAME);

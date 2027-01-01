@@ -101,7 +101,7 @@ int ai_IsLivingCharacter(unsigned short id) {
 
 int ai_IsLivingPlayer(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
-      (ai_Chars[id].kind == AICHAR_PLAYER || ai_Chars[id].kind == AICHAR_NETPLAYER ||
+      (ai_IsHuman(&ai_Chars[id]) ||
        ai_Chars[id].kind == AICHAR_COMPUTER))
     return 1;
   return 0;
@@ -110,8 +110,7 @@ int ai_IsLivingPlayer(unsigned short id) {
 
 int ai_IsLivingNonPlayer(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
-      ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && ai_Chars[id].kind != AICHAR_PLAYER &&
-      ai_Chars[id].kind != AICHAR_NETPLAYER)
+      ai_Chars[id].kind < AICHAR_FIRST_SPECIAL && !ai_IsHuman(&ai_Chars[id]))
     return 1;
   return 0;
 }
@@ -119,7 +118,7 @@ int ai_IsLivingNonPlayer(unsigned short id) {
 
 int ai_IsLivingHuman(unsigned short id) {
   if (ai_Chars[id].id != 0xffff && ai_Chars[id].lifeState > 0 &&
-      AICHAR_IS_HUMAN(ai_Chars[id].kind))
+      ai_IsHuman(&ai_Chars[id]))
     return 1;
   return 0;
 }
@@ -1018,7 +1017,7 @@ int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt) {
   msg.time.min = 0;
   msg.flags = 1;
   for (i = 0; i < 0x300; i++) {
-    if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+    if (ai_IsHuman(&ai_Chars[i])) {
       msg.to = ai_Chars[i].netId;
       msg.arg[0] = ai_Chars[i].netId;
       cm_SendLongMessage(&msg);

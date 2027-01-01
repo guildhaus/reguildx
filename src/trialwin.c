@@ -432,7 +432,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
   LCAMOUNTROW rows[0x20];
 
   ret = 0x20;
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     if (me->officeKind == 0xd)
       return 0x60;
     ch = gm_FindChar(m->target);
@@ -522,7 +522,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
   LCAMOUNTROW rows[0x20];
 
   ret = 0x20;
-  if (!AICHAR_IS_HUMAN(me->kind)) {
+  if (!ai_IsHuman(me)) {
     if (me->officeKind == 0xd)
       return 0x60;
     ch = gm_FindChar(m->target);
@@ -611,7 +611,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
       continue;
     if ((int)ch->netId == offices[i].holder) {
       cm_SendRelations(me->netId, offices[i].holder, 100, 1);
-      if (AICHAR_IS_HUMAN(ch->kind)) {
+      if (ai_IsHuman(ch)) {
         txt_Format(text, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_1, me->id);
         show(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_05");
       }
@@ -620,7 +620,7 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
       if (holder == 0)
         continue;
       cm_SendRelations(me->netId, offices[i].holder, -20, 1);
-      if (AICHAR_IS_HUMAN(holder->kind)) {
+      if (ai_IsHuman(holder)) {
         txt_Format(news, TXT_PA_EINFLUSS_ERZEUGEN_EVENT_OPFER_2, me->id, ch->id,
                    me->id);
         show(holder->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_NEU_06");
@@ -647,7 +647,7 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
   int no;
   int ret;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if ((me->roundDeeds & AI_DEED_INTERROGATED) != 0)
       return 0x20;
     ch = gm_FindChar(m->target);
@@ -716,7 +716,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
   (void)m;
   ch = chp;
   ret = 0x22;
-  if (!AICHAR_IS_HUMAN(ch->kind))
+  if (!ai_IsHuman(ch))
     return 0x20;
   i = amt_GetFirstOffice(ch->officeKind, &out);
   if (i == 0)
@@ -793,7 +793,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
   int no;
   int ret;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if ((me->roundDeeds & AI_DEED_DISMISSAL_USED) != 0)
       return 0x20;
     if (me->actionPoints < LC_DISMISSAL_COST)
@@ -809,7 +809,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
                           0xff);
     gm_SendApDelta(me->netId, -LC_DISMISSAL_COST);
     cm_SendSetField(me->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_DISMISSAL_USED, 0);
-    if (AICHAR_IS_HUMAN(ch->kind)) {
+    if (ai_IsHuman(ch)) {
       /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
       txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id, lc_DismissalNewsOffice(ch, &office));
       he_Notice(ch->netId, -1, text, 0, 0x5fb, "_NACHRICHTEN_NEU_07");
@@ -845,7 +845,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
         lc_DismissOfficeHolder(me, &office);
         sv_PopRequest = 1;
         ret = 0x91;
-        if (AICHAR_IS_HUMAN(ch->kind)) {
+        if (ai_IsHuman(ch)) {
           /* the port's: fixes the original's office name (lc_DismissalNewsOffice) */
           txt_Format(text, TXT_PA_AMTSRAUSWURF_EVENT_OPFER, me->id, lc_DismissalNewsOffice(ch, &office));
           he_ShowNews(ch->netId, -1, text, 0, 0x5fb, 0);
@@ -900,7 +900,7 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
   int slot;
   int ret;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if ((me->standing & AI_STANDING_BLACKMAILER) != 0)
       return 0x20;
     if (me->actionPoints < 4)
@@ -967,7 +967,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
   int slot;
   int ret;
 
-  if (me->kind != AICHAR_PLAYER) {
+  if (!ai_IsLocalPlayer(me)) {
     if ((me->standing & AI_STANDING_BLACKMAILER) != 0)
       return 0x20;
     if (me->actionPoints < 4)

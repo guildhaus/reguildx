@@ -692,7 +692,7 @@ int gv_ReserveGrave(GVORDER *m) {
                    (int)(m->price * gv_SaleShares[m->size]));
       owner = &ai_Chars[bld->owner];
       /* the port's: a human owner on every machine (ai_NotifySale's he_Notice), where its own machine sent it */
-      if (c != owner && AICHAR_IS_HUMAN(owner->kind))
+      if (c != owner && ai_IsHuman(owner))
         ai_NotifySale(owner, c, (int)bld, m->size, m->price,
                       (int)(m->price * gv_SaleShares[m->size]));
     }
@@ -1526,7 +1526,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
       price = gv_LeasePrice(c, e->care, e->size, 0, &share);
       if (c == pl) {
         gv_OrderExtendGrave(c, bld, e->size, gv_EntryIndex(gv_Yard(bld), e), 10, 0);
-      } else if (AICHAR_IS_HUMAN(c->kind)) {
+      } else if (ai_IsHuman(c)) {
         memset(&m, 0, sizeof(m));
         m.to = c->netId;
         m.fromId = bld->id;
@@ -1553,7 +1553,7 @@ void gv_GraveyardTurn(AIBLD *bld) {
   }
   if (gv_GravesInUse(bld) < 4)
     gv_OrderNewDead(bld, util_Random(2) + 1);
-  if (pl != 0 && AICHAR_IS_HUMAN(pl->kind)) {
+  if (pl != 0 && ai_IsHuman(pl)) {
     if (paid > 0)
       ai_TellGravesPaid(pl, (int)bld, paid, sum);
     if (nrel != 0)

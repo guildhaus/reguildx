@@ -287,7 +287,7 @@ static void ns_CollectWorth(void) {
   gm_SaveQueries(&q);
   for (i = 0; i < AI_MAX_CHARS; i++) {
     c = &ai_Chars[i];
-    if (c->id == AI_NO_CHAR || !AICHAR_IS_HUMAN(c->kind))
+    if (c->id == AI_NO_CHAR || !ai_IsHuman(c))
       continue;
     ns_Worths[i] = gm_GetWorth((unsigned short)i);
     ns_Cash[i] = gm_CharCash(c);
@@ -301,8 +301,7 @@ static void ns_CollectWorth(void) {
 
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Uint(r, "id", c->id);
-  /* a human player is kind 6 on its own machine and 7 on the others: one kind here, the raw one local (ownKind) */
-  ns_Uint(r, "kind", c->kind == AICHAR_NETPLAYER ? AICHAR_PLAYER : c->kind);
+  ns_Uint(r, "kind", c->kind);
   ns_Uint(r, "netId", c->netId);
   ns_Uint(r, "lifeState", c->lifeState);
   ns_Uint(r, "sex", c->sex);
@@ -382,10 +381,6 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Hex(r, "relationMem", ns_Fnv32(ai_OpinionMemory[c - ai_Chars], sizeof(ai_OpinionMemory[0])));
   /* the scene party it is in: written by messages (the ready, the end; cmscene.c) */
   ns_Int(r, "partyId", c->partyId);
-  /* local: the raw kind */
-  ns_Local(r, 1);
-  ns_Uint(r, "ownKind", c->kind);
-  ns_Local(r, 0);
   /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
   ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
   /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
@@ -403,7 +398,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Place(r, AI_SCENE(c));
   /* a human's worth (gm_GetWorth) as the dynasties' window shows it: his cash here, his buildings' parts in their
      rows (ns_Worth) */
-  if (AICHAR_IS_HUMAN(c->kind)) {
+  if (ai_IsHuman(c)) {
     ns_Int(r, "worth", ns_Worths[c - ai_Chars]);
     ns_Int(r, "worth.cash", ns_Cash[c - ai_Chars]);
   }

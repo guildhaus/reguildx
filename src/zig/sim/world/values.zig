@@ -190,8 +190,7 @@ pub const BuildingType = enum(u8) {
         };
     }
 };
-// Not pub: .player and .net_player differ between machines (netsum.c folds them), so a command's rule must not see
-// them; World tells the humans (player) and the player characters (crestBearer) apart for it.
+// Not pub: a command's rule asks World, which tells the humans (player) and the player characters (crestBearer) apart.
 pub const CharKind = enum(u8) {
     // AICHAR.kind: 0 .. 22 in order, the AICHAR_* defines of ai_char.h (cName, checked by a test)
     worker = 0,
@@ -200,10 +199,10 @@ pub const CharKind = enum(u8) {
     citizen,
     founder,
     computer,
-    /// this machine's player
-    player,
-    /// another machine's player
-    net_player,
+    /// a human player, whichever machine's
+    human,
+    /// unknown: C defines no kind with this value (the original's other machine's player, read as human)
+    unknown_7,
     child,
     /// unknown: C defines no kind with this value
     unknown_9,
@@ -223,7 +222,7 @@ pub const CharKind = enum(u8) {
     new_hist_person,
 
     pub fn isHuman(k: CharKind) bool {
-        return k == .player or k == .net_player;
+        return k == .human;
     }
 
     pub fn isPlayerCharacter(k: CharKind) bool {
@@ -238,15 +237,14 @@ pub const CharKind = enum(u8) {
     /// null: a kind without a define
     pub fn cName(k: CharKind) ?[:0]const u8 {
         return switch (k) {
-            .unknown_9, .unknown_18 => null,
+            .unknown_7, .unknown_9, .unknown_18 => null,
             .worker => "AICHAR_WORKER",
             .foreman => "AICHAR_FOREMAN",
             .master => "AICHAR_MASTER",
             .citizen => "AICHAR_CITIZEN",
             .founder => "AICHAR_FOUNDER",
             .computer => "AICHAR_COMPUTER",
-            .player => "AICHAR_PLAYER",
-            .net_player => "AICHAR_NETPLAYER",
+            .human => "AICHAR_HUMAN",
             .child => "AICHAR_CHILD",
             .gambler => "AICHAR_GAMBLER",
             .guard => "AICHAR_GUARD",

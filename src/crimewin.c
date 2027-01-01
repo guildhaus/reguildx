@@ -1200,7 +1200,7 @@ void ai_KidnapContact(AIBLD *building, AIOBJ *room) {
     if (ch != 0) {
       /* the port's: a copy of the hostage is this machine's display (ch.c ch_LocalBegin), the hostage himself stays
          without a body as on the machines that do not show the cell; the original gave him the body here */
-      if (AI_SCENE(ch) == 0 && ch->kind != AICHAR_PLAYER && ch->kind != AICHAR_NETPLAYER) {
+      if (AI_SCENE(ch) == 0 && !ai_IsHuman(ch)) {
         shown = *ch;
         ai_SceneCopy(&shown, ch);
         ch_LocalBegin();

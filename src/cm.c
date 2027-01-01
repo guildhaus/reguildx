@@ -2661,7 +2661,7 @@ int cm_CheckCutsceneReady(G17MSG *m) {
     return 1;
   for (i = 0; i < 0x10; i++) {
     c = gm_FindChar(m->ready.members[i]);
-    if (c != 0 && AICHAR_IS_HUMAN(c->kind) && c->partyId != -1 &&
+    if (c != 0 && ai_IsHuman(c) && c->partyId != -1 &&
         c->partyId != m->ready.partyId)
       return 1;
   }
@@ -2778,26 +2778,24 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
-/* 0x4c6cd0, handler of type 0xc: creates a named character (gm_CreateCharacter, AICHAR_PLAYER with s: our own message, else AICHAR_NETPLAYER) with its first
-   and family name; a player character's record and its relatives[1] get the family name too. The generator is
-   seeded with the message's dword at 0x12 (inside age / job / crestPicture), not with its seed: as the original does */
+/* 0x4c6cd0, handler of type 0xc: creates a named character (gm_CreateCharacter, AICHAR_HUMAN; with s, our own
+   message, this machine's: ai_LocalHuman) with its first and family name; a player character's record and its
+   relatives[1] get the family name too. The generator is seeded with the message's dword at 0x12 (inside age / job /
+   crestPicture), not with its seed: as the original does */
 
 int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   AICHAR *c;
   AIPLAYERREC *t;
   AICHAR *r;
   unsigned int k;
-  int type;
 
   util_Seed(*(int *)((char *)&m->named.crestPicture + 3));
-  if (s != 0)
-    type = AICHAR_PLAYER;
-  else
-    type = AICHAR_NETPLAYER;
-  k = gm_CreateCharacter(type, m->named.parent1, m->named.parent2, m->named.age,
+  k = gm_CreateCharacter(AICHAR_HUMAN, m->named.parent1, m->named.parent2, m->named.age,
                          0, m->named.job, 0, m->named.a8);
   if (k == 0xffff)
     return 1;
+  if (s != 0)
+    ai_LocalHuman = (int)ai_Chars[k].netId;
   cm_LastCharId = ai_Chars[k].netId;
   strncpy(ai_Chars[k].first, m->named.first, sizeof(ai_Chars[k].first));
   c = &ai_Chars[k];
@@ -3091,7 +3089,7 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
       o2->count++;
       if ((gd->type == 0x17 || gd->type == 0x25) &&
           (y2->proto == ob_LAGERFLAECHE || y2->proto == ob_LAGERFLAECHE_ALLGEMEIN) && r2 != 0 &&
-          AICHAR_IS_HUMAN(r2->kind))
+          ai_IsHuman(r2))
         o2->reserve = AI_GOODS_RESERVE_QUARTERS;
     }
     cm_LastObjectId = o2->objId;
@@ -3212,7 +3210,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
     if (y->proto == ob_LAGERFLAECHE)
       o->count++;
     if ((g->type == 0x17 || g->type == 0x25) &&
-        (y->proto == ob_LAGERFLAECHE || y->proto == ob_LAGERFLAECHE_ALLGEMEIN) && AICHAR_IS_HUMAN(r->kind))
+        (y->proto == ob_LAGERFLAECHE || y->proto == ob_LAGERFLAECHE_ALLGEMEIN) && ai_IsHuman(r))
       o->reserve = AI_GOODS_RESERVE_QUARTERS;
   }
   v = (int)(gm_ItemPrice(m->make.item, 100) * n);
@@ -3643,7 +3641,7 @@ static int cm_MakeLongMessageEvent(AIMSG msg, const char *t1, G17STAT *s) {
   if (he_KindShared(msg.type))
     msg.flags &= ~HE_OPT_COPY_MARKS;
   /* a computer's news box, which its alloc frees at once (he_c.c he_AllocMessageBox), is not made either */
-  if ((msg.flags & HE_OPT_TARGET_ONLY) && (c == 0 || c->kind != AICHAR_PLAYER))
+  if ((msg.flags & HE_OPT_TARGET_ONLY) && (c == 0 || !ai_IsLocalPlayer(c)))
     return 1;
   if (msg.type == HE_MESSAGEBOX && he_IsMessageKindFiltered(msg.arg[0]) != 0)
     return 0;
@@ -4123,7 +4121,7 @@ int cm_ExAddStraftat(G17MSG *m, G17STAT *s) {
   slot = gv_FreeCrimeSlot();
   if (slot != -1) {
     c = gm_FindChar(m->crime.culprit);
-    if (c != 0 && c->kind == AICHAR_PLAYER)
+    if (c != 0 && ai_IsHuman(c))
       ai_CountMissionEvent(c, 0x17);
     rec = &ai_Crimes[slot];
     *rec = m->crime;

@@ -1154,7 +1154,7 @@ static AICHAR *tp_OtherPlayer(int k) {
     c = &ai_Chars[i];
     if (c->id == AI_NO_CHAR || i == ai_PlayerId || c->lifeState == 0 || c->kind == AICHAR_DEAD)
       continue;
-    if (c->kind != AICHAR_COMPUTER && !AICHAR_IS_HUMAN(c->kind))
+    if (c->kind != AICHAR_COMPUTER && !ai_IsHuman(c))
       continue;
     if (k-- == 0)
       return c;
@@ -1547,7 +1547,7 @@ static void tp_Gift(const TPSTEP *st, const char *line) {
 static AICHAR *tp_OtherHuman(int k, const char *line) {
   AICHAR *c = tp_OtherPlayer(k);
 
-  if (c != 0 && AICHAR_IS_HUMAN(c->kind))
+  if (c != 0 && ai_IsHuman(c))
     return c;
   netsum_Trace("testplayer: skipped \"%s\": the other player %d is no human", line, k);
   return 0;
@@ -1858,7 +1858,7 @@ static void tp_Invite(const TPSTEP *st, const char *line) {
     msg.type = HE_FEST_MSG;
     msg.to = guests[k]->netId;
     msg.inviteWhen = when;
-    msg.flags = AICHAR_IS_HUMAN(guests[k]->kind) ? 9 : 1;
+    msg.flags = ai_IsHuman(guests[k]) ? 9 : 1;
     cm_SendLongMessage(&msg);
   }
 }
@@ -2464,7 +2464,7 @@ static void tp_Protect(const TPSTEP *st, const char *line) {
 
   for (i = 0; i < AI_MAX_BUILDINGS && camp == 0; i++)
     if (ai_Buildings[i].type != gb_NULL && ai_Buildings[i].owner != AI_NO_CHAR &&
-        !AICHAR_IS_HUMAN(ai_Chars[ai_Buildings[i].owner].kind) &&
+        !ai_IsHuman(&ai_Chars[ai_Buildings[i].owner]) &&
         ai_BldProtos[ai_Buildings[i].type].kind == gt_RAEUBERLAGER)
       camp = &ai_Buildings[i];
   room = camp != 0 ? gm_GetGebaeudeHauptraum(camp) : 0;
@@ -3043,7 +3043,7 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   memset(val, 0, sizeof(val));
   for (k = 0; k < 0x300 && n < 8; k++) {
     c = &ai_Chars[k];
-    if (AICHAR_IS_HUMAN(c->kind) && c->lifeState > 0 && c->heldRounds == 0 && gm_CharCash(c) >= st->args[2])
+    if (ai_IsHuman(c) && c->lifeState > 0 && c->heldRounds == 0 && gm_CharCash(c) >= st->args[2])
       party.members[n++] = c->netId;
   }
   for (k = 0; k < 0x300; k++) {
@@ -3106,7 +3106,7 @@ static int tp_AiCapture(AIBLD **b, AICHAR **c, AIBLD **home) {
 
   for (i = 0; i < AI_MAX_BUILDINGS; i++) {
     *b = &ai_Buildings[i];
-    if ((*b)->type == gb_NULL || (*b)->owner == 0xffff || !AICHAR_IS_HUMAN(ai_Chars[(*b)->owner].kind))
+    if ((*b)->type == gb_NULL || (*b)->owner == 0xffff || !ai_IsHuman(&ai_Chars[(*b)->owner]))
       continue;
     kind = ai_BldProtos[(*b)->type].kind;
     if (kind == gt_MINE || kind == gt_STEINBRUCH || kind == gt_WALDSTUECK)

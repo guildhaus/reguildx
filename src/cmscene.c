@@ -971,11 +971,11 @@ static void cm_CouncilApplicants(const AMTOFFICE *o, int ids[4]) {
     ids[n] = -1;
 }
 /* a human whose machine still plays */
-int cm_HumanPlaying(const AICHAR *c) { return c != 0 && AICHAR_IS_HUMAN(c->kind) && !ai_HumanLeft(c); }
+int cm_HumanPlaying(const AICHAR *c) { return c != 0 && ai_IsHuman(c) && !ai_HumanLeft(c); }
 /* the run is resolved where the world went on meanwhile (a network game's clock runs while the members answer): a
    voter, holder, challenger or applicant who died or whose human left by then takes no part */
 static int cm_CouncilPresent(const AICHAR *c) {
-  return c != 0 && c->kind != AICHAR_DEAD && c->lifeState > 0 && (!AICHAR_IS_HUMAN(c->kind) || !ai_HumanLeft(c));
+  return c != 0 && c->kind != AICHAR_DEAD && c->lifeState > 0 && (!ai_IsHuman(c) || !ai_HumanLeft(c));
 }
 
 /* the voter c's answer to the vote req on the j-th office of his column (CMSESSIONREQ, CMMEMBERSTATE.session's
@@ -1374,28 +1374,28 @@ int cm_CheckTrial(CMPARTY *p) {
   }
   if (code == 0) {
     txt_Format(intro, (intptr_t)"%s", TXT_CUTSCENES_MB_PROZESS_OK_DORTHIN);
-    if (AICHAR_IS_HUMAN(c0->kind)) {
+    if (ai_IsHuman(c0)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANKLAEGER, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c0, p, msg, "");
     }
-    if (AICHAR_IS_HUMAN(c1->kind)) {
+    if (ai_IsHuman(c1)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_ANGEKLAGTER, c0->id);
       strcat(msg, intro);
       cm_SendPartyNote(c1, p, msg, "");
     }
-    if (AICHAR_IS_HUMAN(c2->kind)) {
+    if (ai_IsHuman(c2)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_RICHTER, c0->id, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c2, p, msg, "");
     }
     txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_BEISITZER, c0->id, c1->id);
     strcat(msg, intro);
-    if (AICHAR_IS_HUMAN(c3->kind))
+    if (ai_IsHuman(c3))
       cm_SendPartyNote(c3, p, msg, "");
-    if (AICHAR_IS_HUMAN(c4->kind))
+    if (ai_IsHuman(c4))
       cm_SendPartyNote(c4, p, msg, "");
-    if (c5 != 0 && AICHAR_IS_HUMAN(c5->kind)) {
+    if (c5 != 0 && ai_IsHuman(c5)) {
       txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_OK_FOLTERKNECHT, c0->id, c1->id);
       strcat(msg, intro);
       cm_SendPartyNote(c5, p, msg, "");
@@ -1425,17 +1425,17 @@ int cm_CheckTrial(CMPARTY *p) {
     txt_Format(msg, TXT_CUTSCENES_MB_PROZESS_CANCELJAIL, held->id);
     break;
   }
-  if (c0 != 0 && c0 != held && AICHAR_IS_HUMAN(c0->kind))
+  if (c0 != 0 && c0 != held && ai_IsHuman(c0))
     he_Notice(c0->netId, -1, msg, 0, 0x5f5, 0);
-  if (c1 != 0 && c1 != held && AICHAR_IS_HUMAN(c1->kind))
+  if (c1 != 0 && c1 != held && ai_IsHuman(c1))
     he_Notice(c1->netId, -1, msg, 0, 0x5f5, 0);
-  if (c2 != 0 && c2 != held && AICHAR_IS_HUMAN(c2->kind))
+  if (c2 != 0 && c2 != held && ai_IsHuman(c2))
     he_Notice(c2->netId, -1, msg, 0, 0x5f5, 0);
-  if (c3 != 0 && c3 != held && AICHAR_IS_HUMAN(c3->kind))
+  if (c3 != 0 && c3 != held && ai_IsHuman(c3))
     he_Notice(c3->netId, -1, msg, 0, 0x5f5, 0);
-  if (c4 != 0 && c4 != held && AICHAR_IS_HUMAN(c4->kind))
+  if (c4 != 0 && c4 != held && ai_IsHuman(c4))
     he_Notice(c4->netId, -1, msg, 0, 0x5f5, 0);
-  if (c5 != 0 && c5 != held && AICHAR_IS_HUMAN(c5->kind))
+  if (c5 != 0 && c5 != held && ai_IsHuman(c5))
     he_Notice(c5->netId, -1, msg, 0, 0x5f5, 0);
   cm_SendHandOverCrimes(p->members[0], p->members[0], p->crimeState, 0);
   return 0;
@@ -2547,7 +2547,7 @@ static void cm_ResolveTrial(CMPARTY *m) {
       cm_SendRelations(c5->netId, c1->netId, 0x23, 1);
   }
   if (t->sentence != -1) {
-    if ((unsigned)t->sentence >= 4 && c0->kind == AICHAR_PLAYER && c1->officeKind != 0)
+    if ((unsigned)t->sentence >= 4 && ai_IsHuman(c0) && c1->officeKind != 0)
       ai_CountMissionEvent(c0, 0x13);
     if (c1->officeKind != 0 && (t->sentence == 4 || t->sentence == 6 || t->sentence == 8) &&
         (fin = gm_PlayerRecord(c0)) != 0)
@@ -2893,7 +2893,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
   case 3:
     d2_SetForm(cm_TextBox, 0);
     if (turn == 1) {
-      if (AICHAR_IS_HUMAN(a->kind))
+      if (ai_IsHuman(a))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG, a->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_ERFOLG + 1, a->id);
@@ -2902,7 +2902,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
       else
         cm_DuelRightRollWon = 1;
     } else {
-      if (AICHAR_IS_HUMAN(a->kind))
+      if (ai_IsHuman(a))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_MISSERFOLG, a->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_AUSWEICHEN_MISSERFOLG + 1,
@@ -2921,7 +2921,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
     cm_WaitTicks(2);
     if (turn == 1) {
       d2_SetForm(cm_TextBox, 0);
-      if (AICHAR_IS_HUMAN(b->kind))
+      if (ai_IsHuman(b))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG, b->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_ERFOLG + 1, b->id);
@@ -2931,7 +2931,7 @@ void cm_DuelRound(AICHAR *a, AICHAR *b) {
         cm_DuelRightInsultWon = 1;
     } else {
       d2_SetForm(cm_TextBox, 0);
-      if (AICHAR_IS_HUMAN(b->kind))
+      if (ai_IsHuman(b))
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_MISSERFOLG, b->id);
       else
         io_PrintText(TXT_DUELL_INTRO_C3_AUSWAHL_LAESTERN_MISSERFOLG + 1, b->id);
@@ -3214,26 +3214,26 @@ int cm_DuelAftermath(CMPARTY *m) {
     return 0;
   if (b->heldRounds == 0 && a->heldRounds == 0) {
     if (gm_HealthRatio(a) <= 0.0f) {
-      if (!AICHAR_IS_HUMAN(b->kind))
+      if (!ai_IsHuman(b))
         return 0;
       he_Notice(ai_Chars[b->id].netId, -1,
                 txt_Ptrs[TXT_CUTSCENES_MB_DUELL_SCHON_TOT], 0, 0x5ec, 0);
       return 0;
     }
     if (gm_HealthRatio(b) <= 0.0f) {
-      if (!AICHAR_IS_HUMAN(a->kind))
+      if (!ai_IsHuman(a))
         return 0;
       he_Notice(ai_Chars[a->id].netId, -1,
                 txt_Ptrs[TXT_CUTSCENES_MB_DUELL_SCHON_TOT], 0, 0x5ec, 0);
       return 0;
     }
-    if (AICHAR_IS_HUMAN(a->kind)) {
+    if (ai_IsHuman(a)) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, b->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
       cm_SendPartyNote(a, m, buf, "");
       flag = 1;
     }
-    if (AICHAR_IS_HUMAN(b->kind)) {
+    if (ai_IsHuman(b)) {
       txt_Format(buf, TXT_CUTSCENES_MB_DUELL_BETEILIGTE, a->id);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_DUELL_DORTHIN]);
       cm_SendPartyNote(b, m, buf, "");
@@ -3249,10 +3249,10 @@ int cm_DuelAftermath(CMPARTY *m) {
     }
     return flag;
   }
-  if (AICHAR_IS_HUMAN(b->kind))
+  if (ai_IsHuman(b))
     he_Notice(ai_Chars[b->id].netId, -1,
               txt_Ptrs[TXT_CUTSCENES_MB_DUELL_VERHINDERT], 0, 0x5ec, 0);
-  if (AICHAR_IS_HUMAN(a->kind))
+  if (ai_IsHuman(a))
     he_Notice(ai_Chars[a->id].netId, -1,
               txt_Ptrs[TXT_CUTSCENES_MB_DUELL_VERHINDERT], 0, 0x5ec, 0);
   return 0;
@@ -3539,7 +3539,7 @@ static void cm_ResolveDuel(CMPARTY *m) {
       txt_Format(text, TXT_DUELL_AMT_VERLOREN, w->id, TXT_DUELL_AMT_VERLOREN_REPLACE + (w->sex != 0));
       for (i = 0; i < 768; i++) {
         h = &ai_Chars[i];
-        if (AICHAR_IS_HUMAN(h->kind))
+        if (ai_IsHuman(h))
           he_Notice(h->netId, -1, text, 0, 0x5fe, "");
       }
     }
@@ -3577,7 +3577,7 @@ int cm_ExecutionAftermath(CMPARTY *m) {
     c = gm_FindChar(m->members[0]);
     if (c == 0)
       return 0;
-    if (AICHAR_IS_HUMAN(c->kind)) {
+    if (ai_IsHuman(c)) {
       txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_OPFER);
       strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_HINRICHTUNG_DORTHIN]);
       cm_SendPartyNote(c, m, buf, "");
@@ -3585,7 +3585,7 @@ int cm_ExecutionAftermath(CMPARTY *m) {
     txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_HISTORIE, c->id);
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
-      if (o != 0 && AICHAR_IS_HUMAN(o->kind))
+      if (o != 0 && ai_IsHuman(o))
         cm_SendPartyNote(o, m, buf, "");
     }
   } else {
@@ -3595,7 +3595,7 @@ int cm_ExecutionAftermath(CMPARTY *m) {
     txt_Format(buf, TXT_CUTSCENES_MB_HINRICHTUNG_HISTORIE, c->id);
     for (i = 1; i < m->used; i++) {
       o = gm_FindChar(m->members[i]);
-      if (o != 0 && AICHAR_IS_HUMAN(o->kind))
+      if (o != 0 && ai_IsHuman(o))
         cm_SendPartyNote(o, m, buf, "");
     }
   }
@@ -3707,20 +3707,20 @@ int cm_CheckWedding(CMPARTY *m) {
   b = gm_FindChar(m->members[1]);
   if (a != 0) {
     if (b != 0 && a->sex != b->sex) {
-      if (AICHAR_IS_HUMAN(a->kind)) {
+      if (ai_IsHuman(a)) {
         txt_Format(buf, TXT_CUTSCENES_MB_HOCHZEIT_BETEILIGTE, b->id);
         cm_SendPartyNote(a, m, buf, "_PA_WERBUNG_EVENT_ZUSAGE_M1_00");
       }
-      if (a->kind == AICHAR_PLAYER || a->kind == AICHAR_NETPLAYER || a->kind == AICHAR_COMPUTER) {
+      if (ai_IsHuman(a) || a->kind == AICHAR_COMPUTER) {
         txt_Format(buf, TXT_CUTSCENES_MB_HOCHZEIT_OTHER, a->id, b->id);
         for (i = 0; i < 768; i++) {
-          if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
+          if (ai_IsHuman(&ai_Chars[i]) &&
               ai_Chars[i].netId != a->netId && ai_Chars[i].netId != b->netId)
             he_Notice(ai_Chars[i].netId, -1, buf, 0, 0x5fe,
                       "_PA_WERBUNG_EVENT_NACHRICHT_HOCHZEIT_M1_00");
         }
       }
-      if (AICHAR_IS_HUMAN(a->kind))
+      if (ai_IsHuman(a))
         return 1;
     }
     cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
@@ -3738,9 +3738,9 @@ static void cm_ResolveWedding(CMPARTY *m) {
   b = gm_FindChar(m->members[1]);
   if (a == 0 || b == 0)
     return;
-  if (a->kind == AICHAR_PLAYER)
+  if (ai_IsHuman(a))
     ai_CountMissionEvent(a, 0x28);
-  if (b->kind == AICHAR_PLAYER)
+  if (ai_IsHuman(b))
     ai_CountMissionEvent(b, 0x28);
   cm_SendSetField(a->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
   cm_SendSetField(b->netId, AI_FIELD(AICHAR, standing), 4, 0, AI_STANDING_COURTING);
@@ -3917,7 +3917,7 @@ int cm_CheckBirth(CMPARTY *m) {
   if (a != 0 && b != 0) {
     p = gm_FindChar(a->relatives[0]);
     if (p != 0 && p->kind != AICHAR_DEAD) {
-      if (AICHAR_IS_HUMAN(a->kind)) {
+      if (ai_IsHuman(a)) {
         txt_Format(buf, TXT_CUTSCENES_MB_GEBURT);
         strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_GEBURT_DORTHIN]);
         cm_SendPartyNote(a, m, buf, "");
@@ -4465,7 +4465,7 @@ int cm_CheckAuction(CMPARTY *m) {
     strcat(buf, txt_Ptrs[TXT_CUTSCENES_MB_PACHT_JA_NEIN]);
   for (i = 0; i < m->used; i++) {
     p = gm_FindChar(m->members[i]);
-    if (p != 0 && AICHAR_IS_HUMAN(p->kind))
+    if (p != 0 && ai_IsHuman(p))
       cm_SendPartyNote(p, m, buf, "");
   }
   return 1;
@@ -4830,7 +4830,7 @@ static int cm_AuctionBid(const CMPARTY *m, const CMPARTYRUN *r, CMAUCTIONRUN *a,
 
   if (!cm_CouncilPresent(c))
     return 0;
-  if (AICHAR_IS_HUMAN(c->kind)) {
+  if (ai_IsHuman(c)) {
     *bid = r->answers[i];
     return (r->asked >> i & 1) && *bid != CM_NO_ANSWER && *bid >= 0;
   }
@@ -5613,14 +5613,14 @@ void cm_ExecCutscene(CMPARTY *m) {
     ours = 1;
     for (i = 0; i < party->used; i++) {
       if (party->members[i] != -1 &&
-          (c = gm_FindChar(party->members[i])) != 0 && c->kind == AICHAR_PLAYER) {
+          (c = gm_FindChar(party->members[i])) != 0 && ai_IsLocalPlayer(c)) {
         ours = 0;
         break;
       }
     }
     for (i = 0; i < party->used; i++) {
       if (party->members[i] != -1 &&
-          (c = gm_FindChar(party->members[i])) != 0 && c->kind == AICHAR_PLAYER) {
+          (c = gm_FindChar(party->members[i])) != 0 && ai_IsLocalPlayer(c)) {
         ours = 0;
         break;
       }
@@ -5878,7 +5878,7 @@ int cm_CheckMaster(CMPARTY *party) {
     for (i = 0; i < 0x10 && flag != 0; i++) {
       if (party->members[i] != -1) {
         c = gm_FindChar(party->members[i]);
-        if (c != 0 && AICHAR_IS_HUMAN(c->kind))
+        if (c != 0 && ai_IsHuman(c))
           flag = 0;
       }
     }
@@ -5908,7 +5908,7 @@ int cm_CutsceneReady(CMPARTY *party) {
         continue;
       c = gm_FindChar(party->members[i]);
       if (c == 0 || (c->partyId != -1 && c->partyId != party->id &&
-                     AICHAR_IS_HUMAN(c->kind)))
+                     ai_IsHuman(c)))
         cm_SendLeaveParty(party->id, party->members[i]);
     }
   } else {
@@ -5917,7 +5917,7 @@ int cm_CutsceneReady(CMPARTY *party) {
         continue;
       c = gm_FindChar(party->members[i]);
       if (c != 0 && c->partyId != -1 && c->partyId != party->id &&
-          AICHAR_IS_HUMAN(c->kind))
+          ai_IsHuman(c))
         return CM_READY_LATER;
     }
   }
@@ -6043,7 +6043,7 @@ static void cm_DecideParty(CMPARTY *p) {
   h = p->host != -1 ? gm_FindChar(p->host) : 0;
   soon = p->time;
   gm_AddTime(&soon, 0, -CM_PARTY_SOON_MINUTES, 0);
-  if (h == 0 || !AICHAR_IS_HUMAN(h->kind) || ai_HumanLeft(h) || p->ready != 0 ||
+  if (h == 0 || !ai_IsHuman(h) || ai_HumanLeft(h) || p->ready != 0 ||
       gm_CompareTime(&ai_Clock, &soon) <= 0)
     return;
   ready = cm_CutsceneReady(p);

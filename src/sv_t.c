@@ -1297,10 +1297,10 @@ void ai_HookChapter5Step6(int end) {
   memset(&party, 0, sizeof party);
   n = 0;
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_PLAYER) {
+    if (ai_IsLocalPlayer(&ai_Chars[i])) {
       party.host = ai_Chars[i].netId;
       party.members[n++] = ai_Chars[i].netId;
-    } else if (ai_Chars[i].kind == AICHAR_NETPLAYER)
+    } else if (ai_IsRemoteHuman(&ai_Chars[i]))
       party.members[n++] = ai_Chars[i].netId;
   }
   party.used = n;

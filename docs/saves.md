@@ -83,9 +83,9 @@ A load restarts every walk and action, the animals and the scripts; a body has n
 ## The shared part
 
 Every machine of a network game writes the same shared part. It is written as the machine of the first human still
-playing (`ai_FirstHomePlayer`) has the game: his character is the header's player and the saved `ai_PlayerId`, he is
-`AICHAR_PLAYER` and the other humans `AICHAR_NETPLAYER`. A load gives its own machine's player and kinds back from the
-trailer. What else each machine has its own way is written alike:
+playing (`ai_FirstHomePlayer`) has the game: his character is the header's player and the saved `ai_PlayerId`. A
+load gives its own machine's player back from the trailer (`ai_LocalHuman`); an older save's other humans, kind 7,
+are read as `AICHAR_HUMAN`. What else each machine has its own way is written alike:
 - the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
   values (0.5, 1, 1); the banks' offers: none;
 - the events: the shared ones in the order of their ids, not of their slots; the message boxes go to the trailer;

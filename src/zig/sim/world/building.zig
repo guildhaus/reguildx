@@ -593,7 +593,7 @@ test "worksBuilding: a job of another group, the player record's of the type's" 
     // a character kind without a record
     p.raw.kind = c.AICHAR_CITIZEN;
     try std.testing.expect(!w.worksBuilding(smithy, p));
-    p.raw.kind = c.AICHAR_NETPLAYER;
+    p.raw.kind = c.AICHAR_HUMAN;
     p.raw.familyId &= ~@as(u16, c.AI_PLAYER_RECORD);
     try std.testing.expect(!w.worksBuilding(smithy, p));
     // the current job of the group is taken, not the record's

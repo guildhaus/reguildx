@@ -2619,7 +2619,7 @@ void ai_GameFrame(void) {
       c = &ai_Chars[i];
       if (c->id != 0xffff && c->crestPicture == ai_Chars[ai_PlayerId].crestPicture &&
           c->id != ai_PlayerId &&
-          (c->kind == AICHAR_PLAYER || c->kind == AICHAR_NETPLAYER || c->kind == AICHAR_COMPUTER) &&
+          (ai_IsHuman(c) || c->kind == AICHAR_COMPUTER) &&
           c->netId > ai_Chars[ai_PlayerId].netId) {
         ai_ChooseCoatOfArms();
         break;
@@ -5823,7 +5823,7 @@ void ai_DrawDuelDice(char *caption, AGDUELSIDE *side) {
   d2_RemoveWindowObjects(d2_LastWindow, 1);
   io_PrintText((intptr_t)"$C$Z%s", caption);
   i = 0;
-  if (side->ch->kind == 6) {
+  if (ai_IsLocalPlayer(side->ch)) {
     x = 0x1c;
     y = 0x1d;
     while (i < side->n) {
@@ -5864,7 +5864,7 @@ void ai_DrawDuelThrow(char *caption, AGDUELSIDE *side) {
   io_PrintText((intptr_t)"$C$Z%s", caption);
   i = 0;
   x = 0x1c;
-  if (side->ch->kind == 6) {
+  if (ai_IsLocalPlayer(side->ch)) {
     y = 0x1d;
     while (i < side->n) {
       d2_WinOpenPic(x, y, side->t[i] + 0x75a, d2_LastWindow);
@@ -6011,7 +6011,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
   d2_RemoveWindowObjects(d2_LastWindow, 1);
   d2_SetForm(win, 3);
   d2_RemoveWindowObjects(d2_LastWindow, 1);
-  if (duel->side1.ch->kind == 6) {
+  if (ai_IsLocalPlayer(duel->side1.ch)) {
     d2_SetForm(win, 3);
     io_PrintText((intptr_t)"$C$Z%s", duel->side1.ch->first);
     x = 0x1c;
@@ -6045,7 +6045,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
       y = i > 7 ? 0x46 : 0x1d;
     }
   }
-  if (duel->side2.ch->kind == 6) {
+  if (ai_IsLocalPlayer(duel->side2.ch)) {
     d2_SetForm(win, 3);
     io_PrintText((intptr_t)"$C$Z%s", duel->side2.ch->first);
     x = 0x1c;
@@ -6081,8 +6081,8 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
   }
   d2_SetForm(win, 4);
   d2_RemoveWindowObjects(d2_LastWindow, 1);
-  if ((duel->phase == 5 && duel->side1.ch->kind == 6) ||
-      (duel->phase == 6 && duel->side2.ch->kind == 6))
+  if ((duel->phase == 5 && ai_IsLocalPlayer(duel->side1.ch)) ||
+      (duel->phase == 6 && ai_IsLocalPlayer(duel->side2.ch)))
     io_PrintText(TXT_WS_WINNER_PLAYER, duel->total);
   else
     io_PrintText(TXT_WS_WINNER_NPC, duel->total / 2);

@@ -453,7 +453,7 @@ pub const TestWorld = struct {
 
     /// Record i as a human player (its CharId is i).
     pub fn addPlayer(t: *TestWorld, i: u16, net_id: u32) Player {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_NETPLAYER, .netId = net_id };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_HUMAN, .netId = net_id };
         return .{ .raw = &t.chars[i] };
     }
 

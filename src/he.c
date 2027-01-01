@@ -563,13 +563,13 @@ int he_Notice(int pid, int from, char *text, int tflags, int news,
   return 0;
 }
 /* the port's: he_Notice to every player character but the one of the netId `except` (-1: none), in the order of
-   ai_Chars, where each machine's code told its own player (AICHAR_PLAYER) */
+   ai_Chars, where each machine's code told its own player (ai_IsLocalPlayer) */
 void he_NoticeAll(int except, int from, char *text, int tflags, int news,
                   char *text2) {
   int i;
 
   for (i = 0; i < AI_MAX_CHARS; i++)
-    if (AICHAR_IS_HUMAN(ai_Chars[i].kind) && (int)ai_Chars[i].netId != except)
+    if (ai_IsHuman(&ai_Chars[i]) && (int)ai_Chars[i].netId != except)
       he_Notice(ai_Chars[i].netId, from, text, tflags, news, text2);
 }
 /* the port's: the quick jump news message of he_MessageBoxQuickjump into msg and its texts into buf (the second
@@ -2130,14 +2130,14 @@ static void he_ShareLoadedOffer(HEEVENT *e) {
 /* single player's older ransom demand 0x3e to the human as the port's question: the original's stage 0 opened the
    window that its stage 1, HE_QUESTION_ASKING, waited on */
 static void he_ShareLoadedDemand(HEEVENT *e) {
-  if (e->stage == 0 && e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
+  if (e->stage == 0 && e->charId != AI_NO_CHAR && ai_IsHuman(&ai_Chars[e->charId]))
     e->stage = HE_QUESTION_ASKING;
 }
 
 /* single player's older denunciation 0x2f or duel challenge 0x46 to a human as the port's question: the original's
    stage 0 opened the window, due in a day / two hours from then, that its stage 1, HE_QUESTION_ASKING, waited on */
 static void he_ShareLoadedChallenge(HEEVENT *e) {
-  if (e->stage == 0 && e->charId != AI_NO_CHAR && AICHAR_IS_HUMAN(ai_Chars[e->charId].kind))
+  if (e->stage == 0 && e->charId != AI_NO_CHAR && ai_IsHuman(&ai_Chars[e->charId]))
     he_AskQuestion(e, e->kind == HE_ANSCHWAERZEN_MSG ? 0x18 : 2);
 }
 
@@ -2390,7 +2390,7 @@ void he_RemakeLoadedTownDay(void) {
 
 /* a human whose own events run: one who left the game gets none, as his machine took its records with it */
 static int he_HumanPlays(const AICHAR *h) {
-  return h->id != 0xffff && AICHAR_IS_HUMAN(h->kind) && !ai_HumanLeft(h);
+  return h->id != 0xffff && ai_IsHuman(h) && !ai_HumanLeft(h);
 }
 
 /* the human h's own record of the kind, made from its message, which a shared kind's region applies in place */
@@ -2611,7 +2611,7 @@ static void he_RunQuestionWindow(HEEVENT *ev) {
 
   if (open == 0)
     return;
-  asks = ev->stage == HE_QUESTION_ASKING && ev->charId != AI_NO_CHAR && ai_Chars[ev->charId].kind == AICHAR_PLAYER &&
+  asks = ev->stage == HE_QUESTION_ASKING && ev->charId != AI_NO_CHAR && ai_IsLocalPlayer(&ai_Chars[ev->charId]) &&
          !he_AnswerSent(ev->id);
   if (!asks) {
     if (he_View(ev)->slot != 0)
@@ -3609,7 +3609,7 @@ void he_InnReport(void) {
     if (owner != 0xffff && (b->marks & AIBLD_FL_UNBUILT) == 0) {
       none = 0;
       noneW = 0;
-      if (AICHAR_IS_HUMAN(ai_Chars[owner].kind) &&
+      if (ai_IsHuman(&ai_Chars[owner]) &&
           b->guests > 0) {
         served = b->served;
         guests = b->guests;
@@ -3816,7 +3816,7 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
     if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
       evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
     he_SendDie(ev, c, boss);
-    if (!AICHAR_IS_HUMAN(boss->kind))
+    if (!ai_IsHuman(boss))
       return;
     if (quiet != 0)
       return;
@@ -3840,13 +3840,13 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Unfall");
-    if (!AICHAR_IS_HUMAN(boss->kind))
+    if (!ai_IsHuman(boss))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_UNFALL_GEHT, c->id, bld);
     he_WorkerNews(boss->netId, bld->id, buf, 0x60a, "_NACHRICHTEN_HS_61");
     return;
   }
-  if (!AICHAR_IS_HUMAN(boss->kind))
+  if (!ai_IsHuman(boss))
     return;
   if (c->kind == AICHAR_UNDEAD) {
     txt_Format(buf, TXT_NEV_GEHILFE_UNFALL, c->id, bld);
@@ -3869,7 +3869,7 @@ void he_CharIllness(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int diseas
   float half;
 
   if (value <= 0.0f) {
-    if (AICHAR_IS_HUMAN(boss->kind)) {
+    if (ai_IsHuman(boss)) {
       txt_Format(buf, TXT_NEV_ARBEITER_KRANK_TOD, c->id, bld);
       he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
     }
@@ -3886,13 +3886,13 @@ void he_CharIllness(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int diseas
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 0, "Unfall");
-    if (!AICHAR_IS_HUMAN(boss->kind))
+    if (!ai_IsHuman(boss))
       return;
     txt_Format(buf, TXT_NEV_ARBEITER_KRANK_GEHT, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
     he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);
     return;
   }
-  if (!AICHAR_IS_HUMAN(boss->kind))
+  if (!ai_IsHuman(boss))
     return;
   txt_Format(buf, TXT_NEV_ARBEITER_KRANK, c->id, bld, disease + TXT_GESUNDHEIT_KRANKHEITEN_KNOCHENBRUCH);
   he_WorkerNews(boss->netId, bld->id, buf, 0x5ed, 0);

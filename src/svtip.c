@@ -1277,7 +1277,7 @@ void ai_BookmarksPreset(void) {
   int n;
 
   for (i = 0; i < 768; i++) {
-    if (ai_Chars[i].kind == AICHAR_PLAYER)
+    if (ai_IsLocalPlayer(&ai_Chars[i]))
       break;
   }
   n = 1;

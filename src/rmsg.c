@@ -587,7 +587,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
   if (c->secondOffice >= 0x1e && c->secondOffice <= 0x21 &&
       (g = gm_TitleGroup(c->professionTitle)) != 0 && !ai_InventoryHas(c, ob_KRISTALLKUGEL)) {
     for (i = 0; i < 768; i++) {
-      if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER &&
+      if (!ai_IsHuman(&ai_Chars[i]) &&
           g == gm_TitleGroup(ai_Chars[i].professionTitle))
         cm_SendRelations(c->netId, ai_Chars[i].netId, util_Random(8) + 1, 1);
     }
@@ -1552,7 +1552,7 @@ int ai_MsgBuildingGetsItemType31(G14MSG *m) {
     }
   }
   for (i = lo; i < hi; i += d) {
-    if (ai_Chars[i].kind != AICHAR_PLAYER && ai_Chars[i].kind != AICHAR_NETPLAYER &&
+    if (!ai_IsHuman(&ai_Chars[i]) &&
         ai_Chars[i].kind < AICHAR_FIRST_SPECIAL && ai_Chars[i].id != 0xffff) {
       a[k++] = &ai_Chars[i];
       if (k == 16)

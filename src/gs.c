@@ -690,7 +690,7 @@ int gv_RetireCrime(int id, int force) {
   for (i = 0; i < 0x800; i++) {
     if (id == ai_Evidence[i].crime) {
       holder = gm_FindChar(ai_Evidence[i].holder);
-      if (holder != 0 && AICHAR_IS_HUMAN(holder->kind) && culprit != 0 &&
+      if (holder != 0 && ai_IsHuman(holder) && culprit != 0 &&
           force == 0)
         ai_NoticeEvidenceVoid(holder, culprit);
       ai_Evidence[i].holder = -1;
@@ -779,7 +779,7 @@ int gv_RetireCrimesOf(int culprit, int n, void (*tell)(AICHAR *told, AICHAR *cul
     for (i = 0; i < 0x300; i++) {
       if (m >= 8)
         break;
-      if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
+      if (ai_IsHuman(&ai_Chars[i]) &&
           (int)ai_Chars[i].netId != culprit) {
         told[m] = 0;
         who[m] = &ai_Chars[i];
@@ -824,7 +824,7 @@ int gv_RetireCrimeIds(int culprit, int n, int *ids) {
     for (i = 0; i < 0x300; i++) {
       if (m >= 8)
         break;
-      if (AICHAR_IS_HUMAN(ai_Chars[i].kind) &&
+      if (ai_IsHuman(&ai_Chars[i]) &&
           (int)ai_Chars[i].netId != culprit) {
         told[m] = 0;
         who[m] = &ai_Chars[i];
@@ -1267,7 +1267,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     i = 3;
     for (k = 0; i < 0x10 && k < 768; k++) {
       if (c->netId != ai_Chars[k].netId &&
-          (ai_Chars[k].kind == AICHAR_PLAYER || ai_Chars[k].kind == AICHAR_NETPLAYER ||
+          (ai_IsHuman(&ai_Chars[k]) ||
            ai_Chars[k].kind == AICHAR_COMPUTER))
         party.members[i++] = ai_Chars[k].netId;
     }
@@ -1282,7 +1282,7 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
     party.variant = (unsigned char)util_Random(5);
     party.quiet = 0;
     party.flags = CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
-    if (AICHAR_IS_HUMAN(c->kind))
+    if (ai_IsHuman(c))
       party.flags = CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_HOST_RUNS;
     cm_SendNewParty(&party);
     if (amt_FindOffice(c, &kind, &office) != 0)
@@ -1343,14 +1343,14 @@ void gv_CheckRankUp(unsigned i) {
     if (item == 0)
       return;
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, standing), 4, AI_STANDING_CITIZENSHIP_DUE, 0);
-    if (AICHAR_IS_HUMAN(c->kind)) {
+    if (ai_IsHuman(c)) {
       txt_Format(text, TXT_VERLEIHUNG_TITEL_BUERGERRECHT_KAUFEN, c->id);
       he_NoticeQuickjump(c->netId, -1, text, 0, 0x5fd, bld->id, item->objId, 0, "_NACHRICHTEN_HS_25");
     }
     return;
   } else if (worth > gv_RankWorth[next] && rank < 9) {
     nb = rank + 1;
-    if (AICHAR_IS_HUMAN(c->kind)) {
+    if (ai_IsHuman(c)) {
       AI_ZERO(&m, sizeof(m));
       m.type = HE_TITEL_VERGABE;
       m.to = c->netId;
@@ -1367,13 +1367,13 @@ void gv_CheckRankUp(unsigned i) {
       cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, titleLevel), &nb);
       cm_SendFieldDeltas();
     }
-    if (c->kind != AICHAR_COMPUTER && c->kind != AICHAR_PLAYER && c->kind != AICHAR_NETPLAYER)
+    if (c->kind != AICHAR_COMPUTER && !ai_IsHuman(c))
       return;
     n = 0;
     for (k = 0; k < 768; k++) {
       if (n >= ai_NumPlayers)
         return;
-      if (AICHAR_IS_HUMAN(ai_Chars[k].kind) &&
+      if (ai_IsHuman(&ai_Chars[k]) &&
           &ai_Chars[k] != c) {
         AI_ZERO(&m, sizeof(m));
         m.type = HE_TITEL_VERGABE;

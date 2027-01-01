@@ -4628,7 +4628,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n) {
       slot =
           cm_SendRelations(ai_Chars[ai_PlayerId].netId, ch->netId, relation, 1);
       cm_AwaitSlot(slot, SV_FRAME_WAIT);
-      if (AICHAR_IS_HUMAN(ch->kind)) {
+      if (ai_IsHuman(ch)) {
         txt_Format(news, TXT_MN_BESTECHEN_MB_OPFER, ai_PlayerId, amount);
         he_ShowNews(ch->netId, -1, news, 0, 0x5fb, "_NACHRICHTEN_HS_22");
       }
@@ -5409,7 +5409,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
               msg.arg[4] = 0;
               msg.fromId = bld->id;
               msg.inviteWhen = when;
-              if (AICHAR_IS_HUMAN(ch->kind))
+              if (ai_IsHuman(ch))
                 msg.flags = 9;
               else
                 msg.flags = 1;
@@ -7375,7 +7375,7 @@ void lc_UpdateGoodsReserves(void) {
             continue;
           /* the effect ran out */
           o->good.active = 0;
-          if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+          if (ai_IsHuman(&ai_Chars[i])) {
             txt_Format(text, TXT_NEW_WIRKUNG_VERLOREN,
                        o->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
             he_Notice(ai_Chars[i].netId, -1, text, 0, 0x5ec,
@@ -8189,7 +8189,7 @@ void ai_ChooseCoatOfArms(void) {
     for (c = 0; c < 0x300; c++) {
       if (ai_Chars[c].id != 0xffff && ai_Chars[c].crestPicture == AI_CREST_PICTURE - i &&
           ai_Chars[c].id != ai_PlayerId &&
-          (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+          (ai_IsHuman(&ai_Chars[c]) ||
            ai_Chars[c].kind == AICHAR_COMPUTER))
         d2_SetObjEnabled(arms[i], 0);
     }
@@ -8204,7 +8204,7 @@ void ai_ChooseCoatOfArms(void) {
       for (c = 0; c < 0x300; c++) {
         if (ai_Chars[c].id != 0xffff && ai_Chars[c].crestPicture == i + AI_CREST_PICTURE &&
             ai_Chars[c].id != ai_PlayerId &&
-            (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+            (ai_IsHuman(&ai_Chars[c]) ||
              ai_Chars[c].kind == AICHAR_COMPUTER))
           d2_SetObjEnabled(arms[i], 0);
       }
@@ -8225,7 +8225,7 @@ void ai_ChooseCoatOfArms(void) {
           if (ai_Chars[c].id != 0xffff &&
               ai_Chars[c].crestPicture == d2_arRadios[group].sel + AI_CREST_PICTURE &&
               ai_Chars[c].id != ai_PlayerId &&
-              (ai_Chars[c].kind == AICHAR_PLAYER || ai_Chars[c].kind == AICHAR_NETPLAYER ||
+              (ai_IsHuman(&ai_Chars[c]) ||
                ai_Chars[c].kind == AICHAR_COMPUTER))
             taken = 1;
         }

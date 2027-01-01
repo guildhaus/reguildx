@@ -1109,7 +1109,7 @@ int ai_ExecuteBribe(AICHAR *p, const AILEAF *v) {
     k = 4.0f;
   cm_SendRelations(p->netId, c->netId, (int)((v->bribe.points + 1) * k), 1);
   cm_SendSetField(p->netId, AI_FIELD(AICHAR, aiConduct), 4, AI_CONDUCT_BRIBED, 0);
-  if (AICHAR_IS_HUMAN(c->kind)) {
+  if (ai_IsHuman(c)) {
     txt_Format(buf, TXT_MN_BESTECHEN_MB_OPFER, p->id, v->bribe.money);
     he_Notice(c->netId, -1, buf, 0, 0x5fb, "_NACHRICHTEN_HS_22");
   }
@@ -2496,7 +2496,7 @@ int ai_ExecuteCitizenship(AICHAR *p, const AILEAF *v) {
     for (i = 0; i < 768; i++) {
       if (n >= (int)ai_NumPlayers)
         break;
-      if (AICHAR_IS_HUMAN(ai_Chars[i].kind)) {
+      if (ai_IsHuman(&ai_Chars[i])) {
         AI_ZERO(&m, 0xf8);
         m.to = ai_Chars[i].netId;
         m.type = HE_TITEL_VERGABE;
@@ -6050,7 +6050,7 @@ int ai_DecideApprenticeship(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     c = gm_FindChar(p->relatives[0]);
     if (c != 0) {
       k = c->kind;
-      if (k == 5 || k == 6 || k == 7)
+      if (k == 5 || k == AICHAR_HUMAN)
         return 0;
       if (c->sex == 0 && ai_WorksForMaster(c) != 0)
         return 0;
@@ -6134,7 +6134,7 @@ int ai_DecideStudy(int a, AICHAR *p, int f, AIARG *o1, AIARG *o2) {
     c = gm_FindChar(p->relatives[0]);
     if (c != 0) {
       k = c->kind;
-      if (k == 5 || k == 6 || k == 7)
+      if (k == 5 || k == AICHAR_HUMAN)
         return 0;
       if (c->sex == 0 && ai_WorksForMaster(c) != 0)
         return 0;
