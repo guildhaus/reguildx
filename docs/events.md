@@ -128,8 +128,10 @@ watch, the guard patrol or a death's estate sends, and their legs, payments and 
   shows the goal (`he_NoticeQuickjumpShown`, the event id counted on every machine). The cart does not walk on inside a
   home it arrives at, whose scene is loaded only where it was shown.
 - The construction pays and makes its building in one run each, its `from` is the building on every machine, and the
-  town's height map is built anew in place (`cm_RebuildTownGround`), where the original sent `CMSYS_REBUILD_HMAP`. The
-  room upgrade shows the building's scene anew in place.
+  town's height map is built anew in place (`cm_RebuildTownGround`), where the original sent `CMSYS_REBUILD_HMAP`. Its
+  site shows each stage's props on every machine, whatever it shows, from stage 0 on, as their names say and as a load
+  shows them (he_b.c `he_RunConstruction`, `he_ShowConstruction`). The room upgrade shows the building's scene anew
+  in place.
 - A sale's buyer is drawn from the events' stream; the new master is hired in the alloc of 0x6e and kept by his netId.
   The sale window's withdrawal ends the record by its post on every machine.
 

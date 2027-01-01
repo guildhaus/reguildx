@@ -1691,6 +1691,9 @@ void he_RunConstruction(HEEVENT *e) {
       c->construction.stageMinutes = (unsigned)(bt->buildDays * 0x3fc) / c->construction.stages;
     }
     c->construction.stage = 0;
+    /* the port's: the stage's props show now, as their names say (from stage 0 on) and as a load shows them
+       (ls.c ls_FixupAfterLoad); the original showed them only at the first stage's change */
+    he_ShowConstruction(e);
     gm_AddTime(&e->end, 0, 1, 0);
     e->stage++;
     return;
