@@ -153,10 +153,10 @@ The rules:
 - `ai_Missions` (MISSION x 0x80), `ai_MissionMode`: World. In src/zig/world/mission.zig, world.zig; save:
   the walk; netsum: `missionMode`, `missions` in `glob`. A mission's end changes them by the player command
   `mission_end`.
-- `ai_MissionPartner` (the player whose mission is done and whose choice of the next the game waits for): World, set
-  by the mission check in the events' region, cleared by `mission_end`; -1 at the program's start. In
-  src/zig/world/world.zig; save: no, as the original's: a load keeps the value the machine had, and the mission's event
-  sets it again; netsum: `missionPartner` in `glob`.
+- `ai_MissionPartner` (the player whose mission is done and whose choice of the next the game waits for): World, set by
+  the mission check in the events' region, cleared by `mission_end`; -1 at the program's start. In
+  src/zig/world/world.zig; save: the walk, in `RGXSTAT3`, so that a load asks for the choice at once; netsum:
+  `missionPartner` in `glob`.
 - `ai_Settings` (AIPRODSETTING x 256, a pool): World. In src/zig/world/setting.zig, world.zig; save: the walk;
   netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
