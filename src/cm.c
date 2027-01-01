@@ -609,6 +609,9 @@ static int cm_CallHere(int type, int (*apply)(void *), void *arg) {
 
 static int cm_ApplyFieldValues(void *fields);
 static int cm_ApplyRemoveGoods(int objId, int item);
+static int cm_ApplyFieldDeltas(void *fields);
+static int cm_ApplySetField(void *msg);
+static int cm_ApplyFloatDelta(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1498,9 +1501,13 @@ void cm_SendRemoveGoods(int objId, int item) {
 
 int cm_SendFieldDeltas(void) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_FIELD_DELTAS;
   memcpy(m.data, &cm_stFieldBlock, sizeof(G17FIELDS));
+  slot = cm_CallHere(CMMSG_FIELD_DELTAS, cm_ApplyFieldDeltas, &m.fields);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c49e0, message 0x17: the field block (values); returns the cm slot of the send (cm_QueueSend) */
@@ -1529,6 +1536,7 @@ void ai_SendDesireBlock(void) {
 
 int cm_SendSetField(int objId, int offset, int size, int set, int clear) {
   G17MSG m;
+  int slot;
 
   m.setField.objId = objId;
   m.setField.offset = offset;
@@ -1536,17 +1544,24 @@ int cm_SendSetField(int objId, int offset, int size, int set, int clear) {
   m.type = CMMSG_SET_FIELD;
   m.setField.set = set;
   m.setField.clear = clear;
+  slot = cm_CallHere(CMMSG_SET_FIELD, cm_ApplySetField, &m.setField);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4ac0, sends message 0x1a: adds delta to the float field at the offset field of the character with the netId id */
 
 int cm_SendFloatDelta(int id, int field, float delta) {
   G17MSG m;
+  int slot;
 
   m.floatDelta.id = id;
   m.type = CMMSG_FLOAT_DELTA;
   m.floatDelta.field = field;
   m.floatDelta.delta = delta;
+  slot = cm_CallHere(CMMSG_FLOAT_DELTA, cm_ApplyFloatDelta, &m.floatDelta);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4b00, sends message 0x1b: the viewer's opinion of the subject (netIds) changes by delta, by the kind of change
@@ -3374,6 +3389,16 @@ int cm_ExCreateObject(G17MSG *m, G17STAT *s) {
    short or int values onto the object's bytes at the offset (another size is skipped) */
 
 int cm_ExFieldDeltas(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyFieldDeltas(&m->fields);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the deltas of the field block at fields added, its id resolved in it when found; 1: no such object */
+static int cm_ApplyFieldDeltas(void *fields) {
+  G17FIELDS *f = fields;
   AIBLD *x;
   AIOBJ *y;
   AICHAR *z;
@@ -3392,18 +3417,18 @@ int cm_ExFieldDeltas(G17MSG *m, G17STAT *s) {
   unsigned int i, j, n;
   int size, id, off;
 
-  id = cm_ResolveId(m->fields.id);
+  id = cm_ResolveId(f->id);
   if (gm_FindById(&x, &y, &z, id) == 0)
     return 1;
-  m->fields.id = id;
+  f->id = id;
   if (x != 0)
     base = (char *)x;
   else if (y != 0)
     base = (char *)y;
   else
     base = (char *)z;
-  p.b = m->fields.buf;
-  for (i = 0; i < m->fields.n; i++) {
+  p.b = f->buf;
+  for (i = 0; i < f->n; i++) {
     size = (signed char)*p.b++;
     n = (signed char)*p.b++;
     off = *p.w++;
@@ -3423,8 +3448,6 @@ int cm_ExFieldDeltas(G17MSG *m, G17STAT *s) {
       break;
     }
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c7f70, handler of type 0x17 (cm_SendFieldValues): writes the field block's values to the object m->fields.id (a
@@ -3519,6 +3542,16 @@ int cm_ExDesireDeltas(G17MSG *m, G17STAT *s) {
    objId, then sets the bits set; the message's state goes 1 */
 
 int cm_ExSetField(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplySetField(&m->setField);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the field of msg (a G17SETFIELDMSG) cleared and set, its object id resolved in it; 1: no such object */
+static int cm_ApplySetField(void *msg) {
+  G17SETFIELDMSG *f = msg;
   AIBLD *x;
   AIOBJ *y;
   AICHAR *z;
@@ -3529,8 +3562,8 @@ int cm_ExSetField(G17MSG *m, G17STAT *s) {
     int *i;
   } a;
 
-  m->setField.objId = cm_ResolveId(m->setField.objId);
-  if (gm_FindById(&x, &y, &z, m->setField.objId) == 0)
+  f->objId = cm_ResolveId(f->objId);
+  if (gm_FindById(&x, &y, &z, f->objId) == 0)
     return 1;
   a.c = (char *)x;
   if (a.c == 0) {
@@ -3538,29 +3571,37 @@ int cm_ExSetField(G17MSG *m, G17STAT *s) {
     if (a.c == 0)
       a.c = (char *)z;
   }
-  a.c += m->setField.offset;
-  switch (m->setField.size) {
+  a.c += f->offset;
+  switch (f->size) {
   case 1:
-    *a.b &= ~(unsigned char)m->setField.clear;
-    *a.b |= (unsigned char)m->setField.set;
+    *a.b &= ~(unsigned char)f->clear;
+    *a.b |= (unsigned char)f->set;
     break;
   case 2:
-    *a.w &= ~(unsigned short)m->setField.clear;
-    *a.w |= (unsigned short)m->setField.set;
+    *a.w &= ~(unsigned short)f->clear;
+    *a.w |= (unsigned short)f->set;
     break;
   case 4:
-    *a.i &= ~m->setField.clear;
-    *a.i |= m->setField.set;
+    *a.i &= ~f->clear;
+    *a.i |= f->set;
     break;
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c81d0, handler of type 0x1a: adds the message's delta to the float field at offset of the object id (a
    building, an object or a character, gm_FindById); the message's state goes 1 */
 
 int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyFloatDelta(&m->floatDelta);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the delta of msg (a G17FLOATDELTAMSG) added to its float field, its id resolved in it; 1: no such object */
+static int cm_ApplyFloatDelta(void *msg) {
+  G17FLOATDELTAMSG *d = msg;
   AIBLD *x;
   AIOBJ *y;
   AICHAR *z;
@@ -3569,8 +3610,8 @@ int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
     float *f;
   } a;
 
-  m->floatDelta.id = cm_ResolveId(m->floatDelta.id);
-  if (gm_FindById(&x, &y, &z, m->floatDelta.id) == 0)
+  d->id = cm_ResolveId(d->id);
+  if (gm_FindById(&x, &y, &z, d->id) == 0)
     return 1;
   a.c = (char *)z;
   if (a.c == 0) {
@@ -3578,10 +3619,8 @@ int cm_ExFloatDelta(G17MSG *m, G17STAT *s) {
     if (a.c == 0)
       a.c = (char *)x;
   }
-  a.c += m->floatDelta.field;
-  *a.f += m->floatDelta.delta;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
+  a.c += d->field;
+  *a.f += d->delta;
   return 0;
 }
 /* 0x4c8240, handler of type 0x1b (cm_SendRelations): changes the opinions ai_Opinions and their memory
