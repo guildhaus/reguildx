@@ -46,7 +46,9 @@ hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`)
 (the record names none: a character by its place in `ai_Chars`, a cart by its object's), then the walks' paths
 (`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are, but a body paused by
 single player's cutscene (`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each body's engine
-objects again (ls.c `ls_MakePuppet`): its model in its building's or room's scene at its place and angles, its owner's
+objects again (ls.c `ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may be another
+than its building's or room's: a country site's workers stand in its outdoor scene, their room a hut; the scene is
+reserved as play reserved it, `ls_BodyUniverse`) at its place and angles, its owner's
 name and marks, the objects in its hands, a cart's cart where the record's `anim.cart` has it, and its animations in
 their slots with their clocks (ch.c `ch_PutAnims`). A blend's morph and a turn's path are made of what the record does
 not hold and are not made again: the next animation starts at once, and a turn ends at its angles when its animation
@@ -170,6 +172,7 @@ anew (`anm_Alloc`); after it the weather is set up again from the loaded clock. 
 the scenes and models it builds again.
 
 A snapshot loaded in place brings back what a load from a file brings back: the animals, the scripts and their
-figures start anew (`pos`, `sevt` construction.script), and at some minutes a cart on its way, with its goods, is
-not brought back (`obj`, `pos`, its building's `bld` object count, the `chars` in its scene, `glob` objectsInUse).
-Every machine that loads the same snapshot at the same point goes on alike. SNAPSHOTTEST= tests it (docs/testing.md).
+figures start anew (`pos`, `sevt` construction.script). The old game's lists name none of the loaded objects: the
+cleared object table leaves no building's list naming a slot (f3gmt.c `gm_ClearObjects`), which the load's
+`gm_ClearBuildings` would free after the objects were read into it. Every machine that loads the same snapshot at
+the same point goes on alike. SNAPSHOTTEST= tests it (docs/testing.md).

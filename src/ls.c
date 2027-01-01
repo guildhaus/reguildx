@@ -2140,6 +2140,36 @@ int ls_ReadCharacters(VFSFILE *f) {
   ai_LocalHuman = ai_PlayerId < AI_MAX_CHARS ? (int)ai_Chars[ai_PlayerId].netId : -1;
   return 1;
 }
+/* the universe of the scene a body's key names, reserved as play reserved it: the key is the body's shared place,
+   and its building and room may name another scene (a country site's workers stand in its outdoor scene, their room
+   a hut). The building bld and room part are taken when they are of the key's kind, else the first of it; -1 for a
+   key of no building or object kind, or none of its kind */
+static int ls_BodyUniverse(int key, AIBLD *bld, AIOBJ *part) {
+  int kind, k;
+
+  if (key == 0)
+    return D3_DEFAULT_SCENE;
+  if (key >= INIT_SCENE_KEY_BUILDING && key < INIT_SCENE_KEY_BUILDING + (int)sizeof(init_BuildingUniverse)) {
+    kind = key - INIT_SCENE_KEY_BUILDING;
+    if (bld != 0 && ai_BldProtos[bld->type].kind == kind)
+      return init_BuildingSceneUniverse(bld);
+    for (k = 0; k < AI_MAX_BUILDINGS; k++)
+      if (ai_Buildings[k].type != 0 && ai_BldProtos[ai_Buildings[k].type].kind == kind)
+        return init_BuildingSceneUniverse(&ai_Buildings[k]);
+    return -1;
+  }
+  if (key >= INIT_SCENE_KEY_OBJECT && key < INIT_SCENE_KEY_OBJECT + (int)sizeof(init_ObjectUniverse)) {
+    kind = key - INIT_SCENE_KEY_OBJECT;
+    if (part != 0 && part->proto == kind)
+      return init_ObjectSceneUniverse(part);
+    for (k = 0; k < AI_MAX_OBJECTS; k++)
+      if (ai_Objects[k].proto == kind)
+        return init_ObjectSceneUniverse(&ai_Objects[k]);
+    return -1;
+  }
+  return -1;
+}
+
 /* the engine's objects of the body in slot i, whose record the load read, made again: its model in its scene (the
    universe of its building and room) at its place and angles, its owner's name and marks, the objects in its hands,
    its animations (ch.c ch_PutAnims) and a cart's cart. The record stays as the save holds it, unpaused */
@@ -2164,12 +2194,13 @@ static void ls_MakePuppet(int i) {
     o = &ai_Objects[-ls_BodyOwners[i] - 1];
   part = 0;
   bld = gm_BuildQuery(1, 1, rec.group);
-  if (bld != 0) {
+  if (bld != 0)
     part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, rec.scriptGroup);
+  uni = ls_BodyUniverse(rec.sceneKey, bld, part);
+  if (uni < 0 && bld != 0)
     uni = part != 0 && part->proto != ob_AUSSEN_RAUM ? init_ObjectSceneUniverse(part) : init_BuildingSceneUniverse(bld);
-  } else {
-    uni = 0;
-  }
+  else if (uni < 0)
+    uni = D3_DEFAULT_SCENE;
   d3if_SelectScene(uni, 1);
   sprintf(buf, "%s_%s", rec.modelStem, rec.animSet);
   if (strstr(buf, "hozfaeller") != 0)
