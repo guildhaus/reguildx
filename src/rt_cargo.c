@@ -165,47 +165,9 @@ void rt_LoadAtPoint(AIOBJ *c, signed char pl) {
     s++;
   }
 }
-/* 0x4bff40, saves the routes of all carts (0x4ffe90(0, 2, 7, 4, 0x1d)): the number of points, then each point */
-
-int rt_SaveRoutes(void *f) {
-  AIOBJ *c;
-  RTROUTE *r;
-  int n, i, k, slots[2 * RT_CARGO];
-
-  n = 0;
-  for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if ((r = rt_Route(c)) != 0)
-      n += r->stopCount;
-  }
-  if (vfs_fwrite(&n, sizeof(n), 1, f) <= 0)
-    return 0;
-  for (c = gm_Query(0, 2, 7, 4, 0x1d); c != 0; c = gm_QueryNext()) {
-    if ((r = rt_Route(c)) == 0)
-      continue;
-    for (i = 0; i < r->stopCount; i++) {
-      if (vfs_fwrite(&c->objId, sizeof(c->objId), 1, f) <= 0)
-        return 0;
-      if (vfs_fwrite(&r->stops[i].building, sizeof(r->stops[i].building), 1, f) <= 0)
-        return 0;
-      for (k = 0; k < RT_CARGO; k++) {
-        slots[2 * k] = r->stops[i].load[k].good;
-        slots[2 * k + 1] = r->stops[i].load[k].amount;
-      }
-      if (vfs_fwrite(slots, sizeof(slots), 1, f) <= 0)
-        return 0;
-      for (k = 0; k < RT_CARGO; k++) {
-        slots[2 * k] = r->stops[i].unload[k].good;
-        slots[2 * k + 1] = r->stops[i].unload[k].amount;
-      }
-      if (vfs_fwrite(slots, sizeof(slots), 1, f) <= 0)
-        return 0;
-    }
-  }
-  return 1;
-}
-/* 0x4c0040, "rt_load": reads the route points of a saved game from f (a count, then per point its cartId,
-   buildingId, loadSlots, unloadSlots) and makes each cart's route of the consecutive points with its id
-   (rt_SetRoute); returns 0 on a read error or when no route is left */
+/* 0x4c0040, "rt_load": reads the route points of a city file from f (a save walks rt_Routes): a count, then per
+   point its cartId, buildingId, loadSlots, unloadSlots; makes each cart's route of the consecutive points with its
+   id (rt_SetRoute); returns 0 on a read error or when no route is left */
 
 int rt_LoadRoutes(void *f) {
   RTPOINT *buf;

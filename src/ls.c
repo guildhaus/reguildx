@@ -55,6 +55,8 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_PLAYERS "gm_PlayerRecords"
 #define LS_TOWNS "gm_Markets ai_Towns"
 #define LS_OFFICES "amt_Offices"
+#define LS_OBJECTS "ai_Objects"
+#define LS_ROUTES "rt_Routes"
 #define LS_PARTIES "cm_Parties_arr"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
 #define LS_EFFECTS "gv_LastTime gv_Effects"
@@ -109,6 +111,7 @@ static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
 static int ls_WriteNoBookmarks(VFSFILE *f);
+static int ls_WriteObjects(VFSFILE *f);
 static int ls_ReadCityTowns(VFSFILE *f);
 static int ls_ReadCityPlayerRecords(VFSFILE *f);
 static void ls_NumberBodies(void);
@@ -240,7 +243,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_TABLES(LS_SETTINGS)
     LS_TABLES(LS_WALK)
     LS_TABLES(LS_HMT)
-    LS_STEP(rt_SaveRoutes)
+    LS_TABLES(LS_ROUTES)
     LS_STEP(ls_WriteGameTicks)
     LS_STEP(ls_WriteGameState)
     LS_STEP(ls_WriteLocal)
@@ -444,49 +447,60 @@ int ls_RelinkScene(VFSFILE *f) {
   d3if_SelectScene(saved, 1);
   return 1;
 }
-/* 0x519bf0, the object list ai_Objects (0x5008 records of 0x43 bytes; the used ones have a nonzero first word): the
-   count, then each used record in pieces (2, 4, 4, 4, 4, 1, 1 bytes and 0x1f bytes at +0x1c) */
-
 /* the port's: an object's upgrade mark (the screen's, f3init.h init_MarkUpgrade) is saved in flags as the original
    kept it there, so the saves of either read alike */
 static int ls_UpgradeMarkable(const AIOBJ *o) {
   return ai_ObjProtos[o->proto].type != AI_GOODS_CART;
 }
 
-int ls_WriteObjects(VFSFILE *f) {
-  int n = 0;
-  int i;
-  AIOBJ *o, kind;
-  signed char flags;
+/* an object as the save holds it: a cart's job is a slot of he_Evts, which each machine takes in its own order, so
+   it is none (the load takes it from the transport, ls_FixupAfterLoad); an upgrade mark in flags */
+static void ls_FixSavedObject(void *rec, int i) {
+  AIOBJ *o = (AIOBJ *)rec;
 
-  for (i = 0; i < 0x5008; i++) {
+  (void)i;
+  if (o->proto == 0)
+    return;
+  if (ai_ObjProtos[o->proto].type == AI_GOODS_CART)
+    o->cart.job = WORLD_REF_NONE;
+  if (ls_UpgradeMarkable(o) && init_UpgradeMarked(o->objId))
+    o->flags |= AI_OBJ_UPGRADE_MARK;
+}
+
+/* the objects' lists' order (ai_BuildingObjects, ai_ObjectLinks, ai_CharObjects): the objects' slots as the lists
+   of the buildings, the objects and the characters hold them, in that order, which a load appends them in */
+static unsigned short ls_ObjectOrder[AI_MAX_OBJECTS];
+static int ls_ObjectOrderCount = -1; /* -1: none, the slots' order */
+
+static void ls_OrderList(AIOBJ *first) {
+  AIOBJ *o;
+
+  for (o = first; o != 0 && ls_ObjectOrderCount < AI_MAX_OBJECTS; o = AI_OBJ_LINKS(o)->next)
+    ls_ObjectOrder[ls_ObjectOrderCount++] = (unsigned short)(o - ai_Objects);
+}
+
+/* 0x519bf0, the objects (LS_OBJECTS, each as ls_FixSavedObject has it), then the order of the lists that hold
+   them: its count and the objects' slots (ls_ObjectOrder). Returns 1, 0 when a write fails */
+
+static int ls_WriteObjects(VFSFILE *f) {
+  int i;
+
+  if (world_SaveTableFixed(f, LS_OBJECTS, ls_FixSavedObject) == 0)
+    return 0;
+  ls_ObjectOrderCount = 0;
+  for (i = 0; i < AI_MAX_BUILDINGS; i++)
+    if (ai_Buildings[i].type != 0)
+      ls_OrderList(AI_BLD_OBJECTS(&ai_Buildings[i]));
+  for (i = 0; i < AI_MAX_OBJECTS; i++)
     if (ai_Objects[i].proto != 0)
-      n++;
-  }
-  LS_W(&n, 4)
-  for (i = 0; i < 0x5008; i++) {
-    o = &ai_Objects[i];
-    if (o->proto != 0) {
-      LS_W(&o->proto, 2)
-      LS_W(&o->objId, 4)
-      LS_W(&o->heldBy, 4)
-      LS_W(&o->belongsTo, 4)
-      LS_W(&o->count, 4)
-      LS_W(&o->fill, 1)
-      flags = o->flags;
-      if (ls_UpgradeMarkable(o) && init_UpgradeMarked(o->objId))
-        flags |= AI_OBJ_UPGRADE_MARK;
-      LS_W(&flags, 1)
-      kind = *o;
-      /* the port's: a cart's job is a pointer into he_Evts, whose slots are each machine's; the reader drops it. Its
-         route goes with the routes (rt_SaveRoutes) */
-      if (ai_ObjProtos[o->proto].type == 0x1d) {
-        kind.cart.job = 0;
-        kind.cart.route = WORLD_REF_NONE;
-      }
-      LS_W(&kind.cart.buildingId, 0x1f) /* 0x1c .. 0x3a, the kind-specific fields */
-    }
-  }
+      ls_OrderList(AI_OBJ_LINKS(&ai_Objects[i])->list);
+  for (i = 0; i < AI_MAX_CHARS; i++)
+    if (ai_Chars[i].id != 0xffff)
+      ls_OrderList(AI_CHAR_OBJECTS(&ai_Chars[i]));
+  LS_W(&ls_ObjectOrderCount, 4)
+  if (ls_ObjectOrderCount > 0)
+    LS_W(ls_ObjectOrder, ls_ObjectOrderCount * (int)sizeof(ls_ObjectOrder[0]))
+  ls_ObjectOrderCount = -1;
   return 1;
 }
 /* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_Buildings), then each
@@ -1843,7 +1857,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   if (world_LoadTables(h, LS_HMT) == 0)
     LS_LOADFAIL
-  if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
+  if (ls_Version == LS_VERSION ? world_LoadTables(h, LS_ROUTES) == 0
+                                : ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
   ls_ReadGameTicks(h);
   if (ls_ReadGameState(h) == 0)
@@ -1951,15 +1966,50 @@ int ls_LoadScene(VFSFILE *f) {
   d3if_SelectScene(saved, 0);
   return 1;
 }
-/* 0x51d3d0, reads the object list 0x7e3f34 (after 0x4fe830 cleared it): the count, then each record in the pieces
-   of the writer 0x519bf0; the count is kept in 0x6f1bdc. Returns 1.
-   The port's: an upgrade mark in a record's flags goes to the screen's marks (init_MarkUpgrade), out of flags */
+/* 0x51d3d0, reads the objects (after gm_ClearObjects cleared them): a save's walked block and the order of their
+   lists (ls_ObjectOrder, which ls_FixupAfterLoad appends them in), a city file's records field by field into the
+   first slots (ls_ReadCityObjects); an upgrade mark in a record's flags goes to the screen's marks
+   (init_MarkUpgrade). The objects in use are counted in f3gm_ObjectCount. Returns 1, 0 when a read fails. */
+
+static int ls_ReadCityObjects(VFSFILE *f);
 
 int ls_ReadObjects(VFSFILE *f) {
-  int n, i;
+  int i, n = 0;
   AIOBJ *o;
 
   gm_ClearObjects();
+  ls_ObjectOrderCount = -1;
+  if (ls_Version < LS_VERSION)
+    return ls_ReadCityObjects(f);
+  if (world_LoadTables(f, LS_OBJECTS) == 0)
+    return 0;
+  LS_R(&ls_ObjectOrderCount, 4)
+  if (ls_ObjectOrderCount < 0 || ls_ObjectOrderCount > AI_MAX_OBJECTS) {
+    netsum_Trace("load: %d objects in the lists' order, there are %d", ls_ObjectOrderCount, AI_MAX_OBJECTS);
+    ls_ObjectOrderCount = -1;
+    return 0;
+  }
+  if (ls_ObjectOrderCount > 0)
+    LS_R(ls_ObjectOrder, ls_ObjectOrderCount * (int)sizeof(ls_ObjectOrder[0]))
+  for (i = 0; i < AI_MAX_OBJECTS; i++) {
+    o = &ai_Objects[i];
+    if (o->proto == 0)
+      continue;
+    n++;
+    if (ls_UpgradeMarkable(o) && (o->flags & AI_OBJ_UPGRADE_MARK) != 0) {
+      o->flags &= ~AI_OBJ_UPGRADE_MARK;
+      init_MarkUpgrade(o->objId);
+    }
+  }
+  f3gm_ObjectCount = n;
+  return 1;
+}
+
+/* a city file's objects: the count, then each record in the pieces of the original's writer */
+static int ls_ReadCityObjects(VFSFILE *f) {
+  int n, i;
+  AIOBJ *o;
+
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     o = &ai_Objects[i];
@@ -2996,13 +3046,15 @@ int ls_FixupAfterLoad(void) {
       AI_SCENE(c) = 0;
     }
   }
-  for (i = 0; i < f3gm_ObjectCount; i++) {
+  for (i = 0; i < (ls_ObjectOrderCount >= 0 ? ls_ObjectOrderCount : AI_MAX_OBJECTS); i++) {
     AIBLD *
         bld; /* what gm_FindById finds for an id: a building, an object or a character */
     AIOBJ *obj;
     AICHAR *chr;
 
-    o = &ai_Objects[i];
+    o = &ai_Objects[ls_ObjectOrderCount >= 0 ? ls_ObjectOrder[i] : i];
+    if (o->proto == 0)
+      continue;
     if (ai_ObjProtos[o->proto].type == 0x1d)
       o->cart.job = 0;
     if (o->heldBy != -1 && gm_FindById(&bld, &obj, &chr, o->heldBy) != 0) {
@@ -3033,6 +3085,7 @@ int ls_FixupAfterLoad(void) {
       }
     }
   }
+  ls_ObjectOrderCount = -1;
   saved = d3_CurrentScene;
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   for (k = 0; k < HE_ALL_EVENTS; k++) {

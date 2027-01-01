@@ -20,7 +20,6 @@ int ls_WriteSaveHeader(struct VFSFILE *f, unsigned flags); /* 0x5194c0 */
 void ls_RefsToIds(void);                                   /* 0x519a00 */
 void ls_IdsToRefs(void);                                   /* 0x519aa0 */
 int ls_RelinkScene(struct VFSFILE *f);                     /* 0x519b50 */
-int ls_WriteObjects(struct VFSFILE *f);                    /* 0x519bf0 */
 int ls_WriteBuildings(struct VFSFILE *f);                  /* 0x519d20 */
 int ls_WriteCharacters(struct VFSFILE *f);                 /* 0x51a4b0 */
 unsigned ls_ActionIndex(struct CHACTION *p);               /* 0x51ad30 */
@@ -41,6 +40,8 @@ int ls_Read(void *buf, int size, int count, struct VFSFILE *f); /* 0x51c920 */
    block is not laid out as this build's global */
 int world_SaveTables(struct VFSFILE *f, const char *names);
 int world_LoadTables(struct VFSFILE *f, const char *names);
+/* the global name as one block, each record's copy changed by fix(record, index) before it is written */
+int world_SaveTableFixed(struct VFSFILE *f, const char *name, void (*fix)(void *rec, int i));
 int ls_LoadGame(char *name); /* 0x51c950 */
 int ls_LoadCity(char *name); /* ls_LoadGame of a new game's city file, which may be of an earlier version */
 /* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
@@ -83,7 +84,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x10061
+#define LS_VERSION 0x10062
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

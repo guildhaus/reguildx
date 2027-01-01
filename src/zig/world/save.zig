@@ -104,6 +104,15 @@ pub const BlockHead = struct {
 
 /// Writes global g as a block to w (`write([]const u8) bool`, false on a failed write): false when a write failed.
 pub fn writeGlobal(w: anytype, comptime g: c_header.Global) bool {
+    return writeGlobalFixed(w, g, null);
+}
+
+/// Changes a copy of record i of a global before the save writes it: what the record holds that is a machine's own
+/// (an event's slot) in the form every machine writes alike.
+pub const Fix = *const fn (rec: *anyopaque, i: c_int) callconv(.c) void;
+
+/// writeGlobal with each record's copy changed by fix first (none: the records as they are)
+pub fn writeGlobalFixed(w: anytype, comptime g: c_header.Global, fix: ?Fix) bool {
     const R = Record(g.T);
     const value = storage.get(g);
     const recs: []const R = if (@typeInfo(g.T) == .array) value[0..] else @as(*const [1]R, value)[0..];
@@ -112,10 +121,14 @@ pub fn writeGlobal(w: anytype, comptime g: c_header.Global) bool {
     std.mem.writeInt(u32, head[1..5], @sizeOf(R), .little);
     std.mem.writeInt(u32, head[5..9], recordCount(g.T), .little);
     if (!w.write(head[0..1]) or !w.write(g.c_name) or !w.write(head[1..])) return false;
-    if (comptime plain(R)) return w.write(std.mem.sliceAsBytes(recs));
+    if (comptime plain(R)) if (fix == null) return w.write(std.mem.sliceAsBytes(recs));
     var buf: [@sizeOf(R)]u8 = undefined;
-    for (recs) |*r| {
-        stateBytes(R, r, &buf);
+    for (recs, 0..) |*r, i| {
+        if (fix) |f| {
+            var copy = r.*;
+            f(&copy, @intCast(i));
+            stateBytes(R, &copy, &buf);
+        } else stateBytes(R, r, &buf);
         if (!w.write(&buf)) return false;
     }
     return true;
@@ -201,6 +214,26 @@ const Buffer = struct {
         return true;
     }
 };
+
+fn fixTest(rec: *anyopaque, i: c_int) callconv(.c) void {
+    const v: *Variant = @ptrCast(@alignCast(rec));
+    if (i == 1) v.data.a.x = 99;
+}
+
+test "writeGlobalFixed: the copy is changed and written, the record stays" {
+    const table = storage.get(test_globals[0]);
+    table.* = .{
+        .{ .kind = 1, .pad01 = .{ 0, 0, 0 }, .data = .{ .a = .{ .x = 5, .b = 1 } } },
+        .{ .kind = 1, .pad01 = .{ 0, 0, 0 }, .data = .{ .a = .{ .x = 6, .b = 2 } } },
+    };
+    var b: Buffer = .{};
+    try std.testing.expect(writeGlobalFixed(&b, test_globals[0], fixTest));
+    try std.testing.expectEqual(@as(i32, 6), table[1].data.a.x);
+    var head: BlockHead = .{};
+    try std.testing.expect(readHead(&b, &head) and readRecords(&b, test_globals[0]));
+    try std.testing.expectEqual(@as(i32, 5), table[0].data.a.x);
+    try std.testing.expectEqual(@as(i32, 99), table[1].data.a.x);
+}
 
 test "writeGlobal, readHead, readRecords: a table and a word come back; a block of another layout does not fit" {
     const table = storage.get(test_globals[0]);

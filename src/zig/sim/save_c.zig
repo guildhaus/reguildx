@@ -40,6 +40,17 @@ export fn world_SaveTables(f: *VFSFILE, names: [*:0]const u8) callconv(.c) c_int
     return 1;
 }
 
+/// Writes the global named name to f as one block, each record's copy changed by fix first (save.zig Fix): 1, 0
+/// when a write failed or name is no global of the World.
+export fn world_SaveTableFixed(f: *VFSFILE, name: [*:0]const u8, fix: save.Fix) callconv(.c) c_int {
+    const n = std.mem.span(name);
+    inline for (the_world.globals) |g| if (comptime g.guarded()) {
+        if (std.mem.eql(u8, g.c_name, n)) return @intFromBool(save.writeGlobalFixed(File{ .f = f }, g, fix));
+    };
+    trace("save: %s is no table of the World", name);
+    return 0;
+}
+
 /// Reads the blocks of the globals names names (separated by spaces) from f in that order: 1, 0 when one is not
 /// there or not laid out as this build's global (traced).
 export fn world_LoadTables(f: *VFSFILE, names: [*:0]const u8) callconv(.c) c_int {

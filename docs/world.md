@@ -55,8 +55,8 @@ The rules:
 - `ai_ObjectViews` (AIOBJVIEW x 0x5008, by the place in `ai_Objects`): View: an object's scene object, and a cart's
   man or horse, a View pointer to a World body (as `ai_CharScenes`). In f3gmt.c; save: the body by its place in the
   save's order; netsum: finds the carts' bodies of table `pos` by it.
-- `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In src/zig/world/object.zig; save: `ls_WriteObjects`, by
-  fields; netsum: table `obj`, by objId.
+- `ai_Objects` (AIOBJ x 0x5008): World, but the fields below. In src/zig/world/object.zig; save: the walk, in its
+  slots, and the order of the lists that hold them; netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: the walk; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
   src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
@@ -70,7 +70,7 @@ The rules:
 - `ahm_Alchemists` (AHMREC x 256): World, named by the residence (`alchemist`). In src/zig/world/alchemist.zig; save:
   `ahm_WriteRecord`; netsum: table `alch`.
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
-  src/zig/world/route.zig; save: `rt_SaveRoutes`, by stops; netsum: table `route`.
+  src/zig/world/route.zig; save: the walk; netsum: table `route`.
 - `he_Evts` (HEEVENT x 0x400, `HE_EVENTS`): World, the shared kinds' records; `he_LocalEvts` (the same x 0x400): View,
   the other kinds', whose slots follow (world.h `he_EventAt`, `he_EventSlot`). In src/zig/world/event.zig, its tail a
   kind's variant there (decoded from its message, he.c `he_TakeKindData`) or the message's words, whose fields per kind
@@ -226,8 +226,10 @@ The rules:
   generation 0.
 - the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
-- AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none, found again on load.
-- AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; written none, the route by `rt_SaveRoutes`.
+- AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none (ls.c `ls_FixSavedObject`),
+  found again on load.
+- AIOBJ `cart.route`: World, a reference to its record in `rt_Routes`; saved as it is, the routes
+  walked in their slots.
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - a party's `cm_RunsHere`, the running cutscene's form `cm_RunForm` (cmscene.c) and its stage on this machine: View.
   Not written; hashed local.

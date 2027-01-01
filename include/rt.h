@@ -115,7 +115,6 @@ void rt_HighlightRoute(RTPOINT *p, struct LCMAPWIN *m);
 void rt_EditCartRoute(struct AIOBJ *c);
 void rt_UnloadAtPoint(struct AIOBJ *c, char pl);
 void rt_LoadAtPoint(struct AIOBJ *c, signed char pl);
-int rt_SaveRoutes(void *f);
 int rt_LoadRoutes(void *f);
 
 #endif
