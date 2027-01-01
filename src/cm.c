@@ -616,6 +616,12 @@ static int cm_ApplyRelations(void *msg);
 static int cm_ApplyDesireDeltas(G17FIELDS *f);
 static int cm_ApplyApDelta(const G17APDELTAMSG *a);
 static int cm_ApplyAddSkill(const G17SKILLMSG *sk);
+static int cm_ApplyCharModel(void *msg);
+static int cm_ApplyLoadStatistics(void *data);
+static int cm_ApplyUpdateSmoke(void *msg);
+static int cm_ApplySkillsChanged(void *msg);
+static int cm_ApplyDecisionValue(void *msg);
+static int cm_ApplyHeldRounds(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -2006,6 +2012,8 @@ void cm_SendCharModel(int charId, const char *s) {
   m.model.charId = charId;
   m.type = CMMSG_CHAR_MODEL;
   strcpy(m.model.name, s);
+  if (cm_CallHere(CMMSG_CHAR_MODEL, cm_ApplyCharModel, &m.model) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c56d0, message 0x3f: k and 0x80 bytes of p */
@@ -2048,6 +2056,8 @@ void cm_SendLoadStatistics(void *p) {
 
   m.type = CMMSG_LOAD_STATISTICS;
   memcpy(m.data, p, 0x3a);
+  if (cm_CallHere(CMMSG_LOAD_STATISTICS, cm_ApplyLoadStatistics, m.data) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5840, message 0x42 */
@@ -2057,6 +2067,8 @@ void cm_SendUpdateSmoke(int bldId) {
 
   m.type = CMMSG_UPDATE_SMOKE;
   m.smoke.bldId = bldId;
+  if (cm_CallHere(CMMSG_UPDATE_SMOKE, cm_ApplyUpdateSmoke, &m.smoke) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5870, queues the message 0x43 with a character's netId (sent after its skills were raised: he_RunTraining,
@@ -2067,6 +2079,8 @@ void cm_SendSkillsChanged(int charId) {
 
   m.type = CMMSG_SKILLS_CHANGED;
   m.skills.charId = charId;
+  if (cm_CallHere(CMMSG_SKILLS_CHANGED, cm_ApplySkillsChanged, &m.skills) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c58a0, message 0x44: sends the office application (the int id, the two office bytes and the kind of p, G17B7) and returns the
@@ -2093,9 +2107,13 @@ int cm_SendOfficeRecord(AMTMSG *p) {
 
 int cm_SendDecisionValue(GVDECMSG *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_DECISION_VALUE;
   m.decision = *p;
+  slot = cm_CallHere(CMMSG_DECISION_VALUE, cm_ApplyDecisionValue, &m.decision);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5970, sends message 0x47 (character a, b, c); the event handlers send (a, 0, 0) before they walk a character away (reasoned: clears what it is doing) */
@@ -2338,6 +2356,8 @@ void cm_SendHeldRounds(int charId, int delta, int all) {
   m.type = CMMSG_HELD_ROUNDS;
   m.heldRounds.delta = delta;
   m.heldRounds.all = all;
+  if (cm_CallHere(CMMSG_HELD_ROUNDS, cm_ApplyHeldRounds, &m.heldRounds) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5fe0, sends message 0x5c, the office-swap request p (an AMTTRADE, built by amt_SendOfficeSwap); returns the
@@ -5443,6 +5463,19 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
    name (an empty body name without a '_'; the second strrchr searches past the last '_' and finds none) */
 
 int cm_ExCharModel(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyCharModel(&m->model);
+
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_REFUSED;
+    s->kind = 1;
+    s->ref = gm_FindChar(m->model.charId);
+  }
+  return r;
+}
+
+/* the model of msg (a G17MODELMSG) given to its character's body; 1: no such character, body or model */
+static int cm_ApplyCharModel(void *msg) {
+  G17MODELMSG *md = msg;
   char buf[0x100];
   D3VECTOR rot;
   D3VECTOR4
@@ -5454,7 +5487,7 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   char *p, *q;
   int save;
 
-  c = gm_FindChar(m->model.charId);
+  c = gm_FindChar(md->charId);
   if (c == 0 || AI_SCENE(c) == 0)
     return 1;
   save = d3_CurrentScene;
@@ -5467,10 +5500,10 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   rot.y = ch_Rot(ch)->y;
   rot.z = ch_Rot(ch)->z;
   owner = CH_OBJ(ch)->owner;
-  t = d3_CreateObject(0, &pos.v, &rot, m->model.name);
+  t = d3_CreateObject(0, &pos.v, &rot, md->name);
   if (t != 0) {
     strcpy(t->name, CH_OBJ(AI_SCENE(c))->name);
-    strcpy(AI_SCENE(c)->model, m->model.name);
+    strcpy(AI_SCENE(c)->model, md->name);
     d3if_Delete(CH_OBJ(AI_SCENE(c)));
     CH_OBJ(AI_SCENE(c)) = t;
     CH_OBJ(AI_SCENE(c))->owner = owner;
@@ -5478,7 +5511,7 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
     d3_RelightObject(c->scene->obj);
     CH_OBJ(AI_SCENE(c))->stateFlags = (CH_OBJ(AI_SCENE(c))->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     CH_OBJ(AI_SCENE(c))->kind = 2;
-    strcpy(buf, m->model.name);
+    strcpy(buf, md->name);
     p = strrchr(buf, '_');
     if (p != 0) {
       p++;
@@ -5491,11 +5524,6 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
     } else
       strcpy(AI_SCENE(c)->animSet, "");
     d3if_SelectScene(save, 1);
-    if (s != 0) {
-      s->state = CM_SLOT_REFUSED;
-      s->kind = 1;
-      s->ref = c;
-    }
     return 0;
   }
   d3if_SelectScene(save, 1);
@@ -5541,7 +5569,7 @@ int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
 /* 0x4cb7c0, message 0x41 (cm_SendLoadStatistics): restores the statistics record from the message's 0x3a-byte payload */
 
 int cm_ExLoadStatistics(G17MSG *m, G17STAT *s) {
-  ord_LoadStatistics(&m->data[0]);
+  cm_ApplyLoadStatistics(&m->data[0]);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5553,11 +5581,7 @@ int cm_ExLoadStatistics(G17MSG *m, G17STAT *s) {
    is no home and has a scene object */
 
 int cm_ExUpdateSmoke(G17MSG *m, G17STAT *s) {
-  AIBLD *b;
-
-  b = gm_BuildQuery(1, 1, m->smoke.bldId);
-  if (b != 0 && AI_BLD_VIEW(b)->object != 0 && gm_IsCountrySite(b) == 0)
-    sv_UpdateChimneySmoke(b);
+  cm_ApplyUpdateSmoke(&m->smoke);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
@@ -5569,16 +5593,37 @@ int cm_ExUpdateSmoke(G17MSG *m, G17STAT *s) {
    skills were raised */
 
 int cm_ExSkillsChanged(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
-
-  c = gm_FindChar(m->skills.charId);
-  if (c != 0 && ai_BuildingOf(c->residence) != 0)
-    gm_ShowBuildingObjects(ai_BuildingOf(c->residence));
+  cm_ApplySkillsChanged(&m->skills);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
+  return 0;
+}
+
+static int cm_ApplyLoadStatistics(void *data) {
+  ord_LoadStatistics(data);
+  return 0;
+}
+
+/* the chimney smoke of msg's (a G17BLDMSG's) building restarted when it is no home and has a scene object */
+static int cm_ApplyUpdateSmoke(void *msg) {
+  AIBLD *b;
+
+  b = gm_BuildQuery(1, 1, ((G17BLDMSG *)msg)->bldId);
+  if (b != 0 && AI_BLD_VIEW(b)->object != 0 && gm_IsCountrySite(b) == 0)
+    sv_UpdateChimneySmoke(b);
+  return 0;
+}
+
+/* the objects of the residence of msg's (a G17CHARIDMSG's) character shown */
+static int cm_ApplySkillsChanged(void *msg) {
+  AICHAR *c;
+
+  c = gm_FindChar(((G17CHARIDMSG *)msg)->charId);
+  if (c != 0 && ai_BuildingOf(c->residence) != 0)
+    gm_ShowBuildingObjects(ai_BuildingOf(c->residence));
   return 0;
 }
 /* 0x4cb890, message 0x44 (cm_SendApplication): accepts the office application (amt_AcceptApplication); the state
@@ -5621,6 +5666,12 @@ int cm_ExDecisionValue(G17MSG *m, G17STAT *s) {
     s->kind = 0;
     s->ref = 0;
   }
+  return 0;
+}
+
+/* 0 whatever gv_OnDecisionValue gives, as the handler returns */
+static int cm_ApplyDecisionValue(void *msg) {
+  gv_OnDecisionValue(msg);
   return 0;
 }
 /* 0x4cb940, message 0x47 (cm_SendCharClear): moves the character out of its group (sv_MoveToGroup) to the
@@ -6368,26 +6419,35 @@ static int cm_ApplyApDelta(const G17APDELTAMSG *a) {
    frame, and m->heldRounds.all goes to amt_ClearOfficesIfAll */
 
 int cm_ExHeldRounds(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
-  int v;
+  int r;
 
-  c = gm_FindChar(m->heldRounds.charId);
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  r = cm_ApplyHeldRounds(&m->heldRounds);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the delta of msg (a G17HELDROUNDSMSG) added to its character's held rounds, as the handler; 1: no such character */
+static int cm_ApplyHeldRounds(void *msg) {
+  G17HELDROUNDSMSG *h = msg;
+  AICHAR *c;
+  int v;
+
+  c = gm_FindChar(h->charId);
   if (c == 0)
     return 1;
-  v = c->heldRounds + m->heldRounds.delta;
+  v = c->heldRounds + h->delta;
   v = v < 0 ? 0 : v;
   c->heldRounds = v >= 0xff ? 0xff : v;
   c->heldRounds = c->heldRounds > 0 ? c->heldRounds : 0;
   if (c->id == ai_PlayerId && ai_GameState != 0 && c->heldRounds > 0)
     sv_PopTo(ai_GameFrame);
-  amt_ClearOfficesIfAll(c, m->heldRounds.all);
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
+  amt_ClearOfficesIfAll(c, h->all);
   return 0;
 }
 /* 0x4ccbd0, handler of message 0x5c, the office-swap request m->trade (an AMTTRADE, sent by amt_SendOfficeSwap): sets
