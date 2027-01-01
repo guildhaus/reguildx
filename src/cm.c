@@ -679,6 +679,16 @@ static int cm_ApplyChrAnim(void *msg);
 static int cm_ApplyCharHalt(void *msg);
 static int cm_ApplySetJob(void *msg);
 static int cm_ApplyChrDelete(void *msg);
+static int cm_CreateCharacter(G17CHARMSG *c, G17STAT *s);
+static int cm_ApplyCreateCharacter(void *msg);
+static int cm_TakeOverCharacter(G17TAKEOVERMSG *t, G17STAT *s);
+static int cm_ApplyTakeOverCharacter(void *msg);
+static int cm_Hire(G17HIREMSG *h, G17STAT *s);
+static int cm_ApplyHire(void *msg);
+static int cm_KillCharacter(G17KILLMSG *k, G17STAT *s);
+static int cm_ApplyKillCharacter(void *msg);
+static int cm_SpawnCharacter(G17SPAWNMSG *sp, G17STAT *s);
+static int cm_ApplySpawnCharacter(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1445,6 +1455,7 @@ int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigne
                            int bldId, unsigned char job, unsigned char title,
                            unsigned char a8) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_CREATE_CHARACTER;
   m.chr.type = type;
@@ -1455,6 +1466,9 @@ int cm_SendCreateCharacter(unsigned char type, int parent1, int parent2, unsigne
   m.chr.job = job;
   m.chr.title = title;
   m.chr.a8 = a8;
+  slot = cm_CallHere(CMMSG_CREATE_CHARACTER, cm_ApplyCreateCharacter, &m.chr);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c46d0, message 0xc: creates a named character (the player's, init_StartNetworkGame) with its parents, age, job, coat of arms, sex, faith and names */
@@ -1487,6 +1501,8 @@ void cm_SendTakeOverCharacter(int taker, int taken) {
   m.type = CMMSG_TAKE_OVER_CHARACTER;
   m.takeover.taker = taker;
   m.takeover.taken = taken;
+  if (cm_CallHere(CMMSG_TAKE_OVER_CHARACTER, cm_ApplyTakeOverCharacter, &m.takeover) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c47b0, message 0xe: deletes the object id (its callers pass the whole AIOBJ.objId; the message carries its low
@@ -1769,6 +1785,8 @@ void cm_SendKillCharacter(int netId, int mode) {
   m.type = CMMSG_KILL_CHARACTER;
   m.kill.netId = netId;
   m.kill.mode = mode;
+  if (cm_CallHere(CMMSG_KILL_CHARACTER, cm_ApplyKillCharacter, &m.kill) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c4e40, sends message 0x22, a new crime: the CRIME record p (0x2d bytes) with the id ai_Ids.nextCrimeId, the state 1 and a random seed; the send's result */
@@ -2138,6 +2156,7 @@ int cm_SendHandOverCrimes(int owner, int culprit, int state, int hand) {
 
 int cm_SendHire(AIBLD *bld, unsigned char kind, int title, int job) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_HIRE;
   if (bld == 0)
@@ -2148,6 +2167,9 @@ int cm_SendHire(AIBLD *bld, unsigned char kind, int title, int job) {
   m.hire.kind = kind;
   m.hire.title = (unsigned char)title;
   m.hire.job = (unsigned char)job;
+  slot = cm_CallHere(CMMSG_HIRE, cm_ApplyHire, &m.hire);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5690, message 0x3e: the character a and a text, the model name it takes (reasoned guess: its one caller,
@@ -2311,6 +2333,7 @@ void cm_SendSetJob(int charId, int job) {
 int cm_SendSpawnCharacter(unsigned char kind, int bldId, int objId, unsigned char job,
                           unsigned char title, int item, const char *s) {
   G17MSG m;
+  int slot;
 
   m.spawn.kind = kind;
   m.spawn.bldId = bldId;
@@ -2320,6 +2343,9 @@ int cm_SendSpawnCharacter(unsigned char kind, int bldId, int objId, unsigned cha
   m.spawn.title = title;
   m.spawn.item = item;
   strcpy(m.spawn.text, s);
+  slot = cm_CallHere(CMMSG_SPAWN_CHARACTER, cm_ApplySpawnCharacter, &m.spawn);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5a70, message 0x4a */
@@ -3082,22 +3108,24 @@ static int cm_ApplyCreateBuilding(void *msg) {
 /* 0x4c6bf0, handler of type 0xb: creates the character of the message (gm_CreateCharacter) in the building bldId,
    the random generator seeded with its seed; the new character is cm_LastCharId and s's value */
 
-int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
+int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) { return cm_CreateCharacter(&m->chr, s); }
+
+static int cm_CreateCharacter(G17CHARMSG *c, G17STAT *s) {
   struct AIBLD *b;
   unsigned int k;
 
-  m->chr.seed = cm_DrawSeed();
-  util_Seed(m->chr.seed);
-  if (m->chr.bldId == -1) {
+  c->seed = cm_DrawSeed();
+  util_Seed(c->seed);
+  if (c->bldId == -1) {
     b = 0;
   } else {
-    m->chr.bldId = cm_ResolveId(m->chr.bldId);
-    b = gm_BuildQuery(1, 1, m->chr.bldId);
+    c->bldId = cm_ResolveId(c->bldId);
+    b = gm_BuildQuery(1, 1, c->bldId);
     if (b == 0)
       return 1;
   }
-  k = gm_CreateCharacter(m->chr.type, m->chr.parent1, m->chr.parent2,
-                         m->chr.age, b, m->chr.job, m->chr.title, m->chr.a8);
+  k = gm_CreateCharacter(c->type, c->parent1, c->parent2,
+                         c->age, b, c->job, c->title, c->a8);
   if (k == 0xffff)
     return 1;
   cm_LastCharId = ai_Chars[k].netId;
@@ -3109,6 +3137,8 @@ int cm_ExCreateCharacter(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyCreateCharacter(void *msg) { return cm_CreateCharacter(msg, 0); }
 /* 0x4c6cd0, handler of type 0xc: creates a named character (gm_CreateCharacter, AICHAR_HUMAN; with s, our own
    message, this machine's: ai_LocalHuman) with its first and family name; a player character's record and its
    relatives[1] get the family name too. The generator is seeded with the message's dword at 0x12 (inside age / job /
@@ -3156,15 +3186,17 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
    port's (docs/simulation.md, seam B): every machine buries it in place (gv_Bury) where the issuer sent the order, from
    the graveyards every machine shares; in the takeover's apply, not when the order came back */
 
-int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
+int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) { return cm_TakeOverCharacter(&m->takeover, s); }
+
+static int cm_TakeOverCharacter(G17TAKEOVERMSG *t, G17STAT *s) {
   AICHAR *c;
   AIBLD *y;
   GVENTRY *x;
   int k;
 
-  k = gm_TakeOverCharacter(m->takeover.taker, m->takeover.taken);
+  k = gm_TakeOverCharacter(t->taker, t->taken);
   if (k >= 0) {
-    c = gm_FindChar(m->takeover.taken);
+    c = gm_FindChar(t->taken);
     if (gv_FindHeldEntry(c, &y, &x) != 0) /* y the graveyard building, x the entry (gv.h GVENTRY, its size first) */
       gv_Bury(c, y, x->size, (unsigned char)gv_EntryIndex(gv_Yard(y), x));
   }
@@ -3180,6 +3212,8 @@ int cm_ExTakeOverCharacter(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyTakeOverCharacter(void *msg) { return cm_TakeOverCharacter(msg, 0); }
 /* 0x4c6ec0, handler of type 0xe: removes what the message's object id names (its building freed, its character
    killed) */
 
@@ -4524,24 +4558,28 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
    (cm_SendKillCharacter), after stopping the event script it runs. The port's: he leaves his job in place
    (sv_SetJobHere), where the original's sv_MoveToGroup sent the job kind from every machine that ran it */
 
-int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
+int cm_ExKillCharacter(G17MSG *m, G17STAT *s) { return cm_KillCharacter(&m->kill, s); }
+
+static int cm_KillCharacter(G17KILLMSG *k, G17STAT *s) {
   int ok = 0;
   AICHAR *c;
 
   if (s != 0)
     s->state = CM_SLOT_REFUSED;
-  c = gm_FindChar(m->kill.netId);
+  c = gm_FindChar(k->netId);
   if (c != 0) {
     ok = 1;
     sv_SetJobHere(c->id, 0);
     if (AI_SCENE(c) != 0 && ch_Puppet(AI_SCENE(c))->scriptId != -1)
       evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
-    gm_KillSpieler(c->id, m->kill.mode);
+    gm_KillSpieler(c->id, k->mode);
   }
   if (s != 0 && ok)
     s->state = CM_SLOT_DONE;
   return 0;
 }
+
+static int cm_ApplyKillCharacter(void *msg) { return cm_KillCharacter(msg, 0); }
 /* 0x4c8e70, handler of type 0x22, "cm_ExAddStraftat": stores the crime m->crime in a free slot of ai_Crimes under a
    new id (the server's when connected, else the next of ai_Ids.nextCrimeId; the port's: the next one on every machine
    alike, the counter is shared); a culprit of kind 6 counts mission event
@@ -5816,19 +5854,21 @@ static int cm_ApplyHandOverCrimes(void *msg) {
    gm_FindHome for one without a home of its own, or for the new one), so that every machine chooses them alike, in
    the server's order: the sender's choice marked the applicant (AI_DEED_HIRED) and drew for the home on its machine
    alone until the message came, and two senders could choose the same applicant */
-int cm_ExHire(G17MSG *m, G17STAT *s) {
+int cm_ExHire(G17MSG *m, G17STAT *s) { return cm_Hire(&m->hire, s); }
+
+static int cm_Hire(G17HIREMSG *h, G17STAT *s) {
   AIBLD *b, *home = 0;
   AICHAR *c;
   AIOBJ *t;
   AIWEAPON *w;
   unsigned char title;
 
-  m->hire.seed = cm_DrawSeed();
-  util_Seed(m->hire.seed);
-  b = gm_BuildQuery(1, 1, m->hire.bldId);
+  h->seed = cm_DrawSeed();
+  util_Seed(h->seed);
+  b = gm_BuildQuery(1, 1, h->bldId);
   if (b == 0)
     return 1;
-  c = gm_FindApplicant(b, m->hire.title, m->hire.job);
+  c = gm_FindApplicant(b, h->title, h->job);
   if (c == 0)
     home = gm_FindHome(AI_NO_CHAR, b);
   else if (ai_BuildingOf(c->residence) == 0)
@@ -5836,7 +5876,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   else
     home = ai_BuildingOf(c->residence);
   if (c == 0 || ai_BuildingOf(c->workplace) != 0)
-    c = gm_SpawnCharacter(6, m->hire.kind, 0x12, m->hire.job, m->hire.title,
+    c = gm_SpawnCharacter(6, h->kind, 0x12, h->job, h->title,
                           home);
   if (c == 0) {
     if (s != 0) {
@@ -5846,13 +5886,13 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
     }
     return 2;
   }
-  if (m->hire.title != 0)
-    c->staffKind = m->hire.title;
-  if (m->hire.job != 0)
-    c->professionTitle = m->hire.job;
+  if (h->title != 0)
+    c->staffKind = h->title;
+  if (h->job != 0)
+    c->professionTitle = h->job;
   else
     c->professionTitle = 0;
-  c->kind = m->hire.kind;
+  c->kind = h->kind;
   if (AI_SCENE(c) == 0) {
     if (home != 0) {
       t = gm_HomeObject(home);
@@ -5864,7 +5904,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
         gm_PlaceOnStage(c->netId, b->id, t->objId, 0, 0);
     }
   }
-  title = m->hire.title;
+  title = h->title;
   if (title != 2 && title != 1 && title != 0x10 && title != 0xf &&
       title != 0x14 && title != 0x13) {
     w = cm_CharWeapon(c);
@@ -5886,7 +5926,7 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   c->roundDeeds &= ~AI_DEED_HIRED;
   ai_ResetJob(c);
   c->workSet = b->workSet;
-  if (m->hire.job != 0)
+  if (h->job != 0)
     c->workSet.budget = b->budget;
   cm_KeepValue(1, c);
   if (s != 0) {
@@ -5896,6 +5936,8 @@ int cm_ExHire(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyHire(void *msg) { return cm_Hire(msg, 0); }
 
 /* 0x4cb4a0, handler of message 0x3e (cm_SendCharModel): the character charId gets the model "<body>_<name>": a new
    scene object at the old one's place and angles (its name, owner and pick id kept), relit and marked as a
@@ -6176,39 +6218,41 @@ static int cm_ApplySetJob(void *msg) {
    job and title (gm_CreateCharacter) at the building bldId (an id cm_ResolveId maps; -1: none), in its room objId
    (-1: none), without a workplace, as kind 0xd, holding the item; cm_LastCharId is its id. The port's: in place it
    keeps the character for the region's slot, as a hire does (the plague's carriers, he_person.c he_BeginPlague) */
-int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
+int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) { return cm_SpawnCharacter(&m->spawn, s); }
+
+static int cm_SpawnCharacter(G17SPAWNMSG *sp, G17STAT *s) {
   AIBLD *b;
   AIOBJ *t;
   int id, k;
 
-  m->spawn.seed = cm_DrawSeed();
+  sp->seed = cm_DrawSeed();
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 1;
     s->ref = 0;
   }
-  util_Seed(m->spawn.seed);
-  if (m->spawn.bldId == -1)
+  util_Seed(sp->seed);
+  if (sp->bldId == -1)
     b = 0;
   else {
-    k = cm_ResolveId(m->spawn.bldId);
-    m->spawn.bldId = k;
+    k = cm_ResolveId(sp->bldId);
+    sp->bldId = k;
     b = gm_BuildQuery(1, 1, k);
     if (b == 0)
       return 1;
   }
-  id = gm_CreateCharacter(m->spawn.kind, -1, -1, 0x14, 0, m->spawn.job,
-                          m->spawn.title, 0);
+  id = gm_CreateCharacter(sp->kind, -1, -1, 0x14, 0, sp->job,
+                          sp->title, 0);
   if (id == 0xffff)
     return 1;
-  if (m->spawn.objId != -1 && (t = gm_FindObjectInst(m->spawn.objId)) != 0)
+  if (sp->objId != -1 && (t = gm_FindObjectInst(sp->objId)) != 0)
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, t->objId, 0, 0);
   else
     gm_PlaceOnStage(ai_Chars[id].netId, b->id, -1, 0, 0);
   ai_Chars[id].workplace = WORLD_REF_NONE;
   ai_Chars[id].kind = AICHAR_SPAWNED;
-  if (m->spawn.item != 0) {
-    gm_CreateObject(ai_Chars[id].netId, m->spawn.item, 1);
+  if (sp->item != 0) {
+    gm_CreateObject(ai_Chars[id].netId, sp->item, 1);
     cm_UpdateHandObject(&ai_Chars[id]);
   }
   cm_LastCharId = ai_Chars[id].netId;
@@ -6220,6 +6264,8 @@ int cm_ExSpawnCharacter(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplySpawnCharacter(void *msg) { return cm_SpawnCharacter(msg, 0); }
 /* 0x4cbb90, message 0x4a (cm_SendFreeObject): frees the object gm_FindObjectInst finds; an object it does not
    find returns 1 */
 
