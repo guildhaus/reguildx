@@ -1878,8 +1878,10 @@ D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph) {
   return s;
 }
 
-void ch_ReleaseAnim(CHARACTER *ch, const char *name) {
-  D3SURF *surf = &CH_OBJ(ch)->material->surf[0];
+/* the record's slots of the animation name lose their name and play bit, as d3_ReleaseTexture releases every slot
+   of that name */
+static void ch_ReleaseClocks(CHARACTER *ch, const char *name) {
+  const D3SURF *surf = &CH_OBJ(ch)->material->surf[0];
   CHANIMCLOCK *c;
   int i;
 
@@ -1888,7 +1890,11 @@ void ch_ReleaseAnim(CHARACTER *ch, const char *name) {
       memset(c->name, 0, sizeof(c->name));
       c->playFlags &= ~CH_ANIM_PLAYING;
     }
-  d3_ReleaseTexture(surf, name);
+}
+
+void ch_ReleaseAnim(CHARACTER *ch, const char *name) {
+  ch_ReleaseClocks(ch, name);
+  d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], name);
 }
 
 void ch_ReleaseAnims(CHARACTER *ch) {
@@ -2134,6 +2140,9 @@ static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt,
                      (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
                      data->nframes, data->relative != 0, now, dt, endFrame, ch);
   ch_PutClock(s, c);
+  /* the engine's step releases the slot next, which has no hold */
+  if (r == 1)
+    ch_ReleaseClocks(ch, data->name);
   return r;
 }
 

@@ -282,9 +282,10 @@ The rules:
   the record's values to draw them (ch.c `ch_StartAnim`, `ch_ReleaseAnim`, `ch_SetAnimWord` and the others in ch.h,
   `ch_SetNext`); it reads a slot's frame and flags from the record (`ch_AnimFrame`, `ch_AnimWord`). A start takes the
   started slot whole, as the engine chose it (the first free one) and left its stop place and radius from the slot's
-  last use; a release clears the name and the play bit of every slot of that name, as the engine's. A turn starts in
-  the record as the engine starts a path (`ch_StartTurn`) and its path takes the record's clock; its end clears it
-  (`ch_EndTurn`, `ch_TurnEnded` reads it), and so does the step when the engine frees a path that ends without hold.
+  last use; a release clears the name and the play bit of every slot of that name, as the engine's does, whether the
+  shared code releases it or the step ends an animation without hold (`ch_StepClock`). A turn starts in the record as
+  the engine starts a path (`ch_StartTurn`) and its path takes the record's clock; its end clears it (`ch_EndTurn`,
+  `ch_TurnEnded` reads it), and so does the step when the engine frees a path that ends without hold.
   The cart's place, its angles and its body's place at its last move are written in the record first, and the cart's
   engine object follows (`ch_AttachTransport`, `ch_PlaceTransport`; `d3_YawTo` reads the object, which stands at the
   record's place). Before and after each tick's step and at the minute before its hash (ch.c `ch_KeepAnims`) the
