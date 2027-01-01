@@ -45,7 +45,7 @@ The rules:
   objects' holders, rebuilt from `ownerId` on load. In f3gm.c; save: no; netsum: `obj*` in the building's row.
 - `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
   effect, production window scroll and a bank's offers for the machine's player. In f3gm.c; save: the offers in the
-  trailer; netsum: the offers, `prodScroll` and `smokeEffect` local in the building's row.
+  trailer; netsum: `prodScroll` and `smokeEffect` local in the building's row.
 - `ai_ObjectLinks` (AIOBJLINKS x 0x5008, by the place in `ai_Objects`): Derived from the objects' holders: the head of
   the objects an object holds and the next object of its own list, rebuilt from `ownerId` on load. In f3gmt.c; save:
   no; netsum: `parent`, `next` in the object's row.
