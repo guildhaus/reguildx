@@ -97,7 +97,7 @@ int ai_BuildingAimPoints(AIBLD *x, D3VECTOR *a, AIBLD *y, D3VECTOR *b) {
    (gv_CannonCost) within a quarter of p's goods; the shot goes into ai_CannonShot, 1 when aimed */
 
 int ai_AimCannon(AICHAR *p, AIBLD *b, AIBLD *t) {
-  GVEFFECT *cn;
+  CANNONSLOT *cn;
   G9KIND kind;
   D3VECTOR4 pa;
   D3VECTOR4 pb;

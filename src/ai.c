@@ -1098,7 +1098,7 @@ void ai_EvaluateProductionCategory2(AICHAR *ch) {
   void *x;
   AIINFO info;
   int i, j, k, n, id, found;
-  struct G15PLANT *v71;
+  struct PLANT *v71;
   int r, y, idx;
 
   a = gm_Query(AI_BLD_OBJECTS(ai_BuildingOf(ch->workplace)), 2, 6, 0, ob_POTENTIAL);
@@ -4417,7 +4417,7 @@ void ai_FreeJobCharacters(AICHAR *ch, int n) {
 void ai_SendJobOrders(AIINFO *info) {
   HEEVENT *job;
   AIOBJ *o;
-  G15PLANT *map, *pl, *found;
+  PLANT *map, *pl, *found;
   int type, n, total, base, i, k;
   AIOBJ *v;
 

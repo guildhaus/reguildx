@@ -8,7 +8,7 @@ struct AICHAR;
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 #include "sv_types.h"
-#include "world.h" /* SVWEATHER, sv_Weather, sv_WinterWx_idx */
+#include "world.h" /* SVWEATHER, sv_Weather, sv_WinterWeather */
 #include "d3_types.h" /* D3VECTOR4 (the stored view, the drag and scroll vectors) */
 #include <windows.h> /* MSG (sv_Message) */
 #include "netrec.h" /* NETREC_AT_VOID: the poll's call site */
@@ -219,7 +219,7 @@ void sv_ChatConsole(void);                                      /* 0x52fe10 */
 void sv_UpdateQuickChat(void);                                  /* 0x530100 */
 void sv_UpdateWeather(void);                                    /* 0x5301a0 */
 void sv_WeatherFrame(void);                                     /* 0x530670 */
-/* sv_WinterWx_idx: sv_SetupWeather keeps the rain emitter unless SV_WINTER_SNOW, the snow emitter unless
+/* sv_WinterWeather: sv_SetupWeather keeps the rain emitter unless SV_WINTER_SNOW, the snow emitter unless
    SV_WINTER_NONE */
 #define SV_WINTER_NONE 0
 #define SV_WINTER_SNOW 1

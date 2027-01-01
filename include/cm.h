@@ -10,7 +10,7 @@ struct CHARACTER;
 struct GMSTOCK;
 struct D3BGF;
 struct D3TRAIN;
-struct G15PLANT;
+struct PLANT;
 struct SBBANK;
 struct SBSAMPLE;
 struct AITIME;
@@ -577,7 +577,7 @@ void hmt_SetPendingElection(int v); /* 0x4ad1b0 */
 struct CHACTION *ch_AddAction(struct CHARACTER *ch, unsigned int type,
                               ...);     /* 0x40b2f0, ch.h ch_AddAction */
 struct G15TREE *veg_FindType(int type); /* 0x4bc5a0 */
-int veg_Fits(struct G15PLANT *p, int x, int z, int size); /* 0x4bc710 */
+int veg_Fits(struct PLANT *p, int x, int z, int size); /* 0x4bc710 */
 void gm_SelectModelVariant(
     struct AICHAR *o); /* 0x4fb5a0, f3gm.c: the model variant of the object o */
 struct CHARACTER *gm_PlaceOnStage(int id, int a, int b, struct D3VECTOR *p,

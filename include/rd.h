@@ -20,13 +20,13 @@ typedef struct
     G15TREE { /* 0x46 bytes, the vegetation types veg_Types ("TANNE", "BUCHE", "EICHE", ..; id 0 ends) */
   unsigned short id;    /* 0x00 */
   char name[0x40];      /* 0x02 */
-  unsigned char size;   /* 0x42, copied to G15PLANT.size (its size in cells) */
+  unsigned char size;   /* 0x42, copied to PLANT.size (its size in cells) */
   unsigned char states; /* 0x43, growth states per model */
   unsigned char lastState; /* 0x44, the last growth state */
   char pad45;
 } G15TREE;
 
-#include "rd_types.h" /* G15BK, G15PLANT */
+#include "rd_types.h" /* G15BK, PLANT */
 
 typedef struct G15ROAD { /* 0x1020 bytes, rd_Road */
   struct D3FLMAP *map;   /* 0x00, the town's terrain map (d3_Scenes_afa5[0].map) */
@@ -91,23 +91,23 @@ int rd_PointsNear(struct D3VECTOR *pos, int n, struct D3VECTOR4 *pts);
 char rd_CollectNamed(struct D3OBJECT *obj, void *ctx);
 struct D3OBJECT *rd_RandomNamedObject(char *name);
 G15TREE *veg_FindType(int type);
-#define VEG_PLACES ((int)(sizeof(((G15PLANTMAP *)0)->plants) / sizeof(G15PLANT)))
-G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z);
-G15PLANT *veg_FindPlantObject(G15PLANT *p, struct D3OBJECT *obj);
-G15PLANT *veg_FindPlantId(G15PLANT *p, int id);
-G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z);
-int veg_Fits(G15PLANT *p, int x, int z, int size);
-G15PLANT *veg_SetPlant(G15PLANT *p, int x, int z, int type, int fall);
-void veg_GrowPlants(G15PLANT *p);
-void veg_LoadModel(G15PLANT *q, int fall);
-void veg_ShowPlants(G15PLANT *p);
-void veg_HidePlants(G15PLANT *p);
+#define VEG_PLACES ((int)(sizeof(((PLANTMAP *)0)->plants) / sizeof(PLANT)))
+PLANT *veg_FindPlantAt(PLANT *p, int x, int z);
+PLANT *veg_FindPlantObject(PLANT *p, struct D3OBJECT *obj);
+PLANT *veg_FindPlantId(PLANT *p, int id);
+PLANT *veg_FindPlantArea(PLANT *p, int x, int z);
+int veg_Fits(PLANT *p, int x, int z, int size);
+PLANT *veg_SetPlant(PLANT *p, int x, int z, int type, int fall);
+void veg_GrowPlants(PLANT *p);
+void veg_LoadModel(PLANT *q, int fall);
+void veg_ShowPlants(PLANT *p);
+void veg_HidePlants(PLANT *p);
 /* the plant places of the forest b (gm_PlantMaps), 0 for another building */
-G15PLANT *veg_Plants(const struct AIBLD *b);
+PLANT *veg_Plants(const struct AIBLD *b);
 /* the model of the plant p, a place of gm_PlantMaps: each machine's, 0 none */
-struct D3OBJECT **veg_Model(const G15PLANT *p);
+struct D3OBJECT **veg_Model(const PLANT *p);
 /* a free map of gm_PlantMaps for the forest b, its places free; 0 when none is left */
-G15PLANTMAP *veg_AllocMap(void);
+PLANTMAP *veg_AllocMap(void);
 /* the port's: forgets every plant's model (a load's scene is a new one, whose plants get theirs again) */
 void veg_ForgetModels(void);
 /* frees the plant map of b with its models */

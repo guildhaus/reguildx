@@ -50,7 +50,7 @@ struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
-struct G15PLANT;
+struct PLANT;
 struct HMTSONG;
 struct AITIME;
 
@@ -4493,7 +4493,7 @@ void he_RunMoneyMessenger(HEEVENT *e) {
 void he_AllocHarvest(HEEVENT *e) {
   AIBLD *b;
   AICHAR *c;
-  G15PLANT *pl, *plants;
+  PLANT *pl, *plants;
   AIOBJ *o;
 
   e->end = ai_Clock;
@@ -4540,8 +4540,8 @@ void he_AllocHarvest(HEEVENT *e) {
 void he_RunHarvest(HEEVENT *e) {
   AIBLD *b;
   AICHAR *c;
-  G15PLANT *pl, *plants, *ripe;
-  G15PLANT cut;
+  PLANT *pl, *plants, *ripe;
+  PLANT cut;
   G15TREE *t;
   const AIBLDPROTO *bt;
   EVTSCRIPT *sc;

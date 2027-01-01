@@ -8,7 +8,7 @@ pub const per_map = 64;
 pub const map_count = 256;
 
 pub const Plant = extern struct {
-    pub const c_name = "G15PLANT";
+    pub const c_name = "PLANT";
 
     /// from ai_Ids.nextPlantId; the plant's model is named by it
     id: i32,
@@ -28,7 +28,7 @@ pub const Plant = extern struct {
 
 /// The plant places of a forest, named by its building (AIBLD.plantMap).
 pub const PlantMap = extern struct {
-    pub const c_name = "G15PLANTMAP";
+    pub const c_name = "PLANTMAP";
 
     plants: [per_map]Plant,
     /// held by a forest; a free map is no state

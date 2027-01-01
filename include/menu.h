@@ -6,7 +6,7 @@
 struct D3SM;
 
 #include "menu_types.h" /* OPTIONBYTES */
-#include "world.h" /* EFFECTREC, SHOTVEL, SHOTREC, EFFECTSTATE, ai_EffectState */
+#include "world.h" /* SHOTWIND, SHOTVEL, SHOTREC, WIND, ai_Wind */
 
 typedef struct FILEREC { /* 0x210 bytes, a file of ai_ListFiles's list */
   int ctrl; /* 0x00, the caller's slot header: ai_FilePickWindow keeps the file's text control here */
@@ -47,7 +47,7 @@ _Static_assert(sizeof(WVECTOR) == sizeof(D3VECTOR), "WVECTOR");
 static inline D3VECTOR *d3_WorldVec(WVECTOR *v) { return (D3VECTOR *)v; }
 static inline WVECTOR d3_ToWorldVec(const D3VECTOR *v) { return (WVECTOR){v->x, v->y, v->z}; }
 
-extern EFFECTREC ai_DefaultEffect; /* 0x62de60 */
+extern SHOTWIND ai_DefaultEffect; /* 0x62de60 */
 extern float
     ai_ShotDrag; /* 0x62de58, .data: the drag coefficient of a cannon ball, 1.5 */
 extern float

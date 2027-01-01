@@ -41,7 +41,7 @@
 #include "netsum.h"
 #include "worldguard.h"
 
-/* what a machine keeps for an effect slot of gv_Effects beside the World's: the balls' scene objects, the callback
+/* what a machine keeps for an effect slot of gv_CannonSlots beside the World's: the balls' scene objects, the callback
    a cannon window sets for its shot table and its argument, and the default callback's argument */
 typedef struct GVEFFECTVIEW {
   struct D3OBJECT *balls[3];
@@ -182,7 +182,7 @@ int gv_EffectNotifyOwner(GVEFFARG *a) {
   }
   return 0;
 }
-/* after a load has read gv_Effects (ls.c ls_ReadEnvironment): each slot's view reports to its owner again
+/* after a load has read gv_CannonSlots (ls.c ls_ReadEnvironment): each slot's view reports to its owner again
    (gv_EffectNotifyOwner), as the original's reader set it */
 void gv_TakeLoadedEffects(void) {
   int i;
@@ -192,24 +192,24 @@ void gv_TakeLoadedEffects(void) {
     gv_EffectViews[i].cb = gv_EffectNotifyOwner;
   }
 }
-/* 0x4eddf0, resets the effect slots gv_Effects: all zero, then id -1 and the floats charge[0] / charge[1] /
-   charge[2] = 1.0, their views without balls or callback; gv_LastTime := ai_Clock; clears the cannon scene state (8
+/* 0x4eddf0, resets the effect slots gv_CannonSlots: all zero, then id -1 and the floats charge[0] / charge[1] /
+   charge[2] = 1.0, their views without balls or callback; gv_CannonClock := ai_Clock; clears the cannon scene state (8
    ints from gv_Cannon.bld) and sets gv_Cannon.bld to -1 */
 
 void unk_ResetEffectSlots(void) {
   int i;
 
-  memset(gv_Effects, 0, sizeof(gv_Effects));
+  memset(gv_CannonSlots, 0, sizeof(gv_CannonSlots));
   for (i = 0; i < 8; i++) {
     memset(gv_EffectViews[i].balls, 0, sizeof(gv_EffectViews[i].balls));
     gv_EffectViews[i].cb = 0;
     gv_EffectViews[i].arg = 0;
-    gv_Effects[i].id = -1;
-    gv_Effects[i].charge[0] = 1.0f;
-    gv_Effects[i].charge[1] = 1.0f;
-    gv_Effects[i].charge[2] = 1.0f;
+    gv_CannonSlots[i].id = -1;
+    gv_CannonSlots[i].charge[0] = 1.0f;
+    gv_CannonSlots[i].charge[1] = 1.0f;
+    gv_CannonSlots[i].charge[2] = 1.0f;
   }
-  gv_LastTime = ai_Clock;
+  gv_CannonClock = ai_Clock;
   memset(&gv_Cannon, 0, sizeof(gv_Cannon));
   gv_Cannon.bld = -1;
 }
@@ -238,21 +238,21 @@ void gv_FreeEffectObjects(void) {
   } while (k < 8);
   d3if_SelectScene(sc, 1);
 }
-/* 0x4eded0, the effect slot (gv_Effects) whose id (+0) is id, 0 when none; -1 never matches */
+/* 0x4eded0, the effect slot (gv_CannonSlots) whose id (+0) is id, 0 when none; -1 never matches */
 
-GVEFFECT *gv_FindEffect(int id) {
+CANNONSLOT *gv_FindEffect(int id) {
   int *p;
   int i;
 
   if (id != -1) {
     i = 0;
-    p = (int *)gv_Effects;
+    p = (int *)gv_CannonSlots;
     do {
       if (*p == id)
-        return &gv_Effects[i];
+        return &gv_CannonSlots[i];
       p += 0x5c;
       i++;
-    } while ((intptr_t)p < (intptr_t)&gv_Effects[8]);
+    } while ((intptr_t)p < (intptr_t)&gv_CannonSlots[8]);
   }
   return 0;
 }
@@ -264,22 +264,22 @@ void gv_ReleaseEffect(int id) {
 
   if (id != -1) {
     for (i = 0; i < 8; i++) {
-      if (gv_Effects[i].id == id)
+      if (gv_CannonSlots[i].id == id)
         goto found;
     }
     return;
   found:
-    gv_Effects[i].flags |= 4;
+    gv_CannonSlots[i].flags |= 4;
     for (n = 0; n < 3; n++) {
-      if ((gv_Effects[i].parts[n].state & 2) != 0)
+      if ((gv_CannonSlots[i].parts[n].state & 2) != 0)
         return;
     }
-    gv_Effects[i].id = -1;
-    gv_Effects[i].flags = 0;
+    gv_CannonSlots[i].id = -1;
+    gv_CannonSlots[i].flags = 0;
   }
 }
 
-/* 0x4edf80, the per-frame update of the effect slots (the cannon balls in flight): the minutes since gv_LastTime (*
+/* 0x4edf80, the per-frame update of the effect slots (the cannon balls in flight): the minutes since gv_CannonClock (*
    1/60 * 0.1) are added to the three fade values of every used slot (up to 1.0); each part in flight (state 1) moves
    one step (ai_StepShot, ai_StepShotSlow when the slot is slow) and gets its "kugel" object placed at the ball; a
    ball that left the map (3) or landed (2: the explosion gv_ExplodeShot) loses its object and is reported to the
@@ -295,39 +295,39 @@ void gv_UpdateEffects(void) {
   int i, j;
   int idle;
 
-  dt = gm_MinutesBetween(&gv_LastTime, &ai_Clock);
+  dt = gm_MinutesBetween(&gv_CannonClock, &ai_Clock);
   if (dt < 0)
     dt = 0;
-  gv_LastTime = ai_Clock;
+  gv_CannonClock = ai_Clock;
   scene = d3_CurrentScene;
   step = (float)dt * 0.016666668f;
   step = step * 0.1f;
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   for (i = 0; i < 8; i++) {
-    if (gv_Effects[i].id == -1)
+    if (gv_CannonSlots[i].id == -1)
       continue;
     idle = 0;
-    gv_Effects[i].charge[0] += step;
-    gv_Effects[i].charge[1] += step;
-    gv_Effects[i].charge[2] += step;
-    gv_Effects[i].charge[0] = gv_Effects[i].charge[0] < 1.0f ? gv_Effects[i].charge[0] : 1.0f;
-    gv_Effects[i].charge[1] = gv_Effects[i].charge[1] < 1.0f ? gv_Effects[i].charge[1] : 1.0f;
-    gv_Effects[i].charge[2] = gv_Effects[i].charge[2] < 1.0f ? gv_Effects[i].charge[2] : 1.0f;
-    if ((gv_Effects[i].flags & 2) == 0) {
-      if (gv_Effects[i].flags & 4)
-        gv_ReleaseEffect(gv_Effects[i].id);
+    gv_CannonSlots[i].charge[0] += step;
+    gv_CannonSlots[i].charge[1] += step;
+    gv_CannonSlots[i].charge[2] += step;
+    gv_CannonSlots[i].charge[0] = gv_CannonSlots[i].charge[0] < 1.0f ? gv_CannonSlots[i].charge[0] : 1.0f;
+    gv_CannonSlots[i].charge[1] = gv_CannonSlots[i].charge[1] < 1.0f ? gv_CannonSlots[i].charge[1] : 1.0f;
+    gv_CannonSlots[i].charge[2] = gv_CannonSlots[i].charge[2] < 1.0f ? gv_CannonSlots[i].charge[2] : 1.0f;
+    if ((gv_CannonSlots[i].flags & 2) == 0) {
+      if (gv_CannonSlots[i].flags & 4)
+        gv_ReleaseEffect(gv_CannonSlots[i].id);
       continue;
     }
     for (j = 0; j < 3; j++) {
-      if (gv_Effects[i].parts[j].state == 0) {
+      if (gv_CannonSlots[i].parts[j].state == 0) {
         if (++idle >= 3) {
-          gv_Effects[i].flags &= ~2;
-          if (gv_Effects[i].flags & 4)
-            gv_ReleaseEffect(gv_Effects[i].id);
+          gv_CannonSlots[i].flags &= ~2;
+          if (gv_CannonSlots[i].flags & 4)
+            gv_ReleaseEffect(gv_CannonSlots[i].id);
         }
-      } else if (gv_Effects[i].parts[j].state == 1) {
-        if (gv_Effects[i].slow == 0 ? ai_StepShot(&gv_Effects[i].parts[j])
-                                   : ai_StepShotSlow(&gv_Effects[i].parts[j])) {
+      } else if (gv_CannonSlots[i].parts[j].state == 1) {
+        if (gv_CannonSlots[i].slow == 0 ? ai_StepShot(&gv_CannonSlots[i].parts[j])
+                                   : ai_StepShotSlow(&gv_CannonSlots[i].parts[j])) {
           if (gv_EffectViews[i].balls[j] == 0) {
             gv_EffectViews[i].balls[j] =
                 d3_CreateObject(0, &d3_Origin.v, &d3_ZeroRot, "kugel");
@@ -335,9 +335,9 @@ void gv_UpdateEffects(void) {
             gv_EffectViews[i].balls[j]->stateFlags |= D3OF_TRANSIENT;
             gv_EffectViews[i].balls[j]->objectFlags &= ~D3OF_SIMPLESHADOW;
           }
-          d3_SetObjectPos(gv_EffectViews[i].balls[j], d3_WorldVec(&gv_Effects[i].parts[j].pos));
+          d3_SetObjectPos(gv_EffectViews[i].balls[j], d3_WorldVec(&gv_CannonSlots[i].parts[j].pos));
         }
-        if (gv_Effects[i].parts[j].state == 3) {
+        if (gv_CannonSlots[i].parts[j].state == 3) {
           if (gv_EffectViews[i].balls[j] != 0) {
             d3if_Delete(gv_EffectViews[i].balls[j]);
             gv_EffectViews[i].balls[j] = 0;
@@ -353,9 +353,9 @@ void gv_UpdateEffects(void) {
              is shared, given in place at a landing alone */
           if (gv_EffectViews[i].cb != 0 && gv_EffectViews[i].cb != gv_EffectNotifyOwner)
             gv_EffectViews[i].cb(gv_EffectViews[i].arg);
-          gv_Effects[i].parts[j].state = 0;
-          gv_Effects[i].busy[j] = 0;
-        } else if (gv_Effects[i].parts[j].state == 2) {
+          gv_CannonSlots[i].parts[j].state = 0;
+          gv_CannonSlots[i].busy[j] = 0;
+        } else if (gv_CannonSlots[i].parts[j].state == 2) {
           idle++;
           if (gv_EffectViews[i].balls[j] != 0) {
             d3if_Delete(gv_EffectViews[i].balls[j]);
@@ -365,29 +365,29 @@ void gv_UpdateEffects(void) {
              in place; the original's machine whose answer started it sent the damage, and the news went
              by the slot's callback, which the shooter's cannon window takes for its own table (svcannon.c) */
           region = ai_SharedBegin(AI_PART_EVENTS);
-          gv_ExplodeShot(1, gv_Effects[i].id, &gv_Effects[i].parts[j], &landed);
+          gv_ExplodeShot(1, gv_CannonSlots[i].id, &gv_CannonSlots[i].parts[j], &landed);
           landed.cur = j;
-          netsum_Trace("cannon: a ball of slot %d lands at %d %d %d with %d, buildings %d %d %d", gv_Effects[i].id,
-                       (int)gv_Effects[i].parts[j].pos.x, (int)gv_Effects[i].parts[j].pos.y,
-                       (int)gv_Effects[i].parts[j].pos.z, (int)gv_Effects[i].parts[j].energy, landed.recs[0].bldId,
-                       landed.recs[1].bldId, landed.recs[2].bldId);
+          netsum_Trace("cannon: a ball of slot %d lands at %d %d %d with %d, buildings %d %d %d", gv_CannonSlots[i].id,
+                       (int)gv_CannonSlots[i].parts[j].pos.x, (int)gv_CannonSlots[i].parts[j].pos.y,
+                       (int)gv_CannonSlots[i].parts[j].pos.z, (int)gv_CannonSlots[i].parts[j].energy,
+                       landed.recs[0].bldId, landed.recs[1].bldId, landed.recs[2].bldId);
           gv_EffectNotifyOwner(&landed);
           ai_SharedEnd(region);
           if (gv_EffectViews[i].arg != 0)
             *gv_EffectViews[i].arg = landed;
           if (gv_EffectViews[i].cb != 0 && gv_EffectViews[i].cb != gv_EffectNotifyOwner)
             gv_EffectViews[i].cb(gv_EffectViews[i].arg);
-          gv_Effects[i].parts[j].state = 0;
-          gv_Effects[i].busy[j] = 0;
+          gv_CannonSlots[i].parts[j].state = 0;
+          gv_CannonSlots[i].busy[j] = 0;
           if (gv_EffectViews[i].arg != 0)
             gv_EffectViews[i].arg->cur = -1;
         }
       }
     }
     if (idle >= 3) {
-      gv_Effects[i].flags &= ~2;
-      if (gv_Effects[i].flags & 4)
-        gv_ReleaseEffect(gv_Effects[i].id);
+      gv_CannonSlots[i].flags &= ~2;
+      if (gv_CannonSlots[i].flags & 4)
+        gv_ReleaseEffect(gv_CannonSlots[i].id);
     }
   }
   d3if_SelectScene(scene, 1);
@@ -510,7 +510,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
     }
   }
   {
-    EFFECTREC wind;
+    SHOTWIND wind;
     m = shot->energy * 0.1f;
     wind.pos.x = shot->wind.pos.x;
     wind.pos.z = shot->wind.pos.z;
@@ -592,7 +592,7 @@ int gv_ReserveEffect(int id) {
   first = -1;
   if (id != -1) {
     i = 0;
-    p = (int *)gv_Effects;
+    p = (int *)gv_CannonSlots;
     do {
       if (*p == -1) {
         if (first == -1)
@@ -601,9 +601,9 @@ int gv_ReserveEffect(int id) {
         return 1;
       p += 0x5c;
       i++;
-    } while ((intptr_t)p < (intptr_t)&gv_Effects[8]);
+    } while ((intptr_t)p < (intptr_t)&gv_CannonSlots[8]);
     if (first >= -1) {
-      p = (int *)gv_Effects;
+      p = (int *)gv_CannonSlots;
       p[first * 0x5c] = id;
       return 1;
     }
@@ -618,19 +618,19 @@ int gv_StopEffect(int id) {
 
   if (id != -1) {
     for (i = 0; i < 8; i++) {
-      if (gv_Effects[i].id == id)
+      if (gv_CannonSlots[i].id == id)
         goto found;
     }
   }
   return 0;
 found:
-  gv_Effects[i].flags = 4;
+  gv_CannonSlots[i].flags = 4;
   for (n = 0; n < 3; n++) {
-    if (gv_Effects[i].parts[n].state != 0)
+    if (gv_CannonSlots[i].parts[n].state != 0)
       return 1;
   }
-  gv_Effects[i].id = -1;
-  gv_Effects[i].flags = 0;
+  gv_CannonSlots[i].id = -1;
+  gv_CannonSlots[i].flags = 0;
   return 1;
 }
 
@@ -664,7 +664,7 @@ int gv_FireShots(const AIBLD *bld, const AICHAR *ch, SHOTREC *a, SHOTREC *b, SHO
   int first;
   int r;
   int mode;
-  GVEFFECT *e;
+  CANNONSLOT *e;
   GVSHOTMSG m;
 
   memcpy(&v2, &v, sizeof(v2));
@@ -722,18 +722,18 @@ int gv_FireShots(const AIBLD *bld, const AICHAR *ch, SHOTREC *a, SHOTREC *b, SHO
 }
 /* 0x4eedd0, the effect slot of the id or 0 */
 
-GVEFFECT *gv_GetEffect(int id) {
-  GVEFFECT *p;
+CANNONSLOT *gv_GetEffect(int id) {
+  CANNONSLOT *p;
   int i;
 
   i = 0;
-  p = gv_Effects;
+  p = gv_CannonSlots;
   do {
     if (p->id == id)
-      return &gv_Effects[i];
+      return &gv_CannonSlots[i];
     p++;
     i++;
-  } while ((intptr_t)p < (intptr_t)&gv_Effects[8]);
+  } while ((intptr_t)p < (intptr_t)&gv_CannonSlots[8]);
   return 0;
 }
 /* 0x4eee00, starts a received cannon ball (message 0x67, GVSHOTMSG) in the effect slot of m->id: the first free part
@@ -743,7 +743,7 @@ GVEFFECT *gv_GetEffect(int id) {
 int gv_StartShot(GVSHOTMSG *m) {
   float v, f;
   int mode, j;
-  GVEFFECT *e;
+  CANNONSLOT *e;
   SHOTREC part;
 
   v = m->v;
@@ -770,12 +770,12 @@ found:
 /* 0x4eeee0, sets the callback (+0x168) and its argument (+0x16c) of the slot of the id; without a callback the default one (0x4ed3f0) with the slot's record 0x6f0e48 + 0x38 * n */
 
 void gv_SetEffectCallback(int id, void *cb, void *arg) {
-  GVEFFECT *e;
+  CANNONSLOT *e;
 
   if (id != -1) {
     e = gv_GetEffect(id);
     if (e != 0) {
-      GVEFFECTVIEW *w = &gv_EffectViews[e - gv_Effects];
+      GVEFFECTVIEW *w = &gv_EffectViews[e - gv_CannonSlots];
 
       if (cb != 0) {
         w->cb = (int (*)(GVEFFARG *))cb;

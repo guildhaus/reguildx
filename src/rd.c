@@ -34,7 +34,7 @@ G15TREE *veg_FindType(int type) {
 }
 /* 0x4bc5f0, server:0x100139f0, the plant at cell x / z, 0 if none */
 
-G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
+PLANT *veg_FindPlantAt(PLANT *p, int x, int z) {
   int i;
 
   for (i = 0; i < VEG_PLACES; i++) {
@@ -45,7 +45,7 @@ G15PLANT *veg_FindPlantAt(G15PLANT *p, int x, int z) {
 }
 /* 0x4bc640, the plant with 3D object obj, 0 if none */
 
-G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
+PLANT *veg_FindPlantObject(PLANT *p, D3OBJECT *obj) {
   int i;
 
   for (i = 0; i < VEG_PLACES; i++) {
@@ -56,7 +56,7 @@ G15PLANT *veg_FindPlantObject(G15PLANT *p, D3OBJECT *obj) {
 }
 /* 0x4bc670, the plant with id id, 0 if none */
 
-G15PLANT *veg_FindPlantId(G15PLANT *p, int id) {
+PLANT *veg_FindPlantId(PLANT *p, int id) {
   int i;
 
   for (i = 0; i < VEG_PLACES; i++) {
@@ -67,7 +67,7 @@ G15PLANT *veg_FindPlantId(G15PLANT *p, int id) {
 }
 /* 0x4bc6a0, server:0x10013a40, the plant whose area (size cells around it) covers cell x / z, 0 if none */
 
-G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z) {
+PLANT *veg_FindPlantArea(PLANT *p, int x, int z) {
   int i;
   int r;
 
@@ -83,7 +83,7 @@ G15PLANT *veg_FindPlantArea(G15PLANT *p, int x, int z) {
 }
 /* 0x4bc710, server:0x10013ab0, 1 if a plant of size cells fits at x / z (a free record, no plant there or in the area) */
 
-int veg_Fits(G15PLANT *p, int x, int z, int size) {
+int veg_Fits(PLANT *p, int x, int z, int size) {
   int free;
   int i, j, k;
 
@@ -108,9 +108,9 @@ int veg_Fits(G15PLANT *p, int x, int z, int size) {
    @original the free-record search leaves with goto add and tests i >= 0x40 after the loop (always true there):
    that test puts the not-found return 0 after the pops as in the original */
 
-G15PLANT *veg_SetPlant(G15PLANT *p, int x, int z, int type, int fall) {
+PLANT *veg_SetPlant(PLANT *p, int x, int z, int type, int fall) {
   G15TREE *t;
-  G15PLANT *q;
+  PLANT *q;
   int i;
 
   t = veg_FindType(type);
@@ -159,7 +159,7 @@ found:
 }
 /* 0x4bc8d0, the plants grow one state (their objects are rebuilt by 0x4bcb90) */
 
-void veg_GrowPlants(G15PLANT *p) {
+void veg_GrowPlants(PLANT *p) {
   int i;
   G15TREE *t;
 
@@ -181,7 +181,7 @@ void veg_GrowPlants(G15PLANT *p) {
 /* 0x4bc940, loads plant q's model ("%svegetation/" "*pfl_<type>_0<n>[_FALL].ogr"), names it "_ID<id>" and places it
    on the height map (origin + x * axisx + z * axisz + height * axisy). */
 
-void veg_LoadModel(G15PLANT *q, int fall) {
+void veg_LoadModel(PLANT *q, int fall) {
   G15TREE *t;
   int n;
   D3OBJECT *o;
@@ -235,7 +235,7 @@ void veg_LoadModel(G15PLANT *q, int fall) {
 }
 /* 0x4bcb90, shows the plants (loading missing models) */
 
-void veg_ShowPlants(G15PLANT *p) {
+void veg_ShowPlants(PLANT *p) {
   int i;
 
   if (p == 0)
@@ -253,7 +253,7 @@ void veg_ShowPlants(G15PLANT *p) {
 }
 /* 0x4bcbe0, hides the plants */
 
-void veg_HidePlants(G15PLANT *p) {
+void veg_HidePlants(PLANT *p) {
   int i;
 
   if (p == 0)
@@ -272,8 +272,8 @@ G15TREE veg_Types[] = {{ob_KIEFER, "TANNE", 3, 1, 4, 0},
 /* the plants' models, each machine's: by the place's map and index in gm_PlantMaps */
 static D3OBJECT *veg_Models[sizeof(gm_PlantMaps) / sizeof(gm_PlantMaps[0])][VEG_PLACES];
 
-G15PLANT *veg_Plants(const AIBLD *b) {
-  G15PLANTMAP *m;
+PLANT *veg_Plants(const AIBLD *b) {
+  PLANTMAP *m;
 
   if (b == 0 || b->type != gb_WALDSTUECK)
     return 0;
@@ -281,15 +281,15 @@ G15PLANT *veg_Plants(const AIBLD *b) {
   return m != 0 ? m->plants : 0;
 }
 
-D3OBJECT **veg_Model(const G15PLANT *p) {
-  size_t k = (size_t)((const char *)p - (const char *)gm_PlantMaps), map = k / sizeof(G15PLANTMAP);
+D3OBJECT **veg_Model(const PLANT *p) {
+  size_t k = (size_t)((const char *)p - (const char *)gm_PlantMaps), map = k / sizeof(PLANTMAP);
 
   return &veg_Models[map][p - gm_PlantMaps[map].plants];
 }
 
 void veg_ForgetModels(void) { memset(veg_Models, 0, sizeof(veg_Models)); }
 
-G15PLANTMAP *veg_AllocMap(void) {
+PLANTMAP *veg_AllocMap(void) {
   size_t i;
   int j;
 
@@ -306,7 +306,7 @@ G15PLANTMAP *veg_AllocMap(void) {
 }
 
 void veg_FreeMap(AIBLD *b) {
-  G15PLANTMAP *m = gm_PlantMapOf(b->plantMap);
+  PLANTMAP *m = gm_PlantMapOf(b->plantMap);
 
   if (m != 0) {
     m->used = 0;

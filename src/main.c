@@ -3370,7 +3370,7 @@ static void main_DayIncomes(void) {
    councils' new members come after the rank-ups, which leave them for the next day */
 static void main_DayTurn(void) {
   AISHARED region;
-  ORDMSGREC rec;
+  DISASTERS rec;
   int i;
 
   main_DayIncomes();

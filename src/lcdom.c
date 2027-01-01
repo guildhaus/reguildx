@@ -123,7 +123,7 @@ struct AIBLD;
 void ai_TechEffectsWindow(AIBLD *bld);
 extern RTNODE gm_TreeNodes[64]; /* 0x76fde0, f3gmt.c */
 void ob_HandleBepflanzung(AIBLD *bld);
-void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants);
+void ai_HandlePickedPlant(AIBLD *bld, struct PLANT *plants);
 void ai_TalentWindow(struct AIBLD *bld, struct AIOBJ *room, int talent);
 void ai_PamphletWindow(struct AIBLD *bld);
 void ai_FeastWindow(AIBLD *bld, AIOBJ *table);
@@ -6867,8 +6867,8 @@ void ob_HandleBepflanzung(AIBLD *bld) {
                                              floats with the float zero (ebp): not a float as D3VECTOR4's w */
   /* clang-format on */
   D3TEXFLAGS tf;
-  G15PLANT *plants;
-  G15PLANT *plant;
+  PLANT *plants;
+  PLANT *plant;
   G15TREE *type;
   D3OBJECT *model;
   D3OBJECT *obj;
@@ -6964,7 +6964,7 @@ void ob_HandleBepflanzung(AIBLD *bld) {
       slot = cm_SetPlant(bld->id, x, z, type->id, 0, -1);
       while (cm_GetSlotState(slot) == CM_SLOT_PENDING)
         sv_RunFrame(0, 0x677c7);
-      plant = (G15PLANT *)cm_GetSlotValue(slot);
+      plant = (PLANT *)cm_GetSlotValue(slot);
       if (plant != 0) {
         price = (int)gm_ItemPrice(type->id, 100);
         cost = (int)(price * 0.5);
@@ -7040,8 +7040,8 @@ void ob_HandleBepflanzung(AIBLD *bld) {
    the character's netId, the plant's id); else the caption names the plant (text 0x8f with its object name) or
    says it is not ripe yet (text 0x8e) */
 
-void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants) {
-  G15PLANT *plant;
+void ai_HandlePickedPlant(AIBLD *bld, struct PLANT *plants) {
+  PLANT *plant;
   int i;
 
   if (ai_PickedObject == 0)

@@ -258,7 +258,7 @@ static void init_RoomNoOp(
     void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x5015e0 */
 static void init_NoRoomNoOp(
     void); /* unlinked, folded into rmsg's static ai_MsgNoOp (below init_ShowBuildingScene); tl:0x501650 */
-struct G15PLANT;
+struct PLANT;
 void ai_FavourComment(CHARACTER *a);
 
 /* ---- the start-of-game setup rules 0x50e0d0 .. 0x50e5a0 (no strings; ROUGH drafts) ---- */

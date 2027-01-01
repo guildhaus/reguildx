@@ -441,14 +441,14 @@ static void cm_OutcomeDone(void) {
 
   cm_Fight->outcome.set = 1;
   if (p != 0)
-    cm_FightOutcomes[p - cm_Parties_arr] = cm_Fight->outcome;
+    cm_FightOutcomes[p - cm_Parties] = cm_Fight->outcome;
   cm_Fight->outcome.party = -1;
 }
 
 int cm_FightOutcome(int slot, int *head, const int **health, const int **lost) {
   CMOUTCOME *o = &cm_FightOutcomes[slot];
 
-  if (o->set && cm_Parties_arr[slot].id != -1 && o->party != cm_Parties_arr[slot].id)
+  if (o->set && cm_Parties[slot].id != -1 && o->party != cm_Parties[slot].id)
     o->set = 0;
   if (!o->set)
     return 0;
@@ -4514,7 +4514,7 @@ static int cm_FightOfFighter(int id) {
    his body's name (cm_AddFighter) and walk contacts */
 int cm_FightCanOpen(const CMPARTY *a) {
   static int traced[CM_PARTY_RECORDS]; /* the party id + 1 whose wait its record traced */
-  int i, id, k, r = (int)(a - cm_Parties_arr);
+  int i, id, k, r = (int)(a - cm_Parties);
 
   if (cm_FightFreeSlot() == -1)
     return 0;

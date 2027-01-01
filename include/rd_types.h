@@ -15,6 +15,6 @@ typedef struct
    name recorded once), whatever the town's scene; the original grew a heap block per site */
 #define AI_SITES 16
 
-#include "world.h" /* G15PLANT, G15PLANTMAP, the World's */
+#include "world.h" /* PLANT, PLANTMAP, the World's */
 
 #endif

@@ -1341,11 +1341,11 @@ typedef struct AIMSG { /* 0xf8 bytes, given to cm_SendLongMessage */
       unsigned short good; /* 0x6e, the Domizil good (G9DOMIZIL.id) */
     } effect;
     struct
-    { /* the AI message 0x42 (ai_PostRandomMessages): the record a G14MSG view points
+    { /* the AI message 0x42 (ai_PostRandomMessages): the record a RANDOMMSG view points
          at (id at 0x58, type at 0x5c) */
-      int chr; /* 0x58, the character the message is for (G14MSG.id) */
+      int chr; /* 0x58, the character the message is for (RANDOMMSG.id) */
       unsigned short
-          type; /* 0x5c, the message type 0 .. 0x44 (G14MSG.type) */
+          type; /* 0x5c, the message type 0 .. 0x44 (RANDOMMSG.type) */
     } aiMsg;
     struct
     { /* the goods orders 0x14 / 0x15 (ai_SendJobOrders, lc.c's herb and search windows) */

@@ -1985,7 +1985,7 @@ pub const OfficeAward = extern struct {
 
 /// an AI message the random-message event runs (he_person.c he_RunRandomMessage; rmsg.c's callbacks take it)
 pub const RandomMessage = extern struct {
-    pub const c_name = "G14MSG";
+    pub const c_name = "RANDOMMSG";
 
     /// the netId of the character it is for
     id: i32,

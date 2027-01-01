@@ -5,7 +5,7 @@
 
 /// the town's grid: grid_size x grid_size cells over the scene (ord_GetGridCell)
 pub const grid_size = 8;
-/// the rounds of ord_StatisticsHistory_arr, the latest last
+/// the rounds of ord_StatisticsHistory, the latest last
 pub const rounds = 16;
 /// the five income sums of gm_IncomeHistory, a row each (gv.c)
 pub const income_sums = 5;
@@ -66,7 +66,7 @@ pub const Round = extern struct {
 /// The town's disasters' record, which the day's turn moves (f3gm.c ord_UpdateMessageEvent) and message 0x56 carries
 /// whole (ORDINITMSG).
 pub const Disasters = extern struct {
-    pub const c_name = "ORDMSGREC";
+    pub const c_name = "DISASTERS";
     pub const c_by_value = true;
 
     /// 1 the disasters run, 0 not yet, -1 none in this game

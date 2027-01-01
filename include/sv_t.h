@@ -12,7 +12,7 @@ struct AIBLD;
 struct AIOBJ;
 struct AHMREC;
 struct GVGRAVE;
-struct GVEFFECT;
+struct CANNONSLOT;
 struct CANNONSCENE;
 
 typedef struct
@@ -361,10 +361,10 @@ void ai_CannonCamera(
     struct CANNONSCENE *sc); /* 0x57f0e0, the cannon camera update */
 void ai_CannonPanel(
     struct AIBLD *rec, struct CANNONSCENE *sc,
-    struct GVEFFECT *run); /* 0x57f890, the cannon control panel */
+    struct CANNONSLOT *run); /* 0x57f890, the cannon control panel */
 void ai_CannonBuildPanel(
     struct CANNONSCENE *sc,
-    struct GVEFFECT *run); /* 0x580a90, builds the cannon control panel */
+    struct CANNONSLOT *run); /* 0x580a90, builds the cannon control panel */
 extern unsigned char ai_TurnTable
     [0x4000]; /* 0x6f5f60, the 0x4000-byte table ai_ClearTurnTable clears at engine open (nothing else refers to it) */
 void ai_SlotKeys(

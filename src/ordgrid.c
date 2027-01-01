@@ -48,7 +48,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   int sumC, sumA;        /* 0x1c, 0x20 */
   float score;           /* 0x24 */
   float rate;            /* 0x28, ord_RatingRate */
-  AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
+  AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClock) */
 } ORDSAVE;
 extern GMHEAD gm_OwnNameHeadsTbl [8];
 extern GMCHARSTATS gm_CharStatistics;

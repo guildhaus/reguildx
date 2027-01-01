@@ -4980,7 +4980,7 @@ static int cm_PlacePlant(G17PLANTMSG *pl, G17STAT *s) {
   char r = 2;
   int fits = 0;
   int save = d3_CurrentScene;
-  G15PLANT *o = 0;
+  PLANT *o = 0;
   AIBLD *b;
   G15TREE *t;
 
@@ -6984,7 +6984,7 @@ void cm_FightFlush(void) {
   cm_FightQueuedN = 0;
 }
 /* 0x4cc8e0, handler of message 0x56 (0x4c5e80's, no sender in the port): hands the message record to
-   ord_HandleMessageRecord ('init' / 'set ' copy it into ord_MessageRecord, 'dsbl' / 'enbl' toggle its enabled flag); 1
+   ord_HandleMessageRecord ('init' / 'set ' copy it into ord_Disasters, 'dsbl' / 'enbl' toggle its enabled flag); 1
    when refused */
 
 int cm_ExMessageRecord(G17MSG *m, G17STAT *s) {

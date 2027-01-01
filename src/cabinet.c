@@ -175,7 +175,7 @@ struct D3OBJECT;
 void ai_CannonAxes(CANNONSCENE *sc);
 void ai_CannonAim(CANNONSCENE *sc, float dt);
 void ai_CannonShotResults(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
+void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, CANNONSLOT *run,
                          int sel, int mask);
 int ai_CannonFireCheck(CANNONSCENE *sc);
 void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
@@ -201,7 +201,7 @@ void ai_CannonAxes(CANNONSCENE *sc);
 int ai_CannonFireCheck(CANNONSCENE *sc);
 void ai_CannonShotResults(CANNONSCENE *sc);
 float ai_CannonPitchRatio(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run, int sel, int mask);
+void ai_CannonSwitchAnim(AIBLD *rec, CANNONSCENE *sc, CANNONSLOT *run, int sel, int mask);
 void ai_CannonExplosion(CANNONSCENE *sc, AIBLD *rec);
 void ai_ShotTableReset(void);
 

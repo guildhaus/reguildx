@@ -29,7 +29,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 /* 0x4b6480, message 0: c gets a reward of 1..3 % of 0x50a640 */
 
-int ai_MsgRewardPct1to3(G14MSG *m) {
+int ai_MsgRewardPct1to3(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -48,7 +48,7 @@ int ai_MsgRewardPct1to3(G14MSG *m) {
 }
 /* 0x4b6570, message 1: as 0x4b6480 (2..4 %), not for c->officeKind == 0x0e */
 
-int ai_MsgRewardPct2to4(G14MSG *m) {
+int ai_MsgRewardPct2to4(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -70,7 +70,7 @@ int ai_MsgRewardPct2to4(G14MSG *m) {
    open office (state 3, applicants taken) of c's office column; the text gets the office's 0x253 + kind.
    The goto labels give the original's block layout (the shared 0x400 exit before the found body). */
 
-int ai_MsgOfficeApplicantPayment(G14MSG *m) {
+int ai_MsgOfficeApplicantPayment(RANDOMMSG *m) {
   AICHAR *c, *p;
   int i, j, n, v;
   double k;
@@ -116,7 +116,7 @@ found:
 }
 /* 0x4b6830, message: c pays 1..3 % of 0x50a640 (not for officeKind 0x0e) */
 
-int ai_MsgPayPct1to3(G14MSG *m) {
+int ai_MsgPayPct1to3(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -136,7 +136,7 @@ int ai_MsgPayPct1to3(G14MSG *m) {
 }
 /* 0x4b6920, message: c pays 1..4 % (not if 0x504ad0 of professionTitle is 7) */
 
-int ai_MsgPayPct1to4(G14MSG *m) {
+int ai_MsgPayPct1to4(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -156,7 +156,7 @@ int ai_MsgPayPct1to4(G14MSG *m) {
 }
 /* 0x4b6a20, message 5: 2..5 %, with a number 3..8 in the text */
 
-int ai_MsgRewardPct2to5(G14MSG *m) {
+int ai_MsgRewardPct2to5(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -175,7 +175,7 @@ int ai_MsgRewardPct2to5(G14MSG *m) {
 }
 /* 0x4b6b10, message 6 and 8: 1..3 %, the same body as message 0 (the two table entries share it) */
 
-int ai_MsgRewardPct1to3Type68(G14MSG *m) {
+int ai_MsgRewardPct1to3Type68(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -194,7 +194,7 @@ int ai_MsgRewardPct1to3Type68(G14MSG *m) {
 /* 0x4b6bf0, message: one of up to 12 buildings of the 0x501190(1, 5, 0x16) list is chosen (0x501190(1, 1, id)),
    c pays 2..6 % */
 
-int ai_MsgPayForBuilding(G14MSG *m) {
+int ai_MsgPayForBuilding(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   int n, v;
@@ -220,7 +220,7 @@ int ai_MsgPayForBuilding(G14MSG *m) {
 }
 /* 0x4b6d30, message: c pays 2..4 % */
 
-int ai_MsgPayPct2to4(G14MSG *m) {
+int ai_MsgPayPct2to4(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -238,7 +238,7 @@ int ai_MsgPayPct2to4(G14MSG *m) {
 }
 /* 0x4b6e10, message 10: c pays (1..2) * 1.25 % */
 
-int ai_MsgPayPct125(G14MSG *m) {
+int ai_MsgPayPct125(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -256,7 +256,7 @@ int ai_MsgPayPct125(G14MSG *m) {
 }
 /* 0x4b6ef0, message 11: c pays (2..4) / 120 */
 
-int ai_MsgPayPctOver120(G14MSG *m) {
+int ai_MsgPayPctOver120(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -276,7 +276,7 @@ int ai_MsgPayPctOver120(G14MSG *m) {
 static void ai_MsgNoOp(struct AICHAR *c);
 
 /* 0x4b6fd0, message: c pays 1..3 % (not for officeKind 0x0e; with item 0x290 only 0x4b70f0, which does nothing) */
-int ai_MsgPayPct1to3Type0c(G14MSG *m) {
+int ai_MsgPayPct1to3Type0c(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -306,7 +306,7 @@ static void ai_MsgNoOp(AICHAR *c) {
 }
 /* 0x4b7100, message 0x0d: c pays 2..4 % of its worth (0x50a640), skipped with item 0x290 */
 
-int ai_MsgPayPct2to4Type0d(G14MSG *m) {
+int ai_MsgPayPct2to4Type0d(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -326,7 +326,7 @@ int ai_MsgPayPct2to4Type0d(G14MSG *m) {
 }
 /* 0x4b7200, message 0x0e: c pays 1..2 % of its worth (0x50a640), skipped with item 0x290 and when the amount is above the worth */
 
-int ai_MsgPayPct1to2Type0e(G14MSG *m) {
+int ai_MsgPayPct1to2Type0e(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -348,7 +348,7 @@ int ai_MsgPayPct1to2Type0e(G14MSG *m) {
 }
 /* 0x4b7310, message 0x0f: c pays 1..4 % of its worth (0x50a640), skipped with item 0x290 and for title group 7 (gm_TitleGroup of professionTitle) */
 
-int ai_MsgPayPct1to4Type0f(G14MSG *m) {
+int ai_MsgPayPct1to4Type0f(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -370,7 +370,7 @@ int ai_MsgPayPct1to4Type0f(G14MSG *m) {
 }
 /* 0x4b7430, message 0x10: c pays 1..4 % of its worth (0x50a640) when it holds an office (officeKind or secondOffice), skipped with item 0x290 */
 
-int ai_MsgPayPct1to4OfficeType10(G14MSG *m) {
+int ai_MsgPayPct1to4OfficeType10(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -393,7 +393,7 @@ int ai_MsgPayPct1to4OfficeType10(G14MSG *m) {
 /* 0x4b7550, message 0x11: c pays 1..3 % of its worth (0x50a640), with the building ai_PickActionBuilding finds (kind
    bit 0x400000) and its gm_FindById result in the text; skipped with item 0x290 and without a building */
 
-int ai_MsgPayPct1to3BuildingType11(G14MSG *m) {
+int ai_MsgPayPct1to3BuildingType11(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   LARGE_INTEGER mask;
@@ -422,7 +422,7 @@ int ai_MsgPayPct1to3BuildingType11(G14MSG *m) {
 }
 /* 0x4b76b0, message: v = 1..2 % of 0x50a640 (not with item 0x290; types 0x12 and 0x13) */
 
-int ai_MsgPayPct1to2Type1213(G14MSG *m) {
+int ai_MsgPayPct1to2Type1213(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -443,7 +443,7 @@ int ai_MsgPayPct1to2Type1213(G14MSG *m) {
 /* 0x4b77b0, message 0x14: c pays v = 1..3 % of its worth (0x50a640), a number 2..16 in the text,
    skipped with item 0x290 */
 
-int ai_MsgPayPct1to3Count2to16Type14(G14MSG *m) {
+int ai_MsgPayPct1to3Count2to16Type14(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -465,7 +465,7 @@ int ai_MsgPayPct1to3Count2to16Type14(G14MSG *m) {
 /* 0x4b78c0, message 0x15: c befriends a random character (ai_FindPartnersRandomWalk, filter bits 0x600c00,
    liking 0..100): its opinion of c rises by 4..10 (cm_SendRelations) */
 
-int ai_MsgPartnerRelation4to10Type15(G14MSG *m) {
+int ai_MsgPartnerRelation4to10Type15(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -487,7 +487,7 @@ int ai_MsgPartnerRelation4to10Type15(G14MSG *m) {
 }
 /* 0x4b79c0, message 0x16: as 0x4b78c0 but only for a partner c likes 33..100; its opinion of c rises by 6..14 */
 
-int ai_MsgPartnerRelation6to14Type16(G14MSG *m) {
+int ai_MsgPartnerRelation6to14Type16(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -509,7 +509,7 @@ int ai_MsgPartnerRelation6to14Type16(G14MSG *m) {
 /* 0x4b7ac0, message 0x17: as 0x4b79c0 (liking 33..100) but the partner must be male, and the relation rises
    by 6..18 */
 
-int ai_MsgPartnerRelation6to18Type17(G14MSG *m) {
+int ai_MsgPartnerRelation6to18Type17(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -532,7 +532,7 @@ int ai_MsgPartnerRelation6to18Type17(G14MSG *m) {
    6..12 relation gift from c (cm_SendRelations); c pays v = 2..5 % of its worth (0x50a640), skipped with item
    0x290 */
 
-int ai_MsgBuildingOwnerRelationsType18(G14MSG *m) {
+int ai_MsgBuildingOwnerRelationsType18(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   int n, i, j, r, v;
@@ -575,7 +575,7 @@ int ai_MsgBuildingOwnerRelationsType18(G14MSG *m) {
    the same gm_TitleGroup gets a 1..8 relation gift from c (cm_SendRelations); c pays v = 1..4 % of its worth
    (0x50a640), the text carries 0x2a3 + secondOffice - 0x1e; skipped with item 0x290 */
 
-int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
+int ai_MsgOfficeGroupRelationsType19(RANDOMMSG *m) {
   AICHAR *c;
   int g, i, s, v;
   double k;
@@ -613,7 +613,7 @@ int ai_MsgOfficeGroupRelationsType19(G14MSG *m) {
 /* 0x4b7f40, message 0x1a: as 0x4b78c0 but the random partner's (liking 0..100) opinion of c falls by 6..14;
    skipped with item 0x290 */
 
-int ai_MsgPartnerRelationMinus6to14Type1a(G14MSG *m) {
+int ai_MsgPartnerRelationMinus6to14Type1a(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -638,7 +638,7 @@ int ai_MsgPartnerRelationMinus6to14Type1a(G14MSG *m) {
 /* 0x4b8060, message 0x1b: as 0x4b78c0 but the random partner's (liking 0..100) opinion of c falls by 10..38;
    skipped with item 0x290 */
 
-int ai_MsgPartnerRelationMinus10to38Type1b(G14MSG *m) {
+int ai_MsgPartnerRelationMinus10to38Type1b(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -663,7 +663,7 @@ int ai_MsgPartnerRelationMinus10to38Type1b(G14MSG *m) {
 }
 /* 0x4b81a0, message 0x1c: as 0x4b78c0, negative (0..100, -4..-18; not with item 0x290) */
 
-int ai_MsgPartnerRelationMinus4to18Type1c(G14MSG *m) {
+int ai_MsgPartnerRelationMinus4to18Type1c(RANDOMMSG *m) {
   AICHAR *c, *p;
   unsigned short id;
   int fl, n;
@@ -688,7 +688,7 @@ int ai_MsgPartnerRelationMinus4to18Type1c(G14MSG *m) {
    working there (title set) are chosen; half the time a text and 0x4fca40 of p by -(0.1 .. 0.4 of p's 0x1c float)
    (not with item 0x290) */
 
-int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
+int ai_MsgWorkerHealthLossType1d(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, k, i, x, y;
@@ -733,7 +733,7 @@ int ai_MsgWorkerHealthLossType1d(G14MSG *m) {
 /* 0x4b84b0, message 0x1e: as 0x4b82c0, but only with more than 2 workers there; half the time a text and the worker
    p loses all its life (gm_AddHealth by -(p->vitality + 1)) (not with item 0x290) */
 
-int ai_MsgWorkerKilledType1e(G14MSG *m) {
+int ai_MsgWorkerKilledType1e(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, k, i, s, t;
@@ -782,7 +782,7 @@ int ai_MsgWorkerKilledType1e(G14MSG *m) {
 /* 0x4b86c0, message 0x1f: as 0x4b82c0, but needs any worker (title set) in the chosen building; 0x4fca40 of c by
    -(0.05 .. 0.30 of c's 0x1c float) (not with item 0x290) */
 
-int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
+int ai_MsgWorkerOwnHealthLossType1f(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   int n, i, w, x, y;
@@ -822,7 +822,7 @@ int ai_MsgWorkerOwnHealthLossType1f(G14MSG *m) {
 }
 /* 0x4b8870, message 0x20: c (AP at least 2..4) loses that many AP (0x50cc50; not with item 0x290) */
 
-int ai_MsgLoseAp2to4Type20(G14MSG *m) {
+int ai_MsgLoseAp2to4Type20(RANDOMMSG *m) {
   AICHAR *c;
   int s;
   char buf[0x200];
@@ -842,7 +842,7 @@ int ai_MsgLoseAp2to4Type20(G14MSG *m) {
 }
 /* 0x4b8950, message 0x21: c gains 3..5 AP (0x50cc50; the text gets 0x5085f0(1, ai_TownSlot) and the amount) */
 
-int ai_MsgGainAp3to5Type21(G14MSG *m) {
+int ai_MsgGainAp3to5Type21(RANDOMMSG *m) {
   AICHAR *c;
   int s;
   char buf[0x200];
@@ -861,7 +861,7 @@ int ai_MsgGainAp3to5Type21(G14MSG *m) {
    0x4fea50) are 0x502520 buildings and one of kind 0x47; the cart's fill (byte 0x12) drops to 60..94 % (0x4c3c00),
    the text names the player of the 0x47 end (not with item 0x290) */
 
-int ai_MsgCartFillDropType22(G14MSG *m) {
+int ai_MsgCartFillDropType22(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -917,7 +917,7 @@ int ai_MsgCartFillDropType22(G14MSG *m) {
    and its 0x4ffe90 (2, 5, 6) goods (0x5087f0). The original ran it on its character's machine only, while the
    transport job is on every machine; the port's region applies the job's post in place (a shared kind) */
 
-int ai_MsgJobTime(G14MSG *m) {
+int ai_MsgJobTime(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -974,7 +974,7 @@ int ai_MsgJobTime(G14MSG *m) {
 /* 0x4b8f70, message 0x24: one of up to 8 jobs (0x53e400(1, 0, 0xf)) of c's carts (0x4fea50 of 0xac) whose ends are
    0x502520 buildings, one of kind 0x47; the text names the player of that end */
 
-int ai_MsgJobEndPlayerType24(G14MSG *m) {
+int ai_MsgJobEndPlayerType24(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1023,7 +1023,7 @@ int ai_MsgJobEndPlayerType24(G14MSG *m) {
 /* 0x4b9180, message 0x25: c pays 1..2 % of its worth (0x50a640); then as 0x24 (0x4b8f70), but the text names the
    player of the second end (skipped with item 0x290) */
 
-int ai_MsgJobEndPayType25(G14MSG *m) {
+int ai_MsgJobEndPayType25(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1078,7 +1078,7 @@ int ai_MsgJobEndPayType25(G14MSG *m) {
 /* 0x4b9420, message 0x26: as 0x24 (0x4b8f70) for jobs between two buildings without kind 0x47; the text gets both
    ends and 2..4 (skipped with item 0x290) */
 
-int ai_MsgJobBothEndsType26(G14MSG *m) {
+int ai_MsgJobBothEndsType26(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1123,7 +1123,7 @@ int ai_MsgJobBothEndsType26(G14MSG *m) {
   return 0;
 }
 /* 0x4b9630, message 0x27: as 0x26 (0x4b9420), without any check against item 0x290 */
-int ai_MsgJobBothEndsType27(G14MSG *m) {
+int ai_MsgJobBothEndsType27(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1167,13 +1167,13 @@ int ai_MsgJobBothEndsType27(G14MSG *m) {
 }
 /* 0x4b9810, message without effect (the unused table slots) */
 
-int ai_MsgUnusedSlot(G14MSG *m) {
+int ai_MsgUnusedSlot(RANDOMMSG *m) {
   (void)m;
   return 0x400;
 }
 /* 0x4b9820, message 0x29: as 0x24 (0x4b8f70), the text also gets tomorrow's date (skipped with item 0x290) */
 
-int ai_MsgJobEndDateType29(G14MSG *m) {
+int ai_MsgJobEndDateType29(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1228,7 +1228,7 @@ int ai_MsgJobEndDateType29(G14MSG *m) {
 }
 /* 0x4b9ab0, message 0x2a: as 0x24 (0x4b8f70), the text also gets a 2..4 value */
 
-int ai_MsgJobEndValueType2a(G14MSG *m) {
+int ai_MsgJobEndValueType2a(RANDOMMSG *m) {
   AICHAR *c;
   HEEVENT *j;
   AIOBJ *o;
@@ -1281,7 +1281,7 @@ int ai_MsgJobEndValueType2a(G14MSG *m) {
    (fromId b->id, to c, arg[0] p, the receive side cm.c 0x4c9c10 runs ch_StopActions on "sp_<p>", ch.c's stop of
    the action). Skipped when c holds the item 0x290. As 0x4b84b0 (which hurts the worker instead). */
 
-int ai_MsgWorkerStop(G14MSG *m) {
+int ai_MsgWorkerStop(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, k, i;
@@ -1333,7 +1333,7 @@ int ai_MsgWorkerStop(G14MSG *m) {
 }
 /* 0x4b9f30, message 0x2c: a worker (kind 0) of one of c's buildings of kind 1 / 2 is named in the text */
 
-int ai_MsgWorkerTitleType2c(G14MSG *m) {
+int ai_MsgWorkerTitleType2c(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, k, i, t;
@@ -1375,7 +1375,7 @@ int ai_MsgWorkerTitleType2c(G14MSG *m) {
    local player ai_PlayerId; the receive side (cm.c 0x4cbb90) finds that object and frees it (f3gm.c 0x5034b0).
    The three 0x400 guards share one exit: the goto none keeps that block last, as in the original. */
 
-int ai_MsgFreeBuildingObjectType2e(G14MSG *m) {
+int ai_MsgFreeBuildingObjectType2e(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   const AIBLDPROTO *t;
@@ -1431,7 +1431,7 @@ none: /* the guards share this one 0x400 exit, as in the original */
 /* 0x4ba2d0, message 0x2f: the first worker of kind 1 in one of c's buildings of kind 1 gains 5..14 of skill 0x81
    (up to 0xfc) through 0x4c6020 */
 
-int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
+int ai_MsgWorkerAddSkillType2f(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, i, s;
@@ -1468,7 +1468,7 @@ int ai_MsgWorkerAddSkillType2f(G14MSG *m) {
 }
 /* 0x4ba470, message 0x30: as 0x2f (0x4ba2d0), the worker loses 5..14 of skill 0x81 (skipped with item 0x290) */
 
-int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
+int ai_MsgWorkerLoseSkillType30(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, i, s;
@@ -1511,7 +1511,7 @@ int ai_MsgWorkerLoseSkillType30(G14MSG *m) {
    (the reverse direction finds nobody); sent with he_MessageBoxQuickjump. @original the reverse-direction test
    stands in each half's arm (both arms start `mov edi,1; push 2`, hoisted before the half test) */
 
-int ai_MsgBuildingGetsItemType31(G14MSG *m) {
+int ai_MsgBuildingGetsItemType31(RANDOMMSG *m) {
   AICHAR *c, *p;
   AIBLD *b;
   int n, k, i, lo, hi, d;
@@ -1611,7 +1611,7 @@ int ai_SellBuildingGoodsShare(AICHAR *c, int *id, float f) {
 /* 0x4ba970, message: 0x4ba840 takes 13..25 % of the goods of one of c's buildings; the text names its 0x501190
    (1, 1, id) entry and the share in % (not with item 0x290) */
 
-int ai_MsgTakeBuildingGoodsPct13to25Type32(G14MSG *m) {
+int ai_MsgTakeBuildingGoodsPct13to25Type32(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   float f;
@@ -1633,7 +1633,7 @@ int ai_MsgTakeBuildingGoodsPct13to25Type32(G14MSG *m) {
 }
 /* 0x4baa80, message: as 0x4ba970 (5..19 %), sent with 0x53dee0 and the building */
 
-int ai_MsgTakeBuildingGoodsPct5to19Type33(G14MSG *m) {
+int ai_MsgTakeBuildingGoodsPct5to19Type33(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   float f;
@@ -1655,7 +1655,7 @@ int ai_MsgTakeBuildingGoodsPct5to19Type33(G14MSG *m) {
 }
 /* 0x4baba0, message: as 0x4baa80 (5..24 %, the share first in the text) */
 
-int ai_MsgTakeBuildingGoodsPct5to24Type34(G14MSG *m) {
+int ai_MsgTakeBuildingGoodsPct5to24Type34(RANDOMMSG *m) {
   AICHAR *c;
   AIBLD *b;
   float f;
@@ -1680,7 +1680,7 @@ int ai_MsgTakeBuildingGoodsPct5to24Type34(G14MSG *m) {
    -1 as the buyer (cm.c 0x4c70b0 moves the item from data[4] = c to data[0] = -1) and the news text 0x9a8 + 2 *
    the good names it */
 
-int ai_MsgLoseGood(G14MSG *m) {
+int ai_MsgLoseGood(RANDOMMSG *m) {
   AICHAR *c;
   AIOBJ *e;
   int n;
@@ -1709,7 +1709,7 @@ int ai_MsgLoseGood(G14MSG *m) {
 }
 /* 0x4bae20, message (if 0..255 is not above c's skill 0x82): c gets 1..3 % of 0x50a640 */
 
-int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
+int ai_MsgRewardPct1to3Skill82Type39(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -1729,7 +1729,7 @@ int ai_MsgRewardPct1to3Skill82Type39(G14MSG *m) {
 }
 /* 0x4baf30, message: c gains 8..24 of one of the skills 0x80..0x84 (up to 0xfc) through 0x4c6020 */
 
-int ai_MsgAddSkill8to24Type3a(G14MSG *m) {
+int ai_MsgAddSkill8to24Type3a(RANDOMMSG *m) {
   AICHAR *c;
   int s, d;
   char buf[0x100];
@@ -1748,7 +1748,7 @@ int ai_MsgAddSkill8to24Type3a(G14MSG *m) {
 }
 /* 0x4bb030, message: c loses 6..17 of one of the skills 0x80..0x84 (not with item 0x290) */
 
-int ai_MsgLoseSkill6to17Type3b(G14MSG *m) {
+int ai_MsgLoseSkill6to17Type3b(RANDOMMSG *m) {
   AICHAR *c;
   int s, d;
   char buf[0x100];
@@ -1769,7 +1769,7 @@ int ai_MsgLoseSkill6to17Type3b(G14MSG *m) {
 }
 /* 0x4bb150, message type 0x3c for an ailing character c (its ailment counters v02c not 0): c pays 1..4 % of 0x50a640 */
 
-int ai_MsgPayPct1to4Type3c(G14MSG *m) {
+int ai_MsgPayPct1to4Type3c(RANDOMMSG *m) {
   AICHAR *c;
   double k;
   int v;
@@ -1791,7 +1791,7 @@ int ai_MsgPayPct1to4Type3c(G14MSG *m) {
    text 0x12e7 + type with 0x4c + the season (gm_Season) of the calendar record gm_ClockToDate makes of the game
    clock; 0x400 when c has no ailment */
 
-int ai_MsgSeasonAilingType3d(G14MSG *m) {
+int ai_MsgSeasonAilingType3d(RANDOMMSG *m) {
   AICHAR *c;
   AITIME t;
   GMDATE d; /* the calendar record gm_ClockToDate fills */
@@ -1812,7 +1812,7 @@ int ai_MsgSeasonAilingType3d(G14MSG *m) {
 /* 0x4bb330, message 0x3e: c (not holding item 0x290) catches a minor disease (gm_CatchMinorDisease; nothing caught
    is 0x400) and pays 1..5 times the player factor; the text gets the amount */
 
-int ai_MsgPayMinorDisease(G14MSG *m) {
+int ai_MsgPayMinorDisease(RANDOMMSG *m) {
   AICHAR *c;
   int v;
   char buf[0x400];
@@ -1833,7 +1833,7 @@ int ai_MsgPayMinorDisease(G14MSG *m) {
 /* 0x4bb430, message 0x3f: c (not holding item 0x290) catches one of the upper diseases 5..8; 0x400 when none is
    caught */
 
-int ai_MsgCatchUpperDisease(G14MSG *m) {
+int ai_MsgCatchUpperDisease(RANDOMMSG *m) {
   AICHAR *c;
   char buf[0x400];
 
@@ -1850,7 +1850,7 @@ int ai_MsgCatchUpperDisease(G14MSG *m) {
 }
 /* 0x4bb4f0, message 0x40: c cures one of the minor diseases 2..5; 0x400 when none is cured */
 
-int ai_MsgCureMinorDisease(G14MSG *m) {
+int ai_MsgCureMinorDisease(RANDOMMSG *m) {
   AICHAR *c;
   char buf[0x400];
 
@@ -1865,7 +1865,7 @@ int ai_MsgCureMinorDisease(G14MSG *m) {
 }
 /* 0x4bb590, message 0x41: c cures one of the upper diseases 5..8; 0x400 when none is cured */
 
-int ai_MsgCureUpperDisease(G14MSG *m) {
+int ai_MsgCureUpperDisease(RANDOMMSG *m) {
   AICHAR *c;
   char buf[0x400];
 
@@ -1880,7 +1880,7 @@ int ai_MsgCureUpperDisease(G14MSG *m) {
 }
 /* 0x4bb630, message 0x42 .. 0x44: the text only (the news of c), no effect */
 
-int ai_MsgNewsOnly(G14MSG *m) {
+int ai_MsgNewsOnly(RANDOMMSG *m) {
   AICHAR *c;
   char buf[0x200];
 
@@ -1894,7 +1894,7 @@ int ai_MsgNewsOnly(G14MSG *m) {
 /* 0x4bb6c0, runs the message m through ai_MsgCallbacks (from the 8th day on): -1 without m, 0x400 without its
    character or with heldRounds set, -2 for an unknown type */
 
-int ai_RunMessage(G14MSG *m) {
+int ai_RunMessage(RANDOMMSG *m) {
   AICHAR *c;
 
   if (ai_Clock.year < 8)
@@ -1910,7 +1910,7 @@ int ai_RunMessage(G14MSG *m) {
 }
 
 int ai_MsgNothingType2d(
-    G14MSG *
+    RANDOMMSG *
         m); /* the unlinked callback of message 0x2d at the end (sv_ReturnZero in the exe) */
 
 /* clang-format off */
@@ -1973,7 +1973,7 @@ unsigned int ai_NextRandom(unsigned int n) {
 
 /* unlinked: the callback of message 0x2d, which does nothing and returns 0; LINK folds it (/OPT:ICF) into sv_ReturnZero,
    0x52a040, where the original's ai_MsgCallbacks[0x2d] points */
-int ai_MsgNothingType2d(G14MSG *m) {
+int ai_MsgNothingType2d(RANDOMMSG *m) {
   (void)m;
   return 0;
 }

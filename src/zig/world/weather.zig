@@ -18,10 +18,10 @@ pub const Weather = extern struct {
     wind_y: [hours]f32,
 };
 
-/// The wind (ai_EffectState): ai_InitWind rolls it with the day's weather, ai_UpdateWind moves it at the minute step
+/// The wind (ai_Wind): ai_InitWind rolls it with the day's weather, ai_UpdateWind moves it at the minute step
 /// and makes the wind a cannon ball takes (ai_DefaultEffect) from it.
 pub const Wind = extern struct {
-    pub const c_name = "EFFECTSTATE";
+    pub const c_name = "WIND";
 
     /// the clock of the last update, an AITIME spread to ints
     year: i32,

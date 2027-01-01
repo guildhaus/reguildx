@@ -244,7 +244,7 @@ enum {
 _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 _Static_assert(sizeof(cm_PartyRuns[0].answers) == CM_PARTY_ANSWERS * sizeof(int), "CMPARTYRUN.answers");
 _Static_assert(sizeof(cm_PartyRuns[0].state) == CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
-_Static_assert(sizeof(cm_Parties_arr) == CM_PARTY_RECORDS * sizeof(CMPARTY), "cm_Parties_arr");
+_Static_assert(sizeof(cm_Parties) == CM_PARTY_RECORDS * sizeof(CMPARTY), "cm_Parties");
 /* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.firstName */
 #define CM_BIRTH_NAME_SLOTS 4
 /* the port's: a council session's outcome, which every machine settles in place when the party's run ends
@@ -1458,7 +1458,7 @@ typedef struct CMTRIALRUN {
 } CMTRIALRUN;
 _Static_assert(sizeof(CMTRIALRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
 
-static CMTRIALRUN *cm_TrialOf(const CMPARTY *p) { return (CMTRIALRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+static CMTRIALRUN *cm_TrialOf(const CMPARTY *p) { return (CMTRIALRUN *)cm_PartyRuns[p - cm_Parties].state; }
 
 /* the trial's outcome, which every machine settles in place at its end and its cutscene shows (cm_RunTrial): the
    run's state and the crimes as they were read */
@@ -2583,7 +2583,7 @@ static int cm_TrialFirstButton(AIPLAN *plan, int phase) {
 /* the trial's question of the open phase, on the machine of a player it asks: his answer, else only that he is done
    (the default counts) */
 static void cm_AskTrial(CMPARTY *p) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
   CMTRIALRUN t = *cm_TrialOf(p);
   AICHAR *me = &ai_Chars[ai_PlayerId];
   CMMEMBERSTATE ci;
@@ -2636,7 +2636,7 @@ typedef struct CMDUELRUN {
 } CMDUELRUN;
 _Static_assert(sizeof(CMDUELRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
 
-static CMDUELRUN *cm_DuelOf(const CMPARTY *p) { return (CMDUELRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+static CMDUELRUN *cm_DuelOf(const CMPARTY *p) { return (CMDUELRUN *)cm_PartyRuns[p - cm_Parties].state; }
 
 /* the duel's outcome for its cutscene (cm_RunDuel), settled in place at its end; office: the loser held one */
 typedef struct CMDUELLOG {
@@ -2700,7 +2700,7 @@ static int cm_DuelSettled(int id) {
     cm_DuelShownLog.party = id;
     cm_DuelShownLog.office = 0;
     cm_DuelShownLog.d = *cm_DuelOf(p);
-    return cm_PartyRuns[p - cm_Parties_arr].phase;
+    return cm_PartyRuns[p - cm_Parties].phase;
   }
   if ((log = cm_DuelLogOf(id)) == 0)
     return -1;
@@ -2719,7 +2719,7 @@ static void cm_DuelAskInScene(int id, int k) {
   CMMEMBERSTATE ci;
   int slot, runs, settled;
 
-  if (p != 0 && cm_RunStillOpen(p, id) && (r = &cm_PartyRuns[p - cm_Parties_arr])->phase == k) {
+  if (p != 0 && cm_RunStillOpen(p, id) && (r = &cm_PartyRuns[p - cm_Parties])->phase == k) {
     for (slot = 0; slot < 2 && (((r->asked & ~r->answered) >> slot & 1) == 0 || p->members[slot] != (int)me->netId);
          slot++)
       ;
@@ -4063,7 +4063,7 @@ static struct {
 static int cm_EstateSlot(int id) {
   const CMPARTY *p = cm_PartyById(id);
 
-  return p != 0 ? (int)(p - cm_Parties_arr) : -1;
+  return p != 0 ? (int)(p - cm_Parties) : -1;
 }
 static void cm_KeepEstate(int id, const char *text) {
   int k = cm_EstateSlot(id);
@@ -4221,7 +4221,7 @@ static int cm_TestAnswerWait(void) {
 static int cm_DeathPhase(int id) {
   CMPARTY *p = cm_PartyById(id);
 
-  return p != 0 && cm_RunStillOpen(p, id) ? cm_PartyRuns[p - cm_Parties_arr].phase : -1;
+  return p != 0 && cm_RunStillOpen(p, id) ? cm_PartyRuns[p - cm_Parties].phase : -1;
 }
 /* 0x4e1220, the check of the death scene (kind 8): 1 when the health (gm_CharacterHealth) of the dying m->members[0] is
    not above 0 */
@@ -4477,7 +4477,7 @@ typedef struct CMAUCTIONRUN {
 } CMAUCTIONRUN;
 _Static_assert(sizeof(CMAUCTIONRUN) <= CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
 
-static CMAUCTIONRUN *cm_AuctionOf(const CMPARTY *p) { return (CMAUCTIONRUN *)cm_PartyRuns[p - cm_Parties_arr].state; }
+static CMAUCTIONRUN *cm_AuctionOf(const CMPARTY *p) { return (CMAUCTIONRUN *)cm_PartyRuns[p - cm_Parties].state; }
 
 /* the auction's outcome for its cutscene (cm_RunAuction), settled in place at its end; won: the leader takes it */
 typedef struct CMAUCTIONLOG {
@@ -4895,7 +4895,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
   cm_AuctionLogNext = (cm_AuctionLogNext + 1) % 4;
   log->party = m->id;
   log->a = *a;
-  log->rounds = cm_PartyRuns[m - cm_Parties_arr].phase + 1;
+  log->rounds = cm_PartyRuns[m - cm_Parties].phase + 1;
   log->won = 0;
   b = gm_BuildQuery(1, 1, m->auction.building);
   if (a->done == 2 || b == 0)
@@ -4931,7 +4931,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
 
 /* the round's question on the machine of a player it asks: his bid, else only that he is done (no bid) */
 static void cm_AskAuction(CMPARTY *p) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
   CMAUCTIONRUN a = *cm_AuctionOf(p);
   AICHAR *me = &ai_Chars[ai_PlayerId];
   CMMEMBERSTATE ci;
@@ -5857,8 +5857,8 @@ void cm_SendPartyNote(AICHAR *a, CMPARTY *b, char *text, char *extra) {
    accepted, he_c.c); this machine's own, the original's CMPARTY.runsHere */
 static unsigned char cm_RunsHere[CM_PARTY_RECORDS];
 
-void cm_SetRunsHere(const CMPARTY *p) { cm_RunsHere[p - cm_Parties_arr] = 1; }
-int cm_PartyRunsHere(const CMPARTY *p) { return cm_RunsHere[p - cm_Parties_arr]; }
+void cm_SetRunsHere(const CMPARTY *p) { cm_RunsHere[p - cm_Parties] = 1; }
+int cm_PartyRunsHere(const CMPARTY *p) { return cm_RunsHere[p - cm_Parties]; }
 /* the copy a cutscene runs on (cm_RunParty): its record can end meanwhile */
 static CMPARTY cm_RunRecord;
 /* the cutscenes this machine owes after their parties' shared end (cm_PartyOwed); id -1: free */
@@ -6082,7 +6082,7 @@ static CMPARTY *cm_NextPartyById(int after, int below) {
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    p = &cm_Parties_arr[i];
+    p = &cm_Parties[i];
     if (p->id == -1 || p->id <= after || p->id >= below)
       continue;
     if (best == 0 || p->id < best->id)
@@ -6147,7 +6147,7 @@ static unsigned cm_CouncilAsked(CMPARTY *p, unsigned *ticks) {
 }
 /* a trial's phase asks the members its question is for, while they play, 21 s */
 static unsigned cm_TrialAsked(CMPARTY *p, unsigned *ticks) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
   unsigned slots, asked = 0;
   int i;
 
@@ -6165,7 +6165,7 @@ static unsigned cm_DuelAsked(CMPARTY *p, unsigned *ticks) {
   unsigned asked = 0;
   int s;
 
-  *ticks = cm_DuelSceneTicks(cm_DuelOf(p), cm_PartyRuns[p - cm_Parties_arr].phase) + CM_DUEL_TICKS +
+  *ticks = cm_DuelSceneTicks(cm_DuelOf(p), cm_PartyRuns[p - cm_Parties].phase) + CM_DUEL_TICKS +
            CM_ANSWER_MARGIN_TICKS;
   if (cm_DuelOf(p)->called)
     return 0;
@@ -6195,7 +6195,7 @@ static unsigned cm_AuctionAsked(CMPARTY *p, unsigned *ticks) {
 /* the death and the birth ask their host (members[0]: the dead person, the parent) in the cutscene, which is done
    when its question is (cm_AnswerDone); the death's heir is asked in a phase of its own, the scene played */
 static unsigned cm_DeathAsked(CMPARTY *p, unsigned *ticks) {
-  *ticks = (cm_PartyRuns[p - cm_Parties_arr].phase == CM_DEATH_PHASE_HEIR ? 0 : CM_DEATH_SCENE_TICKS) +
+  *ticks = (cm_PartyRuns[p - cm_Parties].phase == CM_DEATH_PHASE_HEIR ? 0 : CM_DEATH_SCENE_TICKS) +
            CM_QUESTION_TICKS + CM_ANSWER_MARGIN_TICKS;
   return cm_HumanPlaying(gm_FindChar(p->members[0])) ? 1u : 0u;
 }
@@ -6241,7 +6241,7 @@ static void cm_AskDuel(CMPARTY *p) {
    dialog's capture, asking the attacker. The original's end dialog had no limit either: 2 minutes */
 static unsigned cm_FightAsked(CMPARTY *p, unsigned *ticks) {
   unsigned asked = 0;
-  int i, phase = cm_PartyRuns[p - cm_Parties_arr].phase;
+  int i, phase = cm_PartyRuns[p - cm_Parties].phase;
 
   if (phase == CM_FIGHT_PHASE_RUN) {
     *ticks = CM_FIGHT_TIME * CM_SCENE_TICK_TICKS + CM_ANSWER_MARGIN_TICKS;
@@ -6310,7 +6310,7 @@ int cm_RunsShared(const CMPARTY *p) {
 
 /* the run's answer of the slot while it is open, CM_NO_ANSWER else */
 static int cm_PartyAnswer(const CMPARTY *p, int slot) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
 
   if (r->id != p->id || r->stage != CM_RUN_OPEN || slot < 0 || slot >= CM_PARTY_ANSWERS)
     return CM_NO_ANSWER;
@@ -6318,7 +6318,7 @@ static int cm_PartyAnswer(const CMPARTY *p, int slot) {
 }
 /* 1 while the party record p still holds the party id and its run is open */
 static int cm_RunStillOpen(const CMPARTY *p, int id) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
 
   return p->id == id && r->id == id && r->stage == CM_RUN_OPEN;
 }
@@ -6333,7 +6333,7 @@ static void cm_SendPartyInput(const CMPARTY *p, int slot, int value, int mask, i
   arg[CMSYS_ANSWER_VALUE] = value;
   arg[CMSYS_ANSWER_MASK] = mask;
   arg[CMSYS_ANSWER_DONE] = done + 1;
-  arg[CMSYS_ANSWER_PHASE] = cm_PartyRuns[p - cm_Parties_arr].phase;
+  arg[CMSYS_ANSWER_PHASE] = cm_PartyRuns[p - cm_Parties].phase;
   netsum_Trace("party %d: answer %d sent, %08x of %08x, %d done", p->id, slot, value, mask, done);
   cm_SendExSysMessage(CMSYS_PARTY_ANSWER, arg);
 }
@@ -6399,7 +6399,7 @@ static void cm_AskOpenParties(void) {
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    p = &cm_Parties_arr[i];
+    p = &cm_Parties[i];
     if ((cm_AskedHere[i] == p->id && cm_AskedPhase[i] == cm_PartyRuns[i].phase) || !cm_RunStillOpen(p, p->id) ||
         cm_SharedKinds[p->kind].ask == 0)
       continue;
@@ -6424,7 +6424,7 @@ int cm_PartyAnswerArrived(const int *arg) {
   if (p == 0 || !cm_RunStillOpen(p, p->id) || slot >= CM_PARTY_ANSWERS || done >= CM_PARTY_ANSWERS ||
       (slot < 0 && done < 0))
     return 0;
-  r = &cm_PartyRuns[p - cm_Parties_arr];
+  r = &cm_PartyRuns[p - cm_Parties];
   if (arg[CMSYS_ANSWER_PHASE] != r->phase)
     return 0;
   if (slot >= 0) {
@@ -6440,7 +6440,7 @@ int cm_PartyAnswerArrived(const int *arg) {
 }
 
 static CMPARTYRUN *cm_RunOf(const CMPARTY *p) {
-  CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
 
   if (r->id != p->id)
     memset(r, 0, sizeof(*r));
@@ -6459,7 +6459,7 @@ static void cm_ArmRun(CMPARTY *p, CMPARTYRUN *r) {
 /* the run ends: the bookings in place, the cutscene owed where it is shown after the end or was not shown while
    the run was open, a question still open here closed */
 static void cm_EndRun(CMPARTY *p, CMPARTYRUN *r) {
-  int i, owed, idx = (int)(p - cm_Parties_arr);
+  int i, owed, idx = (int)(p - cm_Parties);
 
   /* a fight is shown while it runs (cm_AskFight), one decided at once nowhere, as the original's remote end */
   owed = p->kind != CM_PARTY_FIGHT && cm_SharedOwed(p) &&
@@ -6508,7 +6508,7 @@ static void cm_StepPartyRun(CMPARTY *p) {
 /* a run of a kind that asks is due to end: every human asked is done or has left the game since, or its deadline
    has passed */
 static int cm_RunDue(const CMPARTY *p) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
   unsigned waits;
   int i;
 
@@ -6552,7 +6552,7 @@ void cm_PartyRunsTick(void) {
   CMPARTYRUN *r;
   CMPARTY *p;
 
-  for (i = 0; i < CM_PARTY_RECORDS && !cm_RunDue(&cm_Parties_arr[i]); i++)
+  for (i = 0; i < CM_PARTY_RECORDS && !cm_RunDue(&cm_Parties[i]); i++)
     ;
   if (i == CM_PARTY_RECORDS)
     return;
@@ -6561,7 +6561,7 @@ void cm_PartyRunsTick(void) {
     after = p->id;
     if (!cm_RunDue(p))
       continue;
-    r = &cm_PartyRuns[p - cm_Parties_arr];
+    r = &cm_PartyRuns[p - cm_Parties];
     if (cm_SharedKinds[p->kind].next != 0 && cm_NextPhase(p, r))
       continue;
     cm_EndRun(p, r);
@@ -6573,7 +6573,7 @@ int cm_FightAsking(int id, int phase) {
   CMPARTY *p = cm_PartyById(id);
 
   return p != 0 && p->kind == CM_PARTY_FIGHT && cm_RunStillOpen(p, id) &&
-         cm_PartyRuns[p - cm_Parties_arr].phase == phase;
+         cm_PartyRuns[p - cm_Parties].phase == phase;
 }
 
 int cm_PartyRunsHold(void) {
@@ -6581,7 +6581,7 @@ int cm_PartyRunsHold(void) {
   int i;
 
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    p = &cm_Parties_arr[i];
+    p = &cm_Parties[i];
     if (cm_RunStillOpen(p, p->id) && cm_SharedKinds[p->kind].asked != 0)
       return 1;
   }
@@ -6608,7 +6608,7 @@ void cm_DecideParties(void) {
 }
 
 int cm_PartyRunStage(const CMPARTY *p, CMRUNSTATE *s) {
-  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties_arr];
+  const CMPARTYRUN *r = &cm_PartyRuns[p - cm_Parties];
 
   memset(s, 0, sizeof(*s));
   if (r->id != p->id || r->stage == CM_RUN_NONE)
@@ -6634,7 +6634,7 @@ void cm_TakeLoadedRuns(void) {
     r = &cm_PartyRuns[i];
     if (r->stage == CM_RUN_NONE)
       continue;
-    if (cm_Parties_arr[i].id != r->id) {
+    if (cm_Parties[i].id != r->id) {
       memset(r, 0, sizeof(*r));
       continue;
     }
@@ -6642,7 +6642,7 @@ void cm_TakeLoadedRuns(void) {
   }
 }
 
-/* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties_arr (used, not flags 1 / 4), after their decisions
+/* 0x4e4cc0, the per-frame update of the 96 scene parties cm_Parties (used, not flags 1 / 4), after their decisions
    (the port's cm_DecideParties): once its time has come the party is done when it has no check, when the player's
    character is a member of it running in its own party (flags 0x80) or owns it with flags 2; else it is dropped
    (cm_ClearParty). A done party within its hour runs (cm_ExecCutscene) and is dropped.
@@ -6669,9 +6669,9 @@ CMPARTY *cm_FindPartyOfKind(int a, int b) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].kind == a &&
-        cm_Parties_arr[i].targetId == b)
-      return &cm_Parties_arr[i];
+    if (cm_Parties[i].used != 0 && cm_Parties[i].kind == a &&
+        cm_Parties[i].targetId == b)
+      return &cm_Parties[i];
   }
   return 0;
 }
@@ -6681,8 +6681,8 @@ CMPARTY *cm_PartyById(int id) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties_arr[i].used != 0 && cm_Parties_arr[i].id == id)
-      return &cm_Parties_arr[i];
+    if (cm_Parties[i].used != 0 && cm_Parties[i].id == id)
+      return &cm_Parties[i];
   }
   return 0;
 }
@@ -6697,15 +6697,15 @@ CMMEMBERSTATE *cm_MemberStateById(int id) {
   }
   return 0;
 }
-/* 0x4e5120, the first free scene party record of cm_Parties_arr (id -1), 0 without; cm_AllocParty stores a
+/* 0x4e5120, the first free scene party record of cm_Parties (id -1), 0 without; cm_AllocParty stores a
    new party there */
 
 CMPARTY *cm_FreePartySlot(void) {
   int i;
 
   for (i = 0; i < 96; i++) {
-    if (cm_Parties_arr[i].id == -1)
-      return &cm_Parties_arr[i];
+    if (cm_Parties[i].id == -1)
+      return &cm_Parties[i];
   }
   return 0;
 }
@@ -6719,7 +6719,7 @@ CMPARTY *cm_AllocParty(void *src) {
   if (r != 0) {
     generation = r->generation;
     memcpy(r, src, sizeof(CMPARTY));
-    cm_RunsHere[r - cm_Parties_arr] = 0;
+    cm_RunsHere[r - cm_Parties] = 0;
     r->id = ai_Ids.nextPartyId;
     r->generation = generation;
   }
@@ -6758,7 +6758,7 @@ void cm_ClearParty(int id) {
     cm_ForgetEstate(id);
     generation = r->generation;
     memset(r, 0, sizeof(CMPARTY));
-    cm_RunsHere[r - cm_Parties_arr] = 0;
+    cm_RunsHere[r - cm_Parties] = 0;
     r->id = -1;
     r->generation = generation;
     cm_PartyRetire(r);
@@ -6954,14 +6954,14 @@ void cm_RegisterSceneKind(int kind, void (*run)(CMPARTY *), CMASK cb4, CMASK cb8
 void cm_InitScenes(void) {
   int i;
 
-  memset(cm_Parties_arr, 0, sizeof(cm_Parties_arr));
+  memset(cm_Parties, 0, sizeof(cm_Parties));
   memset(cm_RunsHere, 0, sizeof(cm_RunsHere));
   memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   cm_FightResetAll();
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
   memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    cm_Parties_arr[i].id = -1;
+    cm_Parties[i].id = -1;
     cm_OwedParties[i].id = -1;
   }
   cm_RegisterSceneKind(0, cm_RunPictureShow, cm_AskNobody, 0, 0, 0);

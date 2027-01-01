@@ -176,9 +176,9 @@ static void cc_CartJobs(void) {
   }
 }
 
-/* ai_DefaultEffect by ai_EffectState at its last update (shot.c ai_UpdateWind, which the minute ran before) */
+/* ai_DefaultEffect by ai_Wind at its last update (shot.c ai_UpdateWind, which the minute ran before) */
 static void cc_Wind(void) {
-  const EFFECTSTATE *s = &ai_EffectState;
+  const WIND *s = &ai_Wind;
   float scale;
 
   if (s->hour < 0 || s->hour >= 24)

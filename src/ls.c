@@ -46,10 +46,10 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_CRIMES "ai_Crimes ai_Evidence"
 #define LS_RELATIONS "ai_Opinions ai_OpinionMemory"
 #define LS_STATISTICS                                                          \
-  "ord_StatisticsInfo ord_RatingRate ord_StatisticsClockRec ai_RatingBase "    \
-  "ai_Rating ord_MessageRecord ord_StatisticsHistory_arr gm_IncomeHistory "    \
-  "ai_Grid ord_RatingBytes_arr"
-#define LS_WEATHER "sv_WinterWx_idx sv_Weather ai_EffectState"
+  "ord_StatisticsInfo ord_RatingRate ord_StatisticsClock ai_RatingBase "    \
+  "ai_Rating ord_Disasters ord_StatisticsHistory gm_IncomeHistory "    \
+  "ai_Grid ord_SkillAverages"
+#define LS_WEATHER "sv_WinterWeather sv_Weather ai_Wind"
 #define LS_MISSIONS "ai_MissionMode ai_Missions"
 #define LS_SETTINGS "ai_Settings"
 #define LS_PLAYERS "gm_PlayerRecords"
@@ -63,9 +63,9 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
   "ai_Ids"
 #define LS_ROUTES "rt_Routes"
 #define LS_BODIES "ch_Bodies ch_Queue"
-#define LS_PARTIES "cm_Parties_arr"
+#define LS_PARTIES "cm_Parties"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
-#define LS_EFFECTS "gv_LastTime gv_Effects"
+#define LS_EFFECTS "gv_CannonClock gv_CannonSlots"
 #define LS_WALK "ahm_CandidateWalk"
 #define LS_STATE_TABLES                                                        \
   "simrng_Generators cm_PartyRuns cm_FightStores cm_FightOutcomes "            \
@@ -2647,13 +2647,13 @@ static int ls_ReadCityBuildings(VFSFILE *f) {
     LS_R(&b->condition, 1)
     c = b->type;
     if (c == gb_WALDSTUECK) {
-      G15PLANTMAP *m = veg_AllocMap();
+      PLANTMAP *m = veg_AllocMap();
 
       if (m == 0)
         return 0;
       b->plantMap = gm_PlantMapRef(m);
       for (j = 0; j < VEG_PLACES; j++) {
-        G15PLANT *p = &m->plants[j];
+        PLANT *p = &m->plants[j];
 
         LS_R(&p->id, 4)
         LS_R(&dummy, 4)

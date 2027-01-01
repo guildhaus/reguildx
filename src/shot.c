@@ -134,7 +134,7 @@ const float ai_AimErrLow =
    empty name, the scale 1.0, the lifetime 25.0, then the entry's ids / callbacks). The twin
    0x5dbc20 returns its scale from the same record. */
 
-EFFECTREC *ai_GetDefaultEffect(void) { return &ai_DefaultEffect; }
+SHOTWIND *ai_GetDefaultEffect(void) { return &ai_DefaultEffect; }
 /* 0x5dbc20, the default effect scale (13 B): the scale field of the default effect record
    (ai_DefaultEffect.scale 0x62de6c) through the 0 .. 60 -> 0 .. 1 clamp 0x5dd090
    (ai_NormalizeEffectScale); the result is the entry's scale (passed to the 0 .. 100 slider as
@@ -149,7 +149,7 @@ float ai_GetDefaultEffectScale(void) { return ai_NormalizeEffectScale(ai_Default
 
 /* 0x5dbc30, builds the wind state of the weather (649 B; sv_SetupWeather calls it with the day phase, the game clock's first
    word and the two 24 entry wind rose tables sin / cos of the random wind directions): type (0 .. 3, else the default) is
-   the day phase, id the clock word, from / to the sin and cos tables. The state record ai_EffectState gets the clock of
+   the day phase, id the clock word, from / to the sin and cos tables. The state record ai_Wind gets the clock of
    its last update (year id, hour 6, minute 0; ai_UpdateWind advances from it), a copy of both tables, and the caller's two tables are negated in place (every
    entry * -1). Then for each of the 24 directions three random values are drawn by the phase's constants (base = random * 60 * k + 1, gust = random * 60 * k + c,
    phase = (random + n) * pi or 2 pi): type 0 k 0.25 / 0.3 + 0.2 / 5 * 2 pi, 1 k 0.05 / 0.4 + 0.1 / 3 * pi, 2 k 0.5 / 0.2 + 0.3 /
@@ -160,11 +160,11 @@ float ai_GetDefaultEffectScale(void) { return ai_NormalizeEffectScale(ai_Default
 void ai_InitWind(int type, int id, float *from, float *to) {
   int i;
 
-  ai_EffectState.year = id;
-  ai_EffectState.hour = 6;
-  ai_EffectState.min = 0;
-  memcpy(ai_EffectState.dirX, from, sizeof(ai_EffectState.dirX));
-  memcpy(ai_EffectState.dirZ, to, sizeof(ai_EffectState.dirZ));
+  ai_Wind.year = id;
+  ai_Wind.hour = 6;
+  ai_Wind.min = 0;
+  memcpy(ai_Wind.dirX, from, sizeof(ai_Wind.dirX));
+  memcpy(ai_Wind.dirZ, to, sizeof(ai_Wind.dirZ));
   for (i = 0; i < 24; i++) {
     from[i] = from[i] * -1.0f;
     to[i] = to[i] * -1.0f;
@@ -172,51 +172,51 @@ void ai_InitWind(int type, int id, float *from, float *to) {
   switch (type) {
   case 0:
     for (i = 0; i < 24; i++) {
-      ai_EffectState.base[i] = util_RandomF() * ai_WindGain * 0.25f + 1.0f;
-      ai_EffectState.gust[i] = util_RandomF() * ai_WindGain * 0.3f + 0.2f;
-      ai_EffectState.phase[i] = (util_RandomF() + 5.0f) * 6.2831855f;
+      ai_Wind.base[i] = util_RandomF() * ai_WindGain * 0.25f + 1.0f;
+      ai_Wind.gust[i] = util_RandomF() * ai_WindGain * 0.3f + 0.2f;
+      ai_Wind.phase[i] = (util_RandomF() + 5.0f) * 6.2831855f;
     }
     break;
   case 1:
     for (i = 0; i < 24; i++) {
-      ai_EffectState.base[i] = util_RandomF() * ai_WindGain * 0.05f + 1.0f;
-      ai_EffectState.gust[i] = util_RandomF() * ai_WindGain * 0.4f + 0.1f;
-      ai_EffectState.phase[i] = (util_RandomF() + 3.0f) * 3.1415927f;
+      ai_Wind.base[i] = util_RandomF() * ai_WindGain * 0.05f + 1.0f;
+      ai_Wind.gust[i] = util_RandomF() * ai_WindGain * 0.4f + 0.1f;
+      ai_Wind.phase[i] = (util_RandomF() + 3.0f) * 3.1415927f;
     }
     break;
   case 2:
     for (i = 0; i < 24; i++) {
-      ai_EffectState.base[i] = util_RandomF() * ai_WindGain * 0.5f + 1.0f;
-      ai_EffectState.gust[i] = util_RandomF() * ai_WindGain * 0.2f + 0.3f;
-      ai_EffectState.phase[i] = (util_RandomF() + 5.0f) * 6.2831855f;
+      ai_Wind.base[i] = util_RandomF() * ai_WindGain * 0.5f + 1.0f;
+      ai_Wind.gust[i] = util_RandomF() * ai_WindGain * 0.2f + 0.3f;
+      ai_Wind.phase[i] = (util_RandomF() + 5.0f) * 6.2831855f;
     }
     break;
   case 3:
     for (i = 0; i < 24; i++) {
-      ai_EffectState.base[i] = util_RandomF() * ai_WindGain * 0.25f + 1.0f;
-      ai_EffectState.gust[i] = util_RandomF() * ai_WindGain * 0.5f;
-      ai_EffectState.phase[i] = (util_RandomF() + 3.0f) * 3.1415927f;
+      ai_Wind.base[i] = util_RandomF() * ai_WindGain * 0.25f + 1.0f;
+      ai_Wind.gust[i] = util_RandomF() * ai_WindGain * 0.5f;
+      ai_Wind.phase[i] = (util_RandomF() + 3.0f) * 3.1415927f;
     }
     break;
   default:
     for (i = 0; i < 24; i++) {
-      ai_EffectState.base[i] = util_RandomF() * ai_WindGain * 0.5f + 1.0f;
-      ai_EffectState.gust[i] = util_RandomF() * ai_WindGain * 0.5f;
-      ai_EffectState.phase[i] = (util_RandomF() + 2.0f) * 6.2831855f;
+      ai_Wind.base[i] = util_RandomF() * ai_WindGain * 0.5f + 1.0f;
+      ai_Wind.gust[i] = util_RandomF() * ai_WindGain * 0.5f;
+      ai_Wind.phase[i] = (util_RandomF() + 2.0f) * 6.2831855f;
     }
     break;
   }
-  ai_EffectState.angle = util_RandomF() * 6.2831855f;
-  ai_DefaultEffect.pos.x = ai_EffectState.dirX[6];
+  ai_Wind.angle = util_RandomF() * 6.2831855f;
+  ai_DefaultEffect.pos.x = ai_Wind.dirX[6];
   ai_DefaultEffect.pos.y = 0;
-  ai_DefaultEffect.pos.z = ai_EffectState.dirZ[6];
+  ai_DefaultEffect.pos.z = ai_Wind.dirZ[6];
   ai_DefaultEffect.scale =
-      (float)(fabs(sin(ai_EffectState.angle) * ai_EffectState.gust[6]) +
-              ai_EffectState.base[6]);
+      (float)(fabs(sin(ai_Wind.angle) * ai_Wind.gust[6]) +
+              ai_Wind.base[6]);
 }
 /* 0x5dbed0, advances the wind (235 B; sv_RunFrame calls it every frame): the hours since the state's last
    update (gm_MinutesBetween of the stored clock and ai_Clock, / 60); when not negative, the angle of
-   ai_EffectState grows by hours * phase[hour], the default effect ai_DefaultEffect gets the hour's wind
+   ai_Wind grows by hours * phase[hour], the default effect ai_DefaultEffect gets the hour's wind
    vector (sin, 0, cos) and the scale (sin(angle) + 1) * gust[hour] / 2 + base[hour], and the clock is
    stored as the last update. */
 
@@ -226,23 +226,23 @@ void ai_UpdateWind(void) {
   float hours;
   int hour;
 
-  last.year = ai_EffectState.year;
-  last.hour = (unsigned short)ai_EffectState.hour;
-  last.min = ai_EffectState.min;
+  last.year = ai_Wind.year;
+  last.hour = (unsigned short)ai_Wind.hour;
+  last.min = ai_Wind.min;
   last.sec = 0;
   hours = gm_MinutesBetween(&last, &ai_Clock) * (1.0f / 60.0f);
   if (!(hours < 0.0f)) {
     hour = now->hour;
     ai_DefaultEffect.pos.y = 0;
-    ai_EffectState.angle += hours * ai_EffectState.phase[hour];
-    ai_DefaultEffect.pos.x = ai_EffectState.dirX[hour];
-    ai_DefaultEffect.pos.z = ai_EffectState.dirZ[hour];
-    ai_DefaultEffect.scale = ((float)sin(ai_EffectState.angle) + 1.0f) *
-                                 ai_EffectState.gust[hour] * 0.5f +
-                             ai_EffectState.base[hour];
-    ai_EffectState.year = now->year;
-    ai_EffectState.hour = hour;
-    ai_EffectState.min = now->min;
+    ai_Wind.angle += hours * ai_Wind.phase[hour];
+    ai_DefaultEffect.pos.x = ai_Wind.dirX[hour];
+    ai_DefaultEffect.pos.z = ai_Wind.dirZ[hour];
+    ai_DefaultEffect.scale = ((float)sin(ai_Wind.angle) + 1.0f) *
+                                 ai_Wind.gust[hour] * 0.5f +
+                             ai_Wind.base[hour];
+    ai_Wind.year = now->year;
+    ai_Wind.hour = hour;
+    ai_Wind.min = now->min;
   }
 }
 /* 0x5dc1a0, the sphere volume record (89 B): radius and size plus the metrics derived from the size
@@ -286,8 +286,8 @@ int ai_InitShot(SHOTREC *shot, D3VECTOR *pos, D3VECTOR *dir, float charge,
                 float size, float density) {
   /* @original the call goes through a pointer: the original calls ai_GetDefaultEffect first and keeps the
      record in edx across ai_SphereVolume; a direct call VC6 sinks to the wind copy (it knows the callee) */
-  EFFECTREC *(*get)(void) = ai_GetDefaultEffect;
-  EFFECTREC *wind = get();
+  SHOTWIND *(*get)(void) = ai_GetDefaultEffect;
+  SHOTWIND *wind = get();
   SPHEREVOLUME ball;
 
   ai_SphereVolume(density, size, &ball);
@@ -707,6 +707,6 @@ float ai_ShotDrag =
     1.5f; /* 0x62de58, the drag coefficient of a cannon ball (ai_StepShot) */
 float ai_ShotHitHeight =
     98.4252014f; /* 0x62de5c, 2.5 m in inches: a ball within this height above the ground hits it (ai_ShotHitsGround) */
-EFFECTREC ai_DefaultEffect = {
+SHOTWIND ai_DefaultEffect = {
     {0.0f, 0.0f, 1.0f},
     25.0f}; /* 0x62de60, the default effect: the vector (0, 0, 1) and the scale 25.0 (0x62de6c) */

@@ -101,7 +101,7 @@ typedef struct ORDSAVE { /* the saved record of 0x4f9020 (15 words) */
   int sumC, sumA;        /* 0x1c, 0x20 */
   float score;           /* 0x24 */
   float rate;            /* 0x28, ord_RatingRate */
-  AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClockRec) */
+  AITIME clock;          /* 0x2c, the clock stamp (ord_StatisticsClock) */
 } ORDSAVE;
 extern GMHEAD gm_OwnNameHeadsTbl [8];
 extern GMCHARSTATS gm_CharStatistics;
@@ -118,15 +118,16 @@ int ord_GetKindRecord(int i, ORDKIND *out) {
   out->pair[1] = ord_KindTable[i].pair[1];
   return 1;
 }
-/* 0x4f88c0, shifts the 15 rounds of ord_StatisticsHistory_arr down by one (the oldest drops out) and fills the last one from ord_StatisticsInfo (out[1] .. out[3] and the score out[9]) and ai_RatingBase truncated */
+/* 0x4f88c0, shifts the 15 rounds of ord_StatisticsHistory down by one (the oldest drops out) and fills the last one
+   from ord_StatisticsInfo (out[1] .. out[3] and the score out[9]) and ai_RatingBase truncated */
 
 void ord_AppendStatisticsRound(void) {
-  memmove(&ord_StatisticsHistory_arr[0], &ord_StatisticsHistory_arr[1], 0x12c);
-  ord_StatisticsHistory_arr[15].noFirst = ord_StatisticsInfo.col[1];
-  ord_StatisticsHistory_arr[15].combined = ord_StatisticsInfo.col[2];
-  ord_StatisticsHistory_arr[15].noSecond = ord_StatisticsInfo.col[3];
-  ord_StatisticsHistory_arr[15].score = ord_StatisticsInfo.score;
-  ord_StatisticsHistory_arr[15].base = (int)ai_RatingBase;
+  memmove(&ord_StatisticsHistory[0], &ord_StatisticsHistory[1], 0x12c);
+  ord_StatisticsHistory[15].noFirst = ord_StatisticsInfo.col[1];
+  ord_StatisticsHistory[15].combined = ord_StatisticsInfo.col[2];
+  ord_StatisticsHistory[15].noSecond = ord_StatisticsInfo.col[3];
+  ord_StatisticsHistory[15].score = ord_StatisticsInfo.score;
+  ord_StatisticsHistory[15].base = (int)ai_RatingBase;
 }
 /* 0x4f8920, rebuilds the three float sums of every cell of the 8 x 8 grid (sums) from the open crimes of ai_Crimes
    (state set, id not -1): the building of the crime's place (gm_BuildQuery(1, 1, place)) must have a scene object
@@ -301,7 +302,7 @@ void ord_ComputeStatistics(ORDSTATS *out) {
 }
 /* 0x4f8ed0, recomputes the statistics (ord_ComputeStatistics) into ord_StatisticsInfo, smooths the rating out[5] into
    ai_Rating (the first time ai_RatingBase starts at 0.95 of it), sets the change rate ord_RatingRate from the gap
-   between the two, stamps ord_StatisticsClockRec and sends the record as message 0x41 (the ORDSAVE ord_LoadStatistics
+   between the two, stamps ord_StatisticsClock and sends the record as message 0x41 (the ORDSAVE ord_LoadStatistics
    restores). The copy into ord_StatisticsInfo stands in both arms (VC6 hoists it in front of the branch, in the
    original's edi / esi / ecx order). */
 
@@ -321,7 +322,7 @@ void ord_UpdateStatistics(void) {
   ord_StatisticsInfo.rating = ai_Rating;
   ord_StatisticsInfo.base = ai_RatingBase;
   ord_RatingRate = (ai_Rating - ai_RatingBase) * 0.0007336182331406322;
-  ord_StatisticsClockRec = ai_Clock;
+  ord_StatisticsClock = ai_Clock;
   m.col[0] = ord_StatisticsInfo.col[0];
   m.col[1] = ord_StatisticsInfo.col[1];
   m.col[2] = ord_StatisticsInfo.col[2];
@@ -333,12 +334,12 @@ void ord_UpdateStatistics(void) {
   m.sumA = ord_StatisticsInfo.sumA;
   m.score = ord_StatisticsInfo.score;
   m.rate = ord_RatingRate;
-  m.clock = ord_StatisticsClockRec;
+  m.clock = ord_StatisticsClock;
   cm_SendLoadStatistics(&m);
 }
 /* 0x4f9020, restores the statistics record from a saved record of 15 words (the fields of ORDSAVE): the five
    columns, ai_Rating / ai_RatingBase, the three values, the rate and the clock stamp; then rebuilds the average
-   skills ord_RatingBytes_arr of the characters of kind below 10 alive, and runs ord_ReportStatistics. The inverse of
+   skills ord_SkillAverages of the characters of kind below 10 alive, and runs ord_ReportStatistics. The inverse of
    ord_UpdateStatistics (0x4f8ed0). The original also kept their weighted title level after them, which nothing
    read */
 
@@ -364,7 +365,7 @@ void ord_LoadStatistics(void *p) {
   ord_StatisticsInfo.score = s->score;
   ord_RatingRate = s->rate;
   clk = &s->clock;
-  ord_StatisticsClockRec = *clk;
+  ord_StatisticsClock = *clk;
   ai_RatingBase = base;
   ai_Rating = rating;
   for (i = 0; i < 5; i++)
@@ -379,13 +380,13 @@ void ord_LoadStatistics(void *p) {
     }
   }
   for (i = 0; i < 5; i++)
-    ord_RatingBytes_arr[i] = (char)(int)((double)sum[i] / (double)n);
+    ord_SkillAverages[i] = (char)(int)((double)sum[i] / (double)n);
   ord_ReportStatistics();
 }
 
 /* 0x4f9170, copies the 9 ints of the record 0x91b480 (the clear-able table of 0x4f82a0) to out */
-void ord_GetMessageRecord(ORDMSGREC *out) {
-  memcpy(out, &ord_MessageRecord, 0x24);
+void ord_GetMessageRecord(DISASTERS *out) {
+  memcpy(out, &ord_Disasters, 0x24);
 }
 /* 0x4f9190, sends the message 0x4c5e80 built from the record 0x91b480 with its fields replaced by
    (a, 0, ai_Clock, b, c, 0, d, 0, 0) and the tag 'init' at +0x24: the first frame of a game. The port's: applied in
@@ -394,7 +395,7 @@ void ord_GetMessageRecord(ORDMSGREC *out) {
 void ord_InitMessageRecord(int a, float b, float c, float d) {
   ORDINITMSG m;
 
-  ORD_COPY(&m, &ord_MessageRecord, 0x24);
+  ORD_COPY(&m, &ord_Disasters, 0x24);
   m.tag = 'init';
   m.record.enabled = a;
   m.record.count = 0;
@@ -408,7 +409,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
   ord_HandleMessageRecord(&m);
 }
 
-/* 0x4f9220, advances the message event record 0x91b480 (ORDMSGREC): disabled it does nothing; idle (phase 0) it
+/* 0x4f9220, advances the message event record 0x91b480 (DISASTERS): disabled it does nothing; idle (phase 0) it
    adds random * scale + base to the accumulator and, above the limit, counts the message, timestamps the record,
    picks the next phase from a 16-entry table chosen by the stage (stage 0 goes straight to phase 3, stage 4 resets
    the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_TownChar, gm_AddTime later)
@@ -417,21 +418,21 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
    The port's: every machine runs it in the day's turn (main.c main_DayTurn), its draws from the round's stream, the
    disaster's message and the record in place */
 void ord_UpdateMessageEvent(void) {
-  ORDMSGREC r;
+  DISASTERS r;
   ORDINITMSG out;
   AIMSG msg;
 
-  if (ord_MessageRecord.enabled != 1)
+  if (ord_Disasters.enabled != 1)
     return;
-  r = ord_MessageRecord;
-  if (ord_MessageRecord.phase > 0) {
-    if (ord_MessageRecord.phase == 1) {
+  r = ord_Disasters;
+  if (ord_Disasters.phase > 0) {
+    if (ord_Disasters.phase == 1) {
       if (he_FindEvent(1, 0, 0x59) != 0)
         return;
-    } else if (ord_MessageRecord.phase == 2) {
+    } else if (ord_Disasters.phase == 2) {
       if (he_FindEvent(1, 0, 0x4e) != 0)
         return;
-    } else if (ord_MessageRecord.phase == 3) {
+    } else if (ord_Disasters.phase == 3) {
       if (he_FindEvent(1, 0, 0x50) != 0)
         return;
     }
@@ -515,14 +516,14 @@ void ord_UpdateMessageEvent(void) {
 int ord_HandleMessageRecord(ORDINITMSG *m) {
   switch ((unsigned)m->tag) {
   case 0x656e626c: /* 'enbl' */
-    ord_MessageRecord.enabled = 1;
+    ord_Disasters.enabled = 1;
     break;
   case 0x6473626c: /* 'dsbl' */
-    ord_MessageRecord.enabled = 0;
+    ord_Disasters.enabled = 0;
     break;
   case 'init':
   case 'set ':
-    ORD_COPY_AT(&ord_MessageRecord, m, 0x24);
+    ORD_COPY_AT(&ord_Disasters, m, 0x24);
     break;
   default:
     return 0;
@@ -534,7 +535,7 @@ int ord_HandleMessageRecord(ORDINITMSG *m) {
 unsigned char ord_GetRatingByte(int i) {
   if (i >= 5)
     return 0x7e;
-  return ord_RatingBytes_arr[i];
+  return ord_SkillAverages[i];
 }
 /* 0x4f97c0, the ratio of the sums of the bytes +0x247 and +0x248 of the building records (ai_BldProtos, 0x24d bytes per kind) of the 32 slots (0xa9 bytes each, the byte +0xa9 of the table 0x889f74 points to = the kind, 0 = free); the first sum over the second, 0 when the second is 0 */
 
@@ -561,7 +562,7 @@ float ord_BuildingCapacityRatio(void) {
   return 0.0f;
 }
 /* 0x4f9850, ord_ReportStatistics, in a game year >= 8 divisible by 4: averages the last four rounds of the
-   statistics history (ord_StatisticsHistory_arr[12..15]) into a = the share without the second object, b = the share
+   statistics history (ord_StatisticsHistory[12..15]) into a = the share without the second object, b = the share
    without the first object, c = the combined score and d = the overall score; rates a / b / c against 0.15 (the
    texts 0x1c11 .. 0x1c14 when the share is low, 0x1c15 .. 0x1c18 when it is high) and the income rating of
    gm_IncomeRating (0x4f9ec0) against 0 (0x1c13 / 0x1c17). The lowest m of a / b / c and the rating above 0.2
@@ -587,19 +588,19 @@ void ord_ReportStatistics(void) {
 
   if (ai_Clock.year < 8 || ai_Clock.year % 4 != 0)
     return;
-  a = (ord_StatisticsHistory_arr[15].noSecond + ord_StatisticsHistory_arr[14].noSecond +
-       ord_StatisticsHistory_arr[13].noSecond +
-       ord_StatisticsHistory_arr[12].noSecond) *
+  a = (ord_StatisticsHistory[15].noSecond + ord_StatisticsHistory[14].noSecond +
+       ord_StatisticsHistory[13].noSecond +
+       ord_StatisticsHistory[12].noSecond) *
       0.25f;
-  b = (ord_StatisticsHistory_arr[15].noFirst + ord_StatisticsHistory_arr[14].noFirst +
-       ord_StatisticsHistory_arr[13].noFirst + ord_StatisticsHistory_arr[12].noFirst) *
+  b = (ord_StatisticsHistory[15].noFirst + ord_StatisticsHistory[14].noFirst +
+       ord_StatisticsHistory[13].noFirst + ord_StatisticsHistory[12].noFirst) *
       0.25f;
-  c = (ord_StatisticsHistory_arr[15].combined + ord_StatisticsHistory_arr[14].combined +
-       ord_StatisticsHistory_arr[13].combined +
-       ord_StatisticsHistory_arr[12].combined) *
+  c = (ord_StatisticsHistory[15].combined + ord_StatisticsHistory[14].combined +
+       ord_StatisticsHistory[13].combined +
+       ord_StatisticsHistory[12].combined) *
       0.25f;
-  d = (ord_StatisticsHistory_arr[15].score + ord_StatisticsHistory_arr[14].score +
-       ord_StatisticsHistory_arr[13].score + ord_StatisticsHistory_arr[12].score) *
+  d = (ord_StatisticsHistory[15].score + ord_StatisticsHistory[14].score +
+       ord_StatisticsHistory[13].score + ord_StatisticsHistory[12].score) *
       0.25f;
   v = gm_IncomeRating();
   txt0 = a <= 0.15 ? TXT_NEV_STADTENTWICKLUNG_WACHSTUM_SUBSTITUTION_POSITIV
@@ -669,9 +670,9 @@ void ord_AdvanceRatingBase(void) {
   int k;
   double lim;
 
-  k = gm_MinutesBetween(&ord_StatisticsClockRec, &ai_Clock);
+  k = gm_MinutesBetween(&ord_StatisticsClock, &ai_Clock);
   if (k == 0) {
-    ord_StatisticsClockRec = ai_Clock;
+    ord_StatisticsClock = ai_Clock;
     return;
   }
   if (ai_Rating != 0 && ai_Clock.hour > 6 && ai_Clock.hour < 0x15) {
@@ -679,7 +680,7 @@ void ord_AdvanceRatingBase(void) {
     lim = ai_Rating * 0.25;
     if (ai_RatingBase < lim)
       ai_RatingBase = (float)lim;
-    ord_StatisticsClockRec = ai_Clock;
+    ord_StatisticsClock = ai_Clock;
   }
 }
 /* 0x4f9ce0, a rating from the table records 0 and 1 of 0x4f2720 (their int +0x18): (4 - rec0[6]) * 0.25 * 0.75 + (1 - rec1[6]) * 0.25 */

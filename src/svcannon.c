@@ -188,12 +188,12 @@ typedef struct
   D3VECTOR bmax; /* +0xf4 */
   float pad100;
 } CANNONSCENE;
-struct GVEFFECT *gv_FindEffect(int id);
+struct CANNONSLOT *gv_FindEffect(int id);
 struct D3OBJECT;
 void ai_CannonAxes(CANNONSCENE *sc);
 void ai_CannonAim(CANNONSCENE *sc, float dt);
 void ai_CannonShotResults(CANNONSCENE *sc);
-void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run,
+void ai_CannonSwitchAnim(struct AIBLD *rec, CANNONSCENE *sc, CANNONSLOT *run,
                          int sel, int mask);
 int ai_CannonFireCheck(CANNONSCENE *sc);
 void ai_CannonExplosion(CANNONSCENE *sc, struct AIBLD *rec);
@@ -216,7 +216,7 @@ extern char ai_ShotCallbackArg[0x40];
 /* The TL's frame has the saved scene below the saved rectangle and bmin below bmax (both records TL-ordered above;
    separate locals give 15 bytes of frame order). */
 void ai_CannonScene(AIBLD *rec) {
-  GVEFFECT *run;
+  CANNONSLOT *run;
   CANNONSCENE sc;
   unsigned short list[0x300];
   int n;
@@ -553,7 +553,7 @@ void ai_CannonAim(CANNONSCENE *sc, float dt) {
   sc->rot.y = (float)fmod(sc->rot.y, 6.2831855f);
 }
 
-struct EFFECTREC *ai_GetDefaultEffect(void);
+struct SHOTWIND *ai_GetDefaultEffect(void);
 
 typedef struct
     CANNONROT { /* ai_CannonCamera's rotation / position vector: three floats and a word cleared as an int */
@@ -586,7 +586,7 @@ void ai_CannonCamera(CANNONSCENE *sc) {
   float speed;
   float fade;
   float k;
-  EFFECTREC *def;
+  SHOTWIND *def;
   int i;
   float angle;   /* the wimpel's angle to the default effect, less a quarter turn */
 
@@ -816,7 +816,7 @@ float ai_CannonPitchRatio(CANNONSCENE *sc);
    pitch (ai_CannonPitchRatio) and the run's charge (* 100); the window sc->win_c0 gets the texts 0x4068 / 0x4069 with
    the count and price and the character's currency and money ("%T %a"), each centred at half the window's width
    in font 0x54; the slider values, the barrel and the aim go back to gv_Cannon */
-void ai_CannonPanel(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run) {
+void ai_CannonPanel(AIBLD *rec, CANNONSCENE *sc, CANNONSLOT *run) {
   char buf[0x40];
   int a;
   int b;
@@ -903,7 +903,7 @@ float ai_CannonPitchRatio(CANNONSCENE *sc) {
    sc->selected = sel; at the end sc->now = the clock. The half's time and the sink distance are the const data
    ai_CannonSwitchMs / ai_CannonSwitchDist (the original divides by the time: a literal would be a multiply);
    v and w are padded D3VECTOR4s (the original's frame) */
-void ai_CannonSwitchAnim(AIBLD *rec, CANNONSCENE *sc, GVEFFECT *run, int sel,
+void ai_CannonSwitchAnim(AIBLD *rec, CANNONSCENE *sc, CANNONSLOT *run, int sel,
                          int mask) {
   D3VECTOR4 v;
   D3VECTOR4 w;
@@ -1216,7 +1216,7 @@ void ai_ShotTableReset(void) {
    effect scale, the pitch bar (also from the effect scale) and the run's charge of the selected barrel (txt 0x405e
    .. 0x4060); the form "Locations\domizil\cannon_res" (sc->win74) placed with 3 and disabled; sc->resultClock =
    the clock. The buttons are interactive with the style 3 */
-void ai_CannonBuildPanel(CANNONSCENE *sc, GVEFFECT *run) {
+void ai_CannonBuildPanel(CANNONSCENE *sc, CANNONSLOT *run) {
   int h;
   int mid;
   int pic;

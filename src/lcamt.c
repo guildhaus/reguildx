@@ -4697,7 +4697,7 @@ int ai_CourtshipWindow(const AICHAR *ch, ORDMSG *m) {
   return 2;
 }
 /* 0x5c72d0, the rating chart of the statistics window (ai_DrawStatisticsCharts, its flag 1; 393 B): the top value is the
-   first of the thresholds 500 .. 20000 above the highest of the rounds' rating bases (ord_StatisticsHistory_arr[].base)
+   first of the thresholds 500 .. 20000 above the highest of the rounds' rating bases (ord_StatisticsHistory[].base)
    and the running ai_RatingBase (else that value); the rounds' bases are drawn as grey (0x33) line segments, scale
    = (width - 0x69) / 16 apart from x 0x2d, y from height - 0x16 up by (height - 0x1e) / top per unit, the last one
    to the running ai_RatingBase. The current statistics stats (by value) are not read. Returns the top value */
@@ -4724,8 +4724,8 @@ int ai_PlotRatingBaseChart(ORDSTATS stats, int width, int height) {
   limits[7] = 20000;
   limits[8] = 50000;
   for (i = 0; i < 16; i++) {
-    if (ord_StatisticsHistory_arr[i].base > top)
-      top = ord_StatisticsHistory_arr[i].base;
+    if (ord_StatisticsHistory[i].base > top)
+      top = ord_StatisticsHistory[i].base;
   }
   top = (int)max(ai_RatingBase, (float)top);
   for (i = 0; i < 8; i++) {
@@ -4738,20 +4738,20 @@ int ai_PlotRatingBaseChart(ORDSTATS stats, int width, int height) {
   bottom = (float)(height - 0x16);
   x = 0x2d;
   for (i = 0; i < 15; i++) {
-    d2_PlotLine(x, (int)(bottom - ord_StatisticsHistory_arr[i].base * unit),
+    d2_PlotLine(x, (int)(bottom - ord_StatisticsHistory[i].base * unit),
                 x + scale,
-                (int)(bottom - ord_StatisticsHistory_arr[i + 1].base * unit), 0x33,
+                (int)(bottom - ord_StatisticsHistory[i + 1].base * unit), 0x33,
                 0x33, 0x33);
     x += scale;
   }
   d2_PlotLine(0x2d + scale * 15,
-              (int)(bottom - ord_StatisticsHistory_arr[15].base * unit),
+              (int)(bottom - ord_StatisticsHistory[15].base * unit),
               0x2d + scale * 16, (int)(bottom - ai_RatingBase * unit), 0x33,
               0x33, 0x33);
   return top;
 }
 /* 0x5c7460, the score chart of the statistics window (ai_DrawStatisticsCharts, its flag 2; 255 B): the rounds' overall scores
-   (ord_StatisticsHistory_arr[].score, 0 .. 1) as green (0x10, 0xee, 0x10) line segments, scale = (width - 0x69) / 16
+   (ord_StatisticsHistory[].score, 0 .. 1) as green (0x10, 0xee, 0x10) line segments, scale = (width - 0x69) / 16
    apart from x 0x2d, y from height - 0x20 + 10 up by height - 0x1e for a score of 1, the last one to the current
    score stats.score. The highest score is looked for and not used */
 
@@ -4768,25 +4768,25 @@ void ai_PlotScoreChart(ORDSTATS stats, int width, int height) {
   scale = (width - 0x69) / 16;
   top = -1.0f;
   for (i = 0; i < 16; i++) {
-    if (top < ord_StatisticsHistory_arr[i].score)
-      top = ord_StatisticsHistory_arr[i].score;
+    if (top < ord_StatisticsHistory[i].score)
+      top = ord_StatisticsHistory[i].score;
   }
   unit = (float)(height - 0x1e);
   bottom = (float)(height - 0x20) + 10.0f;
   x = 0x2d;
   for (i = 0; i < 15; i++) {
-    from = ord_StatisticsHistory_arr[i].score;
-    to = ord_StatisticsHistory_arr[i + 1].score;
+    from = ord_StatisticsHistory[i].score;
+    to = ord_StatisticsHistory[i + 1].score;
     d2_PlotLine(x, (int)(bottom - from * unit), x + scale,
                 (int)(bottom - to * unit), 0x10, 0xee, 0x10);
     x += scale;
   }
   d2_PlotLine(
-      0x2d + scale * 15, (int)(bottom - ord_StatisticsHistory_arr[15].score * unit),
+      0x2d + scale * 15, (int)(bottom - ord_StatisticsHistory[15].score * unit),
       0x2d + scale * 16, (int)(bottom - stats.score * unit), 0x10, 0xee, 0x10);
 }
 /* 0x5c7560, the first-object chart of the statistics window (ai_DrawStatisticsCharts, its flag 8; 325 B): the rounds' shares
-   of characters without the first object (ord_StatisticsHistory_arr[].noFirst, 0 .. 1, below 0 drawn as 0) as yellow
+   of characters without the first object (ord_StatisticsHistory[].noFirst, 0 .. 1, below 0 drawn as 0) as yellow
    (0xee, 0xee, 0x10) line segments, scale = (width - 0x69) / 16 apart from x 0x2d, y from height - 0x16 up by
    height - 0x1e for a share of 1, the last one to the current share stats.col[1] */
 
@@ -4804,19 +4804,19 @@ void ai_PlotNoFirstChart(ORDSTATS stats, int width, int height) {
   bottom = (float)(height - 0x16);
   x = 0x2d;
   for (i = 1; i < 16; i++) {
-    from = max(ord_StatisticsHistory_arr[i - 1].noFirst, 0.0);
-    to = max(ord_StatisticsHistory_arr[i].noFirst, 0.0);
+    from = max(ord_StatisticsHistory[i - 1].noFirst, 0.0);
+    to = max(ord_StatisticsHistory[i].noFirst, 0.0);
     d2_PlotLine(x, (int)(bottom - from * unit), x + scale,
                 (int)(bottom - to * unit), 0xee, 0xee, 0x10);
     x += scale;
   }
-  from = max(ord_StatisticsHistory_arr[15].noFirst, 0.0);
+  from = max(ord_StatisticsHistory[15].noFirst, 0.0);
   to = max(stats.col[1], 0.0);
   d2_PlotLine(0x2d + scale * 15, (int)(bottom - from * unit), 0x2d + scale * 16,
               (int)(bottom - to * unit), 0xee, 0xee, 0x10);
 }
 /* 0x5c76b0, the second-object chart of the statistics window (ai_DrawStatisticsCharts, its flag 0x10; 325 B): the rounds'
-   shares of characters without the second object (ord_StatisticsHistory_arr[].noSecond, 0 .. 1, below 0 drawn as 0)
+   shares of characters without the second object (ord_StatisticsHistory[].noSecond, 0 .. 1, below 0 drawn as 0)
    as purple (0xee, 0x10, 0xee) line segments, scale = (width - 0x69) / 16 apart from x 0x2d, y from height - 0x16
    up by height - 0x1e for a share of 1, the last one to the current share stats.col[3] */
 
@@ -4834,19 +4834,19 @@ void ai_PlotNoSecondChart(ORDSTATS stats, int width, int height) {
   bottom = (float)(height - 0x16);
   x = 0x2d;
   for (i = 1; i < 16; i++) {
-    from = max(ord_StatisticsHistory_arr[i - 1].noSecond, 0.0);
-    to = max(ord_StatisticsHistory_arr[i].noSecond, 0.0);
+    from = max(ord_StatisticsHistory[i - 1].noSecond, 0.0);
+    to = max(ord_StatisticsHistory[i].noSecond, 0.0);
     d2_PlotLine(x, (int)(bottom - from * unit), x + scale,
                 (int)(bottom - to * unit), 0xee, 0x10, 0xee);
     x += scale;
   }
-  from = max(ord_StatisticsHistory_arr[15].noSecond, 0.0);
+  from = max(ord_StatisticsHistory[15].noSecond, 0.0);
   to = max(stats.col[3], 0.0);
   d2_PlotLine(0x2d + scale * 15, (int)(bottom - from * unit), 0x2d + scale * 16,
               (int)(bottom - to * unit), 0xee, 0x10, 0xee);
 }
 /* 0x5c7800, the combined rating chart of the statistics window (ai_DrawStatisticsCharts, its flag 4; 356 B): the rounds'
-   combined ratings (ord_StatisticsHistory_arr[].combined, 0 .. 1, below 0 drawn as 0) as red (0xee, 0x10, 0x10) line
+   combined ratings (ord_StatisticsHistory[].combined, 0 .. 1, below 0 drawn as 0) as red (0xee, 0x10, 0x10) line
    segments, scale = (width - 0x69) / 16 apart from x 0x2d, y from height - 0x16 up by height - 0x1e for a rating of
    1, the last one to the current rating stats.col[2]. The highest score is looked for and not used */
 
@@ -4863,20 +4863,20 @@ void ai_PlotCombinedChart(ORDSTATS stats, int width, int height) {
   scale = (width - 0x69) / 16;
   top = -1.0f;
   for (i = 0; i < 16; i++) {
-    if (top < ord_StatisticsHistory_arr[i].score)
-      top = ord_StatisticsHistory_arr[i].score;
+    if (top < ord_StatisticsHistory[i].score)
+      top = ord_StatisticsHistory[i].score;
   }
   unit = (float)(height - 0x1e);
   bottom = (float)(height - 0x16);
   x = 0x2d;
   for (i = 1; i < 16; i++) {
-    from = max(ord_StatisticsHistory_arr[i - 1].combined, 0.0);
-    to = max(ord_StatisticsHistory_arr[i].combined, 0.0);
+    from = max(ord_StatisticsHistory[i - 1].combined, 0.0);
+    to = max(ord_StatisticsHistory[i].combined, 0.0);
     d2_PlotLine(x, (int)(bottom - from * unit), x + scale,
                 (int)(bottom - to * unit), 0xee, 0x10, 0x10);
     x += scale;
   }
-  from = max(ord_StatisticsHistory_arr[15].combined, 0.0);
+  from = max(ord_StatisticsHistory[15].combined, 0.0);
   to = max(stats.col[2], 0.0);
   d2_PlotLine(0x2d + scale * 15, (int)(bottom - from * unit), 0x2d + scale * 16,
               (int)(bottom - to * unit), 0xee, 0x10, 0x10);

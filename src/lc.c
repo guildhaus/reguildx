@@ -3707,7 +3707,7 @@ void ai_KontorContact(AIBLD *bld) {
   ai_CampaignStep(0x1c, bld, 0, 0);
 }
 void ob_HandleBepflanzung(AIBLD *bld);
-void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants);
+void ai_HandlePickedPlant(AIBLD *bld, struct PLANT *plants);
 /* 0x593b00, the wood-kontor contact listener (416 B): 0x52e190; the context *(param_1 + 0x71); the pump
    0x5309a0 (this, 0x67fff); while the flag 0x6f231c has 0x200: LAGER (0x1441f90, 0xe), PRODUKTION_HOLZ
    (0x1442128, 0x13), GELAGE (0x1441f88, 0x16), TRANSPORT (0x1441fa0, 0x15), ZIELSCHEIBE (0x1440acc, 0xc),
@@ -3723,7 +3723,7 @@ void ai_WoodKontorContact(AIBLD *bld) {
   D3OBJECT *transport;
   D3OBJECT *ziel;
   D3OBJECT *stroh;
-  struct G15PLANT *plants;
+  struct PLANT *plants;
 
   transport = 0;
   lager = 0;

@@ -6,7 +6,7 @@ const Vector = @import("vector.zig").Vector;
 /// The computer's aimed shot (ai_CannonShot): ai_AimCannon fills it, ai_FireCannon fires it when the shooter and the
 /// cannon still match.
 pub const AimedShot = extern struct {
-    pub const c_name = "G9SHOT";
+    pub const c_name = "AIMEDSHOT";
 
     /// the shooter's netId, -1 none
     who: i32,
@@ -46,7 +46,7 @@ pub const Velocity = extern struct {
 
 /// The wind on a ball (ai_DefaultEffect at the shot): its direction and strength.
 pub const ShotWind = extern struct {
-    pub const c_name = "EFFECTREC";
+    pub const c_name = "SHOTWIND";
     pub const c_by_value = true;
 
     pos: Vector,
@@ -79,9 +79,9 @@ pub const Shot = extern struct {
     steps: u32,
 };
 
-/// A cannon's effect slot (gv_Effects): its balls in flight and what its salvos have left to fire.
+/// A cannon's effect slot (gv_CannonSlots): its balls in flight and what its salvos have left to fire.
 pub const EffectSlot = extern struct {
-    pub const c_name = "GVEFFECT";
+    pub const c_name = "CANNONSLOT";
 
     /// the cannon building's id, -1 free
     id: i32,

@@ -494,7 +494,7 @@ static void ns_GlobRow(NSROW *r) {
   ns_Hex(r, "evidence", ns_EvidenceSet());
 }
 
-/* the scene party records (cm_Parties_arr): their lifetime and fields are shared, each change a message or made in
+/* the scene party records (cm_Parties): their lifetime and fields are shared, each change a message or made in
    place (cmscene.c, the parties' shared runs); run is its shared run's stage (cm_PartyRunStage), deadline its tick,
    asked and answered the answer slots it waits for and those done, answers its answers, phase, rnd and runState its
    phase, generator and kind's state (all 0 without a run), done whether this machine runs the cutscene, window the
@@ -1087,9 +1087,9 @@ static int ns_FillRow(int t, int i, NSROW *r) {
   case NS_T_POS:
     return ns_FillPos(r, i);
   case NS_T_PARTY:
-    if (cm_Parties_arr[i].id == -1)
+    if (cm_Parties[i].id == -1)
       return 0;
-    ns_PartyRow(r, &cm_Parties_arr[i]);
+    ns_PartyRow(r, &cm_Parties[i]);
     return 1;
   case NS_T_MKT:
     return ns_FillMarket(r, i);

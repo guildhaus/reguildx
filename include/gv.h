@@ -10,14 +10,14 @@ struct GVSHOTMSG;
 struct VFSFILE;
 struct D3OBJECT;
 struct CHARACTER;
-struct G15PLANT;
+struct PLANT;
 /* Declarations of gv.c (0x4ed170.., the avatar table 0x60f310 and the effect slots 0x6f1008). Names are ours. */
 #ifndef GV_H
 #define GV_H
 #include "ai_types.h"
 #include "world_ro.h"
 #include "cm_types.h" /* CRIME */
-#include "gv_types.h" /* GVENTRY, AIDEC, ORDSTATS, ORDSTATROUND, ORDMSGREC */
+#include "gv_types.h" /* GVENTRY, AIDEC, ORDSTATS, ORDSTATROUND, DISASTERS */
 
 /* a yard's slot in gv_Yards owns the same slots of gv_Entries and gv_Graves (src/zig/world/graveyard.zig) */
 #define GV_YARD_ENTRIES 30
@@ -119,7 +119,7 @@ int gv_EffectNotifyOwner(
 void gv_TakeLoadedEffects(void);
 void unk_ResetEffectSlots(void);              /* 0x4eddf0 */
 void gv_FreeEffectObjects(void);              /* 0x4ede70 */
-GVEFFECT *gv_FindEffect(int id);              /* 0x4eded0 */
+CANNONSLOT *gv_FindEffect(int id);              /* 0x4eded0 */
 void gv_ReleaseEffect(int id);                /* 0x4edf10 */
 void gv_ExplodeShot(int damage, int effectId, struct SHOTREC *shot,
                     GVEFFARG *out);          /* 0x4ee360 */
@@ -130,7 +130,7 @@ int gv_StopEffect(int id);                   /* 0x4eeb00 */
 int gv_FireShots(const struct AIBLD *bld, const struct AICHAR *ch, struct SHOTREC *a,
                  struct SHOTREC *b, struct SHOTREC *d, float v, int cost,
                  int x);                                /* 0x4eeb70 */
-GVEFFECT *gv_GetEffect(int id);                         /* 0x4eedd0 */
+CANNONSLOT *gv_GetEffect(int id);                         /* 0x4eedd0 */
 int gv_StartShot(struct GVSHOTMSG *m);                  /* 0x4eee00 */
 void gv_SetEffectCallback(int id, void *cb, void *arg); /* 0x4eeee0 */
 float gv_SalvoCharge(int a, int b, int c);              /* 0x4eef50 */
@@ -454,7 +454,7 @@ typedef struct { /* the sums ord_ComputeStatistics weighs the grid's cells by, [
 } ORDGRIDSUMS;
 void ord_RebuildGridSums(ORDGRIDSUMS *sums); /* 0x4f8920 */
 
-void ord_GetMessageRecord(ORDMSGREC *out);                    /* 0x4f9170 */
+void ord_GetMessageRecord(DISASTERS *out);                    /* 0x4f9170 */
 void ord_InitMessageRecord(int a, float b, float c, float d); /* 0x4f9190 */
 
 void ord_ComputeStatistics(ORDSTATS *out);  /* 0x4f8ae0 */

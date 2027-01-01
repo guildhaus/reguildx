@@ -426,7 +426,7 @@ typedef struct
 
 typedef struct
     G17PLANTMSG { /* 0x11 bytes, the data of message 0x2c (handler 0x4c9520): a plant of a building's
-                     vegetation map (rd.h G15PLANT) */
+                     vegetation map (rd.h PLANT) */
   int id;         /* 0x00, the plant id (ai_Ids.nextPlantId) the original's server wrote; the port's counts on every
                      machine */
   int bldId;      /* 0x04, the building */
@@ -434,7 +434,7 @@ typedef struct
   unsigned char z;     /* 0x09 */
   unsigned short type; /* 0x0a, G15TREE.id */
   unsigned char fall;  /* 0x0c, veg_SetPlant's fall model */
-  int fallId; /* 0x0d, G15PLANT.fallId: set with fall, else the fall model to undo (-1 none) */
+  int fallId; /* 0x0d, PLANT.fallId: set with fall, else the fall model to undo (-1 none) */
 } G17PLANTMSG;
 
 typedef struct
@@ -1114,7 +1114,7 @@ typedef struct
   int crestPicture;    /* 0x2c */
 } CMJOIN;
 
-#define CM_PARTY_RECORDS 96 /* cm_Parties_arr */
+#define CM_PARTY_RECORDS 96 /* cm_Parties */
 #define CM_PARTY_FIGHT 3    /* the scene party kind of a fight (cmscene.c cm_RegisterSceneKind, cm_RunFight) */
 #define CM_PARTY_DUEL 4     /* a duel's (cm_RunDuel) */
 #define CM_PARTY_WEDDING 6  /* a wedding's (cm_RunWedding) */

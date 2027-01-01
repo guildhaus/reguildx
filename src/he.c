@@ -51,7 +51,7 @@ struct AMTOFFICE;
 struct CHARACTER;
 struct CHACTION;
 struct EVTSCRIPT;
-struct G15PLANT;
+struct PLANT;
 struct HMTSONG;
 struct AITIME;
 

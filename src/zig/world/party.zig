@@ -49,7 +49,7 @@ pub const KindData = extern union {
     },
 };
 
-/// A scene party record of cm_Parties_arr, id -1 when free; a fight is one too (cm_RunFight's record,
+/// A scene party record of cm_Parties, id -1 when free; a fight is one too (cm_RunFight's record,
 /// CMFIGHT.rec).
 pub const Party = extern struct {
     pub const c_name = "CMPARTY";
@@ -94,7 +94,7 @@ pub const answers = 16;
 /// in those before
 pub const state_words = 32;
 
-/// The shared run of the party record of the same place in cm_Parties_arr (cmscene.c): its answers, its phases and
+/// The shared run of the party record of the same place in cm_Parties (cmscene.c): its answers, its phases and
 /// what they settled.
 pub const Run = extern struct {
     pub const c_name = "CMPARTYRUN";

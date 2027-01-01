@@ -89,7 +89,7 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_Crimes", .T = [crime.count]Crime },
     .{ .c_name = "ai_Evidence", .T = [crime.evidence_count]crime.Evidence },
     .{ .c_name = "gm_Markets", .T = [market.count]Market },
-    .{ .c_name = "cm_Parties_arr", .T = [party.count]Party },
+    .{ .c_name = "cm_Parties", .T = [party.count]Party },
     .{ .c_name = "cm_PartyRuns", .T = [party.count]party.Run },
     .{ .c_name = "cm_FightStores", .T = [fight.store_count]fight.Fight },
     .{ .c_name = "cm_FightOutcomes", .T = [party.count]fight.Outcome },
@@ -109,18 +109,18 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_Rating", .T = f32 },
     .{ .c_name = "ai_RatingBase", .T = f32 },
     .{ .c_name = "ord_RatingRate", .T = f32 },
-    .{ .c_name = "ord_RatingBytes_arr", .T = [statistics.rated_skills]i8 },
+    .{ .c_name = "ord_SkillAverages", .T = [statistics.rated_skills]i8 },
     .{ .c_name = "ord_StatisticsInfo", .T = statistics.Statistics },
-    .{ .c_name = "ord_StatisticsClockRec", .T = Clock },
-    .{ .c_name = "ord_StatisticsHistory_arr", .T = [statistics.rounds]statistics.Round },
-    .{ .c_name = "ord_MessageRecord", .T = statistics.Disasters },
+    .{ .c_name = "ord_StatisticsClock", .T = Clock },
+    .{ .c_name = "ord_StatisticsHistory", .T = [statistics.rounds]statistics.Round },
+    .{ .c_name = "ord_Disasters", .T = statistics.Disasters },
     .{ .c_name = "gm_IncomeHistory", .T = [statistics.income_sums][statistics.income_row]i32 },
-    .{ .c_name = "sv_WinterWx_idx", .T = i32 },
+    .{ .c_name = "sv_WinterWeather", .T = i32 },
     .{ .c_name = "sv_Weather", .T = weather.Weather },
-    .{ .c_name = "ai_EffectState", .T = weather.Wind },
+    .{ .c_name = "ai_Wind", .T = weather.Wind },
     .{ .c_name = "ai_CannonShot", .T = cannon.AimedShot },
-    .{ .c_name = "gv_Effects", .T = [cannon.slot_count]cannon.EffectSlot },
-    .{ .c_name = "gv_LastTime", .T = Clock },
+    .{ .c_name = "gv_CannonSlots", .T = [cannon.slot_count]cannon.EffectSlot },
+    .{ .c_name = "gv_CannonClock", .T = Clock },
     .{ .c_name = "ai_Opinions", .T = relation.Table },
     .{ .c_name = "ai_OpinionMemory", .T = relation.Table },
     .{ .c_name = "ai_Settings", .T = [setting.count]setting.ProductionSetting },
@@ -155,7 +155,7 @@ pub const objects = get(global("ai_Objects"));
 pub const crimes = get(global("ai_Crimes"));
 pub const evidence = get(global("ai_Evidence"));
 pub const markets = get(global("gm_Markets"));
-pub const parties = get(global("cm_Parties_arr"));
+pub const parties = get(global("cm_Parties"));
 pub const towns = get(global("ai_Towns"));
 pub const obj_protos = get(global("ai_ObjProtos"));
 pub const bld_protos = get(global("ai_BldProtos"));

@@ -2116,14 +2116,14 @@ extern SVSKYKEY sv_SkyKeysAlt
 extern SVSKYKEY sv_SkyKeysWinter[7]; /* 0x623d30, the keys in winter weather */
 extern SVSKYKEY sv_SkyKeysWinterAlt[7]; /* 0x623da0 */
 /* 0x525490, the d3_ForEachObject callback over the sky scene's lights: copies the colours of the first 6 keys from the sky table
-   (by sv_WinterWx_idx and the light's objectFlags 0x10) into the light's keys; returns 1 (go on) */
+   (by sv_WinterWeather and the light's objectFlags 0x10) into the light's keys; returns 1 (go on) */
 
 char sv_SetSkyLightColors(D3OBJECT *o, void *ctx) {
   SVSKYKEY *t;
   int i;
 
   (void)ctx;
-  if (sv_WinterWx_idx == 0)
+  if (sv_WinterWeather == 0)
     t = (o->objectFlags & D3OF_KEEPDIR) ? sv_SkyKeysAlt : sv_SkyKeys;
   else
     t = (o->objectFlags & D3OF_KEEPDIR) ? sv_SkyKeysWinterAlt : sv_SkyKeysWinter;
@@ -2157,9 +2157,9 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
   chance = ai_Towns[ai_TownSlot].rainChance[season];
   if (reroll != 0) {
     if (season == 3) {
-      sv_WinterWx_idx = (util_Random(100) < chance / 2) + 1;
+      sv_WinterWeather = (util_Random(100) < chance / 2) + 1;
     } else
-      sv_WinterWx_idx = 0;
+      sv_WinterWeather = 0;
     for (i = 0; i < 24; i++)
       sv_Weather.clouds[i] = 0;
     for (i = 0; i < 24; i++) {
@@ -2173,7 +2173,7 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
         sv_Weather.clouds[i] = (sv_Weather.clouds[i] & 1) + 0x95;
       else
         sv_Weather.clouds[i] = 0;
-      if (sv_WinterWx_idx == 0 && (int)sv_Weather.clouds[i] >= 999)
+      if (sv_WinterWeather == 0 && (int)sv_Weather.clouds[i] >= 999)
         sv_Weather.storm[i] = util_Random(3);
       else
         sv_Weather.storm[i] = 0;
@@ -2198,8 +2198,8 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
   for (i = 0; i < 24; i++)
     if (mx <= (int)sv_Weather.clouds[i])
       mx = sv_Weather.clouds[i];
-  if (sv_WinterWx_idx != 0) {
-    if (sv_WinterWx_idx == 1) {
+  if (sv_WinterWeather != 0) {
+    if (sv_WinterWeather == 1) {
       if (d3t_RainCur != 0) {
         d3t_DeleteRain(d3t_RainCur);
         d3t_RainCur = 0;
@@ -2277,7 +2277,7 @@ void sv_UpdateSkyColors(void) {
   if (d3_DefaultScene->map == 0)
     return;
   d3_ForEachObject(d3_DefaultScene, 0, 8, sv_SetSkyLightColors, 0);
-  p = sv_WinterWx_idx == 0 ? sv_LevelAmbient : sv_LevelAmbientWinter;
+  p = sv_WinterWeather == 0 ? sv_LevelAmbient : sv_LevelAmbientWinter;
   for (i = 0; i < 7; i++) {
     d3_DefaultScene->levels[i].amb.x = p[i].amb.x;
     d3_DefaultScene->levels[i].amb.y = p[i].amb.y;
@@ -7252,9 +7252,9 @@ void sv_UpdateWeather(void) {
    and the saves keep. The original read the emitters: whether sv_SetupWeather made them (by the winter weather,
    as here) and their particle counts, which follow the frames: sv_UpdateWeather sets these levels only at a frame of
    the game screen, d3t_DrawRain / d3t_DrawSnow ramp the count to them over a second of each machine's own time. */
-int sv_HasRain(void) { return sv_WinterWx_idx != SV_WINTER_SNOW; }
+int sv_HasRain(void) { return sv_WinterWeather != SV_WINTER_SNOW; }
 
-int sv_HasSnow(void) { return sv_WinterWx_idx != SV_WINTER_NONE; }
+int sv_HasSnow(void) { return sv_WinterWeather != SV_WINTER_NONE; }
 
 int sv_RainLevel(void) {
   int c = (int)sv_Weather.clouds[ai_Clock.hour];

@@ -330,8 +330,8 @@ int ai_MeisterTradeFernEinkauf2(
 
 /* callees outside this unit */
 struct G15TREE *veg_FindType(int type); /* 0x4bc5a0 */
-struct G15PLANT *
-veg_FindPlantId(struct G15PLANT *p,
+struct PLANT *
+veg_FindPlantId(struct PLANT *p,
                 int id); /* 0x4bc670, the plant record with the id (rd.c) */
 void cm_BeginFieldBlock(const void *o,
                         int id); /* 0x4c3ba0, starts a message about o */

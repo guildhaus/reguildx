@@ -3,7 +3,7 @@
    gv.h includes it. */
 #ifndef GV_TYPES_H
 #define GV_TYPES_H
-#include "world.h" /* GVENTRY, ORDMSGREC, SHOTREC */
+#include "world.h" /* GVENTRY, DISASTERS, SHOTREC */
 
 struct AICHAR;
 
@@ -20,7 +20,7 @@ typedef struct ORDWAGES {
 
 typedef struct
     ORDINITMSG { /* 0x28 bytes, the payload of message 0x56 (0x4c5e80's, no sender in the port): its record, tag */
-  ORDMSGREC record; /* 0x00 */
+  DISASTERS record; /* 0x00 */
   int tag;          /* 0x24, 'init' / 'set ' */
 } ORDINITMSG;
 
