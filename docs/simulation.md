@@ -175,16 +175,22 @@ index falls to the first index still playing (`ai_LiveSlot`). `ai_IsHome(c)` ask
   opinions, held rounds, a model, the statistics, a decision), the crimes', the offices', the graveyard's and the
   alchemist's, the goods' and money's (sales, money moves, production, an object's move or removal) and the
   buildings', objects' and carts' (a building made, upgraded, destroyed or owned, a home, a removal, a plant, a cart's
-  state and its route's end). Code that reads no slot writes the change itself where a send would apply at once
-  (`cm_InPlace`): a worker's job kind at his move (sv.c `sv_MoveMember`). A send that returns no slot and only
-  changes fields calls its apply itself, without a slot: an empty good's removal, the desire, action point and skill
-  deltas, a market's goods deltas, an evidence pair (cm.c `cm_HereWithoutSlot`). A chimney's smoke is each
-  machine's view: where the send would apply at once it is shown there, with neither a slot nor the region's
-  suspension (`cm_SendUpdateSmoke`).
+  state and its route's end), the characters' (walks, stops, gestures, a stage, a job, a scene character's removal,
+  a creation, hire, spawn, takeover or death) and the parties' (a new party, a leave, a master change, a cancel, a
+  ready, a postponement). A shared kind's event messages (a new event, its times and tail, a job's event left) and a
+  new party carry the send's long message into their apply and are classified first as the message would be
+  (`cm_CallHereText`), so that an event of a kind that is not shared is still refused. Code that reads no slot
+  writes the change itself where a send would apply at once (`cm_InPlace`): a worker's job kind at his move (sv.c
+  `sv_MoveMember`). A send that returns no slot and only changes fields calls its apply itself, without a slot: an
+  empty good's removal, the desire, action point and skill deltas, a market's goods deltas, an evidence pair (cm.c
+  `cm_HereWithoutSlot`). A chimney's smoke is each machine's view: where the send would apply at once it is shown
+  there, with neither a slot nor the region's suspension (`cm_SendUpdateSmoke`).
 - Each send's slot takes its final state. A handler that gives its slot a value keeps it (`cm_KeepValue`: a hired or
   created character, a bought object); without `cm_KeepValue` it gives none in place.
-- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole. A group its
-  handlers send (an event's alloc runs a region of its own) is held behind it.
+- A group (at most 64 messages) is held and checked whole at its end, then applied or refused whole. Its members
+  keep their messages, apply functions or not: each check (`cm_Checks`) reads a held message against the state before
+  the first apply, and the handlers run through `cm_RunHere`. A group its handlers send (an event's alloc runs a
+  region of its own) is held behind it.
 - Event searches walk the records by id (`he_FindOrdered`) and skip a network game's records of the kinds that are
   not shared (the news boxes, each machine's display).
 - A send's class comes from aishared.zig `sendClass`. A shared kind's event messages, a party record's changes and
