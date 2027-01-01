@@ -5,7 +5,7 @@ const Clock = @import("clock.zig").Clock;
 
 pub const count = 0x80;
 
-/// the kind of ai_MissionMode before one is chosen: a joining machine waits while it holds it (f3init.c
+/// the kind of ai_MissionMode before one is chosen: a network game's machine waits while it holds it (f3init.c
 /// init_StartNetworkGame)
 pub const unchosen: i8 = -2;
 

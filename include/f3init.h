@@ -39,6 +39,10 @@ void init_ShowStatus(intptr_t t);                                /* 0x510e20 */
 int init_StartNetworkGame(char *name);                           /* 0x510e50 */
 int init_JoinNetworkGame(int saveName);                          /* 0x5112d0 */
 int init_SetupNewGame(int n);                                    /* 0x511400 */
+/* the port's: the opponents' difficulties a new game's setup gives its computers (init_CreateOpponents), the game's,
+   not this machine's options (ai_Rivals): they come with the seed's message (cm_types.h CMSYS_SEED_RIVALS) */
+#define INIT_RIVALS 7
+extern int init_Rivals[INIT_RIVALS];
 char init_CollectTorchObject(struct D3OBJECT *o, void *ctx);     /* 0x5115b0 */
 void init_StripTorches(struct D3OBJECT *s);                      /* 0x511600 */
 void init_RebuildQuadTree(void);                                 /* 0x5116b0 */

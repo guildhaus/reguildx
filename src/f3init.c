@@ -890,7 +890,7 @@ void init_CreateOpponents(int n, int m, int *list) {
     }
     ids[i] = cm_SendCreateCharacter(AICHAR_COMPUTER, -1, -1, 0x10, -1, prm, 0, 2);
     cm_SendMoveGoods(-2, -1, ai_TownSlot,
-                     gm_PlayerFactor(price[ai_Rivals[i]], ai_TownSlot));
+                     gm_PlayerFactor(price[init_Rivals[i]], ai_TownSlot));
     if (init_BonusStart != 0)
       cm_SendMoveGoods(-2, -1, ai_TownSlot,
                        gm_PlayerFactor(util_Random(5000) + 5000, ai_TownSlot));
@@ -904,11 +904,11 @@ void init_CreateOpponents(int n, int m, int *list) {
   cm_BeginSendGroup();
   for (i = 0; i < n; i++) {
     pc = (AICHAR *)cm_GetSlotValue(ids[i]);
-    if (ai_Rivals[i] != 2) {
+    if (init_Rivals[i] != 2) {
       cm_BeginFieldBlock(pc, pc->netId);
       for (j = 0; j < 5; j++) {
         unsigned char b;
-        v = pc->skills[j] + delta[ai_Rivals[i]];
+        v = pc->skills[j] + delta[init_Rivals[i]];
         v = (int)(252.0f < v ? 252.0f : v);
         b = v < 0 ? 0 : v;
         cm_AddFieldValue(1, 1, (char *)&pc->skills[j] - cm_FieldObject, &b);
@@ -1469,6 +1469,7 @@ void init_OpenBuilding(AIBLD *b) {
   init_Betrieb(b);
 }
 
+int init_Rivals[INIT_RIVALS];
 unsigned char init_Detail =
     2; /* 0x61adf8, the detail level of the scene (4 = high / 2 / 1 = low, a byte) */
 float init_SoundVolume =
@@ -2826,11 +2827,14 @@ int init_StartNetworkGame(char *name) {
     r = cm_GetSlotState(h);
   }
   ch = (AICHAR *)cm_GetSlotValue(h);
+  /* the port's: the host too waits for its mission mode's message, whose handler takes the game's seed and opponents'
+     difficulties on every machine alike */
   if ((cm_NetFlags & CM_NET_HOST) != 0) {
-    ai_MissionMode = -1;
     args[0] = 0xffffffff;
     ai_nSeedMission = main_SeedSet ? main_Seed : timeGetTime(); /* the port's SEED= (main.h) */
     args[CMSYS_MISSION_SEED] = ai_nSeedMission;
+    for (i = 0; i < INIT_RIVALS; i++)
+      args[CMSYS_SEED_RIVALS + i] = ai_Rivals[i];
     cm_SendExSysMessage(CMSYS_MISSION_MODE, args);
   }
   netsum_Trace("start: character state %d, waits for the mission mode", r);
@@ -2979,6 +2983,8 @@ int init_SetupNewGame(int n) {
     memset(args, 0, sizeof(args));
     t = main_SeedSet ? main_Seed : netrec_Clock();
     args[0] = (int)t;
+    for (i = 0; i < INIT_RIVALS; i++)
+      args[CMSYS_SEED_RIVALS + i] = ai_Rivals[i];
     i = cm_SendExSysMessage(CMSYS_GAME_SEED, args);
     while (i >= 0 && cm_GetSlotState(i) == CM_SLOT_PENDING) {
       sv_PumpMessages();

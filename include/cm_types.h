@@ -823,6 +823,9 @@ typedef struct
 #define CMSYS_MISSION_PARTNER 8  /* takes ai_MissionPartner: arg[0] the partner's netId */
 #define CMSYS_MISSION_MODE 9  /* ai_MissionMode (b) and its seed arg[CMSYS_MISSION_SEED] */
 #define CMSYS_MISSION_SEED 1
+/* the port's: the opponents' difficulties of a new game's setup (f3init.h init_Rivals), the host's, from this arg on;
+   in CMSYS_MISSION_MODE and CMSYS_GAME_SEED */
+#define CMSYS_SEED_RIVALS 2
 #define CMSYS_MISSION_END 10  /* ends the mission with ai_MissionPartner: arg[CMSYS_MISSION_PARTNER_ID] the partner, \
                                  arg[CMSYS_MISSION_GAME_OVER] 1 ends the game, arg[CMSYS_MISSION_NEXT] the next mission */
 #define CMSYS_MISSION_PARTNER_ID 0
@@ -890,9 +893,9 @@ typedef struct
    there after they differed */
 #define CMSYS_DESYNC 0x4a
 #define CMSYS_DESYNC_APART 3 /* 1: they differ, 0: they agree again */
-/* the port's: a new single player game's seed, arg[0]: its game sends it and seeds rand() and the simulation's
-   generator when it comes back (f3init.c init_SetupNewGame), so that a recording holds it (netrec.h). A network
-   game's seed comes with CMSYS_MISSION_MODE */
+/* the port's: a new single player game's seed, arg[0], and its opponents' difficulties (CMSYS_SEED_RIVALS): its game
+   sends them and seeds rand() and the simulation's generator when they come back (f3init.c init_SetupNewGame), so that
+   a recording holds them (netrec.h). A network game's come with CMSYS_MISSION_MODE */
 #define CMSYS_GAME_SEED 0x4b
 /* the port's: an AP event; no machine sends one and its arrival does nothing. The number is not given to another */
 #define CMSYS_AP_EVENT 0x4c
