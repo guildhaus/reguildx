@@ -768,6 +768,31 @@ int ch_MoveToScene(CHARACTER *ch, D3SCENE *scene) {
   }
   return 0;
 }
+static int ch_PlaceShared(const CHARACTER *ch);
+
+static void ch_NoCart(CHARACTER *ch) {
+  ch->anim.carting = 0;
+  memset(&ch->anim.cart, 0, sizeof(ch->anim.cart));
+}
+
+/* the record's place of the body's cart where the shared code keeps the body's animations in the town, else 0: outside
+   the town a cart's place is each machine's, as its body's (an interior's floor is loaded where it is shown). A cart
+   that becomes the shared code's takes its engine object's place, as a body its place (ch_AdoptPlace) */
+static CHCARTPLACE *ch_Cart(CHARACTER *ch) {
+  const CHTRANSPORT *t = ch_Puppet(ch)->transport;
+  CHANIMATION *a = &ch->anim;
+
+  if (t == 0 || t->obj == 0 || !ch_InTown(ch) || !ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
+    return 0;
+  if (!a->carting) {
+    a->carting = 1;
+    a->cart.pos = d3_ToWorldVec(&t->obj->pos);
+    a->cart.rot = d3_ToWorldVec(&t->obj->rotation);
+    a->cart.bodyPos = d3_ToWorldVec(&t->pos);
+  }
+  return &a->cart;
+}
+
 /* 0x4034e0, puts obj 70 units behind the character. The port's: the body's place is the one a world update gives
    the matrix's translation row (d3_MatToWorld), where the original read the row as it stood: 0 after the body's
    last rotation (d3_MatFromAngles), as at every cart's creation, so the cart began 70 units behind the world's
@@ -779,35 +804,65 @@ CHTRANSPORT *ch_AttachTransport(CHARACTER *ch, D3OBJECT *obj) {
   const D3VECTOR *at = ch_Pos(ch);
   D3MATRIX m;
   D3VECTOR4 pos;
+  CHCARTPLACE *c;
 
   ch_BodyMatrix(ch, &m);
   pos.x = 0.0f * m._11 + 0.0f * m._21 - 70.0f * m._31 + ((at->x - body->pivot.x) + body->posOffset.x);
   pos.y = 0.0f * m._12 + 0.0f * m._22 - 70.0f * m._32 + ((at->y - body->pivot.y) + body->posOffset.y);
   pos.z = 0.0f * m._13 + 0.0f * m._23 - 70.0f * m._33 + ((at->z - body->pivot.z) + body->posOffset.z);
-  d3_SetObjectPos(obj, &pos.v);
-  d3_SetObjectRot(obj, ch_Rot(ch));
-  obj->flags &= ~D3OF_INQUAD;
-  obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-  obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   ch_Puppet(ch)->transport = t;
   t->away = 0;
   t->obj = obj;
+  if ((c = ch_Cart(ch)) != 0) {
+    c->pos = d3_ToWorldVec(&pos.v);
+    c->rot = d3_ToWorldVec(ch_Rot(ch));
+    c->bodyPos = d3_ToWorldVec(&t->pos);
+  }
+  d3_SetObjectPos(obj, c != 0 ? d3_WorldVec(&c->pos) : &pos.v);
+  d3_SetObjectRot(obj, c != 0 ? d3_WorldVec(&c->rot) : ch_Rot(ch));
+  obj->flags &= ~D3OF_INQUAD;
+  obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+  obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   return t;
 }
 /* 0x4035f0, frees the transport record of ch and clears its transport */
 
 void ch_DetachTransport(CHARACTER *ch) {
   if (ch_Puppet(ch)->transport) {
+    if (ch_Cart(ch) != 0)
+      ch_NoCart(ch);
     mem_Free(ch_Puppet(ch)->transport);
     ch_Puppet(ch)->transport = 0;
   }
 }
-/* 0x403620, drags the transport behind the character and puts it on the ground */
+/* the cart's place and angles: its record's first, where it has one, and its engine object follows */
+static void ch_SetCartPos(D3OBJECT *obj, CHCARTPLACE *c, const D3VECTOR *pos) {
+  if (c != 0) {
+    c->pos = d3_ToWorldVec(pos);
+    pos = d3_WorldVec(&c->pos);
+  }
+  d3_SetObjectPos(obj, pos);
+}
+
+static void ch_SetCartRot(D3OBJECT *obj, CHCARTPLACE *c, const D3VECTOR *rot) {
+  if (c != 0) {
+    c->rot = d3_ToWorldVec(rot);
+    rot = d3_WorldVec(&c->rot);
+  }
+  d3_SetObjectRot(obj, rot);
+}
+
+/* 0x403620, drags the transport behind the character and puts it on the ground. The port's: in the town the cart's
+   place, its angles and the body's place at its last move are its record's (ch_Cart) */
 
 void ch_PlaceTransport(CHARACTER *ch, char now) {
   D3VECTOR *at = ch_Pos(ch);
   D3SM *hmap = ch_GetHMap(ch);
+  CHTRANSPORT *tr = ch_Puppet(ch)->transport;
+  CHCARTPLACE *c;
   D3OBJECT *obj;
+  D3VECTOR *pos, *angles, *last;
+  D3MATRIX m;
   CHACTION *walk;
   int z, x;
   float h2;
@@ -818,17 +873,21 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   int t;
   float h;
 
-  if (!ch_Puppet(ch)->transport)
+  if (!tr)
     return;
-  obj = ch_Puppet(ch)->transport->obj;
+  obj = tr->obj;
+  c = ch_Cart(ch);
+  pos = c != 0 ? d3_WorldVec(&c->pos) : &obj->pos;
+  angles = c != 0 ? d3_WorldVec(&c->rot) : &obj->rotation;
+  last = c != 0 ? d3_WorldVec(&c->bodyPos) : &tr->pos;
   /* the port's: a cart's place and turn in an interior, and its body's turn when it is back, differ between the
      machines that show the interior and the others; back in the town the cart starts 70 units behind the body,
      away from the town walk queued after its move (as ch_EnterTown turns the body), else on the town's z axis,
      and the step below turns it after the body */
   if (!ch_InTown(ch))
-    ch_Puppet(ch)->transport->away = 1;
-  else if (ch_Puppet(ch)->transport->away) {
-    ch_Puppet(ch)->transport->away = 0;
+    tr->away = 1;
+  else if (tr->away) {
+    tr->away = 0;
     dx = 0.0f;
     dz = 1.0f;
     walk = CH_ACTIONS(ch);
@@ -849,29 +908,34 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
     v.x = at->x - 70.0f * dx;
     v.y = at->y;
     v.z = at->z - 70.0f * dz;
-    d3_SetObjectPos(obj, &v.v);
+    ch_SetCartPos(obj, c, &v.v);
     rot.x = rot.y = rot.z = 0.0f;
-    d3_SetObjectRot(obj, &rot);
-    ch_Puppet(ch)->transport->pos.x = at->x;
-    ch_Puppet(ch)->transport->pos.y = at->y;
-    ch_Puppet(ch)->transport->pos.z = at->z;
+    ch_SetCartRot(obj, c, &rot);
+    last->x = at->x;
+    last->y = at->y;
+    last->z = at->z;
+    tr->pos = *last;
     now = 1;
   }
-  if (d3_VecEqual(at, &ch_Puppet(ch)->transport->pos, 0.01f) && !now)
+  if (d3_VecEqual(at, last, 0.01f) && !now)
     return;
+  if (c != 0)
+    d3_MatFromAngles(angles, &m);
+  else
+    m = obj->matrix;
   v.x = CH_OBJ(ch)->posOffset.x + at->x;
   v.y = CH_OBJ(ch)->posOffset.y + at->y;
   v.z = CH_OBJ(ch)->posOffset.z + at->z;
-  dx = v.x - ch_Puppet(ch)->transport->pos.x;
-  dy = v.y - ch_Puppet(ch)->transport->pos.y;
-  dz = v.z - ch_Puppet(ch)->transport->pos.z;
+  dx = v.x - last->x;
+  dy = v.y - last->y;
+  dz = v.z - last->z;
   len = (float)sqrt(dx * dx + dy * dy + dz * dz);
-  v.x = 0.0f * obj->matrix._11 + 0.0f * obj->matrix._21 + len * obj->matrix._31;
-  v.y = 0.0f * obj->matrix._12 + 0.0f * obj->matrix._22 + len * obj->matrix._32;
-  v.z = 0.0f * obj->matrix._13 + 0.0f * obj->matrix._23 + len * obj->matrix._33;
-  d.x = v.x + obj->pos.x;
-  d.y = v.y + obj->pos.y;
-  d.z = v.z + obj->pos.z;
+  v.x = 0.0f * m._11 + 0.0f * m._21 + len * m._31;
+  v.y = 0.0f * m._12 + 0.0f * m._22 + len * m._32;
+  v.z = 0.0f * m._13 + 0.0f * m._23 + len * m._33;
+  d.x = v.x + pos->x;
+  d.y = v.y + pos->y;
+  d.z = v.z + pos->z;
   v.x = at->x - d.x;
   v.y = at->y - d.y;
   v.z = at->z - d.z;
@@ -882,34 +946,37 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   v.x = at->x - d.x;
   v.y = at->y - d.y;
   v.z = at->z - d.z;
-  d3_SetObjectPos(obj, &v.v);
+  ch_SetCartPos(obj, c, &v.v);
+  /* the engine object stands at the record's place and angles */
   a = -(6.2831855f - d3_YawTo(obj, at));
-  rot.x = obj->rotation.x;
-  rot.y = obj->rotation.y;
-  rot.z = obj->rotation.z;
+  rot.x = angles->x;
+  rot.y = angles->y;
+  rot.z = angles->z;
   rot.y += a;
-  d3_SetObjectRot(obj, &rot);
-  if (d3_GetHeightAt(hmap, &obj->pos, &x, &z, &h)) {
+  ch_SetCartRot(obj, c, &rot);
+  if (d3_GetHeightAt(hmap, pos, &x, &z, &h)) {
     t = hmap->entries[hmap->size * z + x].type;
     if ((t == 0 || t == 0xd) && !ch_Scene(ch)->map)
       goto done;
     if (ch_Scene(ch)->map)
-      map_Pick(ch_Scene(ch)->map, &obj->pos, CH_GROUND_LOD, &x, &z, &h2);
+      map_Pick(ch_Scene(ch)->map, pos, CH_GROUND_LOD, &x, &z, &h2);
     if (t == 0 || t == 0xd || !(h2 - h < -5.0))
       h = h2;
     if (!d3t_SceneIndex(ch_Scene(ch)))
       h += 3.0f;
-    d3_DrawCapture(obj); /* the port's: before the direct write */
+    if (c == 0)
+      d3_DrawCapture(obj); /* the port's: before the direct write */
     if (now)
-      obj->pos.y = h;
+      pos->y = h;
     else
-      obj->pos.y = (h - obj->pos.y) * 0.25f + obj->pos.y;
+      pos->y = (h - pos->y) * 0.25f + pos->y;
   }
-  d3_SetObjectPos(obj, &obj->pos);
+  ch_SetCartPos(obj, c, pos);
 done:
-  ch_Puppet(ch)->transport->pos.x = at->x;
-  ch_Puppet(ch)->transport->pos.y = at->y;
-  ch_Puppet(ch)->transport->pos.z = at->z;
+  last->x = at->x;
+  last->y = at->y;
+  last->z = at->z;
+  tr->pos = *last;
 }
 static int ch_WalkAnim(const char *anim);
 
@@ -1620,8 +1687,11 @@ static unsigned char ch_SlotOf(const CHARACTER *ch, const D3ANIMSLOT *s) {
   return (unsigned char)(s - first + 1);
 }
 
-/* the turn's speed and flags (the clock's place is the caller's: the path's step takes it whole) */
-static void ch_TakeTurnFlags(CHTURNCLOCK *t, const D3PATH *path) {
+static void ch_TakeTurn(CHTURNCLOCK *t, const D3PATH *path) {
+  t->key = path->key;
+  t->next = path->next;
+  t->time = path->time;
+  t->frameTime = path->frameTime;
   t->speed = path->fadeEnd;
   memcpy(&t->flags, &path->flags.b[0], sizeof(t->flags));
   memcpy(&t->playFlags, &path->flags.b[8], sizeof(t->playFlags));
@@ -1658,34 +1728,9 @@ static void ch_AdoptAnims(CHARACTER *ch) {
     ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
   if (p->next != 0)
     strncpy(a->next, p->next->name, sizeof(a->next) - 1);
-}
-
-/* the turn's path and the cart, which the engine's objects keep */
-static void ch_TakePaths(CHARACTER *ch) {
-  const CHPUPPET *p = ch_Puppet(ch);
-  CHANIMATION *a = &ch->anim;
-  const D3PATH *path;
-  const D3OBJECT *cart;
-
-  a->turning = 0;
-  memset(&a->turn, 0, sizeof(a->turn));
-  a->carting = 0;
-  memset(&a->cart, 0, sizeof(a->cart));
-  if ((path = CH_OBJ(ch)->path) != 0) {
+  if (CH_OBJ(ch)->path != 0) {
     a->turning = 1;
-    a->turn.key = path->key;
-    a->turn.next = path->next;
-    a->turn.time = path->time;
-    a->turn.frameTime = path->frameTime;
-    ch_TakeTurnFlags(&a->turn, path);
-  }
-  /* outside the town a cart's place is each machine's, as its body's: an interior's floor is loaded where it is
-     shown (ch_PlaceTransport) */
-  if (p->transport != 0 && (cart = p->transport->obj) != 0 && ch_InTown(ch)) {
-    a->carting = 1;
-    a->cart.pos = d3_ToWorldVec(&cart->pos);
-    a->cart.rot = d3_ToWorldVec(&cart->rotation);
-    a->cart.bodyPos = d3_ToWorldVec(&p->transport->pos);
+    ch_TakeTurn(&a->turn, CH_OBJ(ch)->path);
   }
 }
 
@@ -1713,7 +1758,8 @@ static void ch_KeepAnim(CHARACTER *ch) {
     a->main = 0;
   a->morph = ch_SlotOf(ch, p->morph);
   a->sit = ch_SlotOf(ch, p->sitSlot);
-  ch_TakePaths(ch);
+  if (ch_Cart(ch) == 0)
+    ch_NoCart(ch);
 }
 
 void ch_KeepAnims(void) {
@@ -1996,20 +2042,18 @@ void ch_TurnTangents(void *ctx) {
   d3path_Tangents(&P->keys[P->nkeys - 1], P->keys, &P->keys[1]);
 }
 
-/* d3anim_TurnStep: the path of the body's model, its turn, stepped in its record after the engine placed the model
-   by it */
-static int ch_StepTurn(D3OBJECT *obj, float dt) {
-  CHARACTER *ch = obj->clockOwner;
-  D3PATH *P = obj->path;
-  CHTURNCLOCK *t = &ch->anim.turn;
-  int r;
+/* the record's turn of the body where the shared code keeps its animations, else 0 */
+static CHTURNCLOCK *ch_TurnClock(CHARACTER *ch) {
+  return ch_PlaceShared(ch) && CH_OBJ(ch) && CH_OBJ(ch)->material ? &ch->anim.turn : 0;
+}
 
-  t->key = P->key;
-  t->next = P->next;
-  t->time = P->time;
-  t->frameTime = P->frameTime;
-  ch_TakeTurnFlags(t, P);
-  r = anim_StepTurn(t, &P->keys[0].time, sizeof(D3PATHKEY), P->nkeys, dt, P);
+static void ch_NoTurn(CHARACTER *ch) {
+  ch->anim.turning = 0;
+  memset(&ch->anim.turn, 0, sizeof(ch->anim.turn));
+}
+
+/* the clock into the engine's path, which places the body by it */
+static void ch_PutTurn(D3PATH *P, const CHTURNCLOCK *t) {
   P->key = t->key;
   P->next = t->next;
   P->time = t->time;
@@ -2017,6 +2061,62 @@ static int ch_StepTurn(D3OBJECT *obj, float dt) {
   P->fadeEnd = t->speed;
   memcpy(&P->flags.b[0], &t->flags, sizeof(t->flags));
   memcpy(&P->flags.b[8], &t->playFlags, sizeof(t->playFlags));
+}
+
+D3PATH *ch_StartTurn(CHARACTER *ch, D3ANIMFLAGS f, D3ANIMKEY *keys) {
+  CHTURNCLOCK *t = ch_TurnClock(ch);
+  D3ANIMFLAGS g = f;
+  D3PATH *P;
+
+  if (t != 0) {
+    /* d3anim_CreatePath's start of a path of 2 keys, whose last key's time is the first's, in ticks */
+    g.b[1] &= ~0x20;
+    g.b[8] = (g.b[8] & ~0x20) | 0x10;
+    memset(t, 0, sizeof(*t));
+    memcpy(&t->flags, &g.b[0], sizeof(t->flags));
+    memcpy(&t->playFlags, &g.b[8], sizeof(t->playFlags));
+    t->speed = 1.0f;
+    if (g.b[1] & 2) {
+      t->key = 1;
+      t->time = keys[0].time * 3 - 1;
+      t->next = d3anim_NextFrame(g, 1, 0, 1, 1);
+    } else
+      t->next = 1;
+    ch->anim.turning = 1;
+  }
+  P = d3anim_CreatePath(CH_OBJ(ch), f, 2, keys);
+  if (t != 0 && P != 0)
+    ch_PutTurn(P, t);
+  else if (t != 0)
+    ch_NoTurn(ch);
+  return P;
+}
+
+void ch_EndTurn(CHARACTER *ch) {
+  if (ch_TurnClock(ch) != 0)
+    ch_NoTurn(ch);
+  d3anim_FreePath(CH_OBJ(ch));
+  ch_Puppet(ch)->turnAnim = 0;
+}
+
+int ch_TurnEnded(CHARACTER *ch) {
+  const CHTURNCLOCK *t = ch_TurnClock(ch);
+
+  return t != 0 ? (t->flags >> 8 & 0x20) != 0 : (ch_Puppet(ch)->turnAnim->flags.b[1] & 0x20) != 0;
+}
+
+/* d3anim_TurnStep: the path of the body's model, its turn, stepped in its record after the engine placed the model
+   by it */
+static int ch_StepTurn(D3OBJECT *obj, float dt) {
+  CHARACTER *ch = obj->clockOwner;
+  D3PATH *P = obj->path;
+  int r;
+
+  r = anim_StepTurn(&ch->anim.turn, &P->keys[0].time, sizeof(D3PATHKEY), P->nkeys, dt, P);
+  ch_PutTurn(P, &ch->anim.turn);
+  /* the engine frees the path, which has no hold */
+  if (r == 1)
+    ch_NoTurn(ch);
   return r;
 }
 
@@ -3015,10 +3115,8 @@ static void ch_PresStop(CHARACTER *ch) {
     ch_SetNext(ch, 0);
   }
   ch_ReleaseMorph(ch);
-  if (ch_Puppet(ch)->turnAnim) {
-    d3anim_FreePath(CH_OBJ(ch));
-    ch_Puppet(ch)->turnAnim = 0;
-  }
+  if (ch_Puppet(ch)->turnAnim)
+    ch_EndTurn(ch);
   ch_ReleaseSit(ch);
   ch_SetPFlag(ch, CHP_FADING, ch_Puppet(ch)->presFading);
   ch_Puppet(ch)->presOn = 0;
@@ -4153,7 +4251,7 @@ void ch_ActTurn(CHACTION *a) {
       keys[1].rot.x = v.x;
       keys[1].rot.y = v.y;
       keys[1].rot.z = v.z;
-      ch_Puppet(ch)->turnAnim = d3anim_CreatePath(CH_OBJ(ch_ActBody(a)), f, 2, keys);
+      ch_Puppet(ch)->turnAnim = ch_StartTurn(ch, f, keys);
     } else {
       keys[0].time = 8;
       memset(&f, 0, sizeof(f));
@@ -4172,13 +4270,12 @@ void ch_ActTurn(CHACTION *a) {
       keys[1].pos.y = 0.0f;
       keys[1].pos.z = 0.0f;
       keys[1].rot.y = angle;
-      ch_Puppet(ch)->turnAnim = d3anim_CreatePath(CH_OBJ(ch_ActBody(a)), f, 2, keys);
+      ch_Puppet(ch)->turnAnim = ch_StartTurn(ch, f, keys);
     }
     return;
   }
-  if (ch_Puppet(ch)->turnAnim && ch_Puppet(ch)->turnAnim->flags.b[1] & 0x20) {
-    d3anim_FreePath(CH_OBJ(ch));
-    ch_Puppet(ch)->turnAnim = 0;
+  if (ch_Puppet(ch)->turnAnim && ch_TurnEnded(ch)) {
+    ch_EndTurn(ch);
     if (!ch_Puppet(ch)->slot) {
       ch_RemoveAction(a);
       a = 0;
@@ -4187,8 +4284,7 @@ void ch_ActTurn(CHACTION *a) {
   if (ch_Puppet(ch)->slot && ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED) {
     ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
     ch_TurnBody(ch_ActBody(a), d3_WorldVec(&a->turn.rot));
-    d3anim_FreePath(CH_OBJ(ch_ActBody(a)));
-    ch_Puppet(ch)->turnAnim = 0;
+    ch_EndTurn(ch);
     ch_RemoveAction(a);
   } else if (!ch_Puppet(ch)->slot && !ch_Puppet(ch)->turnAnim && a)
     ch_RemoveAction(a);

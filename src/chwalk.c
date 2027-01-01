@@ -443,8 +443,7 @@ void ch_ActWalk(CHACTION *a) {
   if (a->walk.flags & CH_WALK_STOPANIM) {
     if (ch_Puppet(ch)->slot && (ch_AnimWord(ch, ch_Puppet(ch)->slot, CH_ANIM_LOOPS) & CH_ANIM_FINISHED)) {
       ch_ReleaseAnim(ch, (char *)ch_Puppet(ch)->slot->data);
-      d3anim_FreePath(CH_OBJ(ch));
-      ch_Puppet(ch)->turnAnim = 0;
+      ch_EndTurn(ch);
       a->walk.flags &= ~CH_WALK_STOPANIM;
     } else if (ch_Puppet(ch)->slot)
       return;

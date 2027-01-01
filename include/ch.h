@@ -98,8 +98,8 @@ void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z);
 void ch_TakeMotion(void);
 /* the shared bodies' records of their animations (CHARACTER.anim) where the shared code places them, else none:
    before and after each tick's step and at the minute, before its hash. The slots that are not the body's are none; a
-   body whose animations become the shared code's takes its model's; the turn's path and the cart are taken from the
-   engine's objects */
+   body whose animations become the shared code's takes its model's slots and path, and a cart that becomes the
+   shared code's its object's place; a body without a cart in the town has none */
 void ch_KeepAnims(void);
 /* The shared code's starts and changes of a body's animations: where the shared code keeps the body's place, they
    write its record (CHARACTER.anim) first and the model's slot takes the record's values, to draw them; elsewhere
@@ -135,6 +135,13 @@ void ch_SetAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame);
 void ch_PutAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame, int nextFrame);
 /* the animation the body starts when its current one ends, 0 none */
 void ch_SetNext(CHARACTER *ch, struct D3ANIMDATA *next);
+/* the body's turn, a path of its model through 2 keys (d3anim_CreatePath): the record's clock first, the path takes
+   it */
+struct D3PATH *ch_StartTurn(CHARACTER *ch, D3ANIMFLAGS f, struct D3ANIMKEY *keys);
+/* frees the path of the body's model, its turn */
+void ch_EndTurn(CHARACTER *ch);
+/* the body's turn has run out */
+int ch_TurnEnded(CHARACTER *ch);
 /* on: the shared bodies whose place the shared code keeps have their models' clocks stepped in their records by the
    objects' step that follows (d3anim_ClockStep); off after it */
 void ch_MarkClocks(int on);
