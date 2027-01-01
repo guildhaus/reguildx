@@ -3,9 +3,9 @@
    `<name>$ro`, which WORLD_RO_ALIAS defines at the storage's address. tools/worldfence.zig tells a unit's writable
    references from them. world.h declares its globals so; a World global of C's is declared so in its header:
 
-     extern WORLD_RO unsigned tb_GameTicks WORLD_RO_SYMBOL(tb_GameTicks);
+     extern WORLD_RO int <name> WORLD_RO_SYMBOL(<name>);
 
-   and its defining file adds WORLD_RO_ALIAS(tb_GameTicks); after its definition. */
+   and its defining file adds WORLD_RO_ALIAS(<name>); after its definition. */
 #ifndef WORLD_RO_H
 #define WORLD_RO_H
 

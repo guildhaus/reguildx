@@ -552,7 +552,6 @@ extern int
     cm_RunEvents; /* 0x624578, 1: a later server time also runs the event handlers */
 /* 0x6248a0, the netId of the player whose mission is done (-1 none): the mission check (he_b.c he_RunMissionCheck)
    sets it, the player command mission_end clears it */
-extern int ai_MissionPartner;
 extern struct D3FLMAP
     *d3_Terrain;             /* 0x633738, d3_fl.c: the current terrain map */
 extern int ai_TradeMsgCount; /* 0x6f046c */

@@ -340,28 +340,13 @@ void he_RunEveryFrameEvents(void);
    the day end's message, after the round's AP events are summed (main.c main_RundenBeginn) and before the held
    rounds count down */
 void he_RunRoundEvents(void);
-void he_AgeCarryRecs(void);
 
 void he_CountDownApEvents(void);
-#pragma pack(push, 1)
-typedef struct
-    HEAPEVENT { /* 0x50 bytes, an AP event (0x100 of them at 0x758ca0, he_AddApEvent) */
-  signed char
-      roundsLeft; /* 0x00, he_CountDownApEvents counts it down, 2 at the start */
-  char pad01[3];
-  int chr; /* 0x04, the ai_Chars index of the character it belongs to */
-  int apIncome; /* 0x08, summed by he_SumApEvents into the character's AP of the round (main.c 0x537de0) */
-  int cost; /* 0x0c, money, not AP: summed by he_SumApEventCosts, which the round change takes from the player in
-                the town's currency (main.c cm_SendMoveGoodsUnchecked) */
-  char name[0x40]; /* 0x10, 0x3f characters */
-} HEAPEVENT;
-#pragma pack(pop)
-extern HEAPEVENT he_ApEvents[0x100]; /* 0x758ca0, the AP events */
 int he_SumApEvents(int chr);
 /* 0x53eec0, registers an AP event, returns it (0 when full). The port's: its callers run in a shared region (the
    round's, the events'), so every machine has the same entries in the same slots; an older save's load registers
    the ones its queues held (ls.c ls_TakeQueuedApEvents) */
-HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost);
+struct HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost);
 int he_SumApEventCosts(int chr);
 void he_PostEvent6d(void);
 void he_PostEvent6b(void);

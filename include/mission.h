@@ -53,7 +53,6 @@ MISSION *ai_NewMission(int owner, int type, int x);       /* 0x4b3ca0 */
 
 /* declared in other units' headers before (moved to the owner) */
 extern int ai_GameOver;                             /* 0x6f259c */
-extern int ai_MissionPartner;                       /* 0x6248a0 */
 int ai_CountMissionEvent(struct AICHAR *c, int ev); /* 0x4b44e0 */
 int ai_IsMissionFulfilled(
     MISSION *

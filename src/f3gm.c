@@ -42,7 +42,6 @@ extern struct AICHAR *gm_RichestChar;
    bytes): the rows start 0x44 apart, so these aliases sit at the end of each row. They are views, not
    separate globals - a separate definition would reserve its own memory here and the 0x154-byte
    ord_ResetStatistics memset would zero whatever the COMMON linker put inside it (it hit ai_BldProtos). */
-#include "f3gm_carry.h" /* GMCARRYSPEC, GMCARRYREC, GMCARRY, gm_CarryRecs */
 
 int gm_IsUnderAge(unsigned short id); /* 0x4fd7e0 */
 
@@ -2977,7 +2976,6 @@ extern AIOBJ *f3gmt_QueryChildStack[20488];
 extern unsigned short gm_BQMaster, gm_BQOwner; /* 0x61a674 / 0x61a676 */
 extern char gm_BQStopFirst,
     gm_BQFirstCall; /* 0x6f1bd4, 0x6f1bd5, stop at the first, first call */
-extern int ai_CharCount; /* 0x6f1bc0 */
 extern float gm_DayStartHours[], gm_DayEndHours[]; /* 0x617830 / 0x617840 */
 struct AIDEC;
 int gv_GetTableRecord(int i, struct AIDEC *out); /* 0x4f2720 */

@@ -33,7 +33,6 @@ typedef unsigned int SOCKET;
 #include "f3snd.h" /* ai_PlayerBuilding, ai_FallbackBuilding, util_RandomF */
 #include "mem.h"
 #include "aishared.h" /* the port's shared region of the choice */
-#include "worldguard.h"
 /* clang-format off */
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
@@ -43,7 +42,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
    weapon lists */
 
 int ai_Init(void) {
-  ai_UpdateInfo.start = 0;
+  ai_UpdateInfo.nextChar = 0;
   ai_UpdateInfo.last.year = 0;
   gm_SetTime(&ai_UpdateInfo.last, 6, 0, 0);
   ai_UpdateInfo.carry = 0;
@@ -411,8 +410,8 @@ void ai_UpdateCharacters(void) {
       }
     }
     sprintf(buf, "Player count: %i, Starting with: %i Count: %i Deltatime: %i",
-            count, ai_UpdateInfo.start, count, n);
-    idx = ai_UpdateInfo.start;
+            count, ai_UpdateInfo.nextChar, count, n);
+    idx = ai_UpdateInfo.nextChar;
     for (; count != 0; count--) {
       if (ai_Chars[idx].id != 0xffff) {
         c = &ai_Chars[idx];
@@ -432,15 +431,15 @@ void ai_UpdateCharacters(void) {
       }
       idx = (idx + 1) % 0x300;
     }
-    ai_UpdateInfo.start = idx;
+    ai_UpdateInfo.nextChar = idx;
     if (idx == 0x300) {
-      ai_UpdateInfo.start = 0;
+      ai_UpdateInfo.nextChar = 0;
       ai_UpdateInfo.last.hour++;
       ai_UpdateInfo.last.min = 0;
       ai_UpdateInfo.last.sec = 0;
       ai_UpdateInfo.carry = 0.0f;
     }
-    sprintf(buf, "Next Player: %i", ai_UpdateInfo.start);
+    sprintf(buf, "Next Player: %i", ai_UpdateInfo.nextChar);
   }
 }
 /* 0x47e940, resets the job state of a working character (kinds 1 / 2 with a job): clears the 16 bytes
@@ -6264,9 +6263,6 @@ int ai_NEntries_pt7;        /* 0xf86a2c */
 AISLOT ai_Slots[128];   /* 0xf86a40 */
 AIENTRY ai_arEntries[32]; /* 0xf88a40 */
 AIOBJ *ai_Carts[16];    /* 0xf89540, the master's kind- */
-WORLD_BEGIN
-AIUPDATE ai_UpdateInfo;     /* 0xf89580, the per-frame character update cycle */
-WORLD_END
 int ai_WpnList2
     [10]; /* 0xf8a0a0, goods ids of the second weapon list (0-terminated; ends before */
 AICHAR *ai_MasterLogged; /* 0xf8a0c8, the master whose decisions are logged */

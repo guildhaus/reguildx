@@ -108,13 +108,14 @@ pub const World = struct {
     /// ai_MissionMode; null: none
     mission_mode: ?*i8 = null,
     /// ai_MissionPartner (AI_MISSION_PARTNER_NONE: none); null: none
-    mission_partner: ?*c_int = null,
+    mission_partner: ?*i32 = null,
     /// the simulation's generator (simrng_Generators); null: none, nothing drawn
     generator: ?*the_world.simrng.Generator = null,
     /// ai_GameOver; null: none
     game_over: ?*c_int = null,
 
     pub fn game() World {
+        const town_slot = the_world.get(the_world.global("ai_TownSlot")).*;
         return .{
             .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
@@ -129,9 +130,9 @@ pub const World = struct {
             .building_jobs = &c.gm_BuildingJobs,
             // the money good of the home town's slot, as the interface pays with ai_TownSlot: the city file
             // and the saves give both, the same on every machine (netsum.c's table g holds them)
-            .currency = if (c.ai_TownSlot < the_world.town.count) the_world.towns[c.ai_TownSlot].money_good else 0,
-            .currency_rate = if (c.ai_TownSlot < the_world.town.count)
-                currencyRate(the_world.towns[c.ai_TownSlot].money_good)
+            .currency = if (town_slot < the_world.town.count) the_world.towns[town_slot].money_good else 0,
+            .currency_rate = if (town_slot < the_world.town.count)
+                currencyRate(the_world.towns[town_slot].money_good)
             else
                 0,
             .object_counters = .{ .next_id = &the_world.ids.next_object_id, .in_use = &c.f3gm_ObjectCount },
@@ -155,7 +156,7 @@ pub const World = struct {
             .missions = the_world.missions,
             .mission_types = &c.ai_MissionTypes,
             .mission_mode = the_world.mission_mode,
-            .mission_partner = &c.ai_MissionPartner,
+            .mission_partner = the_world.get(the_world.global("ai_MissionPartner")),
             .generator = &the_world.generators.simulation,
             .game_over = &c.ai_GameOver,
         };

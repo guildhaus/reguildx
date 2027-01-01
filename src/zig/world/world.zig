@@ -60,6 +60,7 @@ pub const fight = @import("fight.zig");
 pub const body = @import("body.zig");
 pub const Body = body.Body;
 pub const anim_clock = @import("anim_clock.zig");
+pub const ap_event = @import("ap_event.zig");
 /// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
 
@@ -108,6 +109,16 @@ pub const globals = [_]Global{
     .{ .c_name = "he_TownDayDue", .T = i32 },
     // the sex of the applicants' event's next new applicant, AMT_FLIP_DRAW: drawn (amt.c amt_CreateApplicant)
     .{ .c_name = "amt_Flip", .T = i32 },
+    .{ .c_name = "ai_UpdateInfo", .T = character.UpdateCycle },
+    // the game's ticks (tb.c tb_Run): the time stamps in the records count them
+    .{ .c_name = "tb_GameTicks", .T = u32 },
+    // the characters alive (gm_CreateCharacter counts them up, gm_DeleteCharacter down)
+    .{ .c_name = "ai_CharCount", .T = i32 },
+    // the home town's slot of ai_Towns: its currency, laws and goods; set only by a load
+    .{ .c_name = "ai_TownSlot", .T = u8 },
+    // the netId of the player whose mission is done and whose choice of the next the game waits for
+    .{ .c_name = "ai_MissionPartner", .T = i32, .initial = &mission.no_partner },
+    .{ .c_name = "he_ApEvents", .T = [ap_event.count]ap_event.ApEvent },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

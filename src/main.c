@@ -42,7 +42,7 @@
 #include "evtc.h"
 #include "sndc.h"
 #include "net.h"
-#include "f3gm_carry.h" /* GMCARRYREC, gm_CarryRecs */
+#include "f3gm_carry.h" /* GMCARRY */
 #include "ls.h"  /* ls_SavePath (LSSAVE, its NETHDR), the save game functions */
 #include "udp.h" /* udp_FindServers, UDPSERVER */
 
@@ -3021,7 +3021,6 @@ void main_StartGame(void) {
   /* the port's: a loaded game takes its tick from the save (ls.c) */
   tb_GameTicks = 0;
   sv_ResetTickKey();
-  he_AgeCarryRecs();
   /* the port's: the goods reserves' walk (lcdom.c lc_UpdateGoodsReserves) begins at the first character on every
      machine, also in a process that played a game before; a load gives the save's */
   lc_ReserveCursor = 0;
@@ -3564,7 +3563,7 @@ void main_EndRound(void) {
     do {
       if ((he_ApEvents[k].apIncome != 0 || he_ApEvents[k].cost != 0 ||
            he_ApEvents[k].name[0] != 0) &&
-          he_ApEvents[k].chr == ai_PlayerId) {
+          he_ApEvents[k].charIndex == ai_PlayerId) {
         if (he_ApEvents[k].apIncome != 0) {
           if (he_ApEvents[k].apIncome >= 0)
             io_PrintText(TXT_PANEL_AP + 3, he_ApEvents[k].name,
@@ -4479,7 +4478,6 @@ void main_BeginPlayerRound(void) {
   if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
   cm_ResetMemberStates(0);
-  he_AgeCarryRecs();
   /* the port's: the AP events count down in main_RundenBeginn, right before the round's grant */
   if (main_GfxOn != 0) {
     w = d2_OpenForm(0, 0, "Runden\\Spielerrunde_Beginn_NEU");
@@ -5747,7 +5745,6 @@ char main_MoviePath[0x104] = {
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
     0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00}; /* 0x624798 */
 unsigned char ai_NumPlayers = 1;                     /* 0x62489c */
-int ai_MissionPartner = -1; /* 0x6248a0, the mission partner (-1 none) */
 RECT sv_ViewRect = {
     0, 0, 694,
     600}; /* 0x6248a4, the game view rectangle (sv.h names its fields sv_ViewRectLeft .. sv_ViewRectBottom) */
@@ -5871,10 +5868,6 @@ HEEVENT *he_QuickList
     [0x100]; /* 0x74db40, the event records shown in the event bar (he_QuickTop the last used) */
 HEHANDLER he_AllocHandlersTbl
     [0xa8]; /* 0x74df40, he.h: the event alloc handlers by type (he_SetEventHandlers) */
-WORLD_BEGIN
-GMCARRYREC
-gm_CarryRecords[0x100]; /* 0x74e1e0, f3gm_carry.h: the carried-goods records */
-WORLD_END
 struct HEEVENT *
     main_CursorPtr; /* 0x7585e0, he.h: the record he_NextEvent stands on, 0: the search ended */
 int he_EventCnt; /* 0x7585e4 */
@@ -5882,10 +5875,6 @@ HEHANDLER he_aRunHandlers
     [0xa8]; /* 0x758600, the event run handlers by type (he_SetEventHandlers) */
 HEGFXINFO
 he_GraphicsInfos_arr[0x40]; /* 0x7588a0, he.h: the gfx infos (he_CreateGfxInfo) */
-WORLD_BEGIN
-HEAPEVENT
-he_ApEvents[0x100]; /* 0x758ca0, he.h: the AP events (he_AddApEvent) */
-WORLD_END
 struct SBBANK *main_SoundBanksArray
     [0x80]; /* 0x75df20, the loaded sample-bank handles (main_PreloadSound fills, main_FreeSoundBanks frees; the next object is ai_nSeedMission 0x75e120) */
 void *main_pInstance; /* 0x75e140, its instance handle (HINSTANCE) */

@@ -48,7 +48,7 @@ extern struct AICHAR *gm_RichestChar;
    bytes): the rows start 0x44 apart, so these aliases sit at the end of each row. They are views, not
    separate globals - a separate definition would reserve its own memory here and the 0x154-byte
    ord_ResetStatistics memset would zero whatever the COMMON linker put inside it (it hit ai_BldProtos). */
-#include "f3gm_carry.h" /* GMCARRYSPEC, GMCARRYREC, GMCARRY, gm_CarryRecs */
+#include "f3gm_carry.h" /* GMCARRY */
 
 #define REC_RATE(rec) ((rec)[6])
 
@@ -2395,7 +2395,6 @@ int gm_IsCountrySite(const AIBLD *b) {
   return 0;
 }
 
-extern int ai_CharCount; /* 0x6f1bc0 */
 int cm_SendOwnership(int a, int b, int c);                  /* 0x4c54a0 */
 void cm_SendBoss(int charId, int bldId);                             /* 0x4c5540 */
 void he_MessageBoxQuickjump(int a1, int a2, char *text, int fl, int a5, int a6,
@@ -6836,12 +6835,13 @@ extern RTNODE gm_TreeNodes[64];
 extern int gm_TechTreeView;
 void cm_SendBuildingDestroyed(int a);               /* 0x4c5510 */
 
-/* 0x50af00, collects what the person id carries into cr (cleared first): 0xe units and capacity when the person is the special worker (gm_ListWorkers' last slot) of a building of key 4 = id, then an entry for each used carried-goods record of gm_CarryRecords it owns (count, valueSum minus the values). Returns 0 */
+/* 0x50af00, collects what the person id carries into cr (cleared first): 0xe units and capacity when the person is the
+   special worker (gm_ListWorkers' last slot) of a building of key 4 = id. Returns 0. The original then listed the
+   carried-goods records the person owns, which nothing filled: the port has none */
 int gm_CollectCarried(int id, GMCARRY *cr) {
-  GMCARRYREC *r;
   AIBLD *b;
   int workers[0x26];
-  int w, i, j;
+  int w;
 
   memset(cr, 0, sizeof(GMCARRY));
   b = gm_BuildQuery(1, 4, id);
@@ -6854,22 +6854,6 @@ int gm_CollectCarried(int id, GMCARRY *cr) {
       break;
     }
     b = gm_BuildNext();
-  }
-  j = 0;
-  for (i = 0; i < 0x100; i++) {
-    r = &gm_CarryRecords[i];
-    if (r->ref != 0 && r->owner == id) {
-      cr->entries[j].ref = r->ref;
-      if (r->hasValue != 0)
-        cr->entries[j].value = r->value;
-      cr->entries[j].spec = r->spec;
-      cr->entries[j].data = r->data;
-      if (r->hasValue != 0)
-        cr->valueSum -= r->value;
-      cr->entries[j].rec = r;
-      cr->count++;
-      j++;
-    }
   }
   return 0;
 }
@@ -8242,14 +8226,6 @@ const float gm_DesireRanges[476] = {
     0.0f,        0.0f,        0.0f,        0.0f,        0.0f,
     0.0f}; /* 0x5ee160, per title group (gm_TitleGroup) the (low, high) range of each of the 14 desires' growth of a
               new character */
-WORLD_BEGIN
-int ai_CharCount;        /* 0x6f1bc0 */
-/* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its
-   currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine
-   (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
-unsigned char ai_TownSlot;
-WORLD_END
-WORLD_RO_ALIAS(ai_TownSlot);
 AIBLD_REF ai_MarketRef = WORLD_REF_NONE; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
 char *gm_BQName = 0;       /* 0x6f1bd0 */

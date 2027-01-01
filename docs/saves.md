@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10075: the original's 0x1005a with a character's
+0x10076: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -30,7 +30,8 @@ at its place in the save (ls.c `LS_CRIMES` and the other lists): the objects, wi
 them after them (`ls_ObjectOrder`), the buildings with the forests' plant maps, the graveyards, the alchemists'
 records and the id counters (`ai_Ids`), the characters, the player records, the markets and the towns (their yearly
 inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the
-laws' current values (`gv_Decisions`, written by hand), the opinions, the statistics, the party records, the
+laws' current values (`gv_Decisions`, written by hand), the opinions, the statistics, the events' shared kinds (the
+other kinds' records after them, by hand) with the AP events, the party records, the
 history's lists, the weather and the wind, the cannons' effects, the bodies and their actions (below), the
 missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`),
 the carts' routes, then the town's walk map as its last build made it, written by hand (ls.c `ls_WriteTownGround`:
@@ -61,18 +62,17 @@ start). An action's scene object (`ch_ActionObjects`) and step sound frame, each
 
 ## The port's blocks
 
-- `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
-  this tick.
 - `RGXSTAT3`, its length first, which must be this version's: the animals' generator, clocks, count and records, the
-  place in the running minute (docs/network.md, a loaded game's clock); then the walked generators
-  (`simrng_Generators`: the simulation's and the AI's streams), the parties' shared runs (`cm_PartyRuns`) and the
-  fights' stores and outcomes (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its
-  party's run) and the slot a new fight looks from (`cm_FightNext`), the first character the goods reserves' walk
-  checks next (`lc_ReserveCursor`, lcdom.c `lc_UpdateGoodsReserves`), the missions' seed (`ai_nSeedMission`), each
-  player index's human character (`ai_HomeChars`), whether the day's town routines are due (`he_TownDayDue`) and the
-  applicants' next sex (`amt_Flip`). A run whose party record the load dropped before is dropped with it (cmscene.c
-  `cm_TakeLoadedRuns`); the fights' scenes and views start empty (cmfight.c `cm_FightResetViews`). Last the running
-  shared scripts (ls.c `ls_WriteScripts`, below).
+  place in the running minute (docs/network.md, a loaded game's clock); then the walked game's tick (`tb_GameTicks`,
+  which the time stamps in saved records count), the generators (`simrng_Generators`: the simulation's and the AI's
+  streams), the parties' shared runs (`cm_PartyRuns`) and the fights' stores and outcomes (`cm_FightStores`,
+  `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run) and the slot a new fight looks from
+  (`cm_FightNext`), the first character the goods reserves' walk checks next (`lc_ReserveCursor`, lcdom.c
+  `lc_UpdateGoodsReserves`), the missions' seed (`ai_nSeedMission`), each player index's human character
+  (`ai_HomeChars`), whether the day's town routines are due (`he_TownDayDue`) and the applicants' next sex (`amt_Flip`).
+  A run whose party record the load dropped before is dropped with it (cmscene.c `cm_TakeLoadedRuns`); the fights'
+  scenes and views start empty (cmfight.c `cm_FightResetViews`). Last the running shared scripts (ls.c
+  `ls_WriteScripts`, below).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header

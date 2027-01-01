@@ -7,7 +7,7 @@
 
 #include <windows.h>
 #include <mmsystem.h>
-#include "world_ro.h"
+#include "world.h" /* tb_GameTicks */
 
 typedef void (*TBPROC)(void);
 
@@ -45,11 +45,10 @@ extern unsigned long tb_Phase;
 extern volatile LONG tb_Pending; /* the port's: the timer only counts its ticks here, the game's thread runs them */
 extern HANDLE tb_TickEvent; /* the port's: set (auto-reset) at every tick counted, for a frame that waits for one */
 extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation step waits for the next frame */
-/* the port's (docs/simulation.md, the fixed sim tick): the game's tick, the ticks of the turns since the game
-   began (main_StartGame) or since the save it was loaded from (ls.c, the port's block at the save's end). Every
-   machine takes the same ticks inside the turns, so the stamps of shared records count it, not d3_Time, which each
-   process's timer moves from its own start and which a load does not restore */
-extern WORLD_RO unsigned tb_GameTicks WORLD_RO_SYMBOL(tb_GameTicks);
+/* the port's (docs/simulation.md, the fixed sim tick): tb_GameTicks (world.h) counts the ticks of the turns since
+   the game began (main_StartGame), and a load gives back the saved game's. Every machine takes the same ticks inside
+   the turns, so the stamps of shared records count it, not d3_Time, which each process's timer moves from its own
+   start and which a load does not restore */
 /* the port's: the simulation steps run since the process began (sv_SimTick), each machine's own count */
 extern unsigned tb_SimSteps;
 /* the port's: the performance counter at the timer's last count (tb_TimerProc), and the counts taken or dropped

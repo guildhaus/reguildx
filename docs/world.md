@@ -82,8 +82,8 @@ The rules:
 - `he_EventTexts` (HEEVENTTEXT x 0x800, by the record's slot): View, heap: a message box's text, a kind of each
   machine's own (no shared kind has a text). In he.c; save: `ls_WriteEventTables`, by value with its record; netsum:
   `text` in its record's row.
-- `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
-- `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
+- `he_ApEvents` (HEAPEVENT x 0x100): World. In src/zig/world/ap_event.zig; save: the walk, in their slots, after the
+  events (ls.c `ls_WriteEventTables`); netsum: summed per character in `chars`, `apEvents` in `glob`.
 - `cm_Parties` (CMPARTY x 96): World. In src/zig/world/party.zig; save:
   the walk; netsum: table `party`.
 - `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties`): World. In src/zig/world/party.zig; save:
@@ -97,13 +97,14 @@ The rules:
   the walk, by slot; netsum: `crimes`, `evidence` in `glob`.
 - `gv_Decisions` (the laws): World. In gs.c; save: ls.c `ls_WriteCrimes`, the current values; netsum: `laws` in `glob`.
 - `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
-- `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.
+- `tb_GameTicks`: World. In src/zig/world/world.zig; save: the walk, in `RGXSTAT3`; netsum: `gameTick` in `glob`.
 - `ai_Ids` (AIIDS: the next object, event, plant, crime and party id, the next dynasty number and player record):
   World. In src/zig/world/ids.zig; save: the walk, after the buildings, and the globals and the crimes (the next crime
   id) give theirs again; a city file holds no plant id: its load counts it from the plants; netsum: `ids.*` in `glob`.
-- `ai_CharCount`, `ai_TownChar`, `ai_TownSlot`: World. In f3gmt.c; save: the globals (`ai_TownChar` by netId); netsum:
-  `ownPlayer`, `currency`.
-- `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
+- `ai_CharCount`, `ai_TownSlot`, `ai_UpdateInfo` (AIUPDATE, the AI's walk over the characters): World. In
+  src/zig/world/world.zig, character.zig; save: the globals (docs/saves.md), a city file's too; netsum: `charCount`,
+  `ownPlayer`, `currency`, `updateCycle.*` in `glob`.
+- `ai_TownChar`: World. In f3gmt.c; save: the globals, by netId; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, world.zig; save: the walk, in `RGXSTAT3`; netsum: `rng.*`, `missionSeed` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
@@ -153,8 +154,9 @@ The rules:
   the walk; netsum: `missionMode`, `missions` in `glob`. A mission's end changes them by the player command
   `mission_end`.
 - `ai_MissionPartner` (the player whose mission is done and whose choice of the next the game waits for): World, set
-  by the mission check in the events' region, cleared by `mission_end`. In main.c; save: no; netsum: `missionPartner`
-  in `glob`.
+  by the mission check in the events' region, cleared by `mission_end`; -1 at the program's start. In
+  src/zig/world/world.zig; save: no, as the original's: a load keeps the value the machine had, and the mission's event
+  sets it again; netsum: `missionPartner` in `glob`.
 - `ai_Settings` (AIPRODSETTING x 256, a pool): World. In src/zig/world/setting.zig, world.zig; save: the walk;
   netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
@@ -375,17 +377,16 @@ checks hold the line before a game runs; the World's guard (docs/testing.md) cat
   imports the World. Its list `writers` names the files outside the two folders that write the World, each with why:
   the simulation's generators (simrng_c.zig). A global added to the World (world.zig `globals`) or a writable pointer
   added to the module is fenced without a change to the test.
-- **C** (tools/worldfence.zig, part of `zig build`): every C unit of the game is compiled with WORLD_READONLY but
-  the units of the tool's list `writers`, each with why (the simulation's units, the units that mix it with
-  presentation, and presentation and tests that keep World records in the view's writable pointers: the building
-  entered, `ai_PlayerBuilding`, and the pick, `sv_PickedObject`). world.h (include/world_ro.h) gives a read-only unit
-  the World's globals const, its accessors (`ai_BuildingOf`, ...) const records and no `Retire`, and names each global
-  by its read-only symbol `<name>$ro`, an alias of the storage in the World's section: a write through one fails the
-  unit's compile. The World's globals that
-  C defines (between WORLD_BEGIN and WORLD_END) have the same face where a read-only unit reads them (`tb_GameTicks`,
-  `ai_TownSlot`, `ai_TownChar`, the judges: their header's `WORLD_RO` and `WORLD_RO_SYMBOL`, the defining file's
+- **C** (tools/worldfence.zig, part of `zig build`): every C unit of the game is compiled with WORLD_READONLY but the
+  units of the tool's list `writers`, each with why (the simulation's units, the units that mix it with presentation,
+  and presentation and tests that keep World records in the view's writable pointers: the building entered,
+  `ai_PlayerBuilding`, and the pick, `sv_PickedObject`). world.h (include/world_ro.h) gives a read-only unit the World's
+  globals const, its accessors (`ai_BuildingOf`, ...) const records and no `Retire`, and names each global by its
+  read-only symbol `<name>$ro`, an alias of the storage in the World's section: a write through one fails the unit's
+  compile. The World's globals that C defines (between WORLD_BEGIN and WORLD_END) have the same face where a read-only
+  unit reads them (`ai_TownChar`, the judges: their header's `WORLD_RO` and `WORLD_RO_SYMBOL`, the defining file's
   `WORLD_RO_ALIAS`). The tool reads the units' objects (a static library of the same sources and flags, built for the
-  check) and fails on a unit outside `writers` that names a World global by its writable symbol or defines one, and on
-  a unit of `writers` that names none. The World's globals are the symbols the objects define in the section, so a
-  global added to the World is fenced without a change to the tool. Not seen: a World record a writer's function hands
-  out by a writable pointer, which the guard catches when it is written outside a write point.
+  check) and fails on a unit outside `writers` that names a World global by its writable symbol or defines one, and on a
+  unit of `writers` that names none. The World's globals are the symbols the objects define in the section, so a global
+  added to the World is fenced without a change to the tool. Not seen: a World record a writer's function hands out by a
+  writable pointer, which the guard catches when it is written outside a write point.

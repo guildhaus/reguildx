@@ -8,7 +8,6 @@
 #include "sv.h" /* sv_SimTick */
 #include "netrec.h" /* netrec_SimTicks */
 #include "drawclock.h"
-#include "worldguard.h"
 
 /* the port's: one tick of the time base, the work of the original's timer callback (0x42e7b0), on the game's
    thread (tb_Run) */
@@ -235,10 +234,6 @@ unsigned long tb_Phase = 0;
 volatile LONG tb_Pending = 0; /* the port's: the ticks counted for it since it last took them */
 HANDLE tb_TickEvent = 0;
 unsigned tb_SimOwed = 0;
-WORLD_BEGIN
-unsigned tb_GameTicks;
-WORLD_END
-WORLD_RO_ALIAS(tb_GameTicks);
 unsigned tb_SimSteps = 0;
 volatile LONGLONG tb_CountQpc = 0;
 unsigned tb_SinceStep = 0;

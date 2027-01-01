@@ -213,9 +213,6 @@ extern char ai_AmbushSpots[8][32]; /* 0x625720, "sp_AUFLAUERLEGEN_NORDEN" ... */
 extern AICHAR *ai_FeudRival; /* 0x6f0468, the rival at war of the character the AI runs now (ai_StepFeud), else 0 */
 extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
-/* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its
-   currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
-extern WORLD_RO unsigned char ai_TownSlot WORLD_RO_SYMBOL(ai_TownSlot);
 extern AIBLD_REF ai_MarketRef; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 #define ai_MarketBuilding() ai_BuildingOf(ai_MarketRef)
 /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and
@@ -236,15 +233,6 @@ extern int
 extern AIOBJ *ai_Carts
     [16]; /* 0xf89540, the master's kind-0x1d cart objects without a running
              job (ai_CalcMeisterFernhaendler fills them, ai_CountCarts counts them) */
-typedef struct
-    AIUPDATE { /* 0x18 bytes, the per-frame character update cycle (ai_UpdateInfo): the save
-                  writes and reads it as one block (ls.c, vfs_fwrite at 0x5191ad) */
-  int start; /* 0x00, the character index the per-frame update share starts at */
-  AITIME last; /* 0x04, the game time of the last per-frame AI update */
-  float
-      carry; /* 0x14, the fractional character count carried to the next frame */
-} AIUPDATE;
-extern AIUPDATE ai_UpdateInfo; /* 0xf89580 */
 extern int ai_WpnList2
     [10]; /* 0xf8a0a0, goods ids of the second weapon list (0-terminated; ends before 0xf8a0c8) */
 extern AICHAR

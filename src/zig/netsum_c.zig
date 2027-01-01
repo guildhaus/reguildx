@@ -177,6 +177,11 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("ch_WalkPaths"), .prefix = "walkPaths", .hashed = true },
     .{ .global = world.global("ai_nSeedMission"), .prefix = "missionSeed" },
     .{ .global = world.global("ai_HomeChars"), .prefix = "homeChars" },
+    // the AI's walk over the characters (ai.c ai_UpdateCharacters) and the characters alive
+    .{ .global = world.global("ai_UpdateInfo"), .prefix = "updateCycle." },
+    .{ .global = world.global("ai_CharCount"), .prefix = "charCount" },
+    // the AP events in their slots (the characters' rows sum them)
+    .{ .global = world.global("he_ApEvents"), .prefix = "apEvents", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

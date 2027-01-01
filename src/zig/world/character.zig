@@ -7,12 +7,26 @@ const Ref = @import("ref.zig").Ref;
 const Building = @import("building.zig").Building;
 const WorkSet = @import("building.zig").WorkSet;
 const Event = @import("event.zig").Event;
+const Clock = @import("clock.zig").Clock;
 
 pub const count = 768;
 /// the desires of a character (ai_types.h AI_DESIRE_*)
 pub const desire_count = 14;
 /// the talents (ai_char.h AI_SKILL_*)
 pub const skill_count = 5;
+
+/// The AI's walk over the characters (ai.c ai_UpdateCharacters): each run updates a share of them, as many as the
+/// game minutes since the last run give.
+pub const UpdateCycle = extern struct {
+    pub const c_name = "AIUPDATE";
+
+    /// the ai_Chars index the next run starts at
+    next_char: i32,
+    /// the clock of the last run, the hour's start after a walk over all of them
+    last: Clock,
+    /// the fraction of a character the runs' counts left over
+    carry: f32,
+};
 
 /// A desire of a character: each step value = value + growth - decay * value, kept in 0 .. 1000 (ai_GrowDesires);
 /// growth also stands for the character's bent (the laws' callbacks weigh growth - 2).

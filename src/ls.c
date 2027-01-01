@@ -14,7 +14,6 @@ struct D3SM;
 #include "ai.h"
 #include "vfs.h"
 #include "he.h"
-#include "f3gm_carry.h"
 #include "txt.h"
 #include "data_views.h"
 #include "ls.h"
@@ -58,6 +57,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_OBJECTS "ai_Objects"
 #define LS_CHARS "ai_Chars"
 #define LS_EVENTS "he_Evts"
+#define LS_AP_EVENTS "he_ApEvents"
 #define LS_BUILDINGS                                                           \
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
@@ -68,9 +68,9 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_EFFECTS "gv_CannonClock gv_CannonSlots"
 #define LS_WALK "ahm_CandidateWalk"
 #define LS_STATE_TABLES                                                        \
-  "simrng_Generators cm_PartyRuns cm_FightStores cm_FightOutcomes "            \
-  "cm_FightNext lc_ReserveCursor ai_nSeedMission ai_HomeChars "                \
-  "he_TownDayDue amt_Flip"
+  "tb_GameTicks simrng_Generators cm_PartyRuns cm_FightStores "                \
+  "cm_FightOutcomes cm_FightNext lc_ReserveCursor ai_nSeedMission "            \
+  "ai_HomeChars he_TownDayDue amt_Flip"
 #define LS_HMT                                                                 \
   "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
   "hmt_PendingElection"
@@ -115,8 +115,6 @@ extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
 
 static int ls_WriteCrimes(VFSFILE *f);
 static int ls_ReadCrimes(VFSFILE *f);
-static int ls_WriteGameTicks(VFSFILE *f);
-static int ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
@@ -254,7 +252,6 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_TABLES(LS_HMT)
     LS_TABLES(LS_ROUTES)
     LS_STEP(ls_WriteTownGround)
-    LS_STEP(ls_WriteGameTicks)
     LS_STEP(ls_WriteGameState)
     LS_STEP(ls_WriteLocal)
     /* @original the full save ends with its own copy of the closing return: with one shared return VC6
@@ -1421,9 +1418,8 @@ int ls_WriteAvatars(void *f) { return gv_WriteAvatars(f); }
 /* 0x51bdc0, the save game step that writes the event tables: the number of used he_Evts records (kind != 0) and the
    size 0xa0 of their tail, then each used record in pieces (kind, id, chr, netId, from, the 12 words, the three
    clocks, stage, opts, the eight ids one by one, the text: its size and bytes, or a 0 when it has none, and the 0xa0
-   bytes from +0xac); then the used carried-goods records (gm_CarryRecords, ref != 0: the id of the event ref points to,
-   ttl, hasValue, owner, value, spec, data) and the used AP events (he_ApEvents with apIncome, cost or a name). The
-   reader is 0x51fb90. Returns 1, 0 when a write fails */
+   bytes from +0xac); then the walked AP events
+   (LS_AP_EVENTS). The reader is 0x51fb90. Returns 1, 0 when a write fails */
 static int ls_WriteEvent(VFSFILE *f, HEEVENT *job) {
   int k;
   int zero;
@@ -1490,43 +1486,7 @@ int ls_WriteEventTables(VFSFILE *f) {
   for (i = 0; i < n; i++)
     if (ls_WriteEvent(f, jobs[i]) == 0)
       return 0;
-
-  n = 0;
-  for (i = 0; i < 0x100; i++) {
-    if (gm_CarryRecords[i].ref != 0)
-      n++;
-  }
-  LS_W(&n, 4)
-  for (i = 0; i < 0x100; i++) {
-    if (gm_CarryRecords[i].ref == 0)
-      continue;
-    LS_W(&gm_CarryRecords[i].ref->id, 4)
-    LS_W(&gm_CarryRecords[i].ttl, 1)
-    LS_W(&gm_CarryRecords[i].hasValue, 4)
-    LS_W(&gm_CarryRecords[i].owner, 4)
-    LS_W(&gm_CarryRecords[i].value, 4)
-    LS_W(&gm_CarryRecords[i].spec, 0xe)
-    LS_W(gm_CarryRecords[i].data, 0x80)
-  }
-
-  n = 0;
-  for (i = 0; i < 0x100; i++) {
-    if (he_ApEvents[i].apIncome != 0 || he_ApEvents[i].cost != 0 ||
-        he_ApEvents[i].name[0] != 0)
-      n++;
-  }
-  LS_W(&n, 4)
-  for (i = 0; i < 0x100; i++) {
-    if (he_ApEvents[i].apIncome == 0 && he_ApEvents[i].cost == 0 &&
-        he_ApEvents[i].name[0] == 0)
-      continue;
-    LS_W(&he_ApEvents[i].roundsLeft, 1)
-    LS_W(&he_ApEvents[i].chr, 4)
-    LS_W(&he_ApEvents[i].apIncome, 4)
-    LS_W(&he_ApEvents[i].cost, 4)
-    LS_W(he_ApEvents[i].name, 0x40)
-  }
-  return 1;
+  return world_SaveTables(f, LS_AP_EVENTS);
 }
 /* 0x51c450, saves the history (hst.c) part of a save game: whether the texts show and the lists their commands
    picked (LS_HISTORY), then the offset of the next text (hst_TextCurrent - hst_TextFirst). Returns 1, or 0 when a
@@ -1659,28 +1619,11 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
     cm_LoadBuf = 0;                                                            \
     return 0;                                                                  \
   } /* a late reader failed: the file closed, the load buffer freed */
-/* the port's block at the end of a full save (docs/saves.md): a tag and the game's
-   tick (tb_GameTicks), which the stamps in the saved records count (the reaper's flight, he_person.c; the fire's
-   voice, he_c.c) */
-static const char ls_TicksTag[8] = {'R', 'G', 'X', 'T', 'I', 'C', 'K', '1'};
-
-static int ls_WriteGameTicks(VFSFILE *f) {
-  LS_W(ls_TicksTag, sizeof(ls_TicksTag))
-  LS_W(&tb_GameTicks, sizeof(tb_GameTicks))
-  return 1;
-}
-/* the reader of ls_WriteGameTicks: a block of another tag fails the load */
-static int ls_ReadGameTicks(VFSFILE *h) {
-  char tag[sizeof(ls_TicksTag)];
-
-  return LS_RD(tag, sizeof(tag)) && memcmp(tag, ls_TicksTag, sizeof(tag)) == 0 &&
-         LS_RD(&tb_GameTicks, sizeof(tb_GameTicks));
-}
-/* the port's block after the tick (docs/saves.md, saves): the state of the C's globals that a loaded game needs to
-   go on as the saved one did (the animals, the place in the minute), then the World globals it walks
-   (LS_STATE_TABLES). Not in it: the
-   presentation's generator (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts
-   are not saved, they start again after a load), the fight's (a fight runs inside its scene and is never saved) */
+/* the port's block after the town's walk map (docs/saves.md, the port's blocks): the state of the C's globals that a
+   loaded game needs to go on as the saved one did (the animals, the place in the minute), then the World globals it
+   walks (LS_STATE_TABLES), then the running shared scripts (ls_WriteScripts) with their generators. Not in it: the
+   presentation's generator (rng_PresRand, this machine's view), the fight's (a fight runs inside its scene and is
+   never saved) */
 static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '3'};
 
 typedef struct LSSTATE {
@@ -2383,7 +2326,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     LS_LOADFAIL
   if (ls_ReadTownGround(h) == 0)
     LS_LOADFAIL
-  if (ls_ReadGameTicks(h) == 0 || ls_ReadGameState(h) == 0)
+  if (ls_ReadGameState(h) == 0)
     LS_LOADFAIL
   /* after the streams: the records' alloc handlers run in the events' region */
   he_RemakeLoadedTownSims();
@@ -3156,8 +3099,8 @@ int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
    clocks, stage, opts, the eight ids, the text's size and buffer (mem_Alloc "messagebox")
    or 0, and the kind-specific block +0xac: the kind 0xc gets a 0x58-byte "f3_alwin_t:d" record at +0xbc, the
    kind 0xd -1 in it and, for stage 6, the byte +0xd0 = 0); the records flagged 8 go to he_QuickList; then the
-   used gm_CarryRecords records and the used he_ApEvents (roundsLeft, chr, apIncome, cost and name). Returns 1, 0 when a
-   read fails. The port's: the kind 0xc gets no record, which nothing read */
+   walked carried-goods records and AP events (LS_CARRIED, LS_AP_EVENTS). Returns 1, 0 when a read fails. The port's:
+   the kind 0xc gets no record, which nothing read */
 
 /* one record of the event table into a free record of its kind's pool (he.c he_FreeRecord), dropped when that is
    full: listed in he_QuickList when flagged 8, counted */
@@ -3255,26 +3198,7 @@ int ls_ReadEventTables(VFSFILE *f) {
       if ((listed[i]->opts & 8) != 0)
         he_QuickList[he_QuickTop++] = listed[i];
   }
-  LS_R(&n, 4)
-  for (i = 0; i < n; i++) {
-    gm_CarryRecords[i].ref = 0;
-    LS_R(&gm_CarryRecords[i].refId, 4)
-    LS_R(&gm_CarryRecords[i].ttl, 1)
-    LS_R(&gm_CarryRecords[i].hasValue, 4)
-    LS_R(&gm_CarryRecords[i].owner, 4)
-    LS_R(&gm_CarryRecords[i].value, 4)
-    LS_R(&gm_CarryRecords[i].spec, 0xe)
-    LS_R(gm_CarryRecords[i].data, 0x80)
-  }
-  LS_R(&n, 4)
-  for (i = 0; i < n; i++) {
-    LS_R(&he_ApEvents[i].roundsLeft, 1)
-    LS_R(&he_ApEvents[i].chr, 4)
-    LS_R(&he_ApEvents[i].apIncome, 4)
-    LS_R(&he_ApEvents[i].cost, 4)
-    LS_R(he_ApEvents[i].name, 0x40)
-  }
-  return 1;
+  return world_LoadTables(f, LS_AP_EVENTS);
 }
 /* 0x520200, reads the history (hst.c) part of a save game, the counterpart of ls_WriteHistory 0x51c450: whether the
    texts show (then hst_LoadPlayerTexts opens the player's texts), the lists their commands picked and the offset of
@@ -3372,8 +3296,8 @@ int ls_ReadEnvironment(VFSFILE *f) {
    linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d
    0x2f 0x11 0x25 5 10 0x26 or those in the event bar re-run their handler he_aRunHandlers[kind] with ai_GameState = 2
    and the stage cleared, the stage put back after; the kinds 0xd / 0xf / 0x76 / 0x14 get their own fixes), the
-   events of the carried-goods records gm_CarryRecords and the values of cm_TxStates_tbl by kind (1 gm_FindChar, 3
-   gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById); it closes with gm_ResetStock. Returns 1, 0 when the town's
+   values of cm_TxStates_tbl by kind (1 gm_FindChar, 3 gm_FindObjectInst, 2 gm_FindBuildingById, 9 cm_PartyById);
+   it closes with gm_ResetStock. Returns 1, 0 when the town's
    character is gone */
 
 int ls_FixupAfterLoad(void) {
@@ -3488,10 +3412,6 @@ int ls_FixupAfterLoad(void) {
     }
   }
   d3if_SelectScene(saved, 0);
-  for (i = 0; i < 0x100; i++) {
-    if (gm_CarryRecords[i].ref != 0)
-      gm_CarryRecords[i].ref = he_FindEvent(1, 1, gm_CarryRecords[i].refId);
-  }
   for (i = 0; i < 0x8000; i++) {
     if (cm_TxStates_tbl[i].value != 0) {
       if (cm_TxStates_tbl[i].kind == 1)

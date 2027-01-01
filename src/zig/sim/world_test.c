@@ -26,7 +26,6 @@ struct AIOBJ *ai_BuildingObjects[AI_MAX_BUILDINGS];
 struct AIOBJ *ai_CharObjects[AI_MAX_CHARS];
 AIOBJVIEW ai_ObjectViews[AI_MAX_OBJECTS];
 AIOBJLINKS ai_ObjectLinks[AI_MAX_OBJECTS];
-unsigned char ai_TownSlot;
 int gm_CurrencyRates[GM_CURRENCIES];
 int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
@@ -34,7 +33,6 @@ const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_TownChar;
 int tp_SetupsOn;
 G13TYPE ai_MissionTypes[AI_MISSION_TYPES];
-int ai_MissionPartner;
 int ai_GameOver;
 
 void *ai_ProdSetting(AIBLD *bld) {

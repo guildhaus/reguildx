@@ -203,7 +203,6 @@ int he_InitEvents(void) {
     return 1;
   if (he_RegisterEventTypeA2() != 0)
     return 1;
-  memset(gm_CarryRecords, 0, sizeof(gm_CarryRecords));
   memset(he_ApEvents, 0, sizeof(he_ApEvents));
   memset(he_GraphicsInfos_arr, 0, sizeof(he_GraphicsInfos_arr));
   return 0;
@@ -2684,16 +2683,6 @@ void he_RunEveryFrameEvents(void) {
     } while (i <= he_EventTop);
   }
 }
-/* 0x53eea0, counts the time to live of the 0x100 carried-goods records (gm_CarryRecords) down, freeing (ref 0) each one
-   that reaches 0 */
-void he_AgeCarryRecs(void) {
-  int i;
-
-  for (i = 0; i < 0x100; i++) {
-    if (--gm_CarryRecords[i].ttl == 0)
-      gm_CarryRecords[i].ref = 0;
-  }
-}
 /* 0x53eec0, registers the AP event `name` of the character slot `chr` with `apIncome` and `cost` in the first free (no
    apIncome, cost or name) of the 0x100 he_ApEvents, for 2 rounds; 0 when all are used */
 HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost) {
@@ -2710,7 +2699,7 @@ HEAPEVENT *he_AddApEvent(int chr, char *name, int apIncome, int cost) {
     return 0;
   }
   e = &he_ApEvents[i];
-  e->chr = chr;
+  e->charIndex = chr;
   e->apIncome = apIncome;
   e->cost = cost;
   e->roundsLeft = 2;
@@ -2737,7 +2726,7 @@ int he_SumApEvents(int chr) {
   HEAPEVENT *p = he_ApEvents;
 
   do {
-    if (p->apIncome != 0 && p->chr == chr)
+    if (p->apIncome != 0 && p->charIndex == chr)
       sum += p->apIncome;
     p++;
   } while ((intptr_t)&p->apIncome < (intptr_t)&he_ApEvents[0x100].apIncome);
@@ -2750,7 +2739,7 @@ int he_SumApEventCosts(int chr) {
   HEAPEVENT *p = he_ApEvents;
 
   do {
-    if (p->cost != 0 && p->chr == chr)
+    if (p->cost != 0 && p->charIndex == chr)
       sum += p->cost;
     p++;
   } while ((intptr_t)&p->cost < (intptr_t)&he_ApEvents[0x100].cost);

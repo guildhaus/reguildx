@@ -332,7 +332,6 @@ extern int ai_GameFlags;                                /* 0x6f23f8 */ /* GAME_*
 #define GAME_SOLO() ((ai_GameFlags & GAME_NETWORK) == 0)
 int gm_RemoveObject(struct AIOBJ **list, unsigned id);  /* 0x4ffff0 */
 void gm_KillSpieler(int c, int mode);                   /* 0x503c60 */
-extern int ai_CharCount;                                /* 0x6f1bc0 */
 int gm_AddObjekt(int id, int proto, int n);             /* 0x500970 */
 void gm_ChooseHeadIcon(struct AICHAR *c);               /* 0x4fb890 */
 int gm_RecordHeadIcon(struct AICHAR *c);

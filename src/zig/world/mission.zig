@@ -9,6 +9,9 @@ pub const count = 0x80;
 /// init_StartNetworkGame)
 pub const unchosen: i8 = -2;
 
+/// ai_MissionPartner while no mission is done (mission.h AI_MISSION_PARTNER_NONE)
+pub const no_partner: i32 = -1;
+
 /// A running mission (ai_Missions).
 pub const Mission = extern struct {
     pub const c_name = "MISSION";

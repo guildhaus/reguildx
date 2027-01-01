@@ -157,8 +157,8 @@ static void ns_CollectObjects(void) {
   qsort(ns_ObjSlots, ns_NObjs, sizeof(ns_ObjSlots[0]), ns_ObjOrder);
 }
 
-/* each character's AP events summed by their character slot (HEAPEVENT.chr, he.c he_SumApEvents), and the rounds its
-   used entries have left (he_CountDownApEvents frees an entry at 0) */
+/* each character's AP events summed by their character slot (HEAPEVENT.charIndex, he.c he_SumApEvents), and the
+   rounds its used entries have left (he_CountDownApEvents frees an entry at 0) */
 static int ns_ApIncome[AI_MAX_CHARS], ns_ApEventCost[AI_MAX_CHARS], ns_ApRounds[AI_MAX_CHARS];
 
 static void ns_CollectApEvents(void) {
@@ -168,12 +168,12 @@ static void ns_CollectApEvents(void) {
   memset(ns_ApEventCost, 0, sizeof(ns_ApEventCost));
   memset(ns_ApRounds, 0, sizeof(ns_ApRounds));
   for (e = he_ApEvents; e < he_ApEvents + sizeof(he_ApEvents) / sizeof(he_ApEvents[0]); e++) {
-    if (e->chr < 0 || e->chr >= AI_MAX_CHARS)
+    if (e->charIndex < 0 || e->charIndex >= AI_MAX_CHARS)
       continue;
-    ns_ApIncome[e->chr] += e->apIncome;
-    ns_ApEventCost[e->chr] += e->cost;
+    ns_ApIncome[e->charIndex] += e->apIncome;
+    ns_ApEventCost[e->charIndex] += e->cost;
     if (e->apIncome != 0 || e->cost != 0 || e->name[0] != 0)
-      ns_ApRounds[e->chr] += e->roundsLeft;
+      ns_ApRounds[e->charIndex] += e->roundsLeft;
   }
 }
 
