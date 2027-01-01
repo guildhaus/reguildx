@@ -665,6 +665,20 @@ static int cm_CreateGeb(G17GEBMSG *g, G17STAT *s);
 static int cm_ApplyCreateGeb(void *msg);
 static int cm_PlacePlant(G17PLANTMSG *pl, G17STAT *s);
 static int cm_ApplySetPlant(void *msg);
+static int cm_ChrWalkTo(G17WALKMSG *w, G17STAT *s);
+static int cm_ApplyChrWalkTo(void *msg);
+static int cm_ApplyChrWalkToDummy(void *msg);
+static int cm_ApplyChrMoveToUniverse(void *msg);
+static int cm_ApplyChrStop(void *msg);
+static int cm_PlaceOnStage(G17STAGEMSG *st, G17STAT *s);
+static int cm_ApplyPlaceOnStage(void *msg);
+static int cm_ChrGotoBuilding(G17GOTOMSG *go, G17STAT *s);
+static int cm_ApplyChrGotoBuilding(void *msg);
+static int cm_ApplyChrUseGates(void *msg);
+static int cm_ApplyChrAnim(void *msg);
+static int cm_ApplyCharHalt(void *msg);
+static int cm_ApplySetJob(void *msg);
+static int cm_ApplyChrDelete(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1898,6 +1912,8 @@ void cm_SendChrWalkTo(int netId, int x, int z, int scene) {
   m.walk.x = x;
   m.walk.z = z;
   m.walk.scene = init_SceneKey(scene);
+  if (cm_CallHere(CMMSG_CHR_WALK_TO, cm_ApplyChrWalkTo, &m.walk) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5150, message 0x2f: the character netId walks to the object `name` of the building bldId (objId: the
@@ -1911,6 +1927,8 @@ void cm_RequestChrMove(int netId, int bldId, int objId, const char *name) {
   m.place.bldId = bldId;
   m.place.objId = objId;
   strcpy(m.place.name, name);
+  if (cm_CallHere(CMMSG_CHR_WALK_TO_DUMMY, cm_ApplyChrWalkToDummy, &m.place) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c51b0, message 0x30: sends the character netId to the building bldId / room objId of the universe (the
@@ -1928,6 +1946,8 @@ void cm_RequestChrMoveToUniverse(int netId, int bldId, int objId,
     strcpy(m.place.name, name);
   else
     err_Message("cm_RequestChrMoveToUniverse(): dummyname is too long...");
+  if (cm_CallHere(CMMSG_CHR_MOVE_TO_UNIVERSE, cm_ApplyChrMoveToUniverse, &m.place) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5230, sends message 0x31: its handler (0x4c9c10) stops the actions of the person "sp_<charId>" */
@@ -1937,6 +1957,8 @@ void cm_SendChrStop(int charId) {
 
   m.type = CMMSG_CHR_STOP;
   m.stop.charId = charId;
+  if (cm_CallHere(CMMSG_CHR_STOP, cm_ApplyChrStop, &m.stop) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5260, message 0x33: the cart (object id) stopped (state 0) or on the road (state 1) - handler 0x4c9d00 */
@@ -1956,11 +1978,15 @@ void cm_SendCartState(int cartId, int state) {
 
 int cm_SendPlaceOnStage(int charId, int bldId, int objId) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_PLACE_ON_STAGE;
   m.stage.charId = charId;
   m.stage.bldId = bldId;
   m.stage.objId = objId;
+  slot = cm_CallHere(CMMSG_PLACE_ON_STAGE, cm_ApplyPlaceOnStage, &m.stage);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c52e0, message 0x35 about character id and building bld; c -1 and not f: the building's object (or -1, flag 1) */
@@ -1968,6 +1994,7 @@ int cm_SendPlaceOnStage(int charId, int bldId, int objId) {
 int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int noObject,
                            const char *reason) {
   G17MSG m;
+  int slot;
   AICHAR *ch;
   AIBLD *b;
   AIOBJ *o;
@@ -2007,6 +2034,9 @@ int cm_SendChrGotoBuilding(int charId, int bld, int objId, const char *s, int no
       m.go.objId = -1;
     }
   }
+  slot = cm_CallHere(CMMSG_CHR_GOTO_BUILDING, cm_ApplyChrGotoBuilding, &m.go);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5410, message 0x37: the character charId plays the animation name count times - handler 0x4caa20 */
@@ -2018,6 +2048,8 @@ void cm_SendChrAnim(int charId, const char *name, int count) {
   m.anim.charId = charId;
   m.anim.count = count;
   strncpy(m.anim.name, name, 0x2f);
+  if (cm_CallHere(CMMSG_CHR_ANIM, cm_ApplyChrAnim, &m.anim) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5460, sends message 0x36: its handler (0x4ca8a0) lets the person "sp_<charId>" use the gates of building bldId
@@ -2030,6 +2062,8 @@ void cm_SendChrUseGates(int charId, int bldId, int objId) {
   m.gate.charId = charId;
   m.gate.bldId = bldId;
   m.gate.objId = objId;
+  if (cm_CallHere(CMMSG_CHR_USE_GATES, cm_ApplyChrUseGates, &m.gate) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c54a0, message 0x38: the building bldId gets the owner ownerId with the master masterId - handler 0x4caaa0 */
@@ -2268,6 +2302,8 @@ void cm_SendSetJob(int charId, int job) {
   m.type = CMMSG_SET_JOB;
   m.setJob.charId = charId;
   m.setJob.job = (unsigned char)job;
+  if (cm_CallHere(CMMSG_SET_JOB, cm_ApplySetJob, &m.setJob) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c59f0, message 0x49 with a text: spawns a character; returns the send slot (cm_QueueSend) */
@@ -2337,6 +2373,8 @@ void cm_SendCharHalt(int charId) {
 
   m.type = CMMSG_CHAR_HALT;
   m.halt.charId = charId;
+  if (cm_CallHere(CMMSG_CHAR_HALT, cm_ApplyCharHalt, &m.halt) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5bc0, message 0x4e with two texts */
@@ -2440,6 +2478,8 @@ void cm_SendChrDelete(int charId) {
 
   m.type = CMMSG_CHR_DELETE;
   m.chrDelete.charId = charId;
+  if (cm_CallHere(CMMSG_CHR_DELETE, cm_ApplyChrDelete, &m.chrDelete) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5ef0, sends message 0x58, the cancel of party a: its handler (0x4cc980) ends the group cm_PartyById finds */
@@ -4897,16 +4937,19 @@ static int cm_CreateSermon(G17OBJMSG *g, AIOBJ **made) {
 /* 0x4c97c0, message 0x2e: the character sp_<netId> (data[0]) gets the action 0x2d to walk to the cell (x, z) in the
    scene (data[4], data[8], data[0xc]) */
 
-int cm_ExChrWalkTo(G17MSG *m, G17STAT *s) {
+int cm_ExChrWalkTo(G17MSG *m, G17STAT *s) { return cm_ChrWalkTo(&m->walk, s); }
+
+/* its slot s refused only where the body is found; in place s is 0 and the slot done */
+static int cm_ChrWalkTo(G17WALKMSG *w, G17STAT *s) {
   char buf[0x80];
   CHARACTER *p;
 
-  sprintf(buf, "sp_%i", m->walk.netId);
+  sprintf(buf, "sp_%i", w->netId);
   p = ch_FindByName(buf);
   if (p != 0) {
     /* the port's: the key back to this machine's slot; a scene it never reserved (-1) drops the walk
        (ch_InsertAction), as one not loaded here */
-    ch_AddAction(p, 0x2d, m->walk.x, m->walk.z, init_SceneSlot(m->walk.scene));
+    ch_AddAction(p, 0x2d, w->x, w->z, init_SceneSlot(w->scene));
     if (s != 0) {
       s->state = CM_SLOT_REFUSED;
       s->kind = 0;
@@ -4915,10 +4958,25 @@ int cm_ExChrWalkTo(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyChrWalkTo(void *msg) { return cm_ChrWalkTo(msg, 0); }
 /* 0x4c9830, handler of message 0x2f (cm_RequestChrMove): the character "sp_<netId>" walks to the object `name`
    (objId: the object instance, -1: none) of the building bldId and sits down, or gets the action 0x39 */
 
 int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyChrWalkToDummy(&m->place);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+static int cm_ApplyChrWalkToDummy(void *msg) {
+  G17CHRPLACEMSG *pl = msg;
   char buf[0x80];
   CHARACTER *p;
   D3OBJECT *o;
@@ -4927,18 +4985,18 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
   AIBLD *b = 0;
   int save;
 
-  sprintf(buf, "sp_%i", m->place.netId);
+  sprintf(buf, "sp_%i", pl->netId);
   p = ch_FindByName(buf);
   if (p == 0)
     return 1;
-  if (m->place.objId != -1)
-    obj = gm_FindObjectInst(m->place.objId);
+  if (pl->objId != -1)
+    obj = gm_FindObjectInst(pl->objId);
   else
-    b = gm_FindBuildingById(m->place.bldId);
+    b = gm_FindBuildingById(pl->bldId);
   save = d3_CurrentScene;
-  if (m->place.objId != -1)
+  if (pl->objId != -1)
     i = init_ObjectSceneUniverse(obj);
-  else if (m->place.bldId != -1)
+  else if (pl->bldId != -1)
     i = init_BuildingSceneUniverse(b);
   else
     i = 0;
@@ -4947,14 +5005,14 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
   /* the port's: in a building the shared result is the body's spot there (ch.c ch_SendToSpot), the walk each
      machine's presentation; the result is the one of the machines that have not loaded the scene */
   if (ch_IsInterior(i) && !ch_Flag(p, CH_FIGHT_BODY)) {
-    ch_SendToSpot(p, i, m->place.name);
+    ch_SendToSpot(p, i, pl->name);
     return 3;
   }
   if (d3_Scenes_afa5[i].dirty != 0)
     return 3;
-  if (m->place.name[0] != 0) {
+  if (pl->name[0] != 0) {
     d3if_SelectScene(i, 1);
-    o = d3_FindObject(0, 0x160, 0, m->place.name);
+    o = d3_FindObject(0, 0x160, 0, pl->name);
     d3if_SelectScene(save, 1);
     if (o != 0) {
       ch_StandUp(p, "sitzend/aufstehen");
@@ -4965,19 +5023,27 @@ int cm_ExChrWalkToDummy(G17MSG *m, G17STAT *s) {
     ch_StandUp(p, "sitzend/aufstehen");
     ch_AddAction(p, 0x39, i);
   }
-  if (m->place.name[0] != 0 && o == 0)
+  if (pl->name[0] != 0 && o == 0)
     return 4;
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4c99b0, handler of message 0x30 (cm_RequestChrMoveToUniverse): the character "sp_<netId>" is sent to the
    building bldId / room objId with the action 0x33 (a move to the object `name`, or to the building's door) */
 
 int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyChrMoveToUniverse(&m->place);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_REFUSED;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+static int cm_ApplyChrMoveToUniverse(void *msg) {
+  G17CHRPLACEMSG *pl = msg;
   char buf[0x80];
   CHARACTER *p;
   AIBLD *b = 0;
@@ -4988,17 +5054,17 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
   int x = -1;
   int k, v, save;
 
-  sprintf(buf, "sp_%i", m->place.netId);
+  sprintf(buf, "sp_%i", pl->netId);
   p = ch_FindByName(buf);
   if (p == 0)
     return 1;
-  if (m->place.bldId != -1) {
-    b = gm_BuildQuery(1, 1, m->place.bldId);
+  if (pl->bldId != -1) {
+    b = gm_BuildQuery(1, 1, pl->bldId);
     if (b == 0)
       return 2;
   }
-  if (m->place.objId != -1) {
-    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, m->place.objId);
+  if (pl->objId != -1) {
+    q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, pl->objId);
     if (q == 0)
       return 3;
   }
@@ -5016,7 +5082,7 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (b != 0)
       x = b->id;
     if (k != 0) {
-      c = gm_FindChar(m->place.netId);
+      c = gm_FindChar(pl->netId);
       if (c != 0)
         gm_SelectModelVariant(c);
     }
@@ -5024,46 +5090,49 @@ int cm_ExChrMoveToUniverse(G17MSG *m, G17STAT *s) {
     if (k != 0) {
       r = ch_AddAction(p, 0x33, k, x, v);
       if (r != 0)
-        strcpy(r->move.spot, m->place.name);
+        strcpy(r->move.spot, pl->name);
     } else if (AI_BLD_VIEW(b)->object != 0) {
       r = ch_AddAction(p, 0x33, 0, -1, -1);
       if (r != 0) {
         save = d3_CurrentScene;
         d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, m->place.name);
+        o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, pl->name);
         if (o != 0) {
           d3_PointToWorld(o, &o->pos, d3_WorldVec(&r->move.pos));
           r->move.hasPos = 1;
         } else
-          strcpy(r->move.spot, m->place.name);
+          strcpy(r->move.spot, pl->name);
         d3if_SelectScene(save, 1);
       }
     }
     ch_AddAction(p, 0x38, 1);
-  }
-  if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
-    s->kind = 0;
-    s->ref = 0;
   }
   return 0;
 }
 /* 0x4c9c10, handler of message 0x31 (cm_SendChrStop): stops the actions of the character "sp_<charId>" */
 
 int cm_ExChrStop(G17MSG *m, G17STAT *s) {
-  char buf[0x80];
-  CHARACTER *p;
+  int r;
 
-  sprintf(buf, "sp_%i", m->stop.charId);
-  p = ch_FindByName(buf);
-  if (p == 0)
-    return 2;
-  ch_StopActions(p);
-  if (s != 0) {
+  r = cm_ApplyChrStop(&m->stop);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+static int cm_ApplyChrStop(void *msg) {
+  G17CHARIDMSG *st = msg;
+  char buf[0x80];
+  CHARACTER *p;
+
+  sprintf(buf, "sp_%i", st->charId);
+  p = ch_FindByName(buf);
+  if (p == 0)
+    return 2;
+  ch_StopActions(p);
   return 0;
 }
 /* 0x4c9c80, handler of message 0x32: puts the character "sp_<charId>" at the position pos */
@@ -5116,10 +5185,13 @@ static int cm_ApplyCartState(void *msg) {
 /* 0x4c9d80, handler of message 0x34 (cm_SendPlaceOnStage): places the character charId on the stage of the
    building bldId / room objId (gm_PlaceOnStage) */
 
-int cm_ExPlaceOnStage(G17MSG *m, G17STAT *s) {
+int cm_ExPlaceOnStage(G17MSG *m, G17STAT *s) { return cm_PlaceOnStage(&m->stage, s); }
+
+/* its slot s holds the body placed; in place s is 0 and the slot has no value, as the message had none */
+static int cm_PlaceOnStage(G17STAGEMSG *st, G17STAT *s) {
   CHARACTER *o;
 
-  o = gm_PlaceOnStage(m->stage.charId, m->stage.bldId, m->stage.objId, 0, 0);
+  o = gm_PlaceOnStage(st->charId, st->bldId, st->objId, 0, 0);
   if (o == 0)
     return 1;
   if (s != 0) {
@@ -5130,12 +5202,17 @@ int cm_ExPlaceOnStage(G17MSG *m, G17STAT *s) {
   return 0;
 }
 
+static int cm_ApplyPlaceOnStage(void *msg) { return cm_PlaceOnStage(msg, 0); }
+
 /* 0x4c9dc0, handler of message 0x35 ("cm_ExChrGotoBuilding"): sends the character "sp_<charId>" from the building
    it is in (group) to the building bldId and its room objId, queueing the actions on the way: out of a home
    building through the gate of its room (ch_UseGate) and its transporter, out of another building through its
    door ("dummy_EINGANG"), a walk (0x2d) to the door ("dummy_TUER") of the target, the scene change 0x33 between
    two 0x38 actions, then the room's gate or the sit-down 0x39. Each action gets the message's reason. */
-int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
+int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) { return cm_ChrGotoBuilding(&m->go, s); }
+
+/* its slot s holds the body where the whole walk is queued; in place s is 0 and the slot has no value */
+static int cm_ChrGotoBuilding(G17GOTOMSG *go, G17STAT *s) {
   char buf[0x80];
   char gate[0x80];
   D3VECTOR4
@@ -5153,16 +5230,16 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
 
   cb = 0;
   o = 0;
-  sprintf(buf, "sp_%i", m->go.charId);
+  sprintf(buf, "sp_%i", go->charId);
   p = ch_FindByName(buf);
   if (p == 0)
     return 1;
   from = gm_BuildQuery(1, 0, gb_TRANSPORT_STADT);
-  if (m->go.bldId != -1) {
-    to = gm_BuildQuery(1, 1, m->go.bldId);
+  if (go->bldId != -1) {
+    to = gm_BuildQuery(1, 1, go->bldId);
     if (to == 0)
       return 1;
-  } else if (m->go.bldId == -1)
+  } else if (go->bldId == -1)
     to = from;
   if (p->group != -1)
     cb = gm_BuildQuery(1, 1, p->group);
@@ -5259,8 +5336,8 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   }
   if (gm_IsCountrySite(to) == 0) {
     d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-    if (m->go.text[0] != 0)
-      o = d3_FindObject(0, 0x100, 0, m->go.text);
+    if (go->text[0] != 0)
+      o = d3_FindObject(0, 0x100, 0, go->text);
     else if (AI_BLD_VIEW(to)->object != 0) {
       if (ch_Puppet(p)->transport != 0)
         o = he_SharedTransporter(AI_BLD_VIEW(to)->object);
@@ -5279,18 +5356,18 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         r = ch_AddAction(p, 0x2d, x, z, 0);
       }
     }
-    if (m->go.noObject == 0) {
-      if (m->go.objId != -1)
-        i = init_ObjectSceneUniverse(gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId));
+    if (go->noObject == 0) {
+      if (go->objId != -1)
+        i = init_ObjectSceneUniverse(gm_Query(AI_BLD_OBJECTS(to), 1, 1, go->objId));
       else
         i = 0;
       if (i >= 0) {
-        if (m->go.objId == -1)
+        if (go->objId == -1)
           err_Message("cm_ExChrGotoBuilding(): invalid room-id (cm_ID_NONE)");
-        else if (gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId) == 0)
+        else if (gm_Query(AI_BLD_OBJECTS(to), 1, 1, go->objId) == 0)
           err_Message("cm_ExChrGotoBuilding(): invalid room-id (raum==NULL)");
         ch_AddAction(p, 0x38, 0);
-        r = ch_AddAction(p, 0x33, i, to->id, m->go.objId);
+        r = ch_AddAction(p, 0x33, i, to->id, go->objId);
         ch_AddAction(p, 0x38, 1);
       } else
         err_Message("cm_ExChrGotoBuilding(): Could not find universe...");
@@ -5310,8 +5387,8 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
         }
       }
     }
-    if (m->go.noObject == 0) {
-      q = gm_Query(AI_BLD_OBJECTS(to), 1, 1, m->go.objId);
+    if (go->noObject == 0) {
+      q = gm_Query(AI_BLD_OBJECTS(to), 1, 1, go->objId);
       if (q == 0)
         q = gm_Query(AI_BLD_OBJECTS(to), 1, 0, ob_AUSSEN_RAUM);
       if (q == 0) {
@@ -5366,10 +5443,25 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   }
   return 0;
 }
+
+static int cm_ApplyChrGotoBuilding(void *msg) { return cm_ChrGotoBuilding(msg, 0); }
 /* 0x4ca8a0, handler of message 0x36 (cm_SendChrUseGates): the character "sp_<charId>" goes from the room it is in
    (scriptGroup, else the building's main room 0xfd) through the gates "dummy_gate_ob_<goods name>" to the room objId
    of building bldId, through "dummy_gate_ob_AUSSEN_RAUM" when that is the main room */
 int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyChrUseGates(&m->gate);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_REFUSED;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+static int cm_ApplyChrUseGates(void *msg) {
+  G17GATEMSG *gt = msg;
   char buf[0x80];
   char gate[0x80];
   char gate2[0x80];
@@ -5379,12 +5471,12 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   const AIOBJPROTO *g;
   int k;
 
-  sprintf(buf, "sp_%i", m->gate.charId);
+  sprintf(buf, "sp_%i", gt->charId);
   p = ch_FindByName(buf);
   if (p == 0)
     return 1;
-  b = gm_BuildQuery(1, 1, m->gate.bldId);
-  q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, m->gate.objId);
+  b = gm_BuildQuery(1, 1, gt->bldId);
+  q = gm_Query(AI_BLD_OBJECTS(b), 1, 1, gt->objId);
   if (p->scriptGroup != -1)
     r = gm_Query(AI_BLD_OBJECTS(b), 1, 1, p->scriptGroup);
   else
@@ -5401,30 +5493,33 @@ int cm_ExChrUseGates(G17MSG *m, G17STAT *s) {
   sprintf(gate, "dummy_gate_ob_%s", gm_UpperName(g->name));
   if (k >= 0)
     ch_UseGate(p, gate, gate2, k, b->id, q->objId);
-  if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4caa20, handler of message 0x37 (cm_SendChrAnim): queues the animation name on the character "sp_<charId>"
    count times */
 
 int cm_ExChrAnim(G17MSG *m, G17STAT *s) {
-  char buf[0x80];
-  CHARACTER *p;
+  int r;
 
-  sprintf(buf, "sp_%i", m->anim.charId);
-  p = ch_FindByName(buf);
-  if (p == 0)
-    return 2;
-  ch_QueueAnim(p, m->anim.name, m->anim.count);
-  if (s != 0) {
+  r = cm_ApplyChrAnim(&m->anim);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+static int cm_ApplyChrAnim(void *msg) {
+  G17ANIMMSG *a = msg;
+  char buf[0x80];
+  CHARACTER *p;
+
+  sprintf(buf, "sp_%i", a->charId);
+  p = ch_FindByName(buf);
+  if (p == 0)
+    return 2;
+  ch_QueueAnim(p, a->name, a->count);
   return 0;
 }
 /* 0x4caaa0, handler of message 0x38 (cm_SendOwnership): hands the building bldId to the owner ownerId with the
@@ -6055,18 +6150,26 @@ int cm_ExChangePlayerHe(G17MSG *m, G17STAT *s) {
    an id gm_FindChar does not find returns 1 */
 
 int cm_ExSetJob(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
+  int r;
 
-  c = gm_FindChar(m->setJob.charId);
-  if (c == 0)
-    return 1;
-  gm_SetJob(c->id, m->setJob.job);
-  gm_ChooseHeadIcon(c);
-  if (s != 0) {
+  r = cm_ApplySetJob(&m->setJob);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+static int cm_ApplySetJob(void *msg) {
+  G17SETJOBMSG *j = msg;
+  AICHAR *c;
+
+  c = gm_FindChar(j->charId);
+  if (c == 0)
+    return 1;
+  gm_SetJob(c->id, j->job);
+  gm_ChooseHeadIcon(c);
   return 0;
 }
 /* 0x4cba10, handler of message 0x49 (sent by 0x4c59f0, he.c's spy "SPIONAGE"): creates a character of the kind with
@@ -6277,20 +6380,28 @@ static int cm_ApplyCreateGeb(void *msg) { return cm_CreateGeb(msg, 0); }
    gm_FindChar does not find returns 1 */
 
 int cm_ExCharHalt(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyCharHalt(&m->halt);
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    s->kind = 0;
+    s->ref = 0;
+  }
+  return r;
+}
+
+static int cm_ApplyCharHalt(void *msg) {
+  G17CHARIDMSG *h = msg;
   AICHAR *c;
   CHARACTER *g;
 
-  c = gm_FindChar(m->halt.charId);
+  c = gm_FindChar(h->charId);
   if (c == 0)
     return 1;
   g = AI_SCENE(c);
   if (g != 0 && ch_Puppet(g)->scriptId != -1)
     evt_Stop(evt_FindById(ch_Puppet(g)->scriptId));
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 0;
-    s->ref = 0;
-  }
   return 0;
 }
 /* 0x4cc050, message 0x4e (cm_SendObjCell): walks the character name (data[0]) to the cell x / z and, when the
@@ -6705,19 +6816,25 @@ int cm_ExMessageRecord(G17MSG *m, G17STAT *s) {
    the character or its scene character is missing */
 
 int cm_ExChrDelete(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
+  int r;
 
+  r = cm_ApplyChrDelete(&m->chrDelete);
   if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
+    s->state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  c = gm_FindChar(m->chrDelete.charId);
+  return r;
+}
+
+static int cm_ApplyChrDelete(void *msg) {
+  G17CHARIDMSG *d = msg;
+  AICHAR *c;
+
+  c = gm_FindChar(d->charId);
   if (c != 0 && AI_SCENE(c) != 0) {
     ch_Delete(AI_SCENE(c));
     AI_SCENE(c) = 0;
-    if (s != 0)
-      s->state = CM_SLOT_DONE;
     return 0;
   }
   return 1;
