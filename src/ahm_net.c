@@ -365,40 +365,8 @@ int ahm_DeleteAlchemist(AHMORDER *m, AHMREC *rec, AIBLD *o) {
   }
   return 0;
 }
-/* 0x4ecf10, writes the record of the object o (+0x65; a blank one with id -1 when it has none) to the file f: id (4), float (4), 4 talents (1 each), 6 recipes (2 x 4); 1 when all was written */
-
-int ahm_WriteRecord(void *f, AIBLD *o) {
-  AIBLD *obj = o;
-  AHMREC *r;
-  AHMREC blank;
-  int i;
-
-  r = ahm_Record(obj);
-  memset(&blank, 0, sizeof(blank));
-  blank.alchemist = -1;
-  if (r == 0)
-    r = &blank;
-  if (vfs_fwrite(&r->alchemist, sizeof(r->alchemist), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&r->contentment, sizeof(r->contentment), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&r->talents[0], 1, 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&r->talents[1], 1, 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&r->talents[2], 1, 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&r->talents[3], 1, 1, f) <= 0)
-    return 0;
-  for (i = 0; i < 6; i++) {
-    if (vfs_fwrite(&r->recipes[i].good, sizeof(r->recipes[i].good), 1, f) <= 0)
-      return 0;
-    if (vfs_fwrite(&r->recipes[i].progress, sizeof(r->recipes[i].progress), 1, f) <= 0)
-      return 0;
-  }
-  return 1;
-}
-/* 0x4ed040, server:0x1000b790, reads the record of 0x4ecf10 from the file f into the record of the residence o
+/* 0x4ed040, server:0x1000b790, reads a city file's alchemist record (id, float, 4 talents, 6 recipes) from f into
+   the record of the residence o
    (ahm_AllocRecord when it has none); 1 when all was read */
 
 int ahm_ReadRecord(void *f, AIBLD *o) {

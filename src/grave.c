@@ -1284,82 +1284,9 @@ float gv_PreserveRate(AIBLD *bld) {
     sum += 15;
   return (float)sum * 0.0125f;
 }
-/* 0x4f17f0, writes the graveyard record of the object o to the file f: +0, +4 (4 each), the four flag bytes +0x18 .. +0x1b, the zombie records (0x44 bytes: 4, 0x10, 0x10, 5, then six ints) of the
-   kind's table 0x5ee074, then the graves (+0 +4 +8 short +10 short +0xc byte, and the index of the zombie record at +0x10) of the table 0x5ee064; 1 when all was written */
-
-int gv_WriteGraveyard(void *f, AIBLD *bld) {
-  GVYARD *g;
-  GVGRAVE *z;
-  GVENTRY *e;
-  int i, idx;
-
-  g = gv_Yard(bld);
-  if (g == 0)
-    return 0;
-  if (vfs_fwrite(&g->buildingId, sizeof(g->buildingId), 1, f) == 0)
-    return 0;
-  if (vfs_fwrite(&g->level, sizeof(g->level), 1, f) == 0)
-    return 0;
-  if (vfs_fwrite(&g->open[0], 1, 1, f) == 0)
-    return 0;
-  if (vfs_fwrite(&g->open[1], 1, 1, f) == 0)
-    return 0;
-  if (vfs_fwrite(&g->open[2], 1, 1, f) == 0)
-    return 0;
-  if (vfs_fwrite(&g->open[3], 1, 1, f) == 0)
-    return 0;
-  z = gv_YardGraves(g);
-  i = 0;
-  if (gv_GraveTotals[g->level] > 0) {
-    do {
-      if (vfs_fwrite(&z->id, sizeof(z->id), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(z->firstName, sizeof(z->firstName), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(z->familyName, sizeof(z->familyName), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(z->traits, sizeof(z->traits), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->office, sizeof(z->office), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->titleLevel, sizeof(z->titleLevel), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->nameId, sizeof(z->nameId), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->sex, sizeof(z->sex), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->icon, sizeof(z->icon), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&z->burialYear, sizeof(z->burialYear), 1, f) == 0)
-        return 0;
-      i++;
-      z++;
-    } while (i < gv_GraveTotals[g->level]);
-  }
-  e = gv_YardEntries(g);
-  i = 0;
-  if (gv_EntryTotals[g->level] > 0) {
-    do {
-      if (vfs_fwrite(&e->size, sizeof(e->size), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&e->id, sizeof(e->id), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&e->familyId, sizeof(e->familyId), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&e->leaseEnd, sizeof(e->leaseEnd), 1, f) == 0)
-        return 0;
-      if (vfs_fwrite(&e->care, 1, 1, f) == 0)
-        return 0;
-      idx = gv_GraveOf(e->grave) - gv_YardGraves(g);
-      if (vfs_fwrite(&idx, sizeof(idx), 1, f) == 0)
-        return 0;
-      i++;
-      e++;
-    } while (i < gv_EntryTotals[g->level]);
-  }
-  return 1;
-}
-/* 0x4f1aa0, reads the graveyard record of 0x4f17f0 from the file f for the object o (allocated by 0x4efc10): the same fields in the same order; the graves' zombie pointers are rebuilt from the saved indexes; 1 when all was read */
+/* 0x4f1aa0, reads a city file's graveyard record (the yard, its graves and entries) from f for the object o
+   (allocated by 0x4efc10): the same fields in the same order; the graves' zombie pointers are rebuilt from the saved
+   indexes; 1 when all was read */
 
 int gv_ReadGraveyard(void *f, AIBLD *o) {
   GVYARD *g;

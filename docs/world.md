@@ -42,8 +42,8 @@ The rules:
 - `ai_CharSelected` (x 768, by the place in `ai_Chars`, `AI_SELECTED`): View: whether the machine's player has the
   character selected, which the windows and the fight's clicks set. In f3gmt.c; save: no; netsum: no. A fighter copy's
   is in cmfight.c's `cm_FightViews`; another copy has none.
-- `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
-  `ls_WriteBuildings`, by fields; netsum: table `bld`.
+- `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save: the walk;
+  netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
   objects' holders, rebuilt from `ownerId` on load. In f3gm.c; save: no; netsum: `obj*` in the building's row.
 - `ai_BuildingViews` (AIBLDVIEW x 256, by the place in `ai_Buildings`): View: a building's scene object, chimney smoke
@@ -59,16 +59,16 @@ The rules:
   slots, and the order of the lists that hold them; netsum: table `obj`, by objId.
 - `amt_Offices` (AMTOFFICE x 42): World. In src/zig/world/office.zig; save: the walk; netsum: table `off`.
 - `gv_Yards` (GVYARD x 257), `gv_Entries` (GVENTRY x 30 each), `gv_Graves` (GVGRAVE x 64 each): World. In
-  src/zig/world/graveyard.zig; save: `gv_WriteGraveyard` with its building; netsum: `yard.*` in the building's row.
+  src/zig/world/graveyard.zig; save: the walk, after the buildings; netsum: `yard.*` in the building's row.
 - `gm_PlayerRecords` (AIPLAYERREC x 16): World. In src/zig/world/player_record.zig; save: the walk;
   netsum: table `plr`.
 - `gm_PlayerViews` (GMPLAYERVIEW x 16): View, a player record's camera and the odds of the dice and poker games,
   which the round change sets on the player's machine and only its games read. In f3gmt.c; save: the trailer;
   netsum: no.
 - `gm_PlantMaps` (G15PLANTMAP x 256, a forest's 64 plant places each): World, named by the forest (`plantMap`). In
-  src/zig/world/plant.zig; save: `ls_WriteBuildings`, by fields; netsum: table `plant`.
+  src/zig/world/plant.zig; save: the walk, after the buildings; netsum: table `plant`.
 - `ahm_Alchemists` (AHMREC x 256): World, named by the residence (`alchemist`). In src/zig/world/alchemist.zig; save:
-  `ahm_WriteRecord`; netsum: table `alch`.
+  the walk, after the buildings; netsum: table `alch`.
 - `rt_Routes` (RTROUTE x 768, a building's 3 carts each): World, named by the cart (`cart.route`). In
   src/zig/world/route.zig; save: the walk; netsum: table `route`.
 - `he_Evts` (HEEVENT x 0x400, `HE_EVENTS`): World, the shared kinds' records; `he_LocalEvts` (the same x 0x400): View,
@@ -99,8 +99,8 @@ The rules:
 - `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
 - `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.
 - `ai_Ids` (AIIDS: the next object, event, plant, crime and party id, the next dynasty number and player record):
-  World. In src/zig/world/ids.zig; save: the globals, the next crime id with the crimes; the next plant id not: a load
-  counts it from the plants; netsum: `ids.*` in `glob`.
+  World. In src/zig/world/ids.zig; save: the walk, after the buildings, and the globals and the crimes (the next crime
+  id) give theirs again; a city file holds no plant id: its load counts it from the plants; netsum: `ids.*` in `glob`.
 - `ai_CharCount`, `ai_TownChar`, `ai_TownSlot`: World. In f3gmt.c; save: the globals (`ai_TownChar` by netId); netsum:
   `ownPlayer`, `currency`.
 - `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
@@ -219,12 +219,12 @@ The rules:
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id.
-- AIBLD `travelWeight`: World, but not written: each load sets 5000 for every building.
+- AIBLD `travelWeight`: World; a city file holds none: its load sets 5000 for every building.
 - AIBLD `yard`: World, a reference to its record in `gv_Yards`.
-- AIBLD, AIOBJ `generation`: World, but not written: the save holds the records in use only, a load puts them
-  in the first slots and the references to them are written as ids, so every machine's load starts every slot at
-  generation 0.
-- the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written.
+- AIBLD, AIOBJ `generation`: World, written with the records in their slots; a city file holds the records in use
+  only, its load puts them in the first slots at generation 0.
+- the plants' models (rd.c `veg_Model`, by the place in `gm_PlantMaps`): View. Not written: a load forgets them
+  (`veg_ForgetModels`).
 - AIBLD the room a panel shows (`ai_PanelRoom`): View. The trailer.
 - AIOBJ `cart.job`: Derived: a reference to its transport event in `he_Evts`. Written none (ls.c `ls_FixSavedObject`),
   found again on load.

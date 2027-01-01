@@ -207,7 +207,6 @@ int gv_DecayRaisedDead(struct AICHAR *c);              /* 0x4f1660 */
 int gv_RoomForRaised(struct AIBLD *o, int *n);         /* 0x4f1d50 */
 float gv_PreserveRate(struct AIBLD *o);                /* 0x4f16f0 */
 int cm_SendFloatDelta(int id, int field, float delta); /* 0x4c4ac0 */
-int gv_WriteGraveyard(void *f, struct AIBLD *o);       /* 0x4f17f0 */
 struct AIOBJ *gm_Query(void *list, int n, ...);        /* 0x4ffe90 */
 unsigned gv_RaiseDead(GVRAISE *m);                     /* 0x4f1200 */
 int gv_ReadGraveyard(

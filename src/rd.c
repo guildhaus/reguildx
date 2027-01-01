@@ -287,6 +287,8 @@ D3OBJECT **veg_Model(const G15PLANT *p) {
   return &veg_Models[map][p - gm_PlantMaps[map].plants];
 }
 
+void veg_ForgetModels(void) { memset(veg_Models, 0, sizeof(veg_Models)); }
+
 G15PLANTMAP *veg_AllocMap(void) {
   size_t i;
   int j;

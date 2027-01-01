@@ -108,6 +108,8 @@ G15PLANT *veg_Plants(const struct AIBLD *b);
 struct D3OBJECT **veg_Model(const G15PLANT *p);
 /* a free map of gm_PlantMaps for the forest b, its places free; 0 when none is left */
 G15PLANTMAP *veg_AllocMap(void);
+/* the port's: forgets every plant's model (a load's scene is a new one, whose plants get theirs again) */
+void veg_ForgetModels(void);
 /* frees the plant map of b with its models */
 void veg_FreeMap(struct AIBLD *b);
 int rd_BuildRoad(struct D3OBJECT *obj, int name);

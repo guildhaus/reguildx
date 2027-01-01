@@ -139,7 +139,6 @@ int ahm_SetRecipeProgress(AHMORDER *m, struct AHMREC *rec);       /* 0x4ecd10 */
 int ahm_SendAddContentment(struct AICHAR *c, float v);              /* 0x4ecd50 */
 int ahm_AddContentment(AHMORDER *m, struct AHMREC *rec);            /* 0x4ecdb0 */
 int ahm_SendDelete(struct AICHAR *c);                         /* 0x4ece10 */
-int ahm_WriteRecord(void *f, struct AIBLD *o);                /* 0x4ecf10 */
 int ahm_ReadRecord(
     void *f,
     struct AIBLD *

@@ -56,6 +56,9 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_TOWNS "gm_Markets ai_Towns"
 #define LS_OFFICES "amt_Offices"
 #define LS_OBJECTS "ai_Objects"
+#define LS_BUILDINGS                                                           \
+  "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
+  "ai_Ids"
 #define LS_ROUTES "rt_Routes"
 #define LS_PARTIES "cm_Parties_arr"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
@@ -503,79 +506,18 @@ static int ls_WriteObjects(VFSFILE *f) {
   ls_ObjectOrderCount = -1;
   return 1;
 }
-/* 0x519d20, the buildings: the count of the used ones (0x100 AIBLD records of 0xa9 bytes, ai_Buildings), then each
-   field by field (+0 .. +0x5c, then by type: 0x1e the 64 plant places of its map (veg_Plants), 0x48 .. 0x4a
-   gv_WriteGraveyard, 0x4b .. 0x4d ahm_WriteRecord, the others the 0x30 bytes at +0x65), the work settings at +0x99;
-   at the end the building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0
-   when a write fails */
+/* 0x519d20, the buildings and what their types keep in tables of their own, the forests' plant maps, the
+   graveyards and the alchemists' records, and the id counters, the plants' with them (LS_BUILDINGS); then the
+   building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0 when a write
+   fails */
 
 static int ls_IsBank(const AIBLD *b) { return ai_BldProtos[b->type].kind == gt_GELDLEIHE; }
 
 int ls_WriteBuildings(VFSFILE *f) {
-  int n = 0, k, i, j, none = 0;
-  AIBLD *b;
-  char c;
+  int i;
 
-  for (k = 0; k < AI_MAX_BUILDINGS; k++)
-    if (ai_Buildings[k].type != 0)
-      n++;
-  LS_W(&n, 4)
-  for (k = 0; k < AI_MAX_BUILDINGS; k++) {
-    b = &ai_Buildings[k];
-    if (b->type != 0) {
-      LS_W(&b->type, 1)
-      LS_W(&b->id, 4)
-      LS_W(b->name, 0x20)
-      LS_W(&b->masterId, 2)
-      LS_W(&b->owner, 2)
-      LS_W(&b->mainRoom, 2)
-      LS_W(&none, 4) /* the save's places of fields nothing read */
-      LS_W(&none, 1)
-      LS_W(&b->side, 1)
-      LS_W(&none, 4)
-      LS_W(&b->budget, 4)
-      LS_W(&b->wageRate, 4)
-      LS_W(&b->treatment, 4)
-      LS_W(&b->storePriceRate, 4)
-      LS_W(&b->storePriceFactor, 4)
-      LS_W(&b->roundIncome, 4)
-      LS_W(&none, 4)
-      LS_W(&b->roundInterest, 4)
-      LS_W(&b->marks, 2)
-      LS_W(&b->condition, 1)
-      c = b->type;
-      if (c == gb_WALDSTUECK) {
-        G15PLANT *p = veg_Plants(b);
-
-        for (j = 0; j < VEG_PLACES; j++) {
-          LS_W(&p[j].id, 4)
-          LS_W(&none, 4) /* the save's place of a plant's building, which nothing read */
-          LS_W(&p[j].x, 1)
-          LS_W(&p[j].z, 1)
-          LS_W(&p[j].tree, 2)
-          LS_W(&p[j].fallId, 4)
-          LS_W(&p[j].size, 1)
-          LS_W(&p[j].growth, 1)
-        }
-      } else if (c == gb_TOTENFELD || c == gb_GOTTESACKER || c == gb_FRIEDHOF) {
-        if (gv_WriteGraveyard(f, b) == 0)
-          return 0;
-      } else if (c == gb_DOMIZIL || c == gb_BURG || c == gb_SCHLOSS) {
-        if (ahm_WriteRecord(f, b) == 0)
-          return 0;
-      } else if (ls_IsBank(b)) {
-        char data[0x30] = {0};
-
-        /* the rest is the place of the offers, which are this machine's player's (f3gmt.c gm_GetCreditOffers), in
-           the local trailer */
-        memcpy(data, b->kindData, offsetof(AIBLD, exchangeFee) + sizeof(b->exchangeFee) - offsetof(AIBLD, kindData));
-        LS_W(data, 0x30)
-      } else {
-        LS_W(b->kindData, 0x30)
-      }
-      LS_W(&b->workSet, 0x10)
-    }
-  }
+  if (world_SaveTables(f, LS_BUILDINGS) == 0)
+    return 0;
   LS_W(&ai_NSites, 4)
   /* the original resized the sites' block here to the size it has: a save leaves the World as it is */
   for (i = 0; i < ai_NSites; i++) {
@@ -2049,23 +1991,54 @@ void ls_HookBuildingCB(D3OBJECT *o) {
 void ls_ClearObjectFlag(D3OBJECT *o) {
   o->flags &= ~D3OF_INQUAD;
 }
-/* 0x51d550, reads the buildings ai_Buildings from the save file f (the counterpart of ls_WriteBuildings): for each
-   of n AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor from 0x10028, the round sums from
-   0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map (veg_AllocMap, 64 places, their models
-   0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist record (gv_ReadGraveyard /
-   ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes), else the 0x30 kind bytes;
-   then the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travelWeight = 5000 and no smoke
-   effect; at the end the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
+/* 0x51d550, reads the buildings (after gm_ClearBuildings cleared them): a save's walked blocks (LS_BUILDINGS), a
+   city file's records field by field (ls_ReadCityBuildings); a building shows no smoke until its effect starts
+   again; then the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
+
+static int ls_ReadCityBuildings(VFSFILE *f);
 
 int ls_ReadBuildings(VFSFILE *f) {
-  int n, k, i, j;
+  int k, i;
+
+  gm_ClearBuildings();
+  if (ls_Version < LS_VERSION) {
+    if (ls_ReadCityBuildings(f) == 0)
+      return 0;
+  } else {
+    if (world_LoadTables(f, LS_BUILDINGS) == 0)
+      return 0;
+    veg_ForgetModels();
+    for (k = 0; k < AI_MAX_BUILDINGS; k++)
+      if (ai_Buildings[k].type != 0)
+        AI_BLD_VIEW(&ai_Buildings[k])->smokeEffect = -1;
+  }
+  LS_R(&ai_NSites, 4)
+  if (ai_NSites < 0 || ai_NSites > AI_SITES) {
+    netsum_Trace("load: %d building sites, a town has at most %d", ai_NSites, AI_SITES);
+    return 0;
+  }
+  for (i = 0; i < ai_NSites; i++) {
+    LS_R(ai_Bauplaetze[i].name, 0x40)
+    LS_R(&ai_Bauplaetze[i].x0, 0x10)
+    LS_R(&ai_Bauplaetze[i].x1, 0x10)
+  }
+  return 1;
+}
+/* a city file's buildings: for each of n AIBLD records the fields (treatment above 4 is reset to 2; storePriceFactor
+   from 0x10028, the round sums from 0x10057, a dropped int below 0x10032), for the type 0x1e a new plant map
+   (veg_AllocMap, 64 places, their models 0), for the types 0x48 .. 0x4a / 0x4b .. 0x4d their graveyard / alchemist
+   record (gv_ReadGraveyard / ahm_ReadRecord; below 0x10047 / 0x10049 a new one is made after the old 0x30 bytes),
+   else the 0x30 kind bytes; then the work settings (below 0x10043: cleared, target -1, flag bit 0 set), travelWeight
+   = 5000 and no smoke effect */
+
+static int ls_ReadCityBuildings(VFSFILE *f) {
+  int n, k, j;
   AIBLD *b;
   char c;
   int dummy;
 
-  gm_ClearBuildings();
-  /* the port's: the save holds no plant id counter, so every machine that loads it counts on from its plants alike
-     (the original kept the process's count; its clients took the server's, src/zig/sim/README.md) */
+  /* the port's: a city file holds no plant id counter, so every machine that loads it counts on from its plants
+     alike (the original kept the process's count; its clients took the server's, src/zig/sim/README.md) */
   ai_Ids.nextPlantId = 0;
   LS_R(&n, 4)
   for (k = 0; k < n; k++) {
@@ -2151,16 +2124,6 @@ int ls_ReadBuildings(VFSFILE *f) {
     }
     b->travelWeight = 5000;
     AI_BLD_VIEW(b)->smokeEffect = -1;
-  }
-  LS_R(&ai_NSites, 4)
-  if (ai_NSites < 0 || ai_NSites > AI_SITES) {
-    netsum_Trace("load: %d building sites, a town has at most %d", ai_NSites, AI_SITES);
-    return 0;
-  }
-  for (i = 0; i < ai_NSites; i++) {
-    LS_R(ai_Bauplaetze[i].name, 0x40)
-    LS_R(&ai_Bauplaetze[i].x0, 0x10)
-    LS_R(&ai_Bauplaetze[i].x1, 0x10)
   }
   return 1;
 }
