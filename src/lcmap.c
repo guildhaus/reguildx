@@ -583,7 +583,7 @@ int ai_ScrollTownMap(D2WIN *win) {
 /* 0x5a7cd0, the town map window's per-frame update (1556 B): while the map has the input (ai_MapScrollEnabled) its drag
    and key scroll (ai_DragTownMap / ai_ScrollTownMap) set m->scrolled and stamp m->scrollTime; 75 ms after the last
    scroll, with the right button held, the mark under the pointer opens the info window of its building's owner
-   (ai_CharInfoWindow, kinds below 10). Then every character of scene 0 (ch_List) is placed on the map as
+   (ai_CharInfoWindow, kinds below 10). Then every character of scene 0 (ch_Listed) is placed on the map as
    ai_MapCellToScreen places a mark: a body standing for a character in a building owned by a player (kind 5 .. 7),
    or a cart (transport) whose owner (gm_ObjectBuildingOwner) is one, gets that player's crest (crestPicture - 0x53) as
    a picture control clipped to the window; a placed control follows the window's scroll; the control of a character
@@ -635,7 +635,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
   }
   d2_LastWindow = m->screen;
   for (i = 0; i < 0x300; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch == 0)
       continue;
     if (ch_Scene(ch) == &d3_Scenes_afa5[0]) {

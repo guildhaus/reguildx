@@ -3153,8 +3153,8 @@ void main_EndGame(void) {
   gm_ClearBuildings();
   gm_ClearObjects();
   for (i = 0; i < 0x300; i++) {
-    if (ch_List[i] != 0)
-      ch_Delete(ch_List[i]);
+    if (ch_Listed(i) != 0)
+      ch_Delete(ch_Listed(i));
   }
   main_FreeWeather();
   init_FreeScenes();

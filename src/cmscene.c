@@ -5532,11 +5532,13 @@ void cm_ShowPartyTexts(CMPARTY *party) {
   }
 }
 static void cm_PauseBodies(int shared, int pause) {
-  CHARACTER **pp;
+  CHARACTER *ch;
+  int i;
 
-  for (pp = ch_List; (int)pp < (int)(ch_List + CH_MAX); pp++) {
-    if (*pp != 0 && !CH_LOCAL(*pp) == shared && !ch_Flag(*pp, CH_PAUSED) == pause)
-      ch_PauseAnim(*pp, pause);
+  for (i = 0; i < CH_MAX; i++) {
+    ch = ch_Listed(i);
+    if (ch != 0 && !CH_LOCAL(ch) == shared && !ch_Flag(ch, CH_PAUSED) == pause)
+      ch_PauseAnim(ch, pause);
   }
 }
 
@@ -5562,7 +5564,7 @@ int cm_ScenePauseArrived(const int *arg) {
 }
 
 /* 0x4e3fe0, switches the scene mode on: stops the clock (sv_SetClockOff), then pauses the
-   animation of every character of ch_List whose flags bit 4 (+0x8c) is not set */
+   animation of every listed character (ch_Listed) whose flags bit 4 (+0x8c) is not set */
 
 void cm_PauseSceneChars(void) {
   sv_SetClockOff(1);

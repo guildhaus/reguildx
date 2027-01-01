@@ -167,7 +167,7 @@ void ai_ApplyGfxOptions(void) {
   unsigned char level, changed;
   unsigned size;
   int scene, i;
-  CHARACTER *c;
+  const CHARACTER *c;
   float offset[3], gain[3], gamma[3];
   float base;
 
@@ -193,7 +193,7 @@ void ai_ApplyGfxOptions(void) {
   if (ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0)
     d3o_FogScale = 1.0 - ai_GfxFog.byte[0] * 0.01;
   for (i = 0; i < 0x300; i++) {
-    c = ch_List[i];
+    c = ch_Listed(i);
     if (c != 0 && ch_Scene(c) == d3_Scenes_afa5)
       CH_OBJ(c)->objectFlags =
           ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ CH_OBJ(c)->objectFlags) & D3OF_SIMPLESHADOW) ^

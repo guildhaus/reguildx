@@ -178,12 +178,13 @@ The rules:
 - `cm_SceneLists` (AICHAR * x 32 x 10, by the fight store, `ai_SceneCharsEntries` while it is selected): Derived: the
   store's fighters whose body is in its fight's scene, which the fight's code walks; the idle store's is View, the
   other cutscenes' and the windows' list. In cmfight.c; save: no; netsum: no.
-- `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
-  ch.c; save: the walk, in their slots (ls.c `ls_WriteBodies`, docs/saves.md); netsum: `pos`; `scene`, `queue`,
-  `spot`, `hand` in `chars`.
-  The bodies' records (CHARACTER, src/zig/world/body.zig) are two tables by their `ch_List` slot, whose slots run on
-  from one to the other (world.h `ch_BodyAt`, `ch_BodySlot`): `ch_Bodies` (x 768), the shared slots', World, in the
-  guarded section; `ch_LocalBodies` (x 256), this machine's own bodies' (`CH_LOCAL`), View. A body made local moves to
+- `ch_Bodies`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing.
+  In src/zig/world/body.zig, action.zig; save: the walk, in their slots (ls.c `ls_WriteBodies`, docs/saves.md); netsum:
+  `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
+  The bodies' records (CHARACTER) are two tables by their slot, whose slots run on from one to the other (world.h
+  `ch_BodyAt`, `ch_BodySlot`): `ch_Bodies` (x 768), the shared slots', World, in the guarded section;
+  `ch_LocalBodies` (x 256), this machine's own bodies' (`CH_LOCAL`), View. A slot's record is a body while its `id`
+  names the slot (ch.h `ch_Listed`), -1 free, which a new table starts with. A body made local moves to
   a local slot's record (`ch_MakeLocal`). A body is named by a reference, its slot and the slot's generation, which a
   delete retires (world.h `ch_BodyRef`, `ch_BodyOf`, `ch_BodyRetire`): an action's body and a walk's target, a body's
   contacts. The generations are World: a new game and a load start every free slot's at 0 (ch.c

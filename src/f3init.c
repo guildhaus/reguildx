@@ -18,7 +18,7 @@ struct D3SM;
 #include <windows.h>
 #include "gv.h"
 #include "d3.h"
-#include "ch.h" /* CHARACTER, ch_List: the scene characters */
+#include "ch.h" /* CHARACTER, ch_Listed: the scene characters */
 #include "d3_quad.h"
 #include "txt.h"
 #include "evt.h"
@@ -74,7 +74,7 @@ typedef struct INIT_TORCHLIST {
                it at 0x6d0448 (build/link/exe/exe.map), which made the mask 0x6e8607  \
                and every id / parent lookup miss */
 #define INIT_CHARACTER_COUNT                                                   \
-  0x300 /* the original's slots of the character list ch_List (0x1468ae0), ch.h's CH_SHARED_MAX */
+  0x300 /* the original's slots of the character list (0x1468ae0), ch.h's CH_SHARED_MAX */
 #define INIT_START_CHARACTERS_END                                              \
   ((intptr_t)&ai_Chars                                                         \
        [16]) /* one past the 16th character record, compared signed (init_StartNewGame) */
@@ -516,7 +516,7 @@ void init_LoadObjectScene(int n) {
     D3VECTOR vec;
     char raw[0x10];
   } tmp;
-  CHARACTER **q;
+  int q;
   CHARACTER *o;
   struct D3OBJECT *d;
   void (*cb)(int, int, int);
@@ -575,11 +575,10 @@ void init_LoadObjectScene(int n) {
       d3_ForEachObject2(d3_DefaultScene, 0, 0x1e0,
                         init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
-      /* the original compares the walk pointer as an int (jl): a plain pointer compare would be jb. The port's: the
-         slots of this machine's display too (ch.c ch_Alloc), and a body at its spot where it has one (ch_SpotObject),
-         where the original drew a dummy of this machine's (ch_FindDummy) */
-      for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
-        o = *q;
+      /* the port's: the slots of this machine's display too (ch.c ch_Alloc), and a body at its spot where it has one
+         (ch_SpotObject), where the original drew a dummy of this machine's (ch_FindDummy) */
+      for (q = 0; q < CH_MAX; q++) {
+        o = ch_Listed(q);
         if (o != 0 && ch_Scene(o) == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(d3_WorldVec(&o->loadPos), &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(o)) != 0 || (ch_Puppet(o)->transport != 0 &&
@@ -639,7 +638,7 @@ void init_LoadBuildingScene(int k) {
     D3VECTOR vec;
     char raw[0x10];
   } tmp;
-  CHARACTER **q;
+  int q;
   CHARACTER *co;
 
   save = d3_CurrentScene;
@@ -725,8 +724,8 @@ void init_LoadBuildingScene(int k) {
                         init_SceneNameToPrototypeCB);
       d3_ForEachObject2(d3_DefaultScene, 0, 6, init_AdjustSceneLights);
       /* the port's: as init_LoadObjectScene's */
-      for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
-        co = *q;
+      for (q = 0; q < CH_MAX; q++) {
+        co = ch_Listed(q);
         if (co != 0 && ch_Scene(co) == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(d3_WorldVec(&co->loadPos), &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(co)) != 0 || (ch_Puppet(co)->transport != 0 &&
@@ -4056,7 +4055,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
       limit = 8;
     /* the port's: the slots of this machine's display too (ch.c ch_Alloc) */
     for (k = 0; k < CH_MAX; k++) {
-      t = ch_List[k];
+      t = ch_Listed(k);
       if (t != 0 && d3t_SceneIndex(ch_Scene(t)) == uni) {
         if (t->group == b->id || t->scriptGroup == o->objId) {
           init_ShowBody(t, 1, &changed);

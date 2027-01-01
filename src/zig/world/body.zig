@@ -1,5 +1,5 @@
 //! The bodies (ch.c): the figures of the people and animals that walk and act in the town, its buildings and the
-//! fights, each the record of its slot in ch_List. Two tables whose slots run on from one to the other: ch_Bodies,
+//! fights, each the record of its slot. Two tables whose slots run on from one to the other: ch_Bodies,
 //! the shared slots' records, which every machine creates, moves and deletes alike (World), and ch_LocalBodies, the
 //! slots of each machine's own figures (View: a display script's figures, a stand-in, a cutscene's copies, a shown
 //! fight's copies after its end). A body's drawing, its engine objects and animations, is its puppet, beside it by
@@ -9,7 +9,7 @@ const Ref = @import("ref.zig").Ref;
 const Vector = @import("vector.zig").Vector;
 const action = @import("action.zig");
 
-/// the shared slots, the original's ch_List
+/// the shared slots, the original's list of bodies
 pub const shared_count = 768;
 /// each machine's own slots, after the shared ones
 pub const local_count = 256;
@@ -177,8 +177,8 @@ pub const Body = extern struct {
     /// what netsum names a reference to it by (reflect.zig)
     pub const stable_id = "id";
 
-    /// its slot, -1 once deleted
-    id: i32,
+    /// its slot while the record is a body (ch.h ch_Listed), -1 free
+    id: i32 = -1,
     generation: u16,
     /// 1 a person, 2 an animal, | 8 a horse
     kind: i32,

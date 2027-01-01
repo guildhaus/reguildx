@@ -582,7 +582,7 @@ static void ns_CollectCarts(void) {
 
 static unsigned int ns_NameHash(const char *name);
 
-/* a body by its name's hash, 0 none, NS_BAD_PTR one no longer in ch_List (a contact can outlive its body) */
+/* a body by its name's hash, 0 none, NS_BAD_PTR one no longer listed (a contact can outlive its body) */
 static unsigned int ns_BodyName(unsigned int ref) {
   const CHARACTER *c = ch_BodyOf(ref);
 
@@ -759,8 +759,8 @@ static void ns_CollectFigures(void) {
       listed[anm_Body(i)->id] = 1;
   ns_NFigures = 0;
   for (i = 0; i < CH_MAX && ns_NFigures < NS_MAX_FIGURES; i++)
-    if (ch_List[i] != 0 && CH_OBJ(ch_List[i]) != 0 && !listed[i] && ch_InTown(ch_List[i]))
-      ns_Figures[ns_NFigures++] = ch_List[i];
+    if (ch_Listed(i) != 0 && CH_OBJ(ch_Listed(i)) != 0 && !listed[i] && ch_InTown(ch_Listed(i)))
+      ns_Figures[ns_NFigures++] = ch_Listed(i);
   qsort(ns_Figures, ns_NFigures, sizeof(ns_Figures[0]), ns_FigureOrder);
 }
 

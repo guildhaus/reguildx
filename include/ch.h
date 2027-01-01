@@ -16,7 +16,7 @@ struct D3SURF;
 struct D3OBJECT;
 struct PATHOUT;
 
-/* ch_List's slots: the original's 768 for the bodies every machine has, then the port's for the bodies of this
+/* the bodies' slots: the original's 768 for the bodies every machine has, then the port's for the bodies of this
    machine's own display (ch_Alloc), so that a shared body finds the same free slots on every machine */
 #define CH_SHARED_MAX 768
 #define CH_LOCAL_MAX 256
@@ -32,6 +32,10 @@ struct CHACTION;
 _Static_assert(sizeof(ch_Bodies) / sizeof(ch_Bodies[0]) == CH_SHARED_MAX, "ch_Bodies");
 _Static_assert(sizeof(ch_LocalBodies) / sizeof(ch_LocalBodies[0]) == CH_LOCAL_MAX, "ch_LocalBodies");
 _Static_assert(sizeof(((CHANIMATION *)0)->slots) / sizeof(CHANIMCLOCK) == CH_ANIM_SLOTS, "CHANIMATION.slots");
+/* the body in the slot, 0 when it is free: a record is a body while its id names its slot (ch_Alloc, ch_Delete) */
+static inline WORLD_RO CHARACTER *ch_Listed(int slot) {
+  return ch_BodyAt((unsigned int)slot)->id == slot ? ch_BodyAt((unsigned int)slot) : 0;
+}
 #endif
 /* a body of this machine's own (ch_LocalBegin, ch_MakeLocal): its slot is after the shared ones. Its actions are its
    own */
@@ -223,7 +227,6 @@ typedef struct CHFADE { /* 12 bytes, 16 of them in ch_Fades */
   int start;      /* 0x08, ch_Time when the fade started */
 } CHFADE;
 
-extern CHARACTER *ch_List[CH_MAX]; /* 0x1468ae0 */
 extern int ch_Time;                /* 0x631054 */
 extern unsigned int d3_SceneFlags; /* 0x63349c */
 

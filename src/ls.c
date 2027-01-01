@@ -807,7 +807,7 @@ static int ls_NameWord(const EVTSCRIPT *sc, int v, int *value) {
   if (v == 0)
     return 0;
   if (p >= (const char *)ch_Bodies && p < (const char *)(ch_Bodies + CH_SHARED_MAX) &&
-      (p - (const char *)ch_Bodies) % sizeof(CHARACTER) == 0 && ch_List[(const CHARACTER *)p - ch_Bodies] != 0) {
+      (p - (const char *)ch_Bodies) % sizeof(CHARACTER) == 0 && ch_Listed((const CHARACTER *)p - ch_Bodies) != 0) {
     *value = (int)((const CHARACTER *)p - ch_Bodies);
     return LS_NAME_BODY;
   }
@@ -885,7 +885,7 @@ static void ls_FindFigures(void) {
       ls_ScriptWords(&evt_Scripts[i], ls_MarkFigure, 0);
   for (i = 0; i < CH_SHARED_MAX; i++)
     if (ls_BodyOwners[i] == LS_OWNER_FIGURE)
-      ls_SaveActions(ch_List[i]);
+      ls_SaveActions(ch_Listed(i));
 }
 
 #define LS_SCRIPT_PATHS 0x80
@@ -1098,8 +1098,8 @@ static int ls_NamedWord(EVTSCRIPT *sc, const LSSCRIPTNAME *n) {
 
   switch (n->kind) {
   case LS_NAME_BODY:
-    if (n->value >= 0 && n->value < CH_SHARED_MAX && ch_List[n->value] != 0)
-      return (int)ch_List[n->value];
+    if (n->value >= 0 && n->value < CH_SHARED_MAX && ch_Listed(n->value) != 0)
+      return (int)ch_Listed(n->value);
     break;
   case LS_NAME_EVENT:
     if (n->value >= 0 && n->value < HE_EVENTS)
@@ -1310,7 +1310,7 @@ static void ls_FixSavedBody(void *rec, int i) {
     memset(c, 0, sizeof(*c));
     c->id = -1;
     c->generation = g;
-    if (ch_List[i] != 0)
+    if (ch_Listed(i) != 0)
       ch_BodyRetire(c);
     return;
   }
@@ -1324,7 +1324,7 @@ static void ls_FixSavedAction(void *rec, int i) {
 }
 
 static int ls_BirthCmp(const void *a, const void *b) {
-  unsigned int x = ch_Birth(ch_List[*(const int *)a]), y = ch_Birth(ch_List[*(const int *)b]);
+  unsigned int x = ch_Birth(ch_Listed(*(const int *)a)), y = ch_Birth(ch_Listed(*(const int *)b));
 
   return x < y ? -1 : x > y;
 }
@@ -2895,6 +2895,7 @@ static void ls_MakePuppet(int i) {
   int uni, k, animal = -1;
 
   rec = ch_Bodies[i];
+  rec.id = i;
   if ((ch = ch_AllocAt(i)) == 0)
     return;
   if (ls_BodyOwners[i] >= LS_OWNER_ANIMAL && ls_BodyOwners[i] < LS_OWNER_FIGURE)
@@ -3014,10 +3015,11 @@ static void ls_ReserveActionScenes(void) {
    machine's, start none */
 static int ls_ReadBodies(VFSFILE *f) {
   static int figures[CH_SHARED_MAX];
+  static unsigned char held[CH_SHARED_MAX];
   int i, n, owner, saved, nFigures = 0;
 
   for (i = 0; i < CH_SHARED_MAX; i++)
-    if (ch_List[i] != 0) {
+    if (ch_Listed(i) != 0) {
       netsum_Trace("load: body %d was made before the bodies were read", i);
       return 0;
     }
@@ -3029,6 +3031,12 @@ static int ls_ReadBodies(VFSFILE *f) {
   }
   if (world_LoadTables(f, LS_BODIES) == 0)
     return 0;
+  /* a held record is listed again as its engine objects are made (ls_MakePuppet), so that no body is listed
+     without them meanwhile */
+  for (i = 0; i < CH_SHARED_MAX; i++) {
+    held[i] = ch_Bodies[i].id == i;
+    ch_Bodies[i].id = -1;
+  }
   memset(ls_BodyOwners, 0, sizeof(ls_BodyOwners));
   for (;;) {
     LS_R(&i, 4)
@@ -3054,10 +3062,10 @@ static int ls_ReadBodies(VFSFILE *f) {
   saved = d3_CurrentScene;
   ls_ReserveActionScenes();
   for (i = 0; i < CH_SHARED_MAX; i++)
-    if (ch_Bodies[i].id == i && ls_BodyOwners[i] != LS_OWNER_FIGURE)
+    if (held[i] && ls_BodyOwners[i] != LS_OWNER_FIGURE)
       ls_MakePuppet(i);
   for (i = 0; i < nFigures; i++)
-    if (ch_Bodies[figures[i]].id == figures[i])
+    if (held[figures[i]])
       ls_MakePuppet(figures[i]);
   d3if_SelectScene(saved, 1);
   return 1;

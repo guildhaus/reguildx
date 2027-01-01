@@ -115,10 +115,9 @@ D3SM *ch_PathMap = 0;          /* 0x63108c */
    link that uses "", so LINK keeps ch's copy, after ch's .bss; every other unit's "" resolves to it. */
 unsigned char
     ch_achPathnameBuf[1024]; /* 0x14686e0, the cells path_Find writes for ch_Path */
-CHARACTER *ch_List[CH_MAX]; /* 0x1468ae0, the characters by id (CHARACTER.id) */
 /* the port's: the bodies' drawings by their slot (the records are world.h's ch_Bodies and ch_LocalBodies, in place of
-   the original's heap blocks; a slot's record is a body while ch_List names it. A deleted one keeps what it held, as a
-   freed block did, until its slot is taken again) */
+   the original's heap blocks and its list of them, 0x1468ae0: a slot's record is a body while its id names the slot,
+   ch_Listed. A deleted one keeps what it held, as a freed block did, until its slot is taken again) */
 static CHPUPPET ch_Puppets[CH_MAX];
 
 CHPUPPET *ch_Puppet(const CHARACTER *ch) { return &ch_Puppets[ch_BodySlot(ch)]; }
@@ -289,7 +288,7 @@ int ch_Count(int scene, int all) {
   CHARACTER *ch;
 
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch && (scene == -1 || ch_Scene(ch) == &d3_Scenes_afa5[scene]) &&
         (all || CH_OBJ(ch)->type != 1))
       n++;
@@ -303,7 +302,7 @@ int ch_CountVisibleInTown(void) {
   int i, n = 0;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_InTown(ch_List[i]) && !ch_Flag(ch_List[i], CH_HIDDEN))
+    if (ch_Listed(i) && ch_InTown(ch_Listed(i)) && !ch_Flag(ch_Listed(i), CH_HIDDEN))
       n++;
   return n;
 }
@@ -314,7 +313,7 @@ int ch_CountAt(int scene, int all, D3VECTOR *pos, float eps) {
   CHARACTER *ch;
 
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch && (scene == -1 || ch_Scene(ch) == &d3_Scenes_afa5[scene]) &&
         (all || CH_OBJ(ch)->type != 1) && d3_VecEqual(ch_Pos(ch), pos, eps))
       n++;
@@ -328,7 +327,7 @@ void ch_SyncObjectOffsets(void) {
   CHARACTER *ch;
 
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch && ch_Flag(ch, CH_DIRTY) && (ch_Scene(ch) == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY)))
       d3_SetObject078(CH_OBJ(ch), &d3_Origin.v);
   }
@@ -342,7 +341,7 @@ void ch_UpdatePositions(void) {
   D3VECTOR4 pos;
 
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     /* the port's: a fight's body (flag 0x8000) on every machine, the original's fight being the shown scene */
     if (ch && ch_Flag(ch, CH_DIRTY) && (ch_Scene(ch) == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY))) {
       /* the original added the body's offset, which nothing set: + 0 makes a -0 0 */
@@ -371,7 +370,7 @@ void ch_ResetGenerations(void) {
   int i, k;
 
   for (i = 0; i < CH_MAX; i++)
-    if ((ch = ch_List[i]) != 0)
+    if ((ch = ch_Listed(i)) != 0)
       for (k = 0; k < 16; k++) {
         ch_FreeGone(&ch->walk.contacts[k].body);
         ch_FreeGone(&ch_Puppet(ch)->walk.contacts[k].body);
@@ -382,7 +381,7 @@ void ch_ResetGenerations(void) {
       ch_FreeGone(&a->walk.target);
   }
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] == 0)
+    if (ch_Listed(i) == 0)
       ch_BodyAt(i)->generation = 0;
 }
 
@@ -390,18 +389,15 @@ void ch_ResetGenerations(void) {
    until its slot is taken again (1: deleted) */
 
 int ch_Delete(CHARACTER *ch) {
-  int i = 0;
+  int i;
   int cur;
 
   if (ch) {
-    for (; ch_List[i] != ch && i < CH_MAX; i++)
-      ;
-    if (i < CH_MAX) {
+    if (ch_IsBody(ch)) {
       /* the port's: while the body is listed: its actions name it by its reference (ch_ActBody) */
       ch_ClearActions(ch);
-      ch_List[i] = 0;
-      chc_ForgetCharacter(ch);
       ch->id = -1;
+      chc_ForgetCharacter(ch);
       ch_BodyRetire(ch);
       for (i = 0; i < 16; i++)
         if (ch_Fades[i].ch == ch)
@@ -434,7 +430,7 @@ int ch_Delete(CHARACTER *ch) {
 int ch_IsBody(const CHARACTER *ch) {
   return ((ch >= ch_Bodies && ch < ch_Bodies + CH_SHARED_MAX) ||
           (ch >= ch_LocalBodies && ch < ch_LocalBodies + CH_LOCAL_MAX)) &&
-         ch_List[ch_BodySlot(ch)] == ch;
+         ch->id == (int)ch_BodySlot(ch);
 }
 static unsigned int ch_Births;
 
@@ -465,13 +461,12 @@ CHARACTER *ch_Alloc(void) {
   int end = local ? CH_MAX : CH_SHARED_MAX;
   CHARACTER *ch;
 
-  for (; i < end && ch_List[i]; i++)
+  for (; i < end && ch_Listed(i); i++)
     ;
   if (i < end) {
     ch = ch_BodyAt(i);
     ch_ClearRecord(ch);
     memset(&ch_Puppets[i], 0, sizeof(CHPUPPET));
-    ch_List[i] = ch;
     ch->id = i;
     ch_Puppet(ch)->birth = ++ch_Births;
     return ch;
@@ -484,11 +479,10 @@ CHARACTER *ch_Alloc(void) {
 CHARACTER *ch_AllocAt(int id) {
   CHARACTER *ch = ch_BodyAt(id);
 
-  if (ch_List[id])
+  if (ch_Listed(id))
     return 0;
   ch_ClearRecord(ch);
   memset(&ch_Puppets[id], 0, sizeof(CHPUPPET));
-  ch_List[id] = ch;
   ch->id = id;
   ch_Puppet(ch)->birth = ++ch_Births;
   return ch;
@@ -499,9 +493,9 @@ static CHARACTER *ch_FindNamed(const char *name, int local) {
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && (local || !CH_LOCAL(ch_List[i])) && !strcmpi(CH_OBJ(ch_List[i])->name, name) &&
-        (!found || ch_Birth(ch_List[i]) < ch_Birth(found)))
-      found = ch_List[i];
+    if (ch_Listed(i) && (local || !CH_LOCAL(ch_Listed(i))) && !strcmpi(CH_OBJ(ch_Listed(i))->name, name) &&
+        (!found || ch_Birth(ch_Listed(i)) < ch_Birth(found)))
+      found = ch_Listed(i);
   return found;
 }
 /* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none. The port's: the
@@ -517,8 +511,8 @@ CHARACTER *ch_FindByObject(D3OBJECT *obj) {
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && CH_OBJ(ch_List[i]) == obj)
-      return ch_List[i];
+    if (ch_Listed(i) && CH_OBJ(ch_Listed(i)) == obj)
+      return ch_Listed(i);
   return 0;
 }
 /* 0x402af0, 0/1 create the low-poly bodies, 2 deletes them */
@@ -529,7 +523,7 @@ void ch_SetLowPoly(unsigned char mode) {
   CHARACTER *ch;
 
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch) {
       d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
       if (mode == 2) {
@@ -1658,9 +1652,9 @@ void ch_TakeMotion(void) {
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_PlaceShared(ch_List[i]) && CH_OBJ(ch_List[i]) && !CH_OBJ(ch_List[i])->material) {
-      ch_List[i]->pos = d3_ToWorldVec(&CH_OBJ(ch_List[i])->pos);
-      ch_List[i]->rot = d3_ToWorldVec(&CH_OBJ(ch_List[i])->rotation);
+    if (ch_Listed(i) && ch_PlaceShared(ch_Listed(i)) && CH_OBJ(ch_Listed(i)) && !CH_OBJ(ch_Listed(i))->material) {
+      ch_Listed(i)->pos = d3_ToWorldVec(&CH_OBJ(ch_Listed(i))->pos);
+      ch_Listed(i)->rot = d3_ToWorldVec(&CH_OBJ(ch_Listed(i))->rotation);
     }
 }
 
@@ -1828,8 +1822,8 @@ void ch_KeepAnims(void) {
   int i;
 
   for (i = 0; i < CH_SHARED_MAX; i++)
-    if (ch_List[i])
-      ch_KeepAnim(ch_List[i]);
+    if (ch_Listed(i))
+      ch_KeepAnim(ch_Listed(i));
 }
 
 /* the clock back into the engine's slot, which draws it and whose root motion reads it */
@@ -2296,7 +2290,7 @@ const CHARACTER *ch_ModelApart(void) {
   int i;
 
   for (i = 0; i < CH_SHARED_MAX; i++) {
-    if ((ch = ch_List[i]) == 0 || (o = CH_OBJ(ch)) == 0 || !ch_PlaceShared(ch))
+    if ((ch = ch_Listed(i)) == 0 || (o = CH_OBJ(ch)) == 0 || !ch_PlaceShared(ch))
       continue;
     d3_MatFromAngles(&o->rotation, &m);
     if (memcmp(&ch->pos, &o->pos, sizeof(ch->pos)) || memcmp(&ch->rot, &o->rotation, sizeof(ch->rot)) ||
@@ -2319,7 +2313,7 @@ void ch_MarkClocks(int on) {
   if (on)
     ch_KeepAnims();
   for (i = 0; i < CH_SHARED_MAX; i++)
-    if ((ch = ch_List[i]) != 0 && CH_OBJ(ch) && CH_OBJ(ch)->material) {
+    if ((ch = ch_Listed(i)) != 0 && CH_OBJ(ch) && CH_OBJ(ch)->material) {
       CH_OBJ(ch)->clockOwner = on && ch_PlaceShared(ch) ? ch : 0;
       CH_OBJ(ch)->clockSlots = CH_OBJ(ch)->clockOwner ? ch_ClockSlots(ch) : 0;
     }
@@ -2492,7 +2486,7 @@ void ch_MakeLocal(CHARACTER **ref) {
 
   if (CH_LOCAL(old))
     return;
-  for (i = CH_SHARED_MAX; i < CH_MAX && ch_List[i]; i++)
+  for (i = CH_SHARED_MAX; i < CH_MAX && ch_Listed(i); i++)
     ;
   if (i == CH_MAX)
     return;
@@ -2502,20 +2496,18 @@ void ch_MakeLocal(CHARACTER **ref) {
   ch->generation = g;
   ch_Puppets[i] = *ch_Puppet(old);
   from = ch_BodyRef(old);
-  ch_List[old->id] = 0;
   old->id = -1;
   ch_BodyRetire(old);
-  ch_List[i] = ch;
   ch->id = i;
   *ref = ch;
   to = ch_BodyRef(ch);
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] != 0)
+    if (ch_Listed(i) != 0)
       for (k = 0; k < 16; k++) {
-        if (ch_List[i]->walk.contacts[k].body == from)
-          ch_List[i]->walk.contacts[k].body = to;
-        if (ch_Puppet(ch_List[i])->walk.contacts[k].body == from)
-          ch_Puppet(ch_List[i])->walk.contacts[k].body = to;
+        if (ch_Listed(i)->walk.contacts[k].body == from)
+          ch_Listed(i)->walk.contacts[k].body = to;
+        if (ch_Puppet(ch_Listed(i))->walk.contacts[k].body == from)
+          ch_Puppet(ch_Listed(i))->walk.contacts[k].body = to;
       }
   for (k = 0; k < 16; k++)
     if (ch_Fades[k].ch == old)
@@ -2973,7 +2965,7 @@ unsigned int ch_Mix(unsigned int h) {
 }
 
 /* the port's: a draw below n for the character's step at this tick, the same on every machine: a hash of its
-   object's name ("sp_<netId>"), the tick (ch_TickKey) and the salt, so neither the order of ch_List, which differs
+   object's name ("sp_<netId>"), the tick (ch_TickKey) and the salt, so neither the order of the slots, which differs
    between machines, nor a local draw changes it (docs/simulation.md, the fixed sim tick) */
 static unsigned short ch_TickRandom(const CHARACTER *ch, unsigned int salt, unsigned short n) {
   unsigned int h = CH_FNV_BASIS;
@@ -3020,7 +3012,7 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
     d3sm_GetVertex(h, x, z, out);
   return 1;
 }
-/* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
+/* the port's: the bodies' slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
    other ties by their creation (CHPUPPET.birth), rebuilt by ch_Update for its step. A machine gives a new character
    the first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
    another order on each machine; a character's step reads the steps of those before it (their walks, contacts and
@@ -3032,12 +3024,12 @@ static int ch_NOrder;
 
 static int ch_OrderCmp(const void *a, const void *b) {
   int i = *(const int *)a, j = *(const int *)b;
-  int r = strcmp(CH_OBJ(ch_List[i])->name, CH_OBJ(ch_List[j])->name);
+  int r = strcmp(CH_OBJ(ch_Listed(i))->name, CH_OBJ(ch_Listed(j))->name);
 
   if (r == 0)
-    r = anm_Index(ch_List[i]) - anm_Index(ch_List[j]);
-  if (r == 0 && ch_Birth(ch_List[i]) != ch_Birth(ch_List[j]))
-    r = ch_Birth(ch_List[i]) < ch_Birth(ch_List[j]) ? -1 : 1;
+    r = anm_Index(ch_Listed(i)) - anm_Index(ch_Listed(j));
+  if (r == 0 && ch_Birth(ch_Listed(i)) != ch_Birth(ch_Listed(j)))
+    r = ch_Birth(ch_Listed(i)) < ch_Birth(ch_Listed(j)) ? -1 : 1;
   return r != 0 ? r : i - j;
 }
 
@@ -3046,17 +3038,17 @@ static void ch_SortOrder(void) {
 
   ch_NOrder = 0;
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i])
+    if (ch_Listed(i))
       ch_Order[ch_NOrder++] = i;
   qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
   for (i = 0; i < ch_NOrder; i++)
-    ch_OrderBirth[i] = ch_Birth(ch_List[ch_Order[i]]);
+    ch_OrderBirth[i] = ch_Birth(ch_Listed(ch_Order[i]));
 }
 
 int ch_OrderCount(void) { return ch_NOrder; }
 
 CHARACTER *ch_OrderAt(int k) {
-  CHARACTER *ch = ch_List[ch_Order[k]];
+  CHARACTER *ch = ch_Listed(ch_Order[k]);
 
   return ch != 0 && ch_Birth(ch) == ch_OrderBirth[k] ? ch : 0;
 }
@@ -3090,13 +3082,13 @@ int ch_DrawLog(char *buf, int size, int n) {
   D3OBJECT *cart;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i])
+    if (ch_Listed(i))
       order[count++] = i;
   qsort(order, count, sizeof(order[0]), ch_OrderCmp);
   /* those on the screen first, whose drawing and shadows are seen */
   for (pass = 0; pass < 2; pass++)
     for (k = 0; k < count && len < size; k++) {
-      ch = ch_List[order[k]];
+      ch = ch_Listed(order[k]);
       if (CH_OBJ(ch) == 0 || !ch_InTown(ch) || ch_Puppet(ch)->unshown)
         continue;
       if (anm_Index(ch) >= 0) {
@@ -3130,7 +3122,7 @@ void ch_AnimTest(void) {
     return;
   d3anim_PurgeUnused();
   for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
+    ch = ch_Listed(i);
     if (ch && CH_OBJ(ch) && CH_OBJ(ch)->material && ch->animSet[0])
       ch_PreloadAnims(ch, 4, "bewegung\\gehen", "bewegung\\karren_ziehen", "bewegung\\dreh_90_rechts",
                       "bewegung\\dreh_90_links");
@@ -3155,7 +3147,7 @@ int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
   for (k = 0; k < ch_NOrder; k++) {
     if (n >= 16)
       break;
-    o = ch_List[ch_Order[k]];
+    o = ch_Listed(ch_Order[k]);
     if (o && ch != o && ch_Scene(ch) == ch_Scene(o) && ch->group == o->group &&
         (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') && ch_Obstacle(ch, o) &&
         d3_VecEqual(ch_Pos(ch), ch_Pos(o), dist))
@@ -3412,54 +3404,54 @@ int ch_Update(void) {
   ch_SortOrder();
   for (k = 0; k < ch_NOrder; k++) {
     i = ch_Order[k];
-    if (ch_List[i] && !ch_Flag(ch_List[i], CH_PAUSED)) {
+    if (ch_Listed(i) && !ch_Flag(ch_Listed(i), CH_PAUSED)) {
       /* the port's: an animal steps on the animals' generator (anm.c) and only in the tick's step: where the ticks
          run no steps (a LOCKSTEP game's lobby and loading) the frames would move it by each machine's own time */
-      animal = anm_Index(ch_List[i]) >= 0;
+      animal = anm_Index(ch_Listed(i)) >= 0;
       if (animal && !ch_TickStep)
         continue;
       if (animal)
         prev = anm_RngBegin();
-      act = CH_ACTIONS(ch_List[i]);
-      p = ch_Puppet(ch_List[i]);
+      act = CH_ACTIONS(ch_Listed(i));
+      p = ch_Puppet(ch_Listed(i));
       /* the presentation gives way to the shared actions, and shows the parked walks once they are done */
       if (act && p->presOn)
-        ch_PresStop(ch_List[i]);
+        ch_PresStop(ch_Listed(i));
       if (!act && p->parked)
-        ch_Unpark(ch_List[i]);
-      ch_PresRunning = p->presOn || CH_LOCAL(ch_List[i]) ? ch_List[i] : 0;
+        ch_Unpark(ch_Listed(i));
+      ch_PresRunning = p->presOn || CH_LOCAL(ch_Listed(i)) ? ch_Listed(i) : 0;
       pres = p->pres;
       if (p->idle > 0 && (act || pres || p->slot || p->next || p->morph))
-        ch_EndIdle(ch_List[i]);
-      ch_CheckAniMorph(ch_List[i]);
+        ch_EndIdle(ch_Listed(i));
+      ch_CheckAniMorph(ch_Listed(i));
       if (act) {
-        ch_UpdateAction(ch_List[i]);
+        ch_UpdateAction(ch_Listed(i));
       } else if (pres) {
-        ch_UpdatePres(ch_List[i]);
-      } else if ((ch_Scene(ch_List[i]) == d3_DefaultScene || ch_InTown(ch_List[i])) &&
-                 !ch_Flag(ch_List[i], CH_HOLD_ANIM | CH_SITTING) && !ch_HiddenToWalks(ch_List[i]) &&
-                 !ch_Flag(ch_List[i], CH_FIGHT_BODY) && !p->transport) {
+        ch_UpdatePres(ch_Listed(i));
+      } else if ((ch_Scene(ch_Listed(i)) == d3_DefaultScene || ch_InTown(ch_Listed(i))) &&
+                 !ch_Flag(ch_Listed(i), CH_HOLD_ANIM | CH_SITTING) && !ch_HiddenToWalks(ch_Listed(i)) &&
+                 !ch_Flag(ch_Listed(i), CH_FIGHT_BODY) && !p->transport) {
         /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
            were the shown scene's only, d3_CurrentScene): the town's walks are every machine's */
-        if (ch_FindNear(ch_List[i], found, 20.0f)) {
-          h = ch_GetHMap(ch_List[i]);
-          ch_RandomNear(ch_List[i], &pos.v);
+        if (ch_FindNear(ch_Listed(i), found, 20.0f)) {
+          h = ch_GetHMap(ch_Listed(i));
+          ch_RandomNear(ch_Listed(i), &pos.v);
           if (d3_GetHeightAt(h, &pos.v, &x, &z, &y))
-            ch_AddAction(ch_List[i], 0x2d, x, z, d3t_SceneIndex(ch_Scene(ch_List[i])));
+            ch_AddAction(ch_Listed(i), 0x2d, x, z, d3t_SceneIndex(ch_Scene(ch_Listed(i))));
         }
       } else
-        ch_SetFlag(ch_List[i], CH_WALKING, 0);
+        ch_SetFlag(ch_Listed(i), CH_WALKING, 0);
       if (p->transport)
-        ch_PlaceTransport(ch_List[i], 0);
+        ch_PlaceTransport(ch_Listed(i), 0);
       if (p->lowPolyBody)
-        ch_UpdateLowPoly(ch_List[i]);
+        ch_UpdateLowPoly(ch_Listed(i));
       /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
-      if (!act && !pres && p->idle == CH_IDLE_NONE && d3_DefaultScene == ch_Scene(ch_List[i]) && d3_CurrentScene &&
+      if (!act && !pres && p->idle == CH_IDLE_NONE && d3_DefaultScene == ch_Scene(ch_Listed(i)) && d3_CurrentScene &&
           !p->slot && !p->next && !p->morph &&
-          ch_PFlag(ch_List[i], CHP_IDLE_PENDING) && !ch_Flag(ch_List[i], CH_HOLD_ANIM) &&
-          !(CH_OBJ(ch_List[i])->material->flags & 0x40))
-        ch_StartIdle(ch_List[i]);
-      if (ch_List[i] && ch_Scene(ch_List[i]) != CH_OBJ(ch_List[i])->scene)
+          ch_PFlag(ch_Listed(i), CHP_IDLE_PENDING) && !ch_Flag(ch_Listed(i), CH_HOLD_ANIM) &&
+          !(CH_OBJ(ch_Listed(i))->material->flags & 0x40))
+        ch_StartIdle(ch_Listed(i));
+      if (ch_Listed(i) && ch_Scene(ch_Listed(i)) != CH_OBJ(ch_Listed(i))->scene)
         err_Message("ch_Update(): invalid c->universe!");
       ch_PresRunning = 0;
       if (animal)
@@ -3467,8 +3459,8 @@ int ch_Update(void) {
     }
   }
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && ch_Puppet(ch_List[i])->ghost && !CH_ACTIONS(ch_List[i]))
-      ch_Delete(ch_List[i]);
+    if (ch_Listed(i) && ch_Puppet(ch_Listed(i))->ghost && !CH_ACTIONS(ch_Listed(i)))
+      ch_Delete(ch_Listed(i));
   ch_UpdateFades();
   ch_LastUpdate = d3_Time;
   return 1;
@@ -4435,7 +4427,7 @@ int ch_FindNear300(CHARACTER *ch, CHARACTER **out) {
   for (k = 0; k < ch_NOrder; k++) {
     if (n >= 16)
       break;
-    o = ch_List[ch_Order[k]];
+    o = ch_Listed(ch_Order[k]);
     if (o && ch != o && ch_Scene(ch) == ch_Scene(o) && ch->group == o->group && ch_Obstacle(ch, o) &&
         d3_VecEqual(ch_Pos(ch), ch_Pos(o), 300.0f))
       out[n++] = o;

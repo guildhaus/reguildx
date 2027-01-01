@@ -652,7 +652,7 @@ int chc_KillCharacterAnimations(CHARACTER **ch) {
 
 int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   D3VECTOR4 pos;
-  CHARACTER *found = 0;
+  const CHARACTER *found = 0;
   CHACTION *a;
   int i;
   int group = evt_IsShared(evt_Cur) ? evt_Cur->group : evt_NoGroup;
@@ -664,16 +664,16 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   i = 0;
   d3_PointToWorld(*dummy, &(*dummy)->pos, &pos.v);
   for (; i < CH_MAX; i++) {
-    if (ch_List[i] && ch_Scene(ch_List[i]) == d3_DefaultScene &&
-        ch_List[i]->group == group) {
-      if (d3_VecEqual(ch_Pos(ch_List[i]), &pos.v, (float)*dist)) {
-        found = ch_List[i];
+    if (ch_Listed(i) && ch_Scene(ch_Listed(i)) == d3_DefaultScene &&
+        ch_Listed(i)->group == group) {
+      if (d3_VecEqual(ch_Pos(ch_Listed(i)), &pos.v, (float)*dist)) {
+        found = ch_Listed(i);
         break;
       }
-      a = CH_ACTIONS(ch_List[i]) ? CH_ACTIONS(ch_List[i]) : ch_Display() ? ch_Puppet(ch_List[i])->pres : 0;
+      a = CH_ACTIONS(ch_Listed(i)) ? CH_ACTIONS(ch_Listed(i)) : ch_Display() ? ch_Puppet(ch_Listed(i))->pres : 0;
       if (a && a->type == '-' &&
           d3_VecEqual(d3_WorldVec(&a->walk.tpos), &pos.v, (float)*dist)) {
-        found = ch_List[i];
+        found = ch_Listed(i);
         break;
       }
     }
@@ -687,7 +687,7 @@ int chc_CharacterCount(void) {
   int i;
 
   for (i = 0; i < CH_MAX; i++) {
-    if (ch_List[i] && ch_Scene(ch_List[i]) == d3_DefaultScene)
+    if (ch_Listed(i) && ch_Scene(ch_Listed(i)) == d3_DefaultScene)
       n++;
   }
   return n;

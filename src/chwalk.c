@@ -61,7 +61,6 @@ extern struct D3SCENE *ch_Saved0;
 extern D3SCENE *ch_Saved1;
 extern D3SM *ch_PathMap;
 extern unsigned char ch_achPathnameBuf[1024];
-extern CHARACTER *ch_List[CH_MAX];
 extern PATHOUT ch_Path;
 extern CHACTDEF ch_ActDefinitionsTbl [64];
 extern int ch_arGround0[65536];
@@ -1049,7 +1048,6 @@ int ch_Open(void) {
   memset(ch_Queue, 0, sizeof(ch_Queue));
   memset(ch_PresQueue, 0, sizeof(ch_PresQueue));
   memset(ch_ActDefinitionsTbl, 0, sizeof(ch_ActDefinitionsTbl));
-  memset(ch_List, 0, sizeof(ch_List));
   ch_DeclareAction(7, ch_ActTurn, 1, "bewegung/dreh_90_rechts", 2);
   ch_DeclareAction(0, ch_ActAnimOnce, 1, "", 0);
   ch_DeclareAction(0x17, ch_ActPlay, 1, "", 0);
@@ -1093,22 +1091,20 @@ void ch_Close(void) {
       CH_WALK_PATH(&ch_PresQueue[i]) = 0;
     }
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i])
-      ch_Delete(ch_List[i]);
+    if (ch_Listed(i))
+      ch_Delete(ch_Listed(i));
   memset(ch_Queue, 0, sizeof(ch_Queue));
   memset(ch_PresQueue, 0, sizeof(ch_PresQueue));
 }
-/* 0x40b240, deletes every live character and empties ch_List (ls_LoadGame clears the old game with it). The port's:
+/* 0x40b240, deletes every live character (ls_LoadGame clears the old game with it). The port's:
    the slots' generations start again */
 
 void ch_DeleteAll(void) {
   int i;
 
   for (i = 0; i < CH_MAX; i++) {
-    if (ch_List[i]) {
-      ch_Delete(ch_List[i]);
-      ch_List[i] = 0;
-    }
+    if (ch_Listed(i))
+      ch_Delete(ch_Listed(i));
   }
   ch_ResetGenerations();
 }
