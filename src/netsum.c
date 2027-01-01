@@ -631,12 +631,12 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   ns_Float(r, "offY", -1, o->posOffset.y);
   ns_Float(r, "offZ", -1, o->posOffset.z);
   ns_Int(r, "hidden", ch_Flag(ch, CH_HIDDEN));
-  ns_Float(r, "speedScale", -1, ch->speedScale);
+  ns_Float(r, "speedScale", -1, ch->walk.speedScale);
   ns_Float(r, "walkSpeed", -1, ch->walkSpeed);
-  ns_Int(r, "contactSteps", ch->contactSteps);
+  ns_Int(r, "contactSteps", ch->walk.contactSteps);
   for (k = 0; k < 16; k++) {
-    ids[k] = (int)ns_BodyName(ch->contacts[k].ch);
-    flags[k] = ch->contacts[k].flags;
+    ids[k] = (int)ns_BodyName(ch->walk.contacts[k].ch);
+    flags[k] = ch->walk.contacts[k].flags;
   }
   ns_Ints(r, "contact", ids, 16);
   ns_Ints(r, "contactFlags", flags, 16);
@@ -693,7 +693,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Float(r, "cartLastZ", -1, ch_Puppet(ch)->transport->pos.z);
   }
   ns_Local(r, 1);
-  ns_Hex(r, "flags", ch_SharedFlags(ch));
+  ns_Hex(r, "flags", ch->flags);
   /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a
      morph (ch_StopAnim, ch_CheckAniMorph) is made only for an inflated one */
   ns_Int(r, "inflated", CH_OBJ(ch)->info != 0);

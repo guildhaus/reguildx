@@ -24,6 +24,22 @@ struct PATHOUT;
 
 struct CHACTION;
 
+/* what a body's walk and actions keep from tick to tick */
+typedef struct CHWALKSTATE {
+  signed char lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
+  /* 0x8e, path cells the contacts table stays valid for: ch_GetNewPath sets it to 4 after a path was built around
+     blockers, ch_NextWaypoint decrements it per cell and clears contacts when it reaches 0; > 0 suppresses a new path
+     search */
+  unsigned char contactSteps;
+  /* 0x1a4, walk animation speed scale 0.4 .. 1: a factor of the slot's speed, lowered by ch_GetNewPath the closer a
+     blocking character is (0.5 minimum) and raised again by 0.01 per walk update */
+  float speedScale;
+  struct CHCONTACT { /* 0x90, characters met on the way (worker ch4) */
+    struct CHARACTER *ch;
+    int flags; /* ch_GetNewPath result */
+  } contacts[16];
+} CHWALKSTATE;
+
 typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int id;                  /* index in ch_List, -1 once deleted */
   int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
@@ -33,29 +49,15 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   /* 0x38, the place a load gave the body (ls_ReadCharacter), 0 after a move; a walk to the body reads it
      (ch_GetNewPath) */
   D3VECTOR pos;
-  signed char
-      lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
   int sceneKey; /* 0x88, the body's scene by its key (ch_SceneKey), alike on every machine: ch_Scene, ch_SetScene */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
-  unsigned char
-      contactSteps; /* 0x8e, path cells the contacts table stays valid for: ch_GetNewPath
-                       sets it to 4 after a path was built around blockers, ch_NextWaypoint
-                       decrements it per cell and clears contacts when it reaches 0; > 0
-                       suppresses a new path search */
-  struct CHCONTACT { /* 0x90, characters met on the way (worker ch4) */
-    struct CHARACTER *ch;
-    int flags; /* ch_GetNewPath result */
-  } contacts[16];
+  CHWALKSTATE walk; /* the shared walk state; a presentation runs on the puppet's copy (ch_Walk) */
   struct CHACTION *actions; /* 0x128, the action queue of the character */
   char body[0x40]; /* 0x130, the part of the name after the last but one '_' */
   char fullname[0x30]; /* 0x170 */
   float
       walkSpeed; /* 0x1a0, a factor of the walk animation's playSpeed (ch.c); 1.0 at creation, a
                     fighter's AIWEAPON.speed * 2/7 (cm_AddFighter) */
-  float
-      speedScale; /* 0x1a4, walk animation speed scale 0.4 .. 1: a factor of
-                     ch->slot->speed, lowered by ch_GetNewPath the closer a blocking
-                     character is (0.5 minimum) and raised again by 0.01 per walk update */
   char handObject
       [0x40]; /* 0x1a8, the model in the right hand (ch_SetHandObject hand 2 on load) */
   unsigned char
@@ -68,20 +70,12 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   unsigned int birth;
   /* the port's: a building's interior as each machine's presentation (docs/simulation.md, interiors) */
   int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
-  int presOn; /* a presentation action runs or ran on the body since it rested; presSaved holds what it changed */
   /* where in its building the shared code last sent the body (ch_SendToSpot), alike on every machine: the scene
      object of that name, or for "" the scene's dummy that spotKey draws (ch_SpotObject); spotScene is the scene's key
      (init_SceneKey), 0 for none (the town's). A machine that shows the building places the body there */
   char spot[0x40];
   unsigned int spotKey;
   int spotScene;
-  struct {
-    unsigned short flags;
-    signed char lastActionFrame;
-    unsigned char contactSteps;
-    float speedScale;
-    struct CHCONTACT contacts[16];
-  } presSaved;
   /* the names of the objects in the left and right hand and on the head, "" none, as the shared code put them
      (ch_SetHandObject); the puppet holds the objects, which a presentation changes for a while */
   char hands[3][0x40];
@@ -121,6 +115,12 @@ typedef struct CHPUPPET {
   /* a building's interior as each machine's presentation (docs/simulation.md, interiors) */
   struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
   struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
+  /* a presentation action runs or ran on the body since it rested: it runs on presFlags and walk, copies of the
+     body's CH_PRES_FLAGS bits and walk state, and presFading is the drawing's fade its end restores */
+  int presOn;
+  unsigned short presFlags;
+  int presFading;
+  CHWALKSTATE walk;
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
 /* the scene slot of the body's scene key on this machine (ch_SceneSlot) */
@@ -144,8 +144,14 @@ void ch_SetScene(CHARACTER *ch, D3SCENE *scene);
 #define CH_IDLE_ATTACHED 0x2000
 #define CH_NOFADE 0x4000        /* fade-in pending (met another character) */
 #define CH_FIGHT_BODY 0x8000    /* a fight's body (cmfight.c), which walks on every machine */
-#define ch_Flag(ch, f) (((ch)->flags & (f)) != 0)
-#define ch_SetFlag(ch, f, on) ((ch)->flags = (unsigned short)((on) ? (ch)->flags | (f) : (ch)->flags & ~(f)))
+/* the bits a presentation action sets: while it runs on a body, the running code's are the puppet's (ch_PresView) */
+#define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_NOFADE)
+/* the flags the running code sees and sets: the body's, with the presentation's CH_PRES_FLAGS bits in its view.
+   Shared code reads and writes the body's alone */
+unsigned short ch_Flags(const CHARACTER *ch);
+void ch_SetFlags(CHARACTER *ch, unsigned short f, int on);
+#define ch_Flag(ch, f) ((ch_Flags(ch) & (f)) != 0)
+#define ch_SetFlag(ch, f, on) ch_SetFlags(ch, f, on)
 /* CHPUPPET.flags, the drawing's: their bits are the ones the original kept in CHARACTER.flags, which a save holds */
 #define CHP_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
 #define CHP_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
@@ -341,7 +347,7 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 } CHACTDEF;
 
 /* CHARACTER fields that the declaration above does not name yet */
-#define CH_FRAME(ch) ((ch)->lastActionFrame) /* last frame the action callback ran for */
+#define CH_FRAME(ch) (ch_Walk(ch)->lastActionFrame) /* last frame the action callback ran for */
 /* clang-format off */
 #define CH_ACTIONS(ch)  ((ch)->actions)                             /* 0x128, queue head */
 /* clang-format on */
@@ -394,8 +400,11 @@ void ch_PresEnd(void);
 int ch_Busy(const CHARACTER *ch);
 /* the head of the queue the running code acts on: the presentation's for the display's, else the shared one */
 CHACTION *ch_ViewHead(CHARACTER *ch);
-/* the body's flags without what its presentation changed (ls_WriteSceneCharacter) */
-unsigned short ch_SharedFlags(const CHARACTER *ch);
+/* the running code is a presentation's on the body: one runs on it, and the code is the display's or a presentation
+   step's (ch_PresRunning). It then reads and writes the puppet's copies of the walk state and CH_PRES_FLAGS */
+int ch_PresView(const CHARACTER *ch);
+/* the walk state the running code works on: the puppet's copy in the presentation's view, else the body's */
+CHWALKSTATE *ch_Walk(CHARACTER *ch);
 /* the name of the object in the body's right hand without what its presentation changed, "" none */
 const char *ch_SharedRightHand(const CHARACTER *ch);
 /* the queue a new action of ch goes to (CH_LIST_*), and a cleared entry appended to it from its pool */

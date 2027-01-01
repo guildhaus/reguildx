@@ -365,10 +365,10 @@ static void ch_DropContacts(const CHARACTER *gone) {
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i] != 0)
       for (k = 0; k < 16; k++) {
-        if (ch_List[i]->contacts[k].ch == gone)
-          ch_List[i]->contacts[k].ch = &ch_GoneContact;
-        if (ch_List[i]->presSaved.contacts[k].ch == gone)
-          ch_List[i]->presSaved.contacts[k].ch = &ch_GoneContact;
+        if (ch_List[i]->walk.contacts[k].ch == gone)
+          ch_List[i]->walk.contacts[k].ch = &ch_GoneContact;
+        if (ch_Puppet(ch_List[i])->walk.contacts[k].ch == gone)
+          ch_Puppet(ch_List[i])->walk.contacts[k].ch = &ch_GoneContact;
       }
 }
 /* 0x4028a0, deletes a character: takes it out of the list and releases its objects; its record keeps what it held
@@ -1157,7 +1157,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     }
     ch_Puppet(ch)->slot =
         d3anim_StartAnim(&obj->material->surf[0], ch_Puppet(ch)->next->name, f.anim);
-    ch->lastActionFrame = -1;
+    ch_Walk(ch)->lastActionFrame = -1;
     if (ch_Puppet(ch)->slot) {
       if (!d3t_SceneIndex(ch_Scene(ch)))
         ch_Puppet(ch)->slot->timeout = -1;
@@ -1284,7 +1284,7 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
       s->timeout = ch_MotionTimeout;
   }
   ch_Puppet(ch)->slot = s;
-  ch->lastActionFrame = -1;
+  ch_Walk(ch)->lastActionFrame = -1;
   return s;
 }
 /* 0x404640, action callback: plays the action's animation */
@@ -1445,14 +1445,30 @@ int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch_Puppet(ch)->pres
 
 CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch_Puppet(ch)->pres : CH_ACTIONS(ch); }
 
-/* the flag bits a presentation action sets and the shared code reads */
-#define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_NOFADE)
+/* the body whose step is presentation: its step in ch_Update while a presentation runs on it or it is a machine's own
+   (CHARACTER.local), the presentation's action or its end. Another body's presentation is in its view then too, so
+   that the presentation writes no body's shared state */
+static CHARACTER *ch_PresRunning;
 
-unsigned short ch_SharedFlags(const CHARACTER *ch) {
-  if (!ch->presOn)
+int ch_PresView(const CHARACTER *ch) { return ch_Puppet(ch)->presOn && (ch_PresRunning || ch_Display()); }
+
+unsigned short ch_Flags(const CHARACTER *ch) {
+  if (!ch_PresView(ch))
     return ch->flags;
-  return (ch->flags & ~CH_PRES_FLAGS) | (ch->presSaved.flags & CH_PRES_FLAGS);
+  return (unsigned short)((ch->flags & ~CH_PRES_FLAGS) | (ch_Puppet(ch)->presFlags & CH_PRES_FLAGS));
 }
+
+void ch_SetFlags(CHARACTER *ch, unsigned short f, int on) {
+  unsigned short *w = &ch_Puppet(ch)->presFlags;
+
+  if (ch_PresView(ch) && (f & CH_PRES_FLAGS)) {
+    *w = (unsigned short)(on ? *w | (f & CH_PRES_FLAGS) : *w & ~(f & CH_PRES_FLAGS));
+    f &= (unsigned short)~CH_PRES_FLAGS;
+  }
+  ch->flags = (unsigned short)(on ? ch->flags | f : ch->flags & ~f);
+}
+
+CHWALKSTATE *ch_Walk(CHARACTER *ch) { return ch_PresView(ch) ? &ch_Puppet(ch)->walk : &ch->walk; }
 
 static D3OBJECT **ch_Hand(CHARACTER *ch, int i) {
   return i == 0 ? &ch_Puppet(ch)->leftHand : i == 1 ? &ch_Puppet(ch)->rightHand : &ch_Puppet(ch)->headObject;
@@ -1626,10 +1642,10 @@ void ch_MakeLocal(CHARACTER **ref) {
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i] != 0)
       for (k = 0; k < 16; k++) {
-        if (ch_List[i]->contacts[k].ch == old)
-          ch_List[i]->contacts[k].ch = ch;
-        if (ch_List[i]->presSaved.contacts[k].ch == old)
-          ch_List[i]->presSaved.contacts[k].ch = ch;
+        if (ch_List[i]->walk.contacts[k].ch == old)
+          ch_List[i]->walk.contacts[k].ch = ch;
+        if (ch_Puppet(ch_List[i])->walk.contacts[k].ch == old)
+          ch_Puppet(ch_List[i])->walk.contacts[k].ch = ch;
       }
   for (k = 0; k < 16; k++)
     if (ch_Fades[k].ch == old)
@@ -1908,7 +1924,8 @@ void ch_GetCamera(CHARACTER *ch, int view, D3VECTOR4 *pos, D3VECTOR *rot) {
     rot->z = 0.0f;
     break;
   }
-  if ch_Flag(ch, CH_SITTING)
+  /* the camera follows the body as this machine shows it */
+  if ((ch_Puppet(ch)->presOn ? ch_Puppet(ch)->presFlags : ch->flags) & CH_SITTING)
     pos->y -= 15.0;
   d3_LocalToWorld(CH_OBJ(ch), &pos->v, &pos->v);
   rot->x += CH_OBJ(ch)->rotation.x;
@@ -2333,19 +2350,20 @@ void ch_ShowFadeIn(CHARACTER *ch) {
   ch_SetPFlag(ch, CHP_FADING, 1);
 }
 
-/* the body whose presentation's action runs: its hand objects are the presentation's */
-static CHARACTER *ch_PresRunning;
-
-/* drops the presentation's actions and, when one ran, what it did to the body's animation and to the flags and walk
-   state the shared code reads: the body is as it is where its building is not shown */
+/* drops the presentation's actions and, when one ran, what it did to the body's animation, sitting, fade and hand
+   objects, and its copies of the flags and walk state: the body is as it is where its building is not shown */
 static void ch_PresStop(CHARACTER *ch) {
   D3ANIMSLOT *s = ch_Puppet(ch)->slot;
+  CHARACTER *prev = ch_PresRunning;
   D3OBJECT *hand;
   int i;
 
+  ch_PresRunning = ch;
   ch_FreeList(ch, CH_LIST_PRES);
-  if (!ch->presOn)
+  if (!ch_Puppet(ch)->presOn) {
+    ch_PresRunning = prev;
     return;
+  }
   if (s && s != ch_Puppet(ch)->sitSlot && s->data && CH_OBJ(ch)->material)
     d3_ReleaseTexture(&CH_OBJ(ch)->material->surf[0], s->data->name);
   ch_Puppet(ch)->slot = 0;
@@ -2359,40 +2377,34 @@ static void ch_PresStop(CHARACTER *ch) {
     ch_Puppet(ch)->turnAnim = 0;
   }
   ch_ReleaseSit(ch);
-  ch->flags = ch_SharedFlags(ch);
-  ch_SetPFlag(ch, CHP_FADING, ch->presSaved.flags & CHP_FADING);
-  ch->presOn = 0;
+  ch_SetPFlag(ch, CHP_FADING, ch_Puppet(ch)->presFading);
+  ch_Puppet(ch)->presOn = 0;
+  ch_PresRunning = prev;
   /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
   for (i = 0; i < 3; i++) {
     hand = *ch_Hand(ch, i);
     if (strcmp(hand ? hand->name : "", ch->hands[i]))
       ch_SetHandObject(ch, i + 1, ch->hands[i][0] ? ch->hands[i] : 0);
   }
-  ch->lastActionFrame = ch->presSaved.lastActionFrame;
-  ch->contactSteps = ch->presSaved.contactSteps;
-  ch->speedScale = ch->presSaved.speedScale;
-  memcpy(ch->contacts, ch->presSaved.contacts, sizeof ch->contacts);
 }
 
 /* the presentation's next action, once the body rests from its shared ones; dropped when the body left its scene */
 static void ch_UpdatePres(CHARACTER *ch) {
-  CHACTION *a = ch_Puppet(ch)->pres;
+  CHPUPPET *p = ch_Puppet(ch);
+  CHACTION *a = p->pres;
   CHARACTER *prev;
 
   if (a->presScene != d3t_SceneIndex(ch_Scene(ch))) {
     ch_PresStop(ch);
     return;
   }
-  if (!ch->presOn) {
-    if (ch_Puppet(ch)->slot || ch_Puppet(ch)->next || ch_Puppet(ch)->morph || (ch->flags & (CH_HOLD_ANIM | CH_SITTING)))
+  if (!p->presOn) {
+    if (p->slot || p->next || p->morph || ch_Flag(ch, CH_HOLD_ANIM | CH_SITTING))
       return;
-    /* with the drawing's fade, which the presentation's end restores as well */
-    ch->presSaved.flags = ch->flags | (ch_Puppet(ch)->flags & CHP_FADING);
-    ch->presSaved.lastActionFrame = ch->lastActionFrame;
-    ch->presSaved.contactSteps = ch->contactSteps;
-    ch->presSaved.speedScale = ch->speedScale;
-    memcpy(ch->presSaved.contacts, ch->contacts, sizeof ch->contacts);
-    ch->presOn = 1;
+    p->presFlags = ch->flags & CH_PRES_FLAGS;
+    p->presFading = ch_PFlag(ch, CHP_FADING);
+    p->walk = ch->walk;
+    p->presOn = 1;
   }
   prev = ch_PresRunning;
   ch_PresRunning = ch;
@@ -2533,10 +2545,11 @@ int ch_Update(void) {
       act = CH_ACTIONS(ch_List[i]);
       p = ch_Puppet(ch_List[i]);
       /* the presentation gives way to the shared actions, and shows the parked walks once they are done */
-      if (act && ch_List[i]->presOn)
+      if (act && p->presOn)
         ch_PresStop(ch_List[i]);
       if (!act && p->parked)
         ch_Unpark(ch_List[i]);
+      ch_PresRunning = p->presOn || ch_List[i]->local ? ch_List[i] : 0;
       pres = p->pres;
       if (p->idle > 0 && (act || pres || p->slot || p->next || p->morph))
         ch_EndIdle(ch_List[i]);
@@ -2546,7 +2559,7 @@ int ch_Update(void) {
       } else if (pres) {
         ch_UpdatePres(ch_List[i]);
       } else if ((ch_Scene(ch_List[i]) == d3_DefaultScene || ch_InTown(ch_List[i])) &&
-                 !(ch_List[i]->flags & (CH_HOLD_ANIM | CH_SITTING)) && !ch_HiddenToWalks(ch_List[i]) &&
+                 !ch_Flag(ch_List[i], CH_HOLD_ANIM | CH_SITTING) && !ch_HiddenToWalks(ch_List[i]) &&
                  !ch_Flag(ch_List[i], CH_FIGHT_BODY) && !p->transport) {
         /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
            were the shown scene's only, d3_CurrentScene): the town's walks are every machine's */
@@ -2570,6 +2583,7 @@ int ch_Update(void) {
         ch_StartIdle(ch_List[i]);
       if (ch_List[i] && ch_Scene(ch_List[i]) != CH_OBJ(ch_List[i])->scene)
         err_Message("ch_Update(): invalid c->universe!");
+      ch_PresRunning = 0;
       if (animal)
         anm_RngEnd(prev);
     }
@@ -2770,8 +2784,7 @@ void ch_ActStandUp(CHACTION *a) {
 int ch_StandUp(CHARACTER *ch, char *name) {
   CHACTION *a;
 
-  /* the port's: the shared code sees the body as its presentation found it */
-  if (!((ch_Routed(ch) ? ch->flags : ch_SharedFlags(ch)) & CH_SITTING))
+  if (!ch_Flag(ch, CH_SITTING))
     return 0;
   a = ch_NewAction(ch);
   if (!a)
@@ -3212,9 +3225,9 @@ static void ch_EnterTown(CHARACTER *ch, CHACTION *a) {
       break;
     }
   d3_SetObjectRotXYZ(CH_OBJ(ch), 0.0f, yaw, 0.0f);
-  ch->speedScale = 1.0f;
-  ch->contactSteps = 0;
-  memset(ch->contacts, 0, sizeof ch->contacts);
+  ch_Walk(ch)->speedScale = 1.0f;
+  ch_Walk(ch)->contactSteps = 0;
+  memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
 }
 /* 0x4067f0, action callback: moves the character to scene a->move.scene (its group and script group there) */
 
@@ -3388,10 +3401,10 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     slot = &ch_Puppet(ch)->rightHand;
   else if (hand == 3)
     slot = &ch_Puppet(ch)->headObject;
-  /* a shared change while the presentation runs on the body is the hand its end restores and the shared code reads
-     (ch_SharedRightHand), as on a machine that does not show the body's building; a body the presentation does not
-     run on holds what it is given, whoever gives it */
-  if (slot && ch->presOn && ch_PresRunning != ch && !ch_Display())
+  /* a shared change while a presentation runs on the body (outside its view, ch_PresView) is the hand its end
+     restores and the shared code reads (ch_SharedRightHand), as on a machine that does not show the body's building;
+     a body no presentation runs on holds what it is given, whoever gives it */
+  if (slot && ch_Puppet(ch)->presOn && !ch_PresView(ch))
     strncpy(ch->hands[hand - 1], name ? name : "", sizeof ch->hands[hand - 1] - 1);
   if (name) {
     cur = d3_CurrentScene;
@@ -3427,7 +3440,7 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     d3if_SelectScene(cur, 1);
   }
 held:
-  if (slot && !ch->presOn)
+  if (slot && !ch_Puppet(ch)->presOn)
     strncpy(ch->hands[hand - 1], *slot ? (*slot)->name : "", sizeof ch->hands[hand - 1] - 1);
 }
 
@@ -3815,7 +3828,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
       break;
     oa = ch_Running(others[i]);
     for (k = 0; k < 16; k++)
-      if (ch->contacts[k].ch == others[i] && ch->contacts[k].flags & 1)
+      if (ch_Walk(ch)->contacts[k].ch == others[i] && ch_Walk(ch)->contacts[k].flags & 1)
         break;
     ch_GetWaypoints(h, others[i], wp);
     for (j = 0; j < 32; j++) {
@@ -3837,16 +3850,16 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
             res = 5;
             break;
           }
-          for (k = 0; k < 16 && ch->contacts[k].ch; k++)
-            if (others[i]->contacts[k].ch == ch &&
-                others[i]->contacts[k].flags & 2)
+          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].ch; k++)
+            if (ch_Walk(others[i])->contacts[k].ch == ch &&
+                ch_Walk(others[i])->contacts[k].flags & 2)
               goto linked;
           dx = CH_OBJ(ch)->pos.x - CH_OBJ(others[i])->pos.x;
           dy = CH_OBJ(ch)->pos.y - CH_OBJ(others[i])->pos.y;
           dz = CH_OBJ(ch)->pos.z - CH_OBJ(others[i])->pos.z;
           d = sqrt(dx * dx + dy * dy + dz * dz);
-          ch->speedScale = d = (float)(d * 0.01f) * 0.5f;
-          ch->speedScale = min(1.0f, d);
+          ch_Walk(ch)->speedScale = d = (float)(d * 0.01f) * 0.5f;
+          ch_Walk(ch)->speedScale = min(1.0f, d);
           res = 2;
           break;
         linked:
@@ -3865,9 +3878,9 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
             res = 5;
             break;
           }
-          for (k = 0; k < 16 && ch->contacts[k].ch; k++)
-            if (others[i]->contacts[k].ch == ch &&
-                others[i]->contacts[k].flags & 2) {
+          for (k = 0; k < 16 && ch_Walk(ch)->contacts[k].ch; k++)
+            if (ch_Walk(others[i])->contacts[k].ch == ch &&
+                ch_Walk(others[i])->contacts[k].flags & 2) {
               res = 1;
               goto next;
             }
@@ -3875,8 +3888,8 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
           dy = CH_OBJ(ch)->pos.y - ch_Puppet(others[i])->transport->obj->pos.y;
           dz = CH_OBJ(ch)->pos.z - ch_Puppet(others[i])->transport->obj->pos.z;
           d = sqrt(dx * dx + dy * dy + dz * dz);
-          ch->speedScale = d = (float)(d * 0.01f) * 0.5f;
-          ch->speedScale = min(1.0f, d);
+          ch_Walk(ch)->speedScale = d = (float)(d * 0.01f) * 0.5f;
+          ch_Walk(ch)->speedScale = min(1.0f, d);
           res = 2;
         } else if (wp[j].x == tx && wp[j].z == tz) {
           res = 1;
@@ -3887,16 +3900,16 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
     }
   }
   if (res) {
-    memset(ch->contacts, 0, 16 * sizeof(CHCONTACT));
+    memset(ch_Walk(ch)->contacts, 0, 16 * sizeof(CHCONTACT));
     for (i = 0; i < n; i++) {
-      ch->contacts[i].ch = others[i];
-      ch->contacts[i].flags = res;
+      ch_Walk(ch)->contacts[i].ch = others[i];
+      ch_Walk(ch)->contacts[i].flags = res;
     }
     if (res & 1) {
       int sx, sz, fx, fz, len; /* the start cell, a free cell, the thinned path's length */
 
-      if (ch->speedScale < 0.5)
-        ch->speedScale = 0.5f;
+      if (ch_Walk(ch)->speedScale < 0.5)
+        ch_Walk(ch)->speedScale = 0.5f;
       for (i = 0; i < n; i++) {
         oa = ch_Running(others[i]);
         if (oa && oa->type == '-' && CH_WALK_PATH(oa) &&
@@ -4001,7 +4014,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
                 CH_WALK_PATH(a)[a->walk.pathLen - 2].z)
           a->walk.pathLen--;
         ch_RestoreGround(h);
-        ch->contactSteps = 4;
+        ch_Walk(ch)->contactSteps = 4;
         if (sx == gx && sz == gz)
           return -2;
         return len;
@@ -4085,12 +4098,12 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   ch_Puppet(ch)->next = 0;
   ch_Puppet(ch)->morph = 0;
   ch_Puppet(ch)->slot = 0;
-  ch->speedScale = 1.0f;
+  ch_Walk(ch)->speedScale = 1.0f;
   ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
   CH_WALK_PATH(a) = 0;
   a->walk.started = 0;
   a->walk.retryAt = -1;
-  memset(ch->contacts, 0, sizeof ch->contacts);
+  memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
   gx = a->walk.x;
   gz = a->walk.z;
   if (d3t_SceneIndex(ch_Scene(ch)) != a->walk.scene) {

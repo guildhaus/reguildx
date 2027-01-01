@@ -109,12 +109,14 @@ on a machine that never loaded the scene; the machine that shows the building sh
   (f3init.c `init_LoadBuildingScene`, `init_LoadObjectScene`; `ch_SpotObject`), where the original drew a dummy of
   its own.
 - The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
-  (`CHPUPPET.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
-  its actions are dropped and the body's animation, sitting, hand objects, flags and walk state are as they were
-  before it began, but for a hand object the shared code changed meanwhile (a weapon lost in a fight, ch.c
-  `ch_SetHandObject`): that one stays. The shared code and the saves see the body without it (`ch_SharedFlags`,
-  `ch_SharedRightHand`: the names in `CHARACTER.hands`, where the puppet holds the objects); the display's scripts
-  wait for both queues (`ch_Busy`).
+  (`CHPUPPET.pres`). It runs while the shared queue is empty and the body rests, on the puppet's copies of the
+  body's walk state and of the flags it sets (`CHPUPPET.walk`, `presFlags`; ch.c `ch_Walk`, `ch_Flags`: the copies
+  in the presentation's view, `ch_PresView`, the body's outside it), and gives way to a shared action: its actions
+  and copies are dropped and the body's animation, sitting and hand objects are as they were before it began, but
+  for a hand object the shared code changed meanwhile (a weapon lost in a fight, ch.c `ch_SetHandObject`): that one
+  stays. The shared code and the saves see the body without it (its `flags` and `walk`, `ch_SharedRightHand`: the
+  names in `CHARACTER.hands`, where the puppet holds the objects); the display's scripts wait for both queues
+  (`ch_Busy`).
 - The presentation's actions and those of the characters the display creates (`CHARACTER.local`) come from a pool of
   their own (`ch_PresQueue`), not the shared queue's.
 

@@ -766,7 +766,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   CHPUPPET *p = ch_Puppet(c);
   /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue); with the
      drawing's bits, which the original kept in the same word */
-  unsigned short flags = ch_SharedFlags(c) | p->flags;
+  unsigned short flags = c->flags | p->flags;
   int id = ls_BodyIds[c->id];
   /* the port's: a body of a building is shown only where its building is (chwalk.c ch_ActFade): written hidden, as
      on the machines that do not show it */
@@ -810,7 +810,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   memset(blank, 0, sizeof(blank));
   strncpy(blank, ch_SharedRightHand(c), sizeof(blank) - 1);
   LS_W(blank, 0x40)
-  if (p->sitSlot != 0 && p->sitSlot != p->slot && p->sitSlot->data != 0 && !c->presOn) {
+  if (p->sitSlot != 0 && p->sitSlot != p->slot && p->sitSlot->data != 0 && !p->presOn) {
     if (vfs_fwrite(p->sitSlot->data->name, 1, 0x40, f) != 0x40)
       return 0;
   } else {

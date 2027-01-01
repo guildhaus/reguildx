@@ -169,7 +169,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
 
   /* the port's: a fight's body (flag 0x8000) too, which walks on every machine where the original's fight was the
      shown scene (cmfight.c) */
-  if (ch->contactSteps < 1 && (ch->kind & 1) &&
+  if (ch_Walk(ch)->contactSteps < 1 && (ch->kind & 1) &&
       (!ch_Puppet(ch)->slot || !ch_Puppet(ch)->slot->stopped) &&
       (d3_DefaultScene == ch_Scene(ch) || ch_Scene(ch) == d3_Scenes_afa5 || ch_Flag(ch, CH_FIGHT_BODY))) {
     if ((n = ch_FindNear300(ch, others))) {
@@ -220,8 +220,8 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         !d3_VecEqual(d3_WorldVec(&a->walk.tpos), &CH_OBJ(ch_List[a->walk.target])->pos, 70.0f))
       ch_PathToTarget(a);
     a->walk.cur++;
-    if (ch->contactSteps > 0 && !--ch->contactSteps)
-      memset(ch->contacts, 0, sizeof ch->contacts);
+    if (ch_Walk(ch)->contactSteps > 0 && !--ch_Walk(ch)->contactSteps)
+      memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
     if (a->walk.cur >= a->walk.pathLen) {
       if (CH_WALK_PATH(a)) {
         mem_Free(CH_WALK_PATH(a));
@@ -324,7 +324,7 @@ void ch_WalkRotate(CHACTION *a) {
       else if (ch->kind & 0x10)
         step *= 1.4f;
       if (fabs(ang) > 2.0943952f && !(ch->kind & 8))
-        ch->speedScale = 0.4f;
+        ch_Walk(ch)->speedScale = 0.4f;
       if (fabs(ang) > 1.5707964f)
         step *= 0.19999999f;
       else if (fabs(ang) > 1.0471976f)
@@ -358,7 +358,7 @@ void ch_WalkRotate(CHACTION *a) {
       else if (ch->kind & 0x10)
         step *= 0.8f;
       if (fabs(ang) > 2.0943952f && !(ch->kind & 8))
-        ch->speedScale = 0.4f;
+        ch_Walk(ch)->speedScale = 0.4f;
       if (fabs(ang) > 1.5707964f)
         step *= 0.19999999f;
       else if (fabs(ang) > 1.0471976f)
@@ -483,8 +483,8 @@ void ch_ActWalk(CHACTION *a) {
     return;
   ground = ch_FollowGround(a);
   ch_WalkSound(a, ground);
-  if (ch->speedScale < 1.0)
-    ch->speedScale += 0.01f;
+  if (ch_Walk(ch)->speedScale < 1.0)
+    ch_Walk(ch)->speedScale += 0.01f;
   if (CH_WALK_PATH(a) && !ch_NextWaypoint(a, h))
     return;
   if (!CH_WALK_PATH(a) && (a->walk.flags & CH_WALK_DEST) && ch_Puppet(ch)->slot &&
@@ -506,14 +506,14 @@ void ch_ActWalk(CHACTION *a) {
       f = ch_WalkSpeedFactor(ch);
     if (ch->kind & 8) {
       if (ground == 11 || ground == 6)
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch->speedScale * f * 1.9f;
+        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.9f;
       else
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch->speedScale * f * 1.7f;
+        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 1.7f;
     } else {
       if (ground == 11 || ground == 6)
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch->speedScale * f * 2.5f;
+        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.5f;
       else
-        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch->speedScale * f * 2.2f;
+        ch_Puppet(ch)->slot->speed = ch->walkSpeed * ch_Walk(ch)->speedScale * f * 2.2f;
     }
   }
 }
@@ -553,13 +553,13 @@ void ch_ActWalkCells(CHACTION *a) {
             ch_Puppet(ch)->morph = 0;
         }
         d3t_ReleaseObjectTextures(CH_OBJ(ch));
-        ch->speedScale = 1.0f;
+        ch_Walk(ch)->speedScale = 1.0f;
         ch_Puppet(ch)->next = 0;
         ch_Puppet(ch)->morph = 0;
         ch_Puppet(ch)->slot = 0;
         ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
         CH_WALK_PATH(a) = 0;
-        memset(ch->contacts, 0, sizeof ch->contacts);
+        memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
         x = a->walk.x;
         z = a->walk.z;
         if (d3t_SceneIndex(ch_Scene(ch)) != a->walk.scene || ch_SharedInBuilding(a)) {
@@ -691,8 +691,8 @@ void ch_ActWalkCells(CHACTION *a) {
             CH_STEP_FRAME(a) = ch_Puppet(ch)->slot->frame;
         }
     }
-    if (ch->speedScale < 1.0)
-        ch->speedScale += 0.01f;
+    if (ch_Walk(ch)->speedScale < 1.0)
+        ch_Walk(ch)->speedScale += 0.01f;
     if (!a->walk.cur || (ch_Puppet(ch)->slot && ch_Puppet(ch)->slot->stopped)) {
         pts = CH_WALK_PATH(a);
         n = a->walk.cur + 1;
@@ -846,14 +846,14 @@ next:
         }
         if (ch->kind & 8) {
             if (ground == 11 || ground == 6)
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch->speedScale * 1.9f;
+                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.9f;
             else
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch->speedScale * 1.7f;
+                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 1.7f;
         } else {
             if (ground == 11 || ground == 6)
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch->speedScale * 2.5f;
+                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.5f;
             else
-                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch->speedScale * 2.2f;
+                ch_Puppet(ch)->slot->speed = (f * ch->walkSpeed) * ch_Walk(ch)->speedScale * 2.2f;
         }
     }
   /* clang-format on */

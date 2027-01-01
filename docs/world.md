@@ -225,7 +225,8 @@ The rules:
 - CHPUPPET, a body's drawing beside its record by the slot (ch.c `ch_Puppet`): the low-poly, idle and fade flags, the
   texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, whether this machine
   draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World), the script it runs (`scriptId`,
-  set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`), the engine's objects
+  set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`), the copies of the
+  body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`), the engine's objects
   and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph, the next animation,
   the turn's path, the cart, the low-poly body): View. Its flags are written in the body's flags word, where the
   original kept them; the rest is not written. netsum's walk row hashes a town body's place, cart and animations
