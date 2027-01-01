@@ -679,6 +679,12 @@ static int cm_ApplyChrAnim(void *msg);
 static int cm_ApplyCharHalt(void *msg);
 static int cm_ApplySetJob(void *msg);
 static int cm_ApplyChrDelete(void *msg);
+static int cm_ApplyLongMessage(void *arg);
+static int cm_ApplySetHE(void *arg);
+static int cm_ApplyChangePlayerHe(void *arg);
+static int cm_LongMessageEvent(const unsigned char *text, G17STAT *s);
+static int cm_SetHE(G17SETHEMSG *h, const unsigned char *tail, G17STAT *s);
+static void cm_ChangePlayerHe(const G17CHARCLEARMSG *d);
 static int cm_CreateCharacter(G17CHARMSG *c, G17STAT *s);
 static int cm_ApplyCreateCharacter(void *msg);
 static int cm_TakeOverCharacter(G17TAKEOVERMSG *t, G17STAT *s);
@@ -700,6 +706,26 @@ static int cm_HereWithoutSlot(int type) {
   cm_TakeLongText(0);
   ai_CountApplied(type);
   return 1;
+}
+
+/* the arguments of an apply whose send carries a long message (cm_SetLongMsg) */
+typedef struct CMHERETEXT {
+  G17MSG *m;
+  unsigned char text[sizeof(cm_SplitMsg.data)];
+} CMHERETEXT;
+
+/* m's send inside a shared region, classified as cm_SendShared classifies it (the message of an event whose kind is
+   not shared is refused there): apply(CMHERETEXT) through cm_CallHere, the send's long message in its text where
+   cm_RunHere puts it, over the long message of the code around it. -2 where the send takes the message's way */
+static int cm_CallHereText(G17MSG *m, int (*apply)(void *)) {
+  CMHERETEXT t;
+
+  if (!cm_InPlace() || cm_SharedClassOf(m->type, cm_SendEvent(m)) != CM_SHARED_IN_PLACE)
+    return -2;
+  t.m = m;
+  memcpy(t.text, cm_LongMessage_arr, sizeof(t.text));
+  cm_TakeLongText(t.text);
+  return cm_CallHere(m->type, apply, &t);
 }
 
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
@@ -1710,13 +1736,16 @@ int cm_SendRelations(int subject, int viewer, int delta, int kind) {
 
 int cm_SendLongMessage(AIMSG *msg) {
   G17MSG m;
-  int i;
+  int i, slot;
 
   m.type = CMMSG_LONG_MESSAGE;
   for (i = 0; i < 8; i++)
     if (msg->ids[i] == 0)
       msg->ids[i] = -1;
   cm_SetLongMsg(0xf8, msg);
+  slot = cm_CallHereText(&m, cm_ApplyLongMessage);
+  if (slot != -2)
+    return slot;
   /* the port's: the slot returned (callers keep it: lc.c, he_b.c ...), where the original fell off its end with
      cm_QueueSend's result in eax */
   return cm_QueueSend(&m);
@@ -1726,6 +1755,7 @@ int cm_SendLongMessage(AIMSG *msg) {
 int cm_SendLongMessageText(AIMSG *msg, unsigned int len, void *extra) {
   G17MSG m;
   char *buf;
+  int slot;
 
   m.type = CMMSG_LONG_MESSAGE;
   if (gm_FindChar(msg->to) == 0)
@@ -1735,6 +1765,9 @@ int cm_SendLongMessageText(AIMSG *msg, unsigned int len, void *extra) {
   memcpy(buf + 0xf8, extra, len);
   cm_SetLongMsg(len + 0xf8, buf);
   mem_Free(buf);
+  slot = cm_CallHereText(&m, cm_ApplyLongMessage);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4c60, message 0x1d about p (three AITIMEs, its name from cm_EventNames); p + 0xac as the long message.
@@ -1743,6 +1776,7 @@ int cm_SendLongMessageText(AIMSG *msg, unsigned int len, void *extra) {
 int cm_SendExSetHE(int kind, HEEVENT *p) {
   G17MSG m;
   HEEVENT *ev;
+  int slot;
 
   ev = p;
   m.type = CMMSG_SET_HE;
@@ -1753,6 +1787,9 @@ int cm_SendExSetHE(int kind, HEEVENT *p) {
   m.setHE.kind = kind;
   strcpy(m.setHE.name, cm_EventNames[(unsigned char)ev->kind]);
   cm_SetLongMsg(0xa0, ev->tail);
+  slot = cm_CallHereText(&m, cm_ApplySetHE);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4d40, message 0x1e with the time t; -1: t is not valid (0x4fe210) */
@@ -2314,6 +2351,8 @@ void cm_SendCharClear(int charId, struct AIOBJ *room, int spare) {
   m.type = CMMSG_CHANGE_PLAYER_HE;
   m.clear.room = room;
   m.clear.spare = spare;
+  if (cm_CallHereText(&m, cm_ApplyChangePlayerHe) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c59b0, sends message 0x48: its handler (0x4cb9b0) gives the character id the job (gm_SetJob) */
@@ -4151,15 +4190,22 @@ void cm_CountEventId(int id) {
 
 int cm_ExLongMessage(G17MSG *m, G17STAT *s) {
   (void)m;
+  return cm_LongMessageEvent(cm_LongMessage_arr, s);
+}
+
+/* the event of the long message text (an AIMSG, its texts after it), its id counted */
+static int cm_LongMessageEvent(const unsigned char *text, G17STAT *s) {
   int id = ai_Ids.nextEventId;
   AIMSG msg;
   int r;
 
-  memcpy(&msg, cm_LongMessage_arr, sizeof msg);
-  r = cm_MakeLongMessageEvent(msg, (const char *)&cm_LongMessage_arr[sizeof msg], s);
+  memcpy(&msg, text, sizeof msg);
+  r = cm_MakeLongMessageEvent(msg, (const char *)&text[sizeof msg], s);
   cm_CountEventId(id);
   return r;
 }
+
+static int cm_ApplyLongMessage(void *arg) { return cm_LongMessageEvent(((CMHERETEXT *)arg)->text, 0); }
 /* the port's: as another machine's message (s 0), so that every machine applies the same rule to it */
 
 int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
@@ -4172,7 +4218,10 @@ int cm_MakeNoticeEvent(AIMSG *msg, const char *texts) {
 /* 0x4c87a0, handler of type 0x1d ("cm_ExSetHE"): sets the start, end and workClock times, the stage and the argument
    block of the event whose id the message names */
 
-int cm_ExSetHE(G17MSG *m, G17STAT *s) {
+int cm_ExSetHE(G17MSG *m, G17STAT *s) { return cm_SetHE(&m->setHE, cm_LongMessage_arr, s); }
+
+/* the event's times, stage and tail (the long message's first 0xa0 bytes) */
+static int cm_SetHE(G17SETHEMSG *h, const unsigned char *tail, G17STAT *s) {
   char buf[0x100];
   HEEVENT *ev;
 
@@ -4181,22 +4230,28 @@ int cm_ExSetHE(G17MSG *m, G17STAT *s) {
     s->kind = CM_SLOT_EVENT;
     s->ref = 0;
   }
-  ev = he_FindEvent(1, 1, m->setHE.id);
+  ev = he_FindEvent(1, 1, h->id);
   if (ev == 0) {
-    sprintf(buf, "cm_ExSetHE(): He not found. id:%i name:%s", m->setHE.id,
-            m->setHE.name);
+    sprintf(buf, "cm_ExSetHE(): He not found. id:%i name:%s", h->id,
+            h->name);
     return 1;
   }
-  ev->start = m->setHE.start;
-  ev->end = m->setHE.end;
-  ev->workClock = m->setHE.workClock;
-  ev->stage = (signed char)m->setHE.kind;
-  memcpy(ev->tail, cm_LongMessage_arr, sizeof(ev->tail));
+  ev->start = h->start;
+  ev->end = h->end;
+  ev->workClock = h->workClock;
+  ev->stage = (signed char)h->kind;
+  memcpy(ev->tail, tail, sizeof(ev->tail));
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     cm_SetSlotValue(s, CM_SLOT_EVENT, ev);
   }
   return 0;
+}
+
+static int cm_ApplySetHE(void *arg) {
+  CMHERETEXT *t = arg;
+
+  return cm_SetHE(&t->m->setHE, t->text, 0);
 }
 /* the port's desync check (docs/lockstep.md): the minute's state hash to the server, which compares the
    players' (src/zig/server/session.zig) */
@@ -6174,18 +6229,27 @@ static int cm_ApplyDecisionValue(void *msg) {
    that ran it; the room every sender gives is 0 (a pointer, not a thing a message can carry) */
 
 int cm_ExChangePlayerHe(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
-
-  c = gm_FindChar(m->clear.charId);
-  if (c == 0)
-    err_Message("cm_ExChangePlayerHe(): invalid sp->id");
-  if (c->id != 0xffff)
-    sv_SetJobHere(c->id, 0);
+  cm_ChangePlayerHe(&m->clear);
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
+  return 0;
+}
+
+static void cm_ChangePlayerHe(const G17CHARCLEARMSG *d) {
+  AICHAR *c;
+
+  c = gm_FindChar(d->charId);
+  if (c == 0)
+    err_Message("cm_ExChangePlayerHe(): invalid sp->id");
+  if (c->id != 0xffff)
+    sv_SetJobHere(c->id, 0);
+}
+
+static int cm_ApplyChangePlayerHe(void *arg) {
+  cm_ChangePlayerHe(&((CMHERETEXT *)arg)->m->clear);
   return 0;
 }
 /* 0x4cb9b0, message 0x48 (cm_SendSetJob): gives the character the job (gm_SetJob) and chooses its head icon;
