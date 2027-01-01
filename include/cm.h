@@ -744,6 +744,10 @@ extern int cm_HelloOtherVersion;
 struct CMGRENADE *cm_ThrowGrenade(struct D3VECTOR *p, int x,
                                   int y); /* 0x4ce5d0 */
 unsigned int cm_CutRandom(unsigned int n); /* 0x4e52f0, a random number below n */
+/* the port's: the leader of the side id (AICHAR.sideId, CMFIGHT.attacker), 0 none */
+struct AICHAR *cm_SideLeader(unsigned int side);
+/* the port's: the leader of the side id (AICHAR.sideId, CMFIGHT.attacker), 0 none */
+struct AICHAR *cm_SideLeader(unsigned int side);
 /* the port's: the leader a fighter copy's side names (AICHAR.sideId), 0 none */
 struct AICHAR *cm_SideOf(const struct AICHAR *c);
 /* the port's: the sideId of the side the leader leads, AI_SIDE_NONE for none */
@@ -1068,8 +1072,8 @@ typedef struct CMFIGHT {
   CMPARTY rec; /* the party record as the fight opened, its gone characters dropped */
   struct AICHAR fighters[32];
   CMMEMBERSTATE cuts[CM_FIGHT_MEMBERS]; /* the members' orders: the fight's own, apart from cm_MemberStates */
-  struct AICHAR *attacker, *defender; /* the sides' leaders */
-  struct AICHAR *winner;
+  unsigned int attacker, defender; /* the sides' leaders by their sideId (cm_SideId) */
+  unsigned int winner;
   unsigned int rng;                   /* cm_CutRandom's generator while the fight's code runs */
   struct D3OBJECT *flags[32];         /* the conquest flag objects of the fight scene */
   int nFlags;
@@ -1084,6 +1088,10 @@ typedef struct CMFIGHT {
 } CMFIGHT;
 /* the store selected: the fight whose code runs, else the one this machine shows, else the idle store */
 extern CMFIGHT *cm_Fight;
+/* the selected fight's sides' leaders and its winner, 0 none */
+struct AICHAR *cm_FightAttacker(void);
+struct AICHAR *cm_FightDefender(void);
+struct AICHAR *cm_FightWinner(void);
 int cm_FightSceneOf(const CMFIGHT *f); /* this machine's scene slot of the fight, -1 none (cmfight.c CMFIGHTVIEW) */
 #endif
 /* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_MemberStates */

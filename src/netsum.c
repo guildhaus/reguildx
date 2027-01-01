@@ -814,7 +814,7 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   ns_Uint(r, "clock", cm_Fight->sim.clock);
   ns_Uint(r, "ordersAt", cm_Fight->sim.ordersAt);
   ns_Hex(r, "rng", rng);
-  ns_Int(r, "winner", cm_Fight->winner != 0 ? cm_Fight->winner->netId : -1);
+  ns_Int(r, "winner", cm_Fight->winner != AI_SIDE_NONE ? cm_FightWinner()->netId : -1);
   ns_Int(r, "paused", cm_Fight->paused);
   ns_Int(r, "settled", cm_Fight->sim.settled);
   ns_Int(r, "loot", cm_Fight->sim.loot);
@@ -825,8 +825,8 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
     ns_Int(r, "ware", cm_Fight->sim.wares[i].objId);
     ns_Int(r, "holder", cm_Fight->sim.wares[i].holder);
   }
-  ns_Int(r, "attacker", cm_Fight->attacker != 0 ? cm_Fight->attacker->netId : -1);
-  ns_Int(r, "defender", cm_Fight->defender != 0 ? cm_Fight->defender->netId : -1);
+  ns_Int(r, "attacker", cm_FightAttacker() != 0 ? cm_FightAttacker()->netId : -1);
+  ns_Int(r, "defender", cm_FightDefender() != 0 ? cm_FightDefender()->netId : -1);
   ns_Float(r, "defense", -1, cm_Fight->defenseFactor);
   ns_Int(r, "orderTicks", cm_Fight->orderTicks);
   for (i = 0; i < cm_Fight->nFlags; i++) {

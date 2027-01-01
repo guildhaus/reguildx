@@ -129,7 +129,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
      leftover, which differs between machines */
   memset(&q, 0, sizeof(q));
   for (slot = 0; slot < 16; slot++) {
-    if (cm_Fight->winner != 0)
+    if (cm_Fight->winner != AI_SIDE_NONE)
       return;
     p = &rec->entries[slot];
     if (p != 0)
@@ -250,7 +250,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           else {
             AICHAR *side = cm_SideOf(c);
             r = cm_CutRandom(0xff);
-            if (side == cm_Fight->defender)
+            if (side == cm_FightDefender())
               st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT] * cm_Fight->defenseFactor);
             else
               st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT]);
@@ -398,7 +398,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       } else if (p->storeStep == 1) {
         if (act != 0)
           break;
-        if (cm_SideOf(c) == cm_Fight->attacker)
+        if (cm_SideOf(c) == cm_FightAttacker())
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_OFF_WARENSAVE");
         else
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_DEF_WARENSAVE");
