@@ -105,6 +105,20 @@ pub const TurnClock = extern struct {
     play_flags: u32,
 };
 
+/// What a blend from one animation into the next was made of, which a load makes it again from (ch.c
+/// ch_PutAnims): the animation and key frame it starts at, the one it ends at ("" the mesh's rest pose) and its
+/// length in ticks.
+pub const Blend = extern struct {
+    pub const c_name = "CHBLEND";
+    pub const c_by_value = true;
+
+    from: AnimName,
+    from_frame: i32,
+    to: AnimName,
+    to_frame: i32,
+    length: i32,
+};
+
 /// The place of the cart a body draws in the town.
 pub const CartPlace = extern struct {
     pub const c_name = "CHCARTPLACE";
@@ -139,6 +153,9 @@ pub const Animation = extern struct {
     turn: TurnClock,
     carting: bool,
     cart: CartPlace,
+    /// what the blend in morph was made of: its length delays main's next animation, and the turns and walk ends
+    /// that wait for it
+    blend: Blend,
 };
 
 pub const Body = extern struct {

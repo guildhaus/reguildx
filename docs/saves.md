@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1006f: the original's 0x1005a with a character's
+0x10070: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -54,8 +54,9 @@ move to a key of no scene fails), takes the records as they are, but a body paus
 room's: a country site's workers stand in its outdoor scene, their room a hut; the scene is reserved as play reserved
 it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the objects in its hands, a cart's cart
 where the record's `anim.cart` has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`). A
-blend's morph and a turn's path are made of what the record does not hold and are not made again: the next animation
-starts at once, and a turn ends at its angles when its animation ends (at once without one). An action's scene object
+blend's morph is made again of what `anim.blend` keeps of it (`ch_PutBlend`: the animation and key frame it starts at,
+the one it ends at, its length) and goes on at its clock. A turn's path is made of what the record does not hold and
+is not made again: a turn ends at its angles when its animation ends (at once without one). An action's scene object
 (`ch_ActionObjects`) and step sound frame, each machine's, start none.
 
 ## The port's blocks
@@ -117,7 +118,7 @@ A save holds records as its machine had them, copy marks included; a load makes 
   kind's: its question's window opens per frame.
 
 A load restarts this machine's own scripts, which display; the shared scripts, the bodies and their shared actions go
-on where they were (the walk, above; the shared scripts, below), a blend's next animation and a turn afresh.
+on where they were (the walk, above; the shared scripts, below), a turn afresh.
 
 ## The shared scripts
 

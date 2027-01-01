@@ -190,7 +190,7 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   is the state before`, else `... differs from the state before in: total pos`); netsim prints each line, and fails
   when one could not be written or loaded or a player made none. With every player's test the logs agree; with one
   player's the run desyncs at the first snapshot whose load does not bring back every part, or leaves out what the
-  game goes on from and netsum does not hold (a blend's or a turn's length, docs/saves.md).
+  game goes on from and netsum does not hold (a turn's path, docs/saves.md).
 - **A second game in the same processes** (`--rejoin 240 --minutes 300`, with the scripted run's other
   options): at the first game's 240th minute its host asks for the network quicksave and leaves 15 minutes later as
   the options menu leaves; every game goes back to the main menu, where the host loads the quicksave as the network

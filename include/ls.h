@@ -87,7 +87,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x1006f
+#define LS_VERSION 0x10070
 /* the versions of the original's city files that a new game reads (ls_LoadCity, ls_ReceiveGame): the install's are
    0x10053 (Tutorial) and 0x10056, the original wrote 0x1005a */
 #define LS_CITY_OLDEST 0x10053

@@ -654,6 +654,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   if (a->morph != 0) {
     ns_Int(r, "morphFrame", a->slots[a->morph - 1].frame);
     ns_Int(r, "morphSub", a->slots[a->morph - 1].subFrame);
+    ns_Hex(r, "blend", ns_Fnv32(&a->blend, sizeof(a->blend)));
   }
   if (a->next[0] != 0)
     ns_Str(r, "next", a->next, sizeof(a->next));

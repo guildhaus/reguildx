@@ -1095,6 +1095,20 @@ static D3BGF *ch_MorphMesh(const D3OBJECT *obj) {
   return obj->material ? obj->material->surf[0].mesh : 0;
 }
 static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s);
+
+/* the port's: what the blend was made of, in the record, which the load makes it again from (ch_PutAnims) */
+static void ch_KeepBlend(CHARACTER *ch, const D3ANIMDATA *from, int fromFrame, const D3ANIMDATA *to, int toFrame,
+                         int length) {
+  CHBLEND *b = &ch->anim.blend;
+
+  memset(b, 0, sizeof(*b));
+  strncpy(b->from, from->name, sizeof(b->from) - 1);
+  b->fromFrame = fromFrame;
+  if (to != 0)
+    strncpy(b->to, to->name, sizeof(b->to) - 1);
+  b->toFrame = toFrame;
+  b->length = length;
+}
 /* 0x403c10, ends the current animation, blending from its frame into a morph */
 
 void ch_StopAnim(CHARACTER *ch) {
@@ -1125,6 +1139,7 @@ void ch_StopAnim(CHARACTER *ch) {
             ch_Puppet(ch)->morph->timeout = -1;
           else
             ch_Puppet(ch)->morph->timeout = ch_MorphTimeout;
+          ch_KeepBlend(ch, ch_Puppet(ch)->slot->data, ch_AnimFrame(ch, ch_Puppet(ch)->slot), 0, 0, 4);
         } else
           ch_DropMorph(name);
       }
@@ -1218,6 +1233,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
             ch_Puppet(ch)->morph->timeout = -1;
           else
             ch_Puppet(ch)->morph->timeout = ch_MorphTimeout;
+          ch_KeepBlend(ch, a, ch_AnimFrame(ch, s), ch_Puppet(ch)->next, i, n);
         } else
           ch_DropMorph(name);
       } else
@@ -1814,6 +1830,33 @@ static int ch_CacheAnim(const CHARACTER *ch, const char *name) {
   return d3_LoadAnimStream(path, (char *)name, ch_WalkAnim(anim)) != 0;
 }
 
+/* the blend the record's was made of, started in slot i, 0 when an animation it was made of is not found */
+static D3ANIMSLOT *ch_PutBlend(CHARACTER *ch, int i) {
+  const CHBLEND *b = &ch->anim.blend;
+  D3BGF *mesh = ch_MorphMesh(CH_OBJ(ch));
+  D3ANIMDATA *from, *to = 0;
+  D3ANIMFLAGS none;
+  D3ANIMSLOT *s;
+  char name[0x60];
+
+  if (mesh == 0 || b->from[0] == 0 || !ch_CacheAnim(ch, b->from) || (b->to[0] != 0 && !ch_CacheAnim(ch, b->to)))
+    return 0;
+  from = d3_FindAnim((char *)b->from);
+  if (b->to[0] != 0)
+    to = d3_FindAnim((char *)b->to);
+  if (b->fromFrame < 0 || b->fromFrame >= from->nframes || (to != 0 && (b->toFrame < 0 || b->toFrame >= to->nframes)))
+    return 0;
+  ch_MorphName(ch, name);
+  ch_DropMorph(name);
+  if (!d3anim_CreateMorphAnim(mesh, from, &from->frames[b->fromFrame], to, to != 0 ? &to->frames[b->toFrame] : 0,
+                              to != 0 ? 0 : mesh, name, b->length))
+    return 0;
+  memset(&none, 0, sizeof(none));
+  if ((s = d3anim_StartAnimAt(&CH_OBJ(ch)->material->surf[0], i, name, none)) == 0)
+    ch_DropMorph(name);
+  return s;
+}
+
 void ch_PutAnims(CHARACTER *ch) {
   CHPUPPET *p = ch_Puppet(ch);
   const CHANIMATION *a = &ch->anim;
@@ -1827,7 +1870,15 @@ void ch_PutAnims(CHARACTER *ch) {
   surf = &CH_OBJ(ch)->material->surf[0];
   memset(&none, 0, sizeof(none));
   for (i = 0; i < CH_ANIM_SLOTS; i++) {
-    if (a->slots[i].name[0] == 0 || i + 1 == a->morph || !ch_CacheAnim(ch, a->slots[i].name))
+    if (i + 1 == a->morph) {
+      if ((s = ch_PutBlend(ch, i)) != 0) {
+        ch_PutClock(s, &a->slots[i]);
+        s->timeout = d3t_SceneIndex(ch_Scene(ch)) ? ch_MorphTimeout : -1;
+        p->morph = s;
+      }
+      continue;
+    }
+    if (a->slots[i].name[0] == 0 || !ch_CacheAnim(ch, a->slots[i].name))
       continue;
     if ((s = d3anim_StartAnimAt(surf, i, (char *)a->slots[i].name, none)) == 0)
       continue;

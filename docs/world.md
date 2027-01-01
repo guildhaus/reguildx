@@ -278,7 +278,8 @@ The rules:
 - CHARACTER `anim` (CHANIMATION), where a body's animations stand in the town and in a fight: the clocks of the slots of
   its model that hold its animation, its morph and its sitting, by the slot's index (the engine starts an animation in
   the first free one; another slot's is the presentation's, an idle animation), the animation queued next and the times
-  it plays, its turn's path and its cart's place. World. The objects' step of a tick steps those clocks in the record
+  it plays, its turn's path, its cart's place and what its morph was made of (`blend`, which a load makes it again
+  from). World. The objects' step of a tick steps those clocks in the record
   (src/zig/world/anim_clock.zig, by ch.c `ch_StepClock` in the engine's step of the model, d3_anim.c `d3anim_Step`; ch.c
   `ch_MarkClocks` names the bodies and slots), and the engine's slots take the clocks back to draw them. Where a clock
   asks for root motion, anim_clock.zig moves the body's `pos` and `rot` in the engine's float order, by the matrix the
@@ -303,11 +304,12 @@ The rules:
   place, as a body takes its place (`ch_AdoptPlace`). Not in the record: the path's keys and tangents (the engine's,
   made of the shared code's values); the puppet's copy of the times the animation queued next plays (CHPUPPET
   `nextloops`) is read where the animations are the presentation's. None elsewhere, where the animations are each
-  machine's presentation. Saved by the body's record, whose slots, animation queued next and cart a load makes again
-  (ch.c `ch_PutAnims`, docs/saves.md); netsum: the animation's and the cart's columns in the walk state of `pos` and of
-  a fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`, the slots' indices
-  (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`), the turn's `turnSpeed`,
-  `turnFlags` and `turnPlayFlags` and the times the animation queued next plays (`nextLoops`).
+  machine's presentation. Saved by the body's record, whose slots, morph, animation queued next and cart a load makes
+  again (ch.c `ch_PutAnims`, docs/saves.md); netsum: the animation's and the cart's columns in the walk state of
+  `pos` and of a fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`, the slots'
+  indices (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`), the turn's `turnSpeed`,
+  `turnFlags` and `turnPlayFlags`, the times the animation queued next plays (`nextLoops`) and, with a morph, what it
+  was made of as a hash (`blend`).
 
 ## The heap blocks of the World
 
