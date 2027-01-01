@@ -685,6 +685,13 @@ static int cm_ApplyChangePlayerHe(void *arg);
 static int cm_LongMessageEvent(const unsigned char *text, G17STAT *s);
 static int cm_SetHE(G17SETHEMSG *h, const unsigned char *tail, G17STAT *s);
 static void cm_ChangePlayerHe(const G17CHARCLEARMSG *d);
+static int cm_NewParty(const unsigned char *text, CMNEWPARTYMSG *d, G17STAT *s);
+static int cm_ApplyNewParty(void *arg);
+static int cm_ApplyLeaveParty(void *msg);
+static int cm_ApplyMasterChange(void *msg);
+static int cm_ApplyCancelParty(void *msg);
+static int cm_ApplyCutsceneReady(void *msg);
+static int cm_ApplyPartyPostpone(void *arg);
 static int cm_CreateCharacter(G17CHARMSG *c, G17STAT *s);
 static int cm_ApplyCreateCharacter(void *msg);
 static int cm_TakeOverCharacter(G17TAKEOVERMSG *t, G17STAT *s);
@@ -1807,11 +1814,18 @@ int cm_SendTime(AITIME *t) {
 
 int cm_SendExSysMessage(unsigned char id, void *msg) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_SYS;
   m.data[0] = id;
   if (msg != 0)
     memcpy(&m.data[1], msg, CMSYS_ARGS * sizeof(int));
+  /* a party's postponement is the one system message a region applies in place (aishared.zig sysClass) */
+  if (id == CMSYS_PARTY_POSTPONE) {
+    slot = cm_CallHere(CMMSG_SYS, cm_ApplyPartyPostpone, &m);
+    if (slot != -2)
+      return slot;
+  }
   return cm_QueueSend(&m);
 }
 /* 0x4c4e00, message 0x21: has the server kill the character netId (mode 1, or gm_MayRemoveChar's 0 to keep it) */
@@ -1889,19 +1903,27 @@ void cm_SendDropEvidence(int id, int netId, int value) {
 
 int cm_SendNewParty(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_NEW_PARTY;
   cm_SetLongMsg(sizeof(CMPARTY), p);
+  slot = cm_CallHereText(&m, cm_ApplyNewParty);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4fd0, message 0x2a: removes the member netId from the scene party partyId (cm_RemovePartyMember) */
 
 int cm_SendLeaveParty(int partyId, int member) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_LEAVE_PARTY;
   m.leaveParty.partyId = partyId;
   m.leaveParty.member = member;
+  slot = cm_CallHere(CMMSG_LEAVE_PARTY, cm_ApplyLeaveParty, &m.leaveParty);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5010, message 0x2b: asks to remove the entry `entry` from the holder's object list (objId -1: the
@@ -2554,15 +2576,21 @@ void cm_SendCancelParty(int partyId) {
 
   m.type = CMMSG_CANCEL_PARTY;
   m.cancelParty.partyId = partyId;
+  if (cm_CallHere(CMMSG_CANCEL_PARTY, cm_ApplyCancelParty, &m.cancelParty) != -2)
+    return;
   cm_QueueSend(&m);
 }
 /* 0x4c5f20, message 0x59 (0x48 bytes of p) */
 
 int cm_SendCutsceneReady(void *p) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_CUTSCENE_READY;
   memcpy(m.data, p, 0x48);
+  slot = cm_CallHere(CMMSG_CUTSCENE_READY, cm_ApplyCutsceneReady, &m);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5f60, sends message 0x5a: the action point delta b of character a (its handler 0x4ccaa0 adds it to +0x194,
@@ -2722,10 +2750,14 @@ int cm_SendCommand(void *p) {
 
 int cm_SendMasterChange(CMPARTY *p, AICHAR *q) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_MASTER_CHANGE;
   m.master.partyId = p->id;
   m.master.masterId = q->netId;
+  slot = cm_CallHere(CMMSG_MASTER_CHANGE, cm_ApplyMasterChange, &m.master);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c6230, message 0x66 'nCTa' (reserve an effect, the id at p[1]); returns what cm_QueueSend returns */
@@ -4547,7 +4579,7 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       hmt_SetPendingElection(msg.sys.arg[0]);
       break;
     case CMSYS_PARTY_POSTPONE: /* the port's */
-      if (cm_PartyPostponeArrived(msg.sys.arg) == 0)
+      if (cm_ApplyPartyPostpone(&msg) != 0)
         ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_PARTY_END: /* an older recording's: every party ends in its shared run */
@@ -4609,6 +4641,9 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
   /* the port's: run in place (cm_RunHere) the slot's state comes from the result; the original returned 0 */
   return ret == CM_SLOT_REFUSED;
 }
+
+/* msg the whole system message */
+static int cm_ApplyPartyPostpone(void *msg) { return cm_PartyPostponeArrived(((G17MSG *)msg)->sys.arg) == 0; }
 /* 0x4c8de0, handler of type 0x21: kills the character the message names (its netId) with its mode
    (cm_SendKillCharacter), after stopping the event script it runs. The port's: he leaves his job in place
    (sv_SetJobHere), where the original's sv_MoveToGroup sent the job kind from every machine that ran it */
@@ -4825,14 +4860,15 @@ int cm_ExMemberState(G17MSG *m, G17STAT *s) {
    took both from the message, where its server wrote them, and the port's server relays it as sent. With every
    party record in use no party is made and the message refused; the original went on to read the missing record */
 
-int cm_ExNewParty(G17MSG *m, G17STAT *s) {
+int cm_ExNewParty(G17MSG *m, G17STAT *s) { return cm_NewParty(cm_LongMessage_arr, &m->newParty, s); }
+
+/* the party of the long message text, d its message's seed */
+static int cm_NewParty(const unsigned char *text, CMNEWPARTYMSG *d, G17STAT *s) {
   char buf[sizeof(CMPARTY)];
   CMPARTY *o;
-  CMNEWPARTYMSG *d;
   int ret = 0;
 
-  memcpy(buf, cm_LongMessage_arr, sizeof(buf));
-  d = &m->newParty;
+  memcpy(buf, text, sizeof(buf));
   d->seed = cm_DrawSeed();
   o = cm_AllocParty(buf);
   if (o != 0) {
@@ -4851,6 +4887,12 @@ int cm_ExNewParty(G17MSG *m, G17STAT *s) {
   ai_Ids.nextPartyId++;
   return ret;
 }
+
+static int cm_ApplyNewParty(void *arg) {
+  CMHERETEXT *t = arg;
+
+  return cm_NewParty(t->text, &t->m->newParty, 0);
+}
 /* the handler of the numbers that nothing sends, kept so that no other shifts: the original's cutscene alloc 0x28
    (0x4c9340), party member 0x29 (0x4c93b0) and fighter's damage 0x52 (0x4cc330); refused */
 
@@ -4863,12 +4905,21 @@ int cm_ExRefused(G17MSG *m, G17STAT *s) {
 /* 0x4c9400, message 0x2a: removes the member netId (data[4]) from the scene party data[0] */
 
 int cm_ExLeaveParty(G17MSG *m, G17STAT *s) {
-  if (cm_PartyById(m->leaveParty.partyId) == 0)
-    return 1;
-  if (cm_RemovePartyMember(m->leaveParty.partyId, m->leaveParty.member) == 0)
-    return 1;
-  if (s != 0)
+  int r;
+
+  r = cm_ApplyLeaveParty(&m->leaveParty);
+  if (r == 0 && s != 0)
     s->state = CM_SLOT_DONE;
+  return r;
+}
+
+static int cm_ApplyLeaveParty(void *msg) {
+  G17PARTYMSG *l = msg;
+
+  if (cm_PartyById(l->partyId) == 0)
+    return 1;
+  if (cm_RemovePartyMember(l->partyId, l->member) == 0)
+    return 1;
   return 0;
 }
 /* 0x4c9450, handler of type 0x2b: removes from the holder data[0] (gm_FindById: a building, a character or an
@@ -6954,30 +7005,44 @@ static int cm_ApplyChrDelete(void *msg) {
    s->state is 1 */
 
 int cm_ExCancelParty(G17MSG *m, G17STAT *s) {
-  if (cm_EndParty(m->cancelParty.partyId) == 0)
-    return 1;
-  if (s != 0) {
+  int r;
+
+  r = cm_ApplyCancelParty(&m->cancelParty);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
-  return 0;
+  return r;
 }
+
+static int cm_ApplyCancelParty(void *msg) { return cm_EndParty(((G17PARTYIDMSG *)msg)->partyId) == 0; }
 /* 0x4cca10, handler of message 0x59 (cm_SendCutsceneReady): marks the party m->ready.partyId ready (CMPARTY.ready)
    and sets its 16 members' AICHAR.partyId to it; s->state is 2 (refused) when the check refuses, 1 when done */
 
 int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyCutsceneReady(m);
+  if (s != 0) {
+    s->state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
+    if (r == 0) {
+      s->kind = 0;
+      s->ref = 0;
+    }
+  }
+  return r;
+}
+
+/* msg the whole message, as its check takes it */
+static int cm_ApplyCutsceneReady(void *msg) {
+  G17MSG *m = msg;
   CMPARTY *q;
   AICHAR *c;
   int i;
 
-  if (cm_CheckCutsceneReady(m) != 0) {
-    if (s != 0)
-      s->state = CM_SLOT_REFUSED;
+  if (cm_CheckCutsceneReady(m) != 0)
     return 1;
-  }
-  if (s != 0)
-    s->state = CM_SLOT_REFUSED;
   q = cm_PartyById(m->ready.partyId);
   if (q != 0)
     q->ready = 1;
@@ -6985,11 +7050,6 @@ int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
     c = gm_FindChar(m->ready.members[i]);
     if (c != 0)
       c->partyId = m->ready.partyId;
-  }
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    s->kind = 0;
-    s->ref = 0;
   }
   return 0;
 }
@@ -7392,23 +7452,29 @@ static int cm_AlchemistOrder(AHMORDER *o, int *done) {
    the character m->master.masterId as its host (CMPARTY.host); s->state 2, then 1; returns 1 when the party is gone */
 
 int cm_ExMasterChange(G17MSG *m, G17STAT *s) {
-  CMPARTY *q;
+  int r;
 
+  r = cm_ApplyMasterChange(&m->master);
   if (s != 0) {
-    s->state = CM_SLOT_REFUSED;
+    s->state = r == 0 ? CM_SLOT_DONE : CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  q = cm_PartyById(m->master.partyId);
+  return r;
+}
+
+static int cm_ApplyMasterChange(void *msg) {
+  G17MASTERMSG *h = msg;
+  CMPARTY *q;
+
+  q = cm_PartyById(h->partyId);
   if (q == 0)
     return 1;
-  q->host = m->master.masterId;
+  q->host = h->masterId;
   /* the port's: a cutscene runs on a copy of its record (cmscene.c cm_RunParty), which sees the change as the
      original's record did */
-  if ((q = cm_RunningCopy(m->master.partyId)) != 0)
-    q->host = m->master.masterId;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
+  if ((q = cm_RunningCopy(h->partyId)) != 0)
+    q->host = h->masterId;
   return 0;
 }
 /* 0x4cd180, handler of message 0x66: 'nCTa' reserves the effect m->effect.effectId, 'nCTd' stops it;
