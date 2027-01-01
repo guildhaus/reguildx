@@ -644,6 +644,14 @@ static int cm_ApplyAlchemistOrder(void *order);
 static int cm_AlchemistOrder(AHMORDER *o, int *done);
 static int cm_RaiseDead(GVRAISE *r);
 static int cm_CreateAlchemist(AHMCREATEMSG *c);
+static int cm_ApplyMoveGoods(void *msg);
+static int cm_ApplyMoveGoodsUnchecked(void *msg);
+static int cm_ApplyMoveObject(void *msg);
+static int cm_ApplyRemoveOwned(void *msg);
+static int cm_ApplyGoodsDelta(const G17GOODSMSG *d);
+static int cm_ApplySellObjekt(void *msg);
+static int cm_MakeGoods(G17MAKEMSG *mk, G17STAT *s);
+static int cm_ApplyMakeGoods(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1464,30 +1472,39 @@ void cm_SendDeleteObject(int objectId) {
 
 int cm_SendMoveGoods(int from, int to, unsigned char town, int amount) {
   G17MSG m;
+  int slot;
 
   m.moveGoods.from = from;
   m.moveGoods.to = to;
   m.type = CMMSG_MOVE_GOODS;
   m.moveGoods.town = town;
   m.moveGoods.amount = amount;
+  slot = cm_CallHere(CMMSG_MOVE_GOODS, cm_ApplyMoveGoods, &m.moveGoods);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4830, message 0x10; returns the send slot (cm_QueueSend) */
 
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town, int amount) {
   G17MSG m;
+  int slot;
 
   m.moveGoods.from = from;
   m.moveGoods.to = to;
   m.type = CMMSG_MOVE_GOODS_UNCHECKED;
   m.moveGoods.town = town;
   m.moveGoods.amount = amount;
+  slot = cm_CallHere(CMMSG_MOVE_GOODS_UNCHECKED, cm_ApplyMoveGoodsUnchecked, &m.moveGoods);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4880, message 0x11; returns the message's slot handle (gm_SyncMarket waits on it) */
 
 int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned char town, int price) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_SELL_OBJEKT;
   m.sell.buyer = buyer;
@@ -1496,28 +1513,39 @@ int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned cha
   m.sell.town = town;
   m.sell.count = count;
   m.sell.price = price;
+  slot = cm_CallHere(CMMSG_SELL_OBJEKT, cm_ApplySellObjekt, &m);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c48e0, message 0x12: produce goods; returns the send slot (cm_QueueSend) */
 
 int cm_SendMakeGoods(int objId, int item, int runs) {
   G17MSG m;
+  int slot;
 
   m.make.objId = objId;
   m.type = CMMSG_MAKE_GOODS;
   m.make.item = item;
   m.make.runs = runs;
+  slot = cm_CallHere(CMMSG_MAKE_GOODS, cm_ApplyMakeGoods, &m.make);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4920, message 0x13: the cart route; returns the send slot (cm_QueueSend) */
 
 int cm_SendCartRoute(int to, int from, int objId) {
   G17MSG m;
+  int slot;
 
   m.move.to = to;
   m.type = CMMSG_MOVE_OBJECT;
   m.move.from = from;
   m.move.objId = objId;
+  slot = cm_CallHere(CMMSG_MOVE_OBJECT, cm_ApplyMoveObject, &m.move);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4960, message 0x14 */
@@ -1793,11 +1821,15 @@ int cm_SendLeaveParty(int partyId, int member) {
 
 int cm_SendMoveObject(int holder, int objId, int entry) {
   G17MSG m;
+  int slot;
 
   m.type = CMMSG_REMOVE_OWNED;
   m.remove.holder = holder;
   m.remove.objId = objId;
   m.remove.entry = entry;
+  slot = cm_CallHere(CMMSG_REMOVE_OWNED, cm_ApplyRemoveOwned, &m.remove);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c5050, message 0x2c: sets the plant of the type at the cell (x, z) of the building's vegetation map (fall: its fall model,
@@ -2093,6 +2125,10 @@ void cm_SendGoodsDelta(GMSTOCK *p, unsigned char town) {
   m.goods.currentDemand = t.currentDemand;
   m.goods.demandCarry = t.demandCarry;
   m.goods.price = t.price;
+  if (cm_HereWithoutSlot(CMMSG_GOODS_DELTA)) {
+    cm_ApplyGoodsDelta(&m.goods);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c5800, message 0x41 (0x3a bytes of p) */
@@ -3080,42 +3116,61 @@ int cm_ExDeleteObject(G17MSG *m, G17STAT *s) {
    cm_CheckMoveGoods checks) and adds it to the from holder, -1: none */
 
 int cm_ExMoveGoods(G17MSG *m, G17STAT *s) {
-  if (m->moveGoods.to != -1) {
-    m->moveGoods.to = cm_ResolveId(m->moveGoods.to);
-    if (gm_TakeObjekt(m->moveGoods.to,
-                      ai_Towns[m->moveGoods.town].moneyGood,
-                      m->moveGoods.amount) == 0)
-      return 1;
-  }
-  if (m->moveGoods.from != -1) {
-    m->moveGoods.from = cm_ResolveId(m->moveGoods.from);
-    if (gm_AddObjekt(m->moveGoods.from,
-                     ai_Towns[m->moveGoods.town].moneyGood,
-                     m->moveGoods.amount) == 0)
-      return 1;
-  }
-  if (s != 0)
+  int r;
+
+  r = cm_ApplyMoveGoods(&m->moveGoods);
+  if (r == 0 && s != 0)
     s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the money moved; 1 when a holder is unknown or cannot pay */
+static int cm_ApplyMoveGoods(void *msg) {
+  G17MOVEGOODSMSG *g = msg;
+
+  if (g->to != -1) {
+    g->to = cm_ResolveId(g->to);
+    if (gm_TakeObjekt(g->to,
+                      ai_Towns[g->town].moneyGood,
+                      g->amount) == 0)
+      return 1;
+  }
+  if (g->from != -1) {
+    g->from = cm_ResolveId(g->from);
+    if (gm_AddObjekt(g->from,
+                     ai_Towns[g->town].moneyGood,
+                     g->amount) == 0)
+      return 1;
+  }
   return 0;
 }
 /* 0x4c7010, handler of type 0x10: as cm_ExMoveGoods (takes the player's money good from the to holder and adds
    it to the from holder) but unchecked: gm_AddNegative / gm_AddObjekt, no failure */
 
 int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
-  if (m->moveGoods.to != -1) {
-    m->moveGoods.to = cm_ResolveId(m->moveGoods.to);
-    gm_AddNegative(m->moveGoods.to,
-                   ai_Towns[m->moveGoods.town].moneyGood,
-                   m->moveGoods.amount);
-  }
-  if (m->moveGoods.from != -1) {
-    m->moveGoods.from = cm_ResolveId(m->moveGoods.from);
-    gm_AddObjekt(m->moveGoods.from,
-                 ai_Towns[m->moveGoods.town].moneyGood,
-                 m->moveGoods.amount);
-  }
-  if (s != 0)
+  int r;
+
+  r = cm_ApplyMoveGoodsUnchecked(&m->moveGoods);
+  if (r == 0 && s != 0)
     s->state = CM_SLOT_DONE;
+  return r;
+}
+
+static int cm_ApplyMoveGoodsUnchecked(void *msg) {
+  G17MOVEGOODSMSG *g = msg;
+
+  if (g->to != -1) {
+    g->to = cm_ResolveId(g->to);
+    gm_AddNegative(g->to,
+                   ai_Towns[g->town].moneyGood,
+                   g->amount);
+  }
+  if (g->from != -1) {
+    g->from = cm_ResolveId(g->from);
+    gm_AddObjekt(g->from,
+                 ai_Towns[g->town].moneyGood,
+                 g->amount);
+  }
   return 0;
 }
 /* 0x4c70b0, handler of type 0x11, "cm_ExSellObjekt": moves count of the goods item from the seller (a building's,
@@ -3124,6 +3179,19 @@ int cm_ExMoveGoodsUnchecked(G17MSG *m, G17STAT *s) {
    kind 0x2a / 0x116) of the own player character gives the status text of its building and a sound */
 
 int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplySellObjekt(m);
+
+  if (r == 0 && s != 0) {
+    s->state = CM_SLOT_DONE;
+    if (m->sell.buyer != -1)
+      cm_SetSlotValue(s, CM_SLOT_OBJECT, cm_HereRef);
+  }
+  return r;
+}
+
+/* the sale of the message at msg, as the handler says; the object bought the slot's value (cm_KeepValue) */
+static int cm_ApplySellObjekt(void *msg) {
+  G17MSG *m = msg;
   AICHAR *r1;
   AIOBJ *y;
   AIOBJ *o2;
@@ -3330,11 +3398,6 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
   }
   if (m->sell.buyer != -1)
     cm_KeepValue(CM_SLOT_OBJECT, o2);
-  if (s != 0) {
-    s->state = CM_SLOT_DONE;
-    if (m->sell.buyer != -1)
-      cm_SetSlotValue(s, CM_SLOT_OBJECT, o2);
-  }
   return 0;
 }
 /* 0x4c78c0, handler of type 0x12: the workshop object y (kind 0x2a / 0x116, its building's owner r) makes up to
@@ -3344,7 +3407,10 @@ int cm_ExSellObjekt(G17MSG *m, G17STAT *s) {
    more in a store 0x2a; reserve AI_GOODS_RESERVE_QUARTERS for the goods kinds 0x17 / 0x25 of an owner of kind 6 / 7);
    its price value goes to the building's round sum and the owner's AIPLAYERREC.madeValue */
 
-int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
+int cm_ExMakeGoods(G17MSG *m, G17STAT *s) { return cm_MakeGoods(&m->make, s); }
+
+/* the goods made as the handler says, its slot s (0 in place: a refusal's kind kept, cm_KeepValue) */
+static int cm_MakeGoods(G17MAKEMSG *mk, G17STAT *s) {
   AIOBJ *y;
   const AIOBJPROTO *g;
   int n;
@@ -3355,16 +3421,16 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
   AIPLAYERREC *f;
   int i, v;
 
-  m->make.objId = cm_ResolveId(m->make.objId);
-  if (gm_FindById(0, &y, 0, m->make.objId) == 0)
+  mk->objId = cm_ResolveId(mk->objId);
+  if (gm_FindById(0, &y, 0, mk->objId) == 0)
     return 1;
   if (y->proto != ob_LAGERFLAECHE && y->proto != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
   r = gm_ObjectBuildingOwner(y);
   if (r == 0)
     return 1;
-  g = &ai_ObjProtos[m->make.item];
-  n = m->make.runs;
+  g = &ai_ObjProtos[mk->item];
+  n = mk->runs;
   pp = g->need;
   for (i = 4; i != 0; i--, pp++) {
     if (pp[4] != 0) {
@@ -3377,7 +3443,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
       }
     }
   }
-  v = gm_FreeCapacity(y, m->make.item, g->batch * n) / g->batch;
+  v = gm_FreeCapacity(y, mk->item, g->batch * n) / g->batch;
   if (n >= v)
     n = v;
   if (n == 0) {
@@ -3400,11 +3466,11 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         gm_RemoveObject(&AI_OBJ_LINKS(y)->list, g->in[i]);
     }
   }
-  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, m->make.item);
+  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, mk->item);
   if (o != 0) {
     o->count += g->batch * n;
   } else {
-    o = gm_CreateObject(y->objId, m->make.item, g->batch * n);
+    o = gm_CreateObject(y->objId, mk->item, g->batch * n);
     if (o == 0) {
       cm_KeepValue(6, 0);
       if (s != 0)
@@ -3417,7 +3483,7 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
         (y->proto == ob_LAGERFLAECHE || y->proto == ob_LAGERFLAECHE_ALLGEMEIN) && ai_IsHuman(r))
       o->reserve = AI_GOODS_RESERVE_QUARTERS;
   }
-  v = (int)(gm_ItemPrice(m->make.item, 100) * n);
+  v = (int)(gm_ItemPrice(mk->item, 100) * n);
   b = gm_ObjectBuilding(y);
   if (b != 0)
     b->roundIncome += v;
@@ -3426,16 +3492,29 @@ int cm_ExMakeGoods(G17MSG *m, G17STAT *s) {
     f->madeValue += v;
   if (s != 0) {
     s->state = CM_SLOT_DONE;
-    if (m->make.objId != -1)
+    if (mk->objId != -1)
       cm_SetSlotValue(s, CM_SLOT_OBJECT, o);
   }
   return 0;
 }
+
+static int cm_ApplyMakeGoods(void *msg) { return cm_MakeGoods(msg, 0); }
 /* 0x4c7c30, handler of type 0x13: moves the object m->move.objId from the list of the holder m->move.from (a
    building's, an object's or a character's, gm_FindById) to the front of the list of m->move.to and makes that its
    owner; 1 when a holder or the object is not found */
 
 int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
+  int r;
+
+  r = cm_ApplyMoveObject(&m->move);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* 1 when a holder or the object is not found */
+static int cm_ApplyMoveObject(void *msg) {
+  G17MOVEMSG *v = msg;
   AIBLD *x;
   AIOBJ *y;
   AICHAR *z;
@@ -3443,8 +3522,8 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   AIOBJ **to;
   AIOBJ *prev;
 
-  m->move.from = cm_ResolveId(m->move.from);
-  if (gm_FindById(&x, &y, &z, m->move.from) == 0)
+  v->from = cm_ResolveId(v->from);
+  if (gm_FindById(&x, &y, &z, v->from) == 0)
     return 1;
   if (x != 0)
     from = &AI_BLD_OBJECTS(x);
@@ -3452,8 +3531,8 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
     from = &AI_OBJ_LINKS(y)->list;
   else
     from = &AI_CHAR_OBJECTS(z);
-  m->move.to = cm_ResolveId(m->move.to);
-  if (gm_FindById(&x, &y, &z, m->move.to) == 0)
+  v->to = cm_ResolveId(v->to);
+  if (gm_FindById(&x, &y, &z, v->to) == 0)
     return 1;
   if (x != 0)
     to = &AI_BLD_OBJECTS(x);
@@ -3461,10 +3540,10 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
     to = &AI_OBJ_LINKS(y)->list;
   else
     to = &AI_CHAR_OBJECTS(z);
-  m->move.objId = cm_ResolveId(m->move.objId);
+  v->objId = cm_ResolveId(v->objId);
   prev = 0;
   for (y = *from; y != 0; y = AI_OBJ_LINKS(y)->next) {
-    if (y->objId == m->move.objId) {
+    if (y->objId == v->objId) {
       if (prev == 0)
         *from = AI_OBJ_LINKS(y)->next;
       else
@@ -3475,11 +3554,9 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
   }
   if (y == 0)
     return 1;
-  y->heldBy = m->move.to;
+  y->heldBy = v->to;
   AI_OBJ_LINKS(y)->next = *to;
   *to = y;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c7d80, handler of type 0x14: removes the message's item from the workshop object's list when the list
@@ -4606,38 +4683,47 @@ int cm_ExLeaveParty(G17MSG *m, G17STAT *s) {
    gm_RemoveOwned's non-0 result; 0 and the state 1 when removed (the state 2 before) */
 
 int cm_ExRemoveOwned(G17MSG *m, G17STAT *s) {
+  int r;
+
+  if (s != 0)
+    s->state = CM_SLOT_REFUSED;
+  r = cm_ApplyRemoveOwned(&m->remove);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the entry removed; -1, -2 or gm_RemoveOwned's result as the handler returns */
+static int cm_ApplyRemoveOwned(void *msg) {
+  const G17REMOVEMSG *v = msg;
   AIBLD *bld;
   AIOBJ *obj;
   AICHAR *chr;
   int r;
 
-  if (s != 0)
-    s->state = CM_SLOT_REFUSED;
-  gm_FindById(&bld, &obj, &chr, m->remove.holder);
+  gm_FindById(&bld, &obj, &chr, v->holder);
   if (bld != 0) {
-    if (m->remove.objId == -1)
-      r = gm_RemoveOwned(&AI_BLD_OBJECTS(bld), m->remove.entry);
+    if (v->objId == -1)
+      r = gm_RemoveOwned(&AI_BLD_OBJECTS(bld), v->entry);
     else {
-      obj = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, m->remove.objId);
+      obj = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, v->objId);
       if (obj != 0)
-        r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, m->remove.entry);
+        r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, v->entry);
       else
         return -2;
     }
     if (r != 0)
       return r;
   } else if (chr != 0) {
-    r = gm_RemoveOwned(&AI_CHAR_OBJECTS(chr), m->remove.entry);
+    r = gm_RemoveOwned(&AI_CHAR_OBJECTS(chr), v->entry);
     if (r != 0)
       return r;
   } else if (obj != 0) {
-    r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, m->remove.entry);
+    r = gm_RemoveOwned(&AI_OBJ_LINKS(obj)->list, v->entry);
     if (r != 0)
       return r;
   } else
     return -1;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c9520, handler of type 0x2c: sets the plant m->plant at its cell of the building's vegetation map (in the
@@ -5698,20 +5784,28 @@ int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
    the goods record (gm_FindGoods) of its player and item */
 
 int cm_ExGoodsDelta(G17MSG *m, G17STAT *s) {
-  GMSTOCK *g;
+  int r;
 
-  g = gm_FindGoods(m->goods.town, m->goods.item);
-  if (g == 0)
-    return 1;
-  g->demand += m->goods.demand;
-  g->currentDemand += m->goods.currentDemand;
-  g->demandCarry += m->goods.demandCarry;
-  g->price += m->goods.price;
-  if (s != 0) {
+  r = cm_ApplyGoodsDelta(&m->goods);
+  if (r == 0 && s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
     s->ref = 0;
   }
+  return r;
+}
+
+/* the deltas added to the town's goods record; 1: no such record */
+static int cm_ApplyGoodsDelta(const G17GOODSMSG *d) {
+  GMSTOCK *g;
+
+  g = gm_FindGoods(d->town, d->item);
+  if (g == 0)
+    return 1;
+  g->demand += d->demand;
+  g->currentDemand += d->currentDemand;
+  g->demandCarry += d->demandCarry;
+  g->price += d->price;
   return 0;
 }
 /* 0x4cb7c0, message 0x41 (cm_SendLoadStatistics): restores the statistics record from the message's 0x3a-byte payload */
