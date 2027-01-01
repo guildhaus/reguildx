@@ -290,16 +290,19 @@ The rules:
   code's starts and changes of the slots and of the animation queued next write the record first, and the slot takes
   the record's values to draw them (ch.c `ch_StartAnim`, `ch_ReleaseAnim`, `ch_SetAnimWord` and the others in ch.h,
   `ch_SetNext`); it reads a slot's frame and flags from the record (`ch_AnimFrame`, `ch_AnimWord`). A start takes the
-  started slot whole, as the engine chose it (the first free one) and left its stop place and radius from the slot's
-  last use; a release clears the name and the play bit of every slot of that name, as the engine's does, whether the
-  shared code releases it or the step ends an animation without hold (`ch_StepClock`). A turn starts in the record as
-  the engine starts a path (`ch_StartTurn`) and its path takes the record's clock; its end clears it (`ch_EndTurn`,
-  `ch_TurnEnded` reads it), and so does the step when the engine frees a path that ends without hold.
+  started slot, as the engine chose it (the first free one), but for its stop place and radius: the record's clock
+  keeps them from the slot's last use by the shared code's walk (`ch_SetAnimStop`, `ch_SetAnimRadius`), and the slot
+  takes them, where the engine's slot keeps its own too, which a walk inside a building that only some machines show
+  sets (`ch_ClearClock`); a release clears the name and the play bit of every slot of that name, as the engine's
+  does, whether the shared code releases it or the step ends an animation without hold (`ch_StepClock`). A turn starts
+  in the record as the engine starts a path (`ch_StartTurn`) and its path takes the record's clock; its end clears it
+  (`ch_EndTurn`, `ch_TurnEnded` reads it), and so does the step when the engine frees a path that ends without hold.
   The cart's place, its angles and its body's place at its last move are written in the record first, and the cart's
   engine object follows (`ch_AttachTransport`, `ch_PlaceTransport`; `d3_YawTo` reads the object, which stands at the
   record's place). Before and after each tick's step and at the minute before its hash (ch.c `ch_KeepAnims`) the
-  record names the body's slots by their indices and clears the others; a body whose animations become the shared
-  code's (made, entering the town, a fight's copy) takes its model's slots, the animation queued next with its times
+  record names the body's slots by their indices and clears the others but for their stop places, as it clears a body
+  whose animations are not the shared code's; a body whose animations become the shared code's (made, entering the
+  town, a fight's copy) takes its model's slots but for their stop places, the animation queued next with its times
   and its path there, and a cart that becomes the shared code's (attached before, brought into the town) its object's
   place, as a body takes its place (`ch_AdoptPlace`). Not in the record: the path's keys and tangents (the engine's,
   made of the shared code's values); the puppet's copy of the times the animation queued next plays (CHPUPPET

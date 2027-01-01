@@ -1664,8 +1664,41 @@ void ch_TakeMotion(void) {
     }
 }
 
+/* the clock cleared but for its stop place: only the shared code's walk sets it (ch_SetAnimStop, ch_SetAnimRadius),
+   and the engine's start keeps a slot's, so the next walk started in the slot starts with it. The model's slot holds
+   this machine's own too (a walk inside a building it shows), which the clock never takes */
+static void ch_ClearClock(CHANIMCLOCK *c) {
+  WVECTOR pos = c->stopPos;
+  float radius = c->stopRadius;
+
+  memset(c, 0, sizeof(*c));
+  c->stopPos = pos;
+  c->stopRadius = radius;
+}
+
+/* the record cleared but for its clocks' stop places (ch_ClearClock) */
+static void ch_ClearAnims(CHANIMATION *a) {
+  CHANIMCLOCK c[CH_ANIM_SLOTS];
+  int i;
+
+  memcpy(c, a->slots, sizeof(c));
+  memset(a, 0, sizeof(*a));
+  for (i = 0; i < CH_ANIM_SLOTS; i++) {
+    a->slots[i].stopPos = c[i].stopPos;
+    a->slots[i].stopRadius = c[i].stopRadius;
+  }
+}
+
+/* the clock's stop place into the engine's slot */
+static void ch_PutStop(D3ANIMSLOT *s, const CHANIMCLOCK *c) {
+  s->stopPos.x = c->stopPos.x;
+  s->stopPos.y = c->stopPos.y;
+  s->stopPos.z = c->stopPos.z;
+  s->stopRadius = c->stopRadius;
+}
+
 /* a morph's animation is named by the body's place in this machine's order of creation (ch_MorphName): the clock
-   names it alike on every machine */
+   names it alike on every machine. The clock keeps its stop place (ch_ClearClock) */
 static void ch_TakeClock(CHANIMCLOCK *c, const D3ANIMSLOT *s, int morph) {
   memset(c->name, 0, sizeof(c->name));
   if (s->data != 0)
@@ -1682,10 +1715,6 @@ static void ch_TakeClock(CHANIMCLOCK *c, const D3ANIMSLOT *s, int morph) {
   c->fadeEnd = s->fadeEnd;
   c->fadeFrom = s->fadeFrom;
   c->fadeTo = s->fadeTo;
-  c->stopPos.x = s->stopPos.x;
-  c->stopPos.y = s->stopPos.y;
-  c->stopPos.z = s->stopPos.z;
-  c->stopRadius = s->stopRadius;
   c->flags = s->flagWord;
   c->rootFlags = s->rootFlags;
   memcpy(&c->playFlags, &s->flags.b[8], sizeof(c->playFlags));
@@ -1742,7 +1771,7 @@ static void ch_AdoptAnims(CHARACTER *ch) {
   const D3ANIMSLOT *slots = CH_OBJ(ch)->material->surf[0].slots;
   int i;
 
-  memset(a, 0, sizeof(*a));
+  ch_ClearAnims(a);
   for (i = 0; i < CH_ANIM_SLOTS; i++)
     ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
   if (p->next != 0) {
@@ -1762,7 +1791,7 @@ static void ch_KeepAnim(CHARACTER *ch) {
   int i;
 
   if (!ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material) {
-    memset(a, 0, sizeof(*a));
+    ch_ClearAnims(a);
     p->animsKept = 0;
     return;
   }
@@ -1773,7 +1802,7 @@ static void ch_KeepAnim(CHARACTER *ch) {
   mine = ch_ClockSlots(ch);
   for (i = 0; i < CH_ANIM_SLOTS; i++)
     if (!(mine >> i & 1))
-      memset(&a->slots[i], 0, sizeof(a->slots[i]));
+      ch_ClearClock(&a->slots[i]);
   a->main = ch_SlotOf(ch, p->slot);
   if (a->main != 0 && a->slots[a->main - 1].name[0] == 0)
     a->main = 0;
@@ -1805,10 +1834,7 @@ static void ch_PutClock(D3ANIMSLOT *s, const CHANIMCLOCK *c) {
   s->fadeEnd = c->fadeEnd;
   s->fadeFrom = c->fadeFrom;
   s->fadeTo = c->fadeTo;
-  s->stopPos.x = c->stopPos.x;
-  s->stopPos.y = c->stopPos.y;
-  s->stopPos.z = c->stopPos.z;
-  s->stopRadius = c->stopRadius;
+  ch_PutStop(s, c);
   s->flagWord = c->flags;
   s->rootFlags = c->rootFlags;
   memcpy(&s->flags.b[8], &c->playFlags, sizeof(c->playFlags));
@@ -1878,6 +1904,7 @@ void ch_PutAnims(CHARACTER *ch) {
       }
       continue;
     }
+    ch_PutStop(&surf->slots[i], &a->slots[i]);
     if (a->slots[i].name[0] == 0 || !ch_CacheAnim(ch, a->slots[i].name))
       continue;
     if ((s = d3anim_StartAnimAt(surf, i, (char *)a->slots[i].name, none)) == 0)
@@ -1925,8 +1952,10 @@ D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph) {
   D3ANIMSLOT *s = d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f);
   CHANIMCLOCK *c = ch_Clock(ch, s);
 
-  if (c != 0)
+  if (c != 0) {
     ch_TakeClock(c, s, morph);
+    ch_PutStop(s, c);
+  }
   return s;
 }
 
