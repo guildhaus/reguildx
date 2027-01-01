@@ -697,6 +697,10 @@ static int ls_SelectTown(void) {
   return scene;
 }
 
+/* an object's name without the mark a hidden object's takes in a saved scene ('!', as d3_FindObject reads it): a
+   load hides again what was hidden when the scene was saved, so a path names the object the same either way */
+static const char *ls_BareName(const char *name) { return name[0] == '!' ? name + 1 : name; }
+
 static D3OBJECT *ls_BuildingModel(int k) {
   return k >= 0 && k < AI_MAX_BUILDINGS && ai_Buildings[k].type != 0 ? AI_BLD_VIEW(&ai_Buildings[k])->object : 0;
 }
@@ -755,18 +759,18 @@ static int ls_ObjectPath(const D3OBJECT *o, LSOBJSTEP *path) {
     }
     if (i == 1 && building >= 0) {
       memset(path[i].name, 0, sizeof(path[i].name));
-      strncpy(path[i].name, o->name, sizeof(path[i].name) - 1);
+      strncpy(path[i].name, ls_BareName(o->name), sizeof(path[i].name) - 1);
       path[i].k = 0;
       continue;
     }
     k = 0;
     for (s = o->parent != 0 ? o->parent->child : d3_TopFirst; s != 0 && s != o; s = ls_NextSibling(s))
-      if (strcmp(s->name, o->name) == 0)
+      if (strcmp(ls_BareName(s->name), ls_BareName(o->name)) == 0)
         k++;
     if (s == 0)
       return 0;
     memset(path[i].name, 0, sizeof(path[i].name));
-    strncpy(path[i].name, o->name, sizeof(path[i].name) - 1);
+    strncpy(path[i].name, ls_BareName(o->name), sizeof(path[i].name) - 1);
     path[i].k = k;
   }
   return n;
@@ -779,13 +783,13 @@ static D3OBJECT *ls_FindObjectPath(const LSOBJSTEP *path, int n) {
   for (i = 0; i < n; i++) {
     k = path[i].k;
     if (i == 0 && strcmp(path[i].name, LS_PATH_BUILDING) == 0) {
-      if ((o = ls_BuildingModel(k)) == 0 || n < 2 || strcmp(o->name, path[1].name) != 0)
+      if ((o = ls_BuildingModel(k)) == 0 || n < 2 || strcmp(ls_BareName(o->name), path[1].name) != 0)
         return 0;
       i++;
       continue;
     }
     for (s = i == 0 ? d3_TopFirst : o->child; s != 0; s = ls_NextSibling(s))
-      if (strcmp(s->name, path[i].name) == 0 && k-- == 0)
+      if (strcmp(ls_BareName(s->name), path[i].name) == 0 && k-- == 0)
         break;
     if (s == 0)
       return 0;
@@ -1114,7 +1118,7 @@ static int ls_NamedWord(EVTSCRIPT *sc, const LSSCRIPTNAME *n) {
       return (int)o;
     break;
   }
-  netsum_Trace("load: the shared script %d names what the load has not: kind %d, %d", sc->id, n->kind, n->value);
+  netsum_Trace("load: the shared script %.60s names what the load has not: kind %d, %d", sc->name, n->kind, n->value);
   return 0;
 }
 
