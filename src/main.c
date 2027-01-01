@@ -3083,6 +3083,9 @@ void main_FreeWeather(void) {
 }
 
 void main_FreeTownView(void) {
+  int shown = d3_CurrentScene, i;
+  struct D3SKY *sky;
+
   d2_QuadCount = 0;
   sv_ClearNamePlates();
   evt_UnloadAll();
@@ -3092,7 +3095,15 @@ void main_FreeTownView(void) {
     snd_ClearQueue();
     d3snd_DetachAll();
   }
+  /* the weather is the town's (sv_SetupWeather), and main_FreeWeather frees the selected scene's sky: a presentation's
+     scene may be selected, and a shown fight's scene names the town's sky as its own (cmfight.c cm_FightShowScene) */
+  d3if_SelectScene(D3_DEFAULT_SCENE, 1);
+  sky = d3_Sky;
   main_FreeWeather();
+  for (i = 0; sky != 0 && i < D3_MAX_SCENES; i++)
+    if (d3_Scenes_afa5[i].sky == sky)
+      d3_Scenes_afa5[i].sky = 0;
+  d3if_SelectScene(shown, 1);
 }
 
 /* 0x537f40, "end of a game": the reverse of 0x537de0: plates / hints cleared, the tick callback removed, the sound banks and the weather emitters (0x76061c / 0x760618 / the sky layers 0x760620 ..) freed, the
