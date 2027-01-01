@@ -85,6 +85,9 @@ CHPUPPET *ch_Puppet(const CHARACTER *ch);
 void ch_TakePlace(CHARACTER *ch);
 /* after the engine's step: the town's and the fights' bodies take the place its root motion gave their objects */
 void ch_TakeMotion(void);
+/* the shared bodies take where their engine objects' animations stand (CHARACTER.anim) where the shared code places
+   them, else none: after each tick's step and at the minute, before its hash */
+void ch_TakeAnims(void);
 /* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
    a fight), else its engine object's */
 D3VECTOR *ch_Pos(const CHARACTER *ch);

@@ -46,6 +46,74 @@ pub const WalkState = extern struct {
     contacts: [contact_count]Contact,
 };
 
+/// An animation's name as the engine's cache knows it, "" none.
+pub const AnimName = [0x40]c_char;
+
+/// Where an animation stands: its key frame, the one it blends to and the ticks into the key frame.
+pub const AnimClock = extern struct {
+    pub const c_name = "CHANIMCLOCK";
+    pub const c_by_value = true;
+
+    name: AnimName,
+    frame: i32,
+    next_frame: i32,
+    sub_frame: i32,
+    /// the fraction of a tick the last step carried over
+    frame_time: f32,
+    /// the ticks a step moves on
+    speed: f32,
+    weight: f32,
+    /// the root's place within stop_radius of which a walk's animation stops
+    stop_pos: Vector,
+    stop_radius: f32,
+    /// the loops left, the direction and loop bits, as the engine's slot keeps them (D3ANIMFLAGS' first word)
+    flags: u32,
+    /// the root motion it applies (D3ANIMFLAGS' second word)
+    root_flags: u32,
+};
+
+/// Where a turn's path stands: the key it left, the one it goes to and the ticks since the key.
+pub const TurnClock = extern struct {
+    pub const c_name = "CHTURNCLOCK";
+    pub const c_by_value = true;
+
+    key: i32,
+    next: i32,
+    time: i32,
+    frame_time: f32,
+};
+
+/// The place of the cart a body draws in the town.
+pub const CartPlace = extern struct {
+    pub const c_name = "CHCARTPLACE";
+    pub const c_by_value = true;
+
+    pos: Vector,
+    rot: Vector,
+    /// the body's place at the cart's last move
+    body_pos: Vector,
+};
+
+/// What a body's animations and the things they move stand at after a step, in the town and in a fight: the
+/// engine's objects step them (d3_anim.c), the body takes them after the step and at the minute (ch.c ch_TakeAnims).
+/// Elsewhere all of it is none: inside a building the animations are each machine's presentation.
+pub const Animation = extern struct {
+    pub const c_name = "CHANIMATION";
+    pub const c_by_value = true;
+
+    main: AnimClock,
+    /// the blend from the last animation into main
+    morphing: bool,
+    morph_frame: i32,
+    morph_sub_frame: i32,
+    /// the animation to start when main ends
+    next: AnimName,
+    turning: bool,
+    turn: TurnClock,
+    carting: bool,
+    cart: CartPlace,
+};
+
 pub const Body = extern struct {
     pub const c_name = "CHARACTER";
     /// what netsum names a reference to it by (reflect.zig)
@@ -95,4 +163,5 @@ pub const Body = extern struct {
     spot: [0x40]c_char,
     spot_key: u32,
     spot_scene: i32,
+    anim: Animation,
 };

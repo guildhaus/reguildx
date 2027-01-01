@@ -4203,6 +4203,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     ai_Clock = m->time;
     /* the port's: the minute's state hash (netsum.h) for the desync check, and the checksum log's line when it is
        on: the state as the messages before this one in the server's order left it */
+    ch_TakeAnims();
     cm_SendStateHash(netsum_Minute());
     netrec_DropMinute(); /* the port's DROP= test (netrec.h), off unless given */
     main_RejoinMinute(); /* the port's REJOIN= test (main.h), off unless given */

@@ -1532,6 +1532,65 @@ void ch_TakeMotion(void) {
     }
 }
 
+static void ch_TakeClock(CHANIMCLOCK *c, const D3ANIMSLOT *s) {
+  strncpy(c->name, s->data->name, sizeof(c->name) - 1);
+  c->frame = s->frame;
+  c->nextFrame = s->nextFrame;
+  c->subFrame = s->subFrame;
+  c->frameTime = s->frameTime;
+  c->speed = s->speed;
+  c->weight = s->weight;
+  c->stopPos.x = s->stopPos.x;
+  c->stopPos.y = s->stopPos.y;
+  c->stopPos.z = s->stopPos.z;
+  c->stopRadius = s->stopRadius;
+  c->flags = s->flagWord;
+  c->rootFlags = s->rootFlags;
+}
+
+static void ch_TakeAnim(CHARACTER *ch) {
+  const CHPUPPET *p = ch_Puppet(ch);
+  CHANIMATION *a = &ch->anim;
+  const D3PATH *path;
+  const D3OBJECT *cart;
+
+  memset(a, 0, sizeof(*a));
+  if (!ch_PlaceShared(ch) || !CH_OBJ(ch))
+    return;
+  if (p->slot != 0 && p->slot->data != 0)
+    ch_TakeClock(&a->main, p->slot);
+  if (p->morph != 0) {
+    a->morphing = 1;
+    a->morphFrame = p->morph->frame;
+    a->morphSubFrame = p->morph->subFrame;
+  }
+  if (p->next != 0)
+    strncpy(a->next, p->next->name, sizeof(a->next) - 1);
+  if ((path = CH_OBJ(ch)->path) != 0) {
+    a->turning = 1;
+    a->turn.key = path->key;
+    a->turn.next = path->next;
+    a->turn.time = path->time;
+    a->turn.frameTime = path->frameTime;
+  }
+  /* outside the town a cart's place is each machine's, as its body's: an interior's floor is loaded where it is
+     shown (ch_PlaceTransport) */
+  if (p->transport != 0 && (cart = p->transport->obj) != 0 && ch_InTown(ch)) {
+    a->carting = 1;
+    a->cart.pos = d3_ToWorldVec(&cart->pos);
+    a->cart.rot = d3_ToWorldVec(&cart->rotation);
+    a->cart.bodyPos = d3_ToWorldVec(&p->transport->pos);
+  }
+}
+
+void ch_TakeAnims(void) {
+  int i;
+
+  for (i = 0; i < CH_SHARED_MAX; i++)
+    if (ch_List[i])
+      ch_TakeAnim(ch_List[i]);
+}
+
 static D3OBJECT **ch_Hand(CHARACTER *ch, int i) {
   return i == 0 ? &ch_Puppet(ch)->leftHand : i == 1 ? &ch_Puppet(ch)->rightHand : &ch_Puppet(ch)->headObject;
 }

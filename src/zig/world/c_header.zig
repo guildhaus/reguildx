@@ -65,7 +65,7 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     inline for (records) |T| if (comptime referable(T, globals) != null)
         try w.print("typedef unsigned int {s}_REF;\n", .{T.c_name});
     // the records' natural layout, also where an includer has a narrower packing in force
-    try w.writeAll("\n#include <stddef.h>\n#pragma pack(push, 8)\n");
+    try w.writeAll("\n#include <stdbool.h>\n#include <stddef.h>\n#pragma pack(push, 8)\n");
     inline for (records) |T| if (comptime byValue(T)) try writeRecord(w, T, false);
     try w.writeAll("#pragma pack(pop)\n");
     try w.writeAll("\n#ifdef WORLD_OPAQUE\n");

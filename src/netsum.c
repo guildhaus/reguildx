@@ -595,14 +595,14 @@ static int ns_Step(float v);
 /* What the walks read of a town body besides its place (docs/network.md, the desync record): its other angles,
    offset, visibility (ch_Obstacle), the contacts and the speed its last path search left (ch_GetNewPath), the
    running action (its record, ns_ActionFields) and its walk's path, the animation that moves it (its root motion,
-   d3anim_StepObject) and the one queued after, its turn's path animation and its cart. The town's walks step on every
-   machine alike, so all of it is shared but the flags word (its bit in the total: hidden), whether the model is
-   inflated, and the action's fields its type names local */
+   d3anim_StepObject) and the one queued after, its turn's path animation and its cart, as the body took them
+   (ch_TakeAnims). The town's walks step on every machine alike, so all of it is shared but the flags word (its bit in
+   the total: hidden), whether the model is inflated, and the action's fields its type names local */
 static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o = CH_OBJ(ch);
-  const CHACTION *a = CH_ACTIONS(ch);
-  const D3ANIMSLOT *s = ch_Puppet(ch)->slot;
-  const D3PATH *p = o->path;
+  const CHACTION *act = CH_ACTIONS(ch);
+  const CHANIMATION *a = &ch->anim;
+  const CHANIMCLOCK *m = &a->main;
   const CHPATHPT *path;
   int ids[16], flags[16], k;
 
@@ -621,57 +621,54 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   }
   ns_Ints(r, "contact", ids, 16);
   ns_Ints(r, "contactFlags", flags, 16);
-  if (a != 0) {
-    ns_ActionFields(r, a);
-    if (a->type == 0x2d || a->type == 0x3a) {
-      path = CH_WALK_PATH(a);
-      ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, a->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
+  if (act != 0) {
+    ns_ActionFields(r, act);
+    if (act->type == 0x2d || act->type == 0x3a) {
+      path = CH_WALK_PATH(act);
+      ns_Hex(r, "w.path", path != 0 ? ns_Fnv32(path, act->walk.pathLen * (int)sizeof(CHPATHPT)) : 0);
       /* the wait left after a failed path search (ch_ActWalk 225, ch_ActWalkCells 200) */
-      k = a->walk.retryAt == -1 ? -1 : a->walk.retryAt + (a->type == 0x2d ? 225 : 200) - (int)tb_GameTicks;
+      k = act->walk.retryAt == -1 ? -1 : act->walk.retryAt + (act->type == 0x2d ? 225 : 200) - (int)tb_GameTicks;
       ns_Int(r, "w.retryWait", k < -1 ? 0 : k);
     }
   }
-  if (s != 0 && s->data != 0) {
-    ns_Str(r, "anim", s->data->name, 0x40);
-    ns_Int(r, "frame", s->frame);
-    ns_Int(r, "nextFrame", s->nextFrame);
-    ns_Int(r, "subFrame", s->subFrame);
-    ns_Float(r, "frameTime", -1, s->frameTime);
-    ns_Float(r, "speed", -1, s->speed);
-    ns_Float(r, "weight", -1, s->weight);
-    ns_Float(r, "stopX", -1, s->stopPos.x);
-    ns_Float(r, "stopY", -1, s->stopPos.y);
-    ns_Float(r, "stopZ", -1, s->stopPos.z);
-    ns_Float(r, "stopRadius", -1, s->stopRadius);
-    ns_Hex(r, "animFlags", s->flagWord);
-    ns_Hex(r, "rootFlags", s->rootFlags);
+  if (m->name[0] != 0) {
+    ns_Str(r, "anim", m->name, sizeof(m->name));
+    ns_Int(r, "frame", m->frame);
+    ns_Int(r, "nextFrame", m->nextFrame);
+    ns_Int(r, "subFrame", m->subFrame);
+    ns_Float(r, "frameTime", -1, m->frameTime);
+    ns_Float(r, "speed", -1, m->speed);
+    ns_Float(r, "weight", -1, m->weight);
+    ns_Float(r, "stopX", -1, m->stopPos.x);
+    ns_Float(r, "stopY", -1, m->stopPos.y);
+    ns_Float(r, "stopZ", -1, m->stopPos.z);
+    ns_Float(r, "stopRadius", -1, m->stopRadius);
+    ns_Hex(r, "animFlags", m->flags);
+    ns_Hex(r, "rootFlags", m->rootFlags);
   }
-  ns_Int(r, "morph", ch_Puppet(ch)->morph != 0);
-  if (ch_Puppet(ch)->morph != 0) {
-    ns_Int(r, "morphFrame", ch_Puppet(ch)->morph->frame);
-    ns_Int(r, "morphSub", ch_Puppet(ch)->morph->subFrame);
+  ns_Int(r, "morph", a->morphing);
+  if (a->morphing) {
+    ns_Int(r, "morphFrame", a->morphFrame);
+    ns_Int(r, "morphSub", a->morphSubFrame);
   }
-  if (ch_Puppet(ch)->next != 0)
-    ns_Str(r, "next", ch_Puppet(ch)->next->name, 0x40);
-  if (p != 0) {
-    ns_Int(r, "turn.key", p->key);
-    ns_Int(r, "turn.next", p->next);
-    ns_Int(r, "turn.time", p->time);
-    ns_Float(r, "turn.frameTime", -1, p->frameTime);
+  if (a->next[0] != 0)
+    ns_Str(r, "next", a->next, sizeof(a->next));
+  if (a->turning) {
+    ns_Int(r, "turn.key", a->turn.key);
+    ns_Int(r, "turn.next", a->turn.next);
+    ns_Int(r, "turn.time", a->turn.time);
+    ns_Float(r, "turn.frameTime", -1, a->turn.frameTime);
   }
-  /* a cart's place outside the town is each machine's, as its body's (ns_PosRow); it is placed anew when the body
-     is back (ch_PlaceTransport) */
-  if (ch_Puppet(ch)->transport != 0 && ch_Puppet(ch)->transport->obj != 0 && ch_InTown(ch)) {
-    o = ch_Puppet(ch)->transport->obj;
-    ns_Int(r, "cartX", ns_Step(o->pos.x));
-    ns_Int(r, "cartY", ns_Step(o->pos.y));
-    ns_Int(r, "cartZ", ns_Step(o->pos.z));
-    ns_Int(r, "cartRx", ns_Step(o->rotation.x));
-    ns_Int(r, "cartRy", ns_Step(o->rotation.y));
-    ns_Int(r, "cartRz", ns_Step(o->rotation.z));
-    ns_Float(r, "cartLastX", -1, ch_Puppet(ch)->transport->pos.x);
-    ns_Float(r, "cartLastY", -1, ch_Puppet(ch)->transport->pos.y);
-    ns_Float(r, "cartLastZ", -1, ch_Puppet(ch)->transport->pos.z);
+  if (a->carting) {
+    ns_Int(r, "cartX", ns_Step(a->cart.pos.x));
+    ns_Int(r, "cartY", ns_Step(a->cart.pos.y));
+    ns_Int(r, "cartZ", ns_Step(a->cart.pos.z));
+    ns_Int(r, "cartRx", ns_Step(a->cart.rot.x));
+    ns_Int(r, "cartRy", ns_Step(a->cart.rot.y));
+    ns_Int(r, "cartRz", ns_Step(a->cart.rot.z));
+    ns_Float(r, "cartLastX", -1, a->cart.bodyPos.x);
+    ns_Float(r, "cartLastY", -1, a->cart.bodyPos.y);
+    ns_Float(r, "cartLastZ", -1, a->cart.bodyPos.z);
   }
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch->flags);

@@ -238,17 +238,22 @@ The rules:
 - CHPUPPET, a body's drawing beside its record by the slot (ch.c `ch_Puppet`): the low-poly, idle and fade flags, the
   texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, its place in this
   machine's order of creation (`birth`, which orders a shared script's figures of one name alike on every machine),
-  whether this machine draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World), the script it runs (`scriptId`,
-  set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`), the copies of the
-  body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`), the engine's objects
-  and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph, the next animation,
-  the turn's path, the cart, the low-poly body): View. Its flags are written in the body's flags word, where the
-  original kept them; the rest is not written. netsum's walk row hashes a town body's cart and animations through the
-  engine's objects; the rest is not hashed.
+  whether this machine draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World), the script it
+  runs (`scriptId`, set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`),
+  the copies of the body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`),
+  the engine's objects and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph,
+  the next animation, the turn's path, the cart, the low-poly body; where they stand is the body's `anim`, below):
+  View. Its flags are written in the body's flags word, where the original kept them; the rest is not written nor
+  hashed.
 - CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves
   (ch.c `ch_TakePlace` after each) and the engine's root motion after its step (`ch_TakeMotion`). A machine's own
   body and one inside a building read its engine object's instead (`ch_Pos`, `ch_Rot`), which the presentation moves
   there. Saved by the body's record in the town; netsum: `x`, `y`, `z`, `yaw`, `rx`, `rz` in `pos`.
+- CHARACTER `anim` (CHANIMATION), where a body's animations stand in the town and in a fight: its animation's clock,
+  its morph's frame, the animation queued next, its turn's path and its cart's place. World, taken from the engine's
+  objects, which step them, after each tick's step and at the minute before its hash (ch.c `ch_TakeAnims`); none
+  elsewhere, where they are each machine's presentation. Not saved: a load starts the animations afresh; netsum: the
+  animation's and the cart's columns in the walk state of `pos` and of a fighter's row in `fight`.
 
 ## The heap blocks of the World
 
