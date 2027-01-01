@@ -9,6 +9,11 @@
 //! - `rootPosAt(c, frame, sub) Vector`: the root's place at frame and sub;
 //! - `motionTo(c, sub, frame)`: a relative animation's move from c's last place to frame and sub, which it sets as
 //!   the last place.
+//!
+//! stepTurn steps a turn's path clock (body.zig TurnClock) as the engine steps an object's path (d3anim_StepPath),
+//! after the engine placed the object by the clock. keys is the path's data: `count() i32`, its keys, and `time(i32)
+//! i32`, a key's ticks; `endTangents()` and `tangents()` smooth the last and the first key's tangents, which the
+//! path's keys hold.
 
 const std = @import("std");
 const body = @import("body.zig");
@@ -64,7 +69,7 @@ pub fn nextFrame(flags: u32, frame: i32, a: i32, b: i32, c: i32) i32 {
 }
 
 /// one loop done: the count in the flags' first byte down, and at the last loop the animation plays once
-fn loopDone(c: *AnimClock) void {
+fn loopDone(c: anytype) void {
     const loops = byte(c.flags, 0);
     if (loops > 0) {
         setByte(&c.flags, 0, loops - 1);
@@ -179,6 +184,115 @@ pub fn step(c: *AnimClock, shape: anytype, now: u32, dt: u32, end_frame: *i32, m
     if (byte(c.flags, 1) & hold == 0) return .released;
     setByte(&c.flags, 1, byte(c.flags, 1) | finished);
     return .held;
+}
+
+/// the tangent bits of a path: its keys are a spline, and the end's tangents are flattened once
+const spline = 4;
+const ends_flat = 0x20;
+
+/// Steps a turn's path clock c by dt ticks (the engine's float of them).
+pub fn stepTurn(c: *body.TurnClock, keys: anytype, dt: f32) Outcome {
+    const nframes = keys.count();
+    setByte(&c.flags, 1, byte(c.flags, 1) & ~@as(u8, finished));
+    var f1 = byte(c.flags, 1);
+    var done = false;
+    if (f1 & spline != 0 and f1 & once != 0 and f1 & ping_pong == 0 and byte(c.play_flags, 0) & ends_flat == 0 and
+        c.key < nframes -% 1)
+    {
+        setByte(&c.play_flags, 0, byte(c.play_flags, 0) | ends_flat);
+        keys.endTangents();
+    }
+    const playing: f32 = @floatFromInt((byte(c.play_flags, 0) >> 1) & 1);
+    const acc = playing * c.speed * dt + c.frame_time;
+    const ticks: i32 = @intFromFloat(acc);
+    if (byte(c.flags, 1) & reverse != 0)
+        c.time -%= ticks
+    else
+        c.time +%= ticks;
+    c.frame_time = acc - @as(f32, @floatFromInt(ticks));
+    while (true) {
+        f1 = byte(c.flags, 1);
+        var stepped = false;
+        if (f1 & reverse != 0) {
+            if (c.time < 0) {
+                const nk = c.next;
+                if (nk <= 0) {
+                    if (f1 & once != 0) {
+                        c.key = 0;
+                        c.time = 0;
+                        done = true;
+                    } else if (f1 & ping_pong != 0) {
+                        c.time = -%c.time;
+                        c.key = 0;
+                        setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                        setByte(&c.flags, 1, f1 & ~@as(u8, reverse));
+                        loopDone(c);
+                    } else {
+                        c.key = nframes -% 1;
+                        c.time = keys.time(c.key) +% c.time;
+                        setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                        loopDone(c);
+                    }
+                } else if (c.key -% 1 == 0 and f1 & once != 0) {
+                    done = true;
+                    c.key = 0;
+                    c.time = 0;
+                } else {
+                    setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                    c.time = keys.time(nk) +% c.time;
+                    c.key -%= 1;
+                }
+                stepped = true;
+            }
+        } else if (c.time >= keys.time(c.key)) {
+            const at_end = c.key +% 1 >= nframes -% 1;
+            if (at_end and f1 & ping_pong != 0) {
+                bounce(c, keys);
+            } else if (c.key < nframes -% 1 and !(at_end and f1 & once != 0 and f1 & ping_pong == 0)) {
+                if (byte(c.play_flags, 0) & started != 0 and f1 & (once | ping_pong) == 0 and f1 & spline != 0) {
+                    keys.tangents();
+                    setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, started));
+                }
+                c.time -%= keys.time(c.key);
+                c.key +%= 1;
+            } else if (f1 & once != 0) {
+                if (f1 & ping_pong != 0) {
+                    bounce(c, keys);
+                } else {
+                    done = true;
+                    c.key = keys.count() -% 1;
+                    c.time = keys.time(c.key) -% 1;
+                }
+            } else if (f1 & ping_pong != 0) {
+                bounce(c, keys);
+            } else {
+                c.time -%= keys.time(c.key);
+                c.key = 0;
+                loopDone(c);
+            }
+            stepped = true;
+        }
+        if (stepped) {
+            c.next = nextFrame(c.flags, c.key, 0, nframes -% 1, nframes);
+            if (done) {
+                if (byte(c.flags, 1) & hold == 0) return .released;
+                setByte(&c.play_flags, 0, byte(c.play_flags, 0) & ~@as(u8, plays));
+                setByte(&c.flags, 1, byte(c.flags, 1) | finished);
+                return .held;
+            }
+        }
+        const rev = byte(c.flags, 1) & reverse != 0;
+        if (c.time >= 0 and !(c.time >= keys.time(c.key) and !rev) and !(c.time >= keys.time(c.next) and rev))
+            return .playing;
+    }
+}
+
+/// a ping-pong path at its end turns back
+fn bounce(c: *body.TurnClock, keys: anytype) void {
+    setByte(&c.flags, 1, byte(c.flags, 1) | reverse);
+    const play: i32 = (byte(c.play_flags, 0) >> 1) & 1;
+    c.time = keys.time(c.key) -% play -% 1;
+    c.key = c.next;
 }
 
 const TestShape = struct {
@@ -348,4 +462,90 @@ test "a relative animation moves its root to each step's place" {
     try std.testing.expectEqual(@as(u32, 1), m.to);
     try std.testing.expectEqual(@as(i32, 0), c.last_frame);
     try std.testing.expectEqual(@as(i32, 1), c.last_sub);
+}
+
+const TestKeys = struct {
+    times: []const i32,
+    ends: *u32,
+    smooths: *u32,
+
+    fn count(k: TestKeys) i32 {
+        return @intCast(k.times.len);
+    }
+    fn time(k: TestKeys, i: i32) i32 {
+        return k.times[@intCast(i)];
+    }
+    fn endTangents(k: TestKeys) void {
+        k.ends.* += 1;
+    }
+    fn tangents(k: TestKeys) void {
+        k.smooths.* += 1;
+    }
+};
+
+fn testTurn(flags: u32) body.TurnClock {
+    return .{ .key = 0, .next = 1, .time = 0, .frame_time = 0, .speed = 1, .flags = flags, .play_flags = plays };
+}
+
+test "a turn moves its time by the speed and walks its keys" {
+    var ends: u32 = 0;
+    var smooths: u32 = 0;
+    const keys: TestKeys = .{ .times = &.{ 2, 2, 2, 2 }, .ends = &ends, .smooths = &smooths };
+    var t = testTurn(0);
+    t.speed = 1.5;
+    try std.testing.expectEqual(Outcome.playing, stepTurn(&t, keys, 1));
+    try std.testing.expectEqual(@as(i32, 1), t.time);
+    try std.testing.expectEqual(@as(f32, 0.5), t.frame_time);
+    _ = stepTurn(&t, keys, 1);
+    try std.testing.expectEqual(@as(i32, 1), t.key);
+    try std.testing.expectEqual(@as(i32, 1), t.time);
+    try std.testing.expectEqual(@as(i32, 2), t.next);
+}
+
+test "a turn that plays once flattens its end and ends at its last key" {
+    var ends: u32 = 0;
+    var smooths: u32 = 0;
+    const keys: TestKeys = .{ .times = &.{ 1, 1 }, .ends = &ends, .smooths = &smooths };
+    var t = testTurn(@as(u32, spline | once) << 8);
+    try std.testing.expectEqual(Outcome.released, stepTurn(&t, keys, 1));
+    try std.testing.expectEqual(@as(u32, 1), ends);
+    try std.testing.expectEqual(@as(i32, 1), t.key);
+    try std.testing.expectEqual(@as(i32, 0), t.time);
+    var held = testTurn(@as(u32, once | hold) << 8);
+    try std.testing.expectEqual(Outcome.held, stepTurn(&held, keys, 1));
+    try std.testing.expect(byte(held.flags, 1) & finished != 0);
+    try std.testing.expectEqual(@as(u8, 0), byte(held.play_flags, 0) & plays);
+}
+
+test "a looping turn starts its keys again, smoothing the first key's tangents" {
+    var ends: u32 = 0;
+    var smooths: u32 = 0;
+    const keys: TestKeys = .{ .times = &.{ 1, 1, 1 }, .ends = &ends, .smooths = &smooths };
+    var t = testTurn(3 | @as(u32, spline) << 8);
+    t.play_flags |= started;
+    _ = stepTurn(&t, keys, 1);
+    try std.testing.expectEqual(@as(u32, 1), smooths);
+    try std.testing.expectEqual(@as(i32, 1), t.key);
+    _ = stepTurn(&t, keys, 1);
+    try std.testing.expectEqual(@as(i32, 2), t.key);
+    _ = stepTurn(&t, keys, 1);
+    try std.testing.expectEqual(@as(i32, 0), t.key);
+    try std.testing.expectEqual(@as(i32, 1), t.next);
+    try std.testing.expectEqual(@as(u8, 2), byte(t.flags, 0));
+    try std.testing.expectEqual(@as(u32, 1), smooths);
+}
+
+test "a ping-pong turn turns back at its end" {
+    var ends: u32 = 0;
+    var smooths: u32 = 0;
+    const keys: TestKeys = .{ .times = &.{ 2, 2, 2 }, .ends = &ends, .smooths = &smooths };
+    var t = testTurn(@as(u32, ping_pong) << 8);
+    t.key = 1;
+    t.next = 2;
+    t.time = 1;
+    _ = stepTurn(&t, keys, 1);
+    try std.testing.expect(byte(t.flags, 1) & reverse != 0);
+    try std.testing.expectEqual(@as(i32, 2), t.key);
+    try std.testing.expectEqual(@as(i32, 0), t.time);
+    try std.testing.expectEqual(@as(i32, 1), t.next);
 }

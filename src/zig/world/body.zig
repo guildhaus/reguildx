@@ -97,6 +97,12 @@ pub const TurnClock = extern struct {
     next: i32,
     time: i32,
     frame_time: f32,
+    /// the ticks a step moves on
+    speed: f32,
+    /// the loops left, the direction and loop bits (D3ANIMFLAGS' first word)
+    flags: u32,
+    /// whether it plays, and its tangents' bits (D3ANIMFLAGS' third word)
+    play_flags: u32,
 };
 
 /// The place of the cart a body draws in the town.

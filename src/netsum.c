@@ -686,6 +686,9 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   for (k = 0; k < CH_ANIM_SLOTS; k++)
     ids[k] = (int)ns_Fnv32(&a->slots[k], sizeof(a->slots[k]));
   ns_Ints(r, "slotClock", ids, CH_ANIM_SLOTS);
+  ns_Float(r, "turnSpeed", -1, a->turn.speed);
+  ns_Hex(r, "turnFlags", a->turn.flags);
+  ns_Hex(r, "turnPlayFlags", a->turn.playFlags);
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch->flags);
   /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a

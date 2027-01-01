@@ -1575,6 +1575,13 @@ static unsigned char ch_SlotOf(const CHARACTER *ch, const D3ANIMSLOT *s) {
   return (unsigned char)(s - first + 1);
 }
 
+/* the turn's speed and flags (the clock's place is the caller's: the path's step takes it whole) */
+static void ch_TakeTurnFlags(CHTURNCLOCK *t, const D3PATH *path) {
+  t->speed = path->fadeEnd;
+  memcpy(&t->flags, &path->flags.b[0], sizeof(t->flags));
+  memcpy(&t->playFlags, &path->flags.b[8], sizeof(t->playFlags));
+}
+
 /* the bits of the slots whose animations are the body's: its animation, its morph and its sitting */
 static unsigned char ch_ClockSlots(const CHARACTER *ch) {
   const CHPUPPET *p = ch_Puppet(ch);
@@ -1587,6 +1594,9 @@ static unsigned char ch_ClockSlots(const CHARACTER *ch) {
     m |= 1 << (k - 1);
   if ((k = ch_SlotOf(ch, p->sitSlot)) != 0)
     m |= 1 << (k - 1);
+  /* another path is the presentation's (a display script's) */
+  if (CH_OBJ(ch)->path != 0 && CH_OBJ(ch)->path == p->turnAnim)
+    m |= D3_CLOCK_PATH;
   return m;
 }
 
@@ -1619,6 +1629,7 @@ static void ch_TakeAnim(CHARACTER *ch) {
     a->turn.next = path->next;
     a->turn.time = path->time;
     a->turn.frameTime = path->frameTime;
+    ch_TakeTurnFlags(&a->turn, path);
   }
   /* outside the town a cart's place is each machine's, as its body's: an interior's floor is loaded where it is
      shown (ch_PlaceTransport) */
@@ -1693,6 +1704,38 @@ void ch_ClockMotionTo(void *ctx, CHANIMCLOCK *c, int sub, int frame) {
   c->lastSub = x->slot->lastSub;
 }
 
+void ch_TurnEndTangents(void *ctx) { d3path_FlattenEnd(ctx); }
+
+void ch_TurnTangents(void *ctx) {
+  D3PATH *P = ctx;
+
+  d3path_Tangents(&P->keys[P->nkeys - 1], P->keys, &P->keys[1]);
+}
+
+/* d3anim_TurnStep: the path of the body's model, its turn, stepped in its record after the engine placed the model
+   by it */
+static int ch_StepTurn(D3OBJECT *obj, float dt) {
+  CHARACTER *ch = obj->clockOwner;
+  D3PATH *P = obj->path;
+  CHTURNCLOCK *t = &ch->anim.turn;
+  int r;
+
+  t->key = P->key;
+  t->next = P->next;
+  t->time = P->time;
+  t->frameTime = P->frameTime;
+  ch_TakeTurnFlags(t, P);
+  r = anim_StepTurn(t, &P->keys[0].time, sizeof(D3PATHKEY), P->nkeys, dt, P);
+  P->key = t->key;
+  P->next = t->next;
+  P->time = t->time;
+  P->frameTime = t->frameTime;
+  P->fadeEnd = t->speed;
+  memcpy(&P->flags.b[0], &t->flags, sizeof(t->flags));
+  memcpy(&P->flags.b[8], &t->playFlags, sizeof(t->playFlags));
+  return r;
+}
+
 /* d3anim_ClockStep: slot j of the body's model stepped in its record. The shared code's starts and changes write the
    engine's slot, so the record takes it first */
 static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame) {
@@ -1714,6 +1757,7 @@ void ch_MarkClocks(int on) {
   int i;
 
   d3anim_ClockStep = ch_StepClock;
+  d3anim_TurnStep = ch_StepTurn;
   for (i = 0; i < CH_SHARED_MAX; i++)
     if ((ch = ch_List[i]) != 0 && CH_OBJ(ch) && CH_OBJ(ch)->material) {
       CH_OBJ(ch)->clockOwner = on && ch_PlaceShared(ch) ? ch : 0;

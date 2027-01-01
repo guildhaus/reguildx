@@ -1,6 +1,7 @@
 /* A shared body's animation clock stepped by the simulation (src/zig/world/anim_clock.zig, the port's; its export
    src/zig/sim/anim_c.zig): ch.c steps the clocks of a body in the town or in a fight in the engine's step of its model
-   (d3_anim.c d3anim_Step), and moves the root by the engine's functions where the clock asks for it. */
+   (d3_anim.c d3anim_Step), and moves the root by the engine's functions where the clock asks for it; and the clock of
+   its turn's path in the engine's step of the path (d3anim_StepPath). */
 #ifndef ANIMCLOCK_H
 #define ANIMCLOCK_H
 
@@ -11,6 +12,13 @@
    model. Returns 0 playing, 1 ended (the root to *endFrame, the slot freed), 2 ended and kept in its slot */
 int anim_StepClock(CHANIMCLOCK *c, const int *counts, int stride, int first, int last, int nframes, int relative,
                    unsigned int now, unsigned int dt, int *endFrame, void *ctx);
+
+/* steps a turn's path clock t by dt ticks, its keys' ticks at times (stride bytes apart), nkeys of them. Returns 0
+   playing, 1 ended (the path to free), 2 ended and kept */
+int anim_StepTurn(CHTURNCLOCK *t, const int *times, int stride, int nkeys, float dt, void *ctx);
+/* ch.c's tangents of the path ctx names: the end's flattened, the first key's smoothed */
+void ch_TurnEndTangents(void *ctx);
+void ch_TurnTangents(void *ctx);
 
 /* ch.c's root motion for the step, on the engine's object and slot ctx names, with c's clock */
 void ch_ClockRootMotion(void *ctx, CHANIMCLOCK *c, int from, int to);

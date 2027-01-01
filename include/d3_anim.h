@@ -96,6 +96,11 @@ char d3anim_TickObject(D3OBJECT *obj, void *ctx);      /* the port's (the fixed 
    ch_StepClock); *endFrame as the engine's step keeps it. 0 playing, 1 ended (the root to *endFrame, the slot to
    free), 2 ended and kept */
 extern int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
+/* the port's: steps the path of obj, whose clockSlots has D3_CLOCK_PATH, by dt ticks (ch.c ch_StepTurn): 0 playing,
+   1 ended (placed at its end, the path to free), 2 ended and kept (placed at its end) */
+extern int (*d3anim_TurnStep)(D3OBJECT *obj, float dt);
+/* the port's: the tangents into a path's last key flattened, once a path that plays once nears its end */
+void d3path_FlattenEnd(D3PATH *P);
 void d3anim_StepCamera(D3OBJECT *obj, float dt);       /* the port's: the camera by the frame's time */
 char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx); /* the port's */
 

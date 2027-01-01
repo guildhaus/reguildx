@@ -480,6 +480,7 @@ char tex_Animate(D3OBJECT *obj, unsigned int time); /* 0x460b90 */
    frame when a slot or the path ran past the light time). */
 static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char second);
 int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
+int (*d3anim_TurnStep)(D3OBJECT *obj, float dt);
 static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth);
 
 /* the port's (the fixed sim tick, docs/simulation.md): one tick's step (ctx = d3_Time), by one tick whatever
@@ -523,6 +524,35 @@ char d3anim_AnimateTexture(D3OBJECT *obj, void *ctx) {
   if (obj->material && obj->info && !(obj->material->flags & 0x40) && obj->type == 4)
     tex_Animate(obj, (unsigned int)ctx);
   return 1;
+}
+
+void d3path_FlattenEnd(D3PATH *P) {
+  P->keys[P->nkeys - 1].posin.x = 0;
+  P->keys[P->nkeys - 1].posin.y = 0;
+  P->keys[P->nkeys - 1].posin.z = 0;
+  P->keys[P->nkeys - 2].posout.x = 0;
+  P->keys[P->nkeys - 2].posout.y = 0;
+  P->keys[P->nkeys - 2].posout.z = 0;
+  P->keys[P->nkeys - 1].rotin.x = 0;
+  P->keys[P->nkeys - 1].rotin.y = 0;
+  P->keys[P->nkeys - 1].rotin.z = 0;
+  P->keys[P->nkeys - 2].rotout.x = 0;
+  P->keys[P->nkeys - 2].rotout.y = 0;
+  P->keys[P->nkeys - 2].rotout.z = 0;
+}
+
+/* the object at the key the ended path goes to */
+static void d3path_EndPose(D3OBJECT *obj, D3PATH *P) {
+  D3VECTOR4 v;
+
+  v.x = P->keys[P->next].pos.x + P->pos.x;
+  v.y = P->keys[P->next].pos.y + P->pos.y;
+  v.z = P->keys[P->next].pos.z + P->pos.z;
+  d3_SetObjectPos(obj, &v.v);
+  v.x = P->keys[P->next].rot.x + P->rot.x;
+  v.y = P->keys[P->next].rot.y + P->rot.y;
+  v.z = P->keys[P->next].rot.z + P->rot.z;
+  d3_SetObjectRot(obj, &v.v);
 }
 
 /* the object's path animation (hermite through the keys) by dt ticks: the end of d3anim_Step, its own for the
@@ -647,23 +677,21 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       d3_SetObjectRot(obj, &v.v);
     }
   }
+  /* the port's: a shared body's turn is its record's (ch.c ch_StepTurn), its end placed here */
+  if (obj->clockOwner && (obj->clockSlots & D3_CLOCK_PATH)) {
+    done = (char)d3anim_TurnStep(obj, dt);
+    if (done)
+      d3path_EndPose(obj, P);
+    if (done == 1)
+      d3anim_FreePath(obj);
+    return;
+  }
   f1 = P->flags.b[1];
   done = 0;
   if ((f1 & 4) && (f1 & 0x10) && !(f1 & 1) && !(P->flags.b[8] & 0x20) &&
       P->key < P->nkeys - 1) {
     P->flags.b[8] |= 0x20;
-    P->keys[P->nkeys - 1].posin.x = 0;
-    P->keys[P->nkeys - 1].posin.y = 0;
-    P->keys[P->nkeys - 1].posin.z = 0;
-    P->keys[P->nkeys - 2].posout.x = 0;
-    P->keys[P->nkeys - 2].posout.y = 0;
-    P->keys[P->nkeys - 2].posout.z = 0;
-    P->keys[P->nkeys - 1].rotin.x = 0;
-    P->keys[P->nkeys - 1].rotin.y = 0;
-    P->keys[P->nkeys - 1].rotin.z = 0;
-    P->keys[P->nkeys - 2].rotout.x = 0;
-    P->keys[P->nkeys - 2].rotout.y = 0;
-    P->keys[P->nkeys - 2].rotout.z = 0;
+    d3path_FlattenEnd(P);
   }
   acc = ((P->flags.b[8] >> 1) & 1) * P->fadeEnd * dt + P->frameTime;
   P->frameTime = acc;
@@ -756,14 +784,7 @@ static void d3anim_StepPath(D3OBJECT *obj, float dt, char smooth) {
       P->next = d3anim_NextFrame(P->flags, P->key, 0, nframes - 1, nframes);
     stepped:
       if (done) {
-        v.x = P->keys[P->next].pos.x + P->pos.x;
-        v.y = P->keys[P->next].pos.y + P->pos.y;
-        v.z = P->keys[P->next].pos.z + P->pos.z;
-        d3_SetObjectPos(obj, &v.v);
-        v.x = P->keys[P->next].rot.x + P->rot.x;
-        v.y = P->keys[P->next].rot.y + P->rot.y;
-        v.z = P->keys[P->next].rot.z + P->rot.z;
-        d3_SetObjectRot(obj, &v.v);
+        d3path_EndPose(obj, P);
         if (!(P->flags.b[1] & 8))
           d3anim_FreePath(obj);
         else {

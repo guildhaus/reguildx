@@ -255,12 +255,15 @@ The rules:
   next, its turn's path and its cart's place. World. The objects' step of a tick steps those clocks in the record
   (src/zig/world/anim_clock.zig, by ch.c `ch_StepClock` in the engine's step of the model, d3_anim.c `d3anim_Step`;
   ch.c `ch_MarkClocks` names the bodies and slots), the root motion by the engine's functions where the clock asks
-  for it, and the engine's slots take the clocks back to draw them. The shared code's starts and changes still write
+  for it, and the engine's slots take the clocks back to draw them. The clock of its turn's path, when the
+  path is its turn's (ch.c `ch_StepTurn`), is stepped so too, in the engine's step of the path (`d3anim_StepPath`),
+  after the engine placed the model by it. The shared code's starts and changes still write
   the engine's slots: the record takes them before each step, after each tick's step and at the minute before its
   hash (ch.c `ch_TakeAnims`); none elsewhere, where the animations are each machine's presentation. Not saved: a load
   starts the animations afresh; netsum: the animation's and the cart's columns in the walk state of `pos` and of a
   fighter's row in `fight`, the main slot's `lastFrame`, `lastSub`, fades and `playFlags`, the slots' indices
-  (`animMain`, `animMorph`, `animSit`) and each slot's clock as a hash (`slotClock[i]`).
+  (`animMain`, `animMorph`, `animSit`), each slot's clock as a hash (`slotClock[i]`) and the turn's
+  `turnSpeed`, `turnFlags` and `turnPlayFlags`.
 
 ## The heap blocks of the World
 

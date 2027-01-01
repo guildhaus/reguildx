@@ -259,11 +259,13 @@ struct D3OBJECT {
   D3VECTOR basePos, baseRot;
   unsigned char hasBase;
   /* the port's: while the objects step (d3_StepObjects), the shared body whose record holds the clocks of the
-     first surface's slots of the bits of clockSlots (ch.c ch_MarkClocks), which d3anim_ClockStep steps in place of
-     the engine; 0 none */
+     first surface's slots of the bits of clockSlots and of its path (D3_CLOCK_PATH; ch.c ch_MarkClocks), which
+     d3anim_ClockStep and d3anim_TurnStep step in place of the engine; 0 none */
   void *clockOwner;
   unsigned char clockSlots;
 };
+/* D3OBJECT.clockSlots' bit of the object's path: the record holds its clock too */
+#define D3_CLOCK_PATH 8
 typedef char d3_chk_drawprev[offsetof(D3OBJECT, drawPrev) == offsetof(D3OBJECT, mask) + 4 ? 1 : -1];
 typedef char d3_chk_drawprev_size[sizeof(void *) != 4 || sizeof(D3DRAWPREV) == 48 ? 1 : -1]; /* drawprev.zig's */
 /* the port's D3DRAWPREV hook (src/zig/drawprev.zig): sv_SimTick brackets each step; d3_DrawCapture before a write

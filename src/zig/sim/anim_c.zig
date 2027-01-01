@@ -14,6 +14,8 @@ extern fn ch_ClockRootPosAt(
     sub: c_int,
     out: *Vector,
 ) callconv(.c) void;
+extern fn ch_TurnEndTangents(ctx: ?*anyopaque) callconv(.c) void;
+extern fn ch_TurnTangents(ctx: ?*anyopaque) callconv(.c) void;
 extern fn ch_ClockMotionTo(ctx: ?*anyopaque, c: *AnimClock, sub: c_int, frame: c_int) callconv(.c) void;
 
 /// the animation's frames as the engine's data holds them
@@ -70,4 +72,38 @@ export fn anim_StepClock(
         .relative = relative != 0,
     };
     return @backingInt(anim_clock.step(c, shape, now, dt, end_frame, Motion{ .ctx = ctx }));
+}
+
+/// a path's keys as the engine's path holds them
+const Keys = struct {
+    times: [*]const u8,
+    stride: isize,
+    n: i32,
+    ctx: ?*anyopaque,
+
+    pub fn count(k: Keys) i32 {
+        return k.n;
+    }
+    pub fn time(k: Keys, i: i32) i32 {
+        const at = @intFromPtr(k.times) +% @as(usize, @bitCast(@as(isize, i) *% k.stride));
+        return @as(*const i32, @ptrFromInt(at)).*;
+    }
+    pub fn endTangents(k: Keys) void {
+        ch_TurnEndTangents(k.ctx);
+    }
+    pub fn tangents(k: Keys) void {
+        ch_TurnTangents(k.ctx);
+    }
+};
+
+export fn anim_StepTurn(
+    t: *world.body.TurnClock,
+    times: [*]const u8,
+    stride: c_int,
+    nkeys: c_int,
+    dt: f32,
+    ctx: ?*anyopaque,
+) callconv(.c) c_int {
+    const keys: Keys = .{ .times = times, .stride = stride, .n = nkeys, .ctx = ctx };
+    return @backingInt(anim_clock.stepTurn(t, keys, dt));
 }
