@@ -5221,7 +5221,7 @@ void sv_HandleSelectionMouse(void) {
   for (j = 0; j < 768; j++) {
     c = &ai_Chars[j];
     if (AI_SCENE(c) != 0) {
-      if (AI_SELECTED(c) != sv_SelectionFlagsTab[j] && ch_Flag(AI_SCENE(c), CH_FADING) == 0) {
+      if (AI_SELECTED(c) != sv_SelectionFlagsTab[j] && ch_PFlag(AI_SCENE(c), CHP_FADING) == 0) {
         if (AI_SELECTED(c) != 0)
           d3t_SetGrey(CH_OBJ(AI_SCENE(c)), 1);
         else

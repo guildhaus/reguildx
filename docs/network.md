@@ -328,7 +328,7 @@ universes, a walk's target index and step sound frame) and a walk's `w.path` (it
 the animation slot that moves it (`anim`, `frame`, `subFrame`, `frameTime`, `speed`, `stop*`, `stopRadius`), the morph
 and the next animation, the turn's path animation (`turn.*`) and a cart's pulled object. All of it is shared and in
 the total, so that a difference is reported at its minute; local are the action's fields above, the flags word (its
-low-poly and fade bits are the drawing's) and `inflated`, whether the body's model is loaded: the drawing and a
+bit in the total is `hidden`) and `inflated`, whether the body's model is loaded: the drawing and a
 return from an interior (f3init.c `init_AfterTownLoad`) load models; a morph is made for a model not loaded too (ch.c
 `ch_MorphMesh`).
 

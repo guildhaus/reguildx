@@ -998,7 +998,8 @@ void ch_ActFade(CHACTION *a) {
     if (ch_Puppet(ch)->lowPolyBody)
       d3_SetObjectAlpha(ch_Puppet(ch)->lowPolyBody, ch_Puppet(ch)->lowPolyBody->info, g);
     a->fade.start = (float)((int)tb_GameTicks - 1);
-    ch->flags = (ch->flags & ~CH_NOFADE) | CH_FADING;
+    ch_SetFlag(ch, CH_NOFADE, 0);
+    ch_SetPFlag(ch, CHP_FADING, 1);
   }
   t = a->fade.fadeIn ? ((float)(int)tb_GameTicks - a->fade.start) * 0.02f
                  : 1.0f - ((float)(int)tb_GameTicks - a->fade.start) * 0.02f;
@@ -1026,7 +1027,7 @@ void ch_ActFade(CHACTION *a) {
       d3_SetObjectAlpha(ch_Puppet(ch)->lowPolyBody, ch_Puppet(ch)->lowPolyBody->info, f);
   }
   if (t == 0.0f || t == 255.0f) {
-    ch_SetFlag(ch, CH_FADING, 0);
+    ch_SetPFlag(ch, CHP_FADING, 0);
     f.b[2] &= 0xfe;
     f.b[0] = 0xff;
     d3_SetObjectAlpha(CH_OBJ(ch), CH_OBJ(ch)->info, f);

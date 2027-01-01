@@ -105,7 +105,6 @@ typedef struct CHPUPPET {
   D3OBJECT *lowPolyBody;        /* 0x22c, low-poly body */
   /* the original's CHARACTER 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
   void (*onDelete)(struct CHARACTER *ch);
-  char lowname[0xa]; /* the original's CHARACTER 0x230 */
   /* the body's texture set (gm_SelectModelVariant: the owner's id modulo the mesh's set count), selected again when
      the character changes scene */
   unsigned char texSet;
@@ -140,7 +139,6 @@ void ch_SetScene(CHARACTER *ch, D3SCENE *scene);
 #define CH_SITTING 0x0010
 /* the shared visibility (ch_SetVisible); this machine's drawing is CHPUPPET.unshown (ch_Show) */
 #define CH_HIDDEN 0x0020
-#define CH_FADING 0x0040
 #define CH_FLED 0x0400                 /* the fighter has fled: its escape flag is up (cm_PlantEscapeFlag) */
 /* the original's idle animation in the body's slot: a save may hold it, nothing sets it */
 #define CH_IDLE_ATTACHED 0x2000
@@ -151,10 +149,11 @@ void ch_SetScene(CHARACTER *ch, D3SCENE *scene);
 /* CHPUPPET.flags, the drawing's: their bits are the ones the original kept in CHARACTER.flags, which a save holds */
 #define CHP_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
 #define CHP_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
+#define CHP_FADING 0x0040 /* the drawing fades (ch_ActFade, ch_ShowFadeIn): the selection's grey waits for its end */
 /* the body may play its idle animation: ch_CreateMesh sets it, the save loader clears it (the original's ch_Update
    cleared it when the attach failed; the port's keeps that in CHPUPPET.idle) */
 #define CHP_IDLE_PENDING 0x1000
-#define CHP_FLAGS (CHP_LOW_POLY_ANIM_FAILED | CHP_LOW_POLY | CHP_IDLE_PENDING)
+#define CHP_FLAGS (CHP_LOW_POLY_ANIM_FAILED | CHP_LOW_POLY | CHP_IDLE_PENDING | CHP_FADING)
 #define ch_PFlag(ch, f) ((ch_Puppet(ch)->flags & (f)) != 0)
 #define ch_SetPFlag(ch, f, on) \
   (ch_Puppet(ch)->flags = (unsigned short)((on) ? ch_Puppet(ch)->flags | (f) : ch_Puppet(ch)->flags & ~(f)))

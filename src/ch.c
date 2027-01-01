@@ -186,7 +186,7 @@ void ch_UpdateFades(void) {
           d3_SetObjectAlpha(ch_Puppet(ch)->transport->obj, CH_OBJ(ch)->info, f);
       }
       if (a == 0.0f || a == 255.0f) {
-        ch_SetFlag(ch, CH_FADING, 0);
+        ch_SetPFlag(ch, CHP_FADING, 0);
         f.b[0] = 0xff;
         d3_SetObjectAlpha(CH_OBJ(ch), CH_OBJ(ch)->info, f);
         if (ch_Puppet(ch)->transport)
@@ -593,9 +593,9 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         if (!strstr(s->data->name, "gehen") &&
             !strstr(ch_Puppet(ch)->slot->data->name, "karren_ziehen"))
           return;
-        sprintf(path, "lowpolycharacter/%s/%s_%s_LOW.baf", ch_Puppet(ch)->lowname, "gehen",
-                ch_Puppet(ch)->lowname);
-        sprintf(name, "%s_%s_LOW.baf", "gehen", ch_Puppet(ch)->lowname);
+        /* the original's low-poly name (CHARACTER 0x230) has no writer: it is empty */
+        strcpy(path, "lowpolycharacter//gehen__LOW.baf");
+        strcpy(name, "gehen__LOW.baf");
         vfs_ToSlashes(name);
         memset(&f, 0, sizeof(f));
         f.u.all = 0;
@@ -1229,9 +1229,9 @@ void ch_LoadLowAnims(CHARACTER *ch, int n, ...) {
   for (i = 0; i < n; i++) {
     name = va_arg(args, char *);
     if (*name) {
-      sprintf(file, "lowpolycharacter/%s/%s_%s_LOW.baf", ch_Puppet(ch)->lowname, name,
-              ch_Puppet(ch)->lowname);
-      sprintf(buf, "%s_%s_LOW.baf", name, ch_Puppet(ch)->lowname);
+      /* the original's low-poly name (CHARACTER 0x230) has no writer: it is empty */
+      sprintf(file, "lowpolycharacter//%s__LOW.baf", name);
+      sprintf(buf, "%s__LOW.baf", name);
       vfs_ToSlashes(buf);
       r = d3_FindAnim(buf);
       memset(&f, 0, sizeof(f));
@@ -1446,7 +1446,7 @@ int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch_Puppet(ch)->pres
 CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch_Puppet(ch)->pres : CH_ACTIONS(ch); }
 
 /* the flag bits a presentation action sets and the shared code reads */
-#define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_FADING | CH_NOFADE)
+#define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_NOFADE)
 
 unsigned short ch_SharedFlags(const CHARACTER *ch) {
   if (!ch->presOn)
@@ -2330,7 +2330,7 @@ void ch_ShowFadeIn(CHARACTER *ch) {
   memset(&f, 0, sizeof(f));
   f.b[0] = 1;
   d3_SetObjectAlpha(CH_OBJ(ch), CH_OBJ(ch)->info, f);
-  ch_SetFlag(ch, CH_FADING, 1);
+  ch_SetPFlag(ch, CHP_FADING, 1);
 }
 
 /* the body whose presentation's action runs: its hand objects are the presentation's */
@@ -2360,6 +2360,7 @@ static void ch_PresStop(CHARACTER *ch) {
   }
   ch_ReleaseSit(ch);
   ch->flags = ch_SharedFlags(ch);
+  ch_SetPFlag(ch, CHP_FADING, ch->presSaved.flags & CHP_FADING);
   ch->presOn = 0;
   /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
   for (i = 0; i < 3; i++) {
@@ -2385,7 +2386,8 @@ static void ch_UpdatePres(CHARACTER *ch) {
   if (!ch->presOn) {
     if (ch_Puppet(ch)->slot || ch_Puppet(ch)->next || ch_Puppet(ch)->morph || (ch->flags & (CH_HOLD_ANIM | CH_SITTING)))
       return;
-    ch->presSaved.flags = ch->flags;
+    /* with the drawing's fade, which the presentation's end restores as well */
+    ch->presSaved.flags = ch->flags | (ch_Puppet(ch)->flags & CHP_FADING);
     ch->presSaved.lastActionFrame = ch->lastActionFrame;
     ch->presSaved.contactSteps = ch->contactSteps;
     ch->presSaved.speedScale = ch->speedScale;
@@ -2435,7 +2437,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
       memset(&f, 0, sizeof(f));
       f.b[0] = 0xff;
       d3_SetObjectAlpha(CH_OBJ(ch), CH_OBJ(ch)->info, f);
-      ch_SetFlag(ch, CH_FADING, 0);
+      ch_SetPFlag(ch, CHP_FADING, 0);
     }
   for (a = ch_Puppet(ch)->parked; a; a = next) {
     next = ch_ActNext(a);

@@ -1901,7 +1901,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   }
   for (pp = cm_Fight->sceneChars; (int)pp < (int)(cm_Fight->sceneChars + 32); pp++) {
     c = *pp;
-    if (c != 0 && !ch_Flag(AI_SCENE(c), CH_FADING)) {
+    if (c != 0 && !ch_PFlag(AI_SCENE(c), CHP_FADING)) {
       if (AI_SELECTED(c)) {
         if (!(CH_OBJ(AI_SCENE(c))->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS))
           d3t_SetGrey(CH_OBJ(AI_SCENE(c)), 1);
