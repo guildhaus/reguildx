@@ -580,6 +580,35 @@ static int cm_SendShared(G17MSG *src) {
   return slot;
 }
 
+/* a send of type inside a shared region without its message: as cm_QueueSend's checks and cm_SendShared's apply in
+   place (cm_RunHere), with apply(arg) as the handler. -2 where the send takes the message's way: outside a region, or
+   inside a group the region holds */
+static int cm_CallHere(int type, int (*apply)(void *), void *arg) {
+  GMQUERIES q;
+  AISHARED region;
+  int slot, r;
+
+  if (!ai_InShared() || cm_SharedGroupLen != CM_NO_GROUP)
+    return -2;
+  if (viewchaos_Acting == sv_FrameNest)
+    netsum_Trace("viewchaos: sent a message of type %d", type);
+  if (net_Conn_rec.closed != 0)
+    return -1;
+  cm_TakeLongText(0);
+  slot = cm_TakeSlot(CM_SLOT_PENDING);
+  gm_SaveQueries(&q);
+  region = ai_SharedSuspend();
+  ai_CountApplied(type);
+  cm_KeepValue(0, 0);
+  r = apply(arg);
+  ai_SharedEnd(region);
+  gm_RestoreQueries(&q);
+  cm_SetHereSlot(slot, r);
+  return slot;
+}
+
+static int cm_ApplyFieldValues(void *fields);
+
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
    zero after them, by the sender's player index */
 static void cm_EchoHere(const G17MSG *m) {
@@ -1466,7 +1495,11 @@ int cm_SendFieldDeltas(void) {
 
 int cm_SendFieldValues(void) {
   G17MSG m;
+  G17FIELDS f = cm_stFieldBlock;
+  int slot = cm_CallHere(CMMSG_FIELD_VALUES, cm_ApplyFieldValues, &f);
 
+  if (slot != -2)
+    return slot;
   m.type = CMMSG_FIELD_VALUES;
   memcpy(m.data, &cm_stFieldBlock, sizeof(G17FIELDS));
   return cm_QueueSend(&m);
@@ -3379,6 +3412,16 @@ int cm_ExFieldDeltas(G17MSG *m, G17STAT *s) {
    short offset) its count of byte, short or int values over the object's bytes at the offset (another size is skipped) */
 
 int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyFieldValues(&m->fields);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the values of the field block at fields written, its id resolved in it; 1: no such object */
+static int cm_ApplyFieldValues(void *fields) {
+  G17FIELDS *f = fields;
   AIBLD *x;
   AIOBJ *y;
   AICHAR *z;
@@ -3397,8 +3440,8 @@ int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
   unsigned int i, j, n;
   int size;
 
-  m->fields.id = cm_ResolveId(m->fields.id);
-  if (gm_FindById(&x, &y, &z, m->fields.id) == 0)
+  f->id = cm_ResolveId(f->id);
+  if (gm_FindById(&x, &y, &z, f->id) == 0)
     return 1;
   if (x != 0)
     base = (char *)x;
@@ -3406,8 +3449,8 @@ int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
     base = (char *)y;
   else
     base = (char *)z;
-  p.b = m->fields.buf;
-  for (i = 0; i < m->fields.n; i++) {
+  p.b = f->buf;
+  for (i = 0; i < f->n; i++) {
     size = (signed char)*p.b++;
     n = (signed char)*p.b++;
     d.b = base + *p.w++;
@@ -3426,8 +3469,6 @@ int cm_ExFieldValues(G17MSG *m, G17STAT *s) {
       break;
     }
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c8050, handler of type 0x18: adds the (k, value) pairs of the field block (a k byte, a float each) to the
