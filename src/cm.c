@@ -2223,14 +2223,14 @@ void cm_SendCharModel(int charId, const char *s) {
     return;
   cm_QueueSend(&m);
 }
-/* 0x4c56d0, message 0x3f: k and 0x80 bytes of p */
+/* 0x4c56d0, message 0x3f: k and the goods record p */
 
 void cm_SendGoodsRecord(void *p, unsigned char k) {
   G17MSG m;
 
   m.type = CMMSG_GOODS_RECORD;
   m.data[0] = k;
-  memcpy(&m.data[1], p, 0x80);
+  memcpy(&m.data[1], p, sizeof(GMSTOCK));
   cm_QueueSend(&m);
 }
 /* 0x4c5710, message 0x40: the differences of the goods record p to the player k's own record of the same item
@@ -6146,7 +6146,7 @@ static int cm_ApplyCharModel(void *msg) {
   return 1;
 }
 /* 0x4cb6e0, message 0x3f (cm_SendGoodsRecord): replaces the goods record of the message's player and item
-   (gm_FindGoods) by the 0x80-byte record that follows the player byte */
+   (gm_FindGoods) by the record that follows the player byte */
 
 int cm_ExGoodsRecord(G17MSG *m, G17STAT *s) {
   GMSTOCK *r;

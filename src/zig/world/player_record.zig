@@ -11,10 +11,6 @@ pub const PlayerRecord = extern struct {
     /// the character's AICHAR.familyId, 0xffff a free slot
     family_id: u16,
     family_name: [16]c_char,
-    /// the university courses its character's children finished
-    courses_finished: i32,
-    /// the sentences its character passed as the judge of a trial on an office holder
-    office_sentences: i32,
     /// one job per title group (gm_TitleGroup), 0 none
     job_by_group: [17]u8,
     /// the round's figures from here to loot_takings, which the round report books and clears; this one the price

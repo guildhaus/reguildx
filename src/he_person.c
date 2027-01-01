@@ -3303,7 +3303,6 @@ void he_RunUniversity(HEEVENT *e) {
   HEEVENT *t = e;
   char text[0x100];
   AICHAR *c, *parent;
-  AIPLAYERREC *fin;
 
   if (e->stage == -2 || e->stage == -1) {
     he_FreeEvent(e);
@@ -3336,9 +3335,6 @@ void he_RunUniversity(HEEVENT *e) {
     }
     txt_Format(text, TXT_CHILDREN_STUDY_STATUS + 1, c->id);
     he_Notice(parent->netId, parent->netId, text, 0, 0x5f4, (char *)0);
-    fin = gm_PlayerRecord(parent);
-    if (fin != 0)
-      fin->coursesFinished++;
     e->end = ai_Clock;
     cm_SendExSetHE(-1, e);
     return;

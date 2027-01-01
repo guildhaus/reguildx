@@ -48,6 +48,7 @@ pub const SpyReport = extern struct {
 };
 
 /// What an object keeps by its kind; the others' share its bytes, which gm_CreateObject clears before it sets them.
+/// A city file holds these bytes as the original laid them out (ls.c ls_ReadCityObjects): a variant keeps its offsets.
 pub const KindData = extern union {
     pub const c_anonymous = .{ "store", "table" };
 

@@ -24,7 +24,6 @@ pub const GridCell = extern struct {
     guilt: u16,
     /// the objects the cell holds (ord.c reads it unsigned)
     objects: u8,
-    pad05: [3]u8,
 };
 
 /// The day's statistics, the ten values ord_ComputeStatistics gives (out[0] .. out[9]).

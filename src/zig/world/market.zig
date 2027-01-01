@@ -27,7 +27,6 @@ pub const Stock = extern struct {
     traded: i32,
     /// the demand per unit of the rating (town 0) or of the market's inhabitants (gm_GoodsDemand)
     rate: f32,
-    pad0c: [0x14]u8,
     /// the amount the market wants (gm_GoodsDemand)
     demand: f32,
     /// the demand of the day: the price follows current_demand / demand (gm_StockPrice), a raw material's stock too
@@ -44,7 +43,6 @@ pub const Stock = extern struct {
     market_kind: u16,
     /// the goods' production groups; with a first one the stock is the demand (gm_UpdateMarket)
     groups: [4]StockGroup,
-    pad60: [0x20]u8,
 };
 
 pub const Market = extern struct {

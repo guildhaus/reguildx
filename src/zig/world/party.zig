@@ -34,7 +34,6 @@ pub const KindData = extern union {
     fight: extern struct {
         /// CM_FIGHT_*: what led to the fight; picks the scenario, voices and aftermath
         flags: u8,
-        pad75: [3]u8,
         /// the netIds of the defending fighters (up to six living characters whose building, AICHAR.workplace, is
         /// the one raided), -1: none
         defenders: [16]i32,
@@ -59,11 +58,9 @@ pub const Party = extern struct {
 
     id: i32,
     kind: u8,
-    pad05: [3]u8,
     /// the netId of the player's character who holds it (gv_PassSentence, he.c); of a fight the player whose fight
     /// it is (cm_FightOwner)
     host: i32,
-    pad0c: [4]u8,
     /// what the party is about, -1 none: of a fight the defender's building (its type picks the scenario, its role
     /// the defender voices), of an auction or a bankruptcy the building sold, of a sale (kind 11) the object, of a
     /// party at a building that one (CM_PARTYF_AT_BUILDING)
@@ -72,13 +69,11 @@ pub const Party = extern struct {
     time: Clock,
     /// CM_PARTYF_*
     flags: u8,
-    pad23: u8,
     /// 0 until the ready message 0x59 arrives (cm_ExCutsceneReady), then 1: no more ready check before its time
     /// (cm_UpdateParties)
     ready: i32,
     /// the number of members (cm_AddPartyMember: at most 16)
     used: u8,
-    pad29: u8,
     /// counts the record's reuses: a reference to it (a send slot's, CM_SLOT_PARTY) stops resolving once it is
     /// cleared
     generation: u16,
@@ -88,7 +83,6 @@ pub const Party = extern struct {
     members: [16]i32,
     /// of a wedding party (he.c's offer event): the offer's kind (HEEVENT.trial.at.kind)
     offer_kind: u8,
-    pad6d: [3]u8,
     /// the random seed the scene runs with (cut_RandSeed)
     seed: u32,
     kind_data: KindData,

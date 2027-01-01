@@ -4603,7 +4603,6 @@ static void cm_FightBuild(CMFIGHT *f, const CMPARTY *a) {
   memset(cm_ViewOf(cm_Fight)->autoAt, 0, sizeof(cm_ViewOf(cm_Fight)->autoAt));
   memset(&f->end, 0, sizeof(f->end));
   /* the slot's store may be another than the last fight's in this slot on another machine (cm_FightKeep) */
-  cm_Fight->orderTicks = 0;
   cm_OutcomeBegin(a);
   cm_SetupFightScene(&f->rec);
   cm_CollectSceneChars();
@@ -5546,11 +5545,10 @@ int cm_Attack(CMMEMBERSTATE *rec, AICHAR *c, AICHAR *g) {
       }
       e = cm_FightOrderSlot(other, g);
       state = e->state;
-      e->orderSlot = -1;
       if (state == 0) {
         item = cm_CharWeaponItem(g);
         if (item != 0 && item->weapon.usesLeft > 0)
-          e->orderSlot = cm_OrderAttack(other, g, c, 0, 0);
+          cm_OrderAttack(other, g, c, 0, 0);
       }
     }
     cm_FightMarkFought(c);

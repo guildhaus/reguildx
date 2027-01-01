@@ -64,9 +64,7 @@ pub const Shot = extern struct {
     vel_start: Velocity,
     vel: Velocity,
     pos_start: Vector,
-    pad2c: f32,
     pos: Vector,
-    pad3c: f32,
     /// the wind at the shot, its vector scaled by the clamped scale
     wind: ShotWind,
     /// the drag area: the sphere's 2 pi size^2

@@ -2703,7 +2703,7 @@ int ls_ReadPlayerRecords(VFSFILE *f) {
 /* a city file's player records and their views, the fields one by one (pokerChance = 1.0 below 0x10056) */
 static int ls_ReadCityPlayerRecords(VFSFILE *f) {
   int k, i;
-  int unused; /* the save's three ints no reader took */
+  int unused; /* the city file's ints that no record keeps */
 
   for (k = 0; k < 0x10; k++) {
     LS_R(&gm_PlayerRecords[k].familyId, 2)
@@ -2725,9 +2725,9 @@ static int ls_ReadCityPlayerRecords(VFSFILE *f) {
     LS_R(&gm_PlayerViews[k].duelBias, 4)
     LS_R(&gm_PlayerViews[k].tavernChance, 4)
     LS_R(&gm_PlayerRecords[k].missionMoney[4], 4)
-    LS_R(&gm_PlayerRecords[k].coursesFinished, 4)
     LS_R(&unused, 4)
-    LS_R(&gm_PlayerRecords[k].officeSentences, 4)
+    LS_R(&unused, 4)
+    LS_R(&unused, 4)
     if (ls_Version >= 0x10056) {
       LS_R(&gm_PlayerViews[k].pokerChance, 4)
     } else {

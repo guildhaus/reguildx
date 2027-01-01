@@ -20,11 +20,9 @@ pub const Mission = extern struct {
     owner: i32,
     /// when it was given or restarted
     time: Clock,
-    pad16: [2]u8,
     /// the events counted so far (ai_CountMissionEvent); the types 11 / 19 / 23 / 28 / 40 compare it with the type's
     /// goal
     progress: i32,
     /// 1 once its condition holds (ai_IsMissionFulfilled); the owner is then told and the record freed
     fulfilled: u8,
-    pad1d: [3]u8,
 };

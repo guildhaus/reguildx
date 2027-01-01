@@ -571,7 +571,6 @@ pub const Extraction = extern struct {
 /// a workshop's production of a good (he_b.c he_RunProduktion)
 pub const Production = extern struct {
     good: u16,
-    pad02: [6]u8,
     /// the work left on the current unit, from the good's work time (AIOBJPROTO.workTime) down by the work minutes
     unit_left: f32,
     /// the current unit's work time (the windows' progress: 1 - left / work)
@@ -633,7 +632,6 @@ pub const Trade = extern struct {
     buy: [3]u16,
     /// per buy slot the amount wanted
     buy_amount: [3]i32,
-    pad3c: [8]u8,
     /// the half-hour retries left for a buy that found nothing
     tries: u8,
     /// nonzero defers the move-on message and the cart check: the AI was over its work limit
@@ -645,11 +643,9 @@ pub const Trade = extern struct {
 pub const BuildObject = extern struct {
     /// the building the good is ordered to
     building: i32,
-    pad04: [4]u8,
     good: i32,
     /// the objId of the object the order made
     object: i32,
-    pad10: [4]u8,
     /// the rounds the countdown runs
     limit: i32,
     /// the rounds counted (one per minute)
@@ -676,12 +672,10 @@ pub const Construction = extern struct {
     stages: i32,
     /// the stage reached, -1 not started
     stage: i32,
-    pad20: [4]u8,
     /// the scene objects of the plot still being placed
     placing: u8,
     /// where the building stands, the place the plots are measured from
     pos: [3]f32,
-    pad34: [4]u8,
     /// its rotation
     rot: [3]f32,
     /// the path of the building's group model
@@ -697,7 +691,6 @@ pub const Transport = extern struct {
     goal: i32,
     /// the two buildings' AIBLD.travelWeight summed
     travel: i32,
-    pad10: [4]u8,
     /// the cart's walk speed after the driver's skill
     speed: f32,
     /// the building the cart is at
@@ -712,7 +705,6 @@ pub const Transport = extern struct {
     rounds: i32,
     /// the cart body's position at the last round: one that did not move has arrived
     last_pos: [3]f32,
-    pad38: [8]u8,
     /// the send slot of the cart's route, -1 none, -2 refused (he_c.c he_SendTransportRoute)
     route: i32,
     /// 1 once an ambush (he_RunAmbush) picked the transport
@@ -735,10 +727,8 @@ pub const CartRepair = extern struct {
     target: i32,
     /// the minutes per point
     per: i32,
-    pad10: [4]u8,
     /// the start + per * points minutes
     done: Clock,
-    pad22: [10]u8,
     /// nonzero: the owner's news when done
     notify: i32,
 };
@@ -793,7 +783,6 @@ pub const WorkerHire = extern struct {
     requests: [hire_rows]i32,
     /// the objId the hired worker walks to, -1 the building's main object
     target: i32,
-    pad38: [4]u8,
     /// the netId of the worker hired last, HE_NO_HIRE none
     hired: i32,
 };
@@ -808,7 +797,6 @@ pub const MasterHire = extern struct {
     left: i32,
     /// the objId the hired character walks to; 0 the building's main room, -1 its outside room
     target: i32,
-    pad0c: [4]u8,
     /// the netId of the character hired, HE_NO_HIRE none
     hired: i32,
 };
@@ -917,7 +905,6 @@ pub const AnimalHunt = extern struct {
     count: u8,
     /// the good caught
     good: u16,
-    pad04: [4]u8,
     /// the room of each hunter's workplace it goes to
     room: i32,
 };
@@ -945,10 +932,8 @@ pub const SecretMeeting = extern struct {
 pub const Spying = extern struct {
     /// the building it starts from; none: one picked near the victim
     target: i32,
-    pad04: [4]u8,
     /// the building the walk is at, -1 at the start
     at: i32,
-    pad0c: [4]u8,
     /// the walk over the buildings: the index it is at, random
     cursor: i32,
     /// the walk's stride
@@ -959,7 +944,6 @@ pub const Spying = extern struct {
     until: Clock,
     /// the netId of the spy made, -1 none
     spy: i32,
-    pad30: [8]u8,
     /// the money the record's character pays for the spy
     fee: i32,
     /// the days of spying asked for
@@ -971,7 +955,6 @@ pub const Spying = extern struct {
 pub const Sabotage = extern struct {
     /// the building attacked
     target: i32,
-    pad04: [0x12]u8,
     /// the explosions set off so far
     blasts: u8,
     /// the saboteur's netId, -1 none
@@ -989,10 +972,8 @@ pub const Sabotage = extern struct {
 pub const Brawl = extern struct {
     /// the place the accusations name, which must still exist when the watch's proof is sent
     place: i32,
-    pad04: [4]u8,
     /// the netId of the character beaten up
     victim: i32,
-    pad0c: [0x10]u8,
     /// the thug's netId, -1 none
     thug: i32,
     /// the crime the accusation made when the watch saw it, -1 none
@@ -1421,7 +1402,6 @@ pub const CircusShow = extern struct {
     income: i32,
     /// the show's time left, 0x78 less per round
     time_left: i32,
-    pad08: [8]u8,
     /// the index into classes the room search starts at, one more per round
     start: i32,
     /// the building classes the room search looks up
@@ -1448,9 +1428,6 @@ pub const SecretRoom = extern struct {
     strength: i32,
     /// of a spy hunt the spying event followed, -1 none
     spy_event: i32,
-    /// of a spy hunt 1 while it follows a spy, 0 while it searches
-    hunting: i32,
-    pad20: [4]u8,
     /// of a spy hunt the tries at catching the spy followed
     tries: i32,
 };
@@ -1668,13 +1645,10 @@ pub const Denunciation = extern struct {
 pub const Pamphlet = extern struct {
     /// the end of the spreading: a day after its start
     until: Clock,
-    pad0e: [2]u8,
     /// the netId of the character the pamphlet is against
     victim: i32,
-    pad14: u8,
     /// the text variant the notice board shows (0x1916 + it; ai_NoticeBoardWindow)
     text: u8,
-    pad16: [2]u8,
     /// the ai_Chars index the next round starts at
     next: i32,
     /// the step from one character to the next (mod 0x300), a random ai_CharWalkSteps entry
@@ -1717,7 +1691,6 @@ pub const RobberKnights = extern struct {
 
 /// the offer to invest in the town (he_person.c he_RunInvestmentOffer)
 pub const InvestmentOffer = extern struct {
-    pad00: [4]u8,
     /// the sum the message box asks to invest (HE_INVESTMENT_SHARE of the character's worth), paid on yes
     fee: i32,
 };
@@ -1726,7 +1699,6 @@ pub const InvestmentOffer = extern struct {
 pub const InvestmentReturn = extern struct {
     /// the runs left before it pays, counted down
     wait: u8,
-    pad01: [3]u8,
     /// the sum invested: twice it or half of it is paid back
     stake: u32,
 };
@@ -1754,7 +1726,6 @@ pub const Apprenticeship = extern struct {
     parent: i32,
     /// the job the child gets at the end; its title group picks the two skills raised
     job: u8,
-    pad05: [3]u8,
     /// the cost of a round
     cost: i32,
     /// the rounds held, the third moves the event to its end
@@ -1765,7 +1736,6 @@ pub const Apprenticeship = extern struct {
 pub const University = extern struct {
     /// the netId of the parent who pays
     parent: i32,
-    pad04: [4]u8,
     /// the cost of a step
     cost: i32,
     /// the two skills each step raises (ai_ApplyTrialStep's index 0 .. 4)
@@ -1788,7 +1758,6 @@ pub const TalentTraining = extern struct {
 pub const SkillUp = extern struct {
     /// the skill (AICHAR.skills index)
     skill: u8,
-    pad01: [3]u8,
     /// its new level: below 6 its level's news, else the skill's master news
     level: i32,
     /// one of six texts per skill
@@ -1801,7 +1770,6 @@ pub const Bard = extern struct {
     song: u16,
     /// its text offset (hmt_SongTextId)
     text_offset: u16,
-    pad04: [4]u8,
     /// the id of the bard's script (barde_create.esc), -1 none
     script: i32,
 };
@@ -1810,7 +1778,6 @@ pub const Bard = extern struct {
 pub const SkillBonus = extern struct {
     skill1: u8,
     skill2: u8,
-    pad02: [2]u8,
     /// the bonus on skill1, negative a malus
     add1: f32,
     /// the bonus on skill2
@@ -1847,7 +1814,6 @@ pub const Population = extern struct {
 pub const Effect = extern struct {
     /// the id of the building
     building: i32,
-    pad04: [4]u8,
     /// now + the good's duration
     end: Clock,
     /// the Domizil good (G9DOMIZIL.id)
@@ -1880,10 +1846,8 @@ pub const Reaper = extern struct {
     left: i32,
     /// 1 once its object was created: pos and rot hold where
     placed: i32,
-    pad1c: [8]u8,
     /// the object's position
     pos: Vector,
-    pad30: [4]u8,
     /// the object's rotation angles
     rot: Vector,
     /// tb_GameTicks at its last placing or move, 0 after a load
@@ -1908,7 +1872,6 @@ pub const WalkSlot = extern struct {
     bld_index: u8,
     /// the hour the character was held at, 0xff none
     hold_hour: u8,
-    pad: [3]u8,
 };
 
 /// the town's walkers (he_person.c he_RunWalk)
@@ -1963,7 +1926,6 @@ pub const LeaseAuction = extern struct {
 pub const TitleCeremony = extern struct {
     /// the title given: 2 the citizenship, 7 .. 9 the highest ones
     title: u8,
-    pad01: [3]u8,
     /// the netId of the character who gets it
     character: i32,
     /// 1 once the title was sent as the character's field
@@ -1972,7 +1934,6 @@ pub const TitleCeremony = extern struct {
 
 /// the master exam's question to a character (he_person.c he_RunExamQuestion)
 pub const ExamQuestion = extern struct {
-    pad00: [4]u8,
     /// the id of the exam offer that asks
     offer: i32,
 };
@@ -2042,7 +2003,6 @@ pub const RandomJourneyman = extern struct {
     room: i32,
     /// the text id of the news
     news: u16,
-    pad0e: [2]u8,
     /// the netId of the journeyman its hire made, -1 none
     hired: i32,
 };

@@ -31,11 +31,8 @@ pub const FightOrder = extern struct {
     char_id: i32 align(1),
     /// 0 frees the slot; message 0x51 updates only an order in the same state
     state: i32 align(1),
-    /// the send slot of the order's message, -1 none
-    order_slot: i32 align(1),
     /// the order's first step is under way: the walk to its cell ordered, the throw's cell fixed
     step_sent: u8,
-    pad0d: [3]u8,
     aim: extern union {
         pub const c_anonymous = .{"target"};
 
@@ -90,7 +87,6 @@ pub const MemberState = extern struct {
     pub const c_by_value = true;
     pub const c_anonymous = .{"kind_data"};
 
-    pad00: [4]u8,
     ready: i32 align(1),
     valid: i32 align(1),
     /// its text is printed (cm_ShowPartyTexts)
@@ -125,8 +121,6 @@ pub const MemberState = extern struct {
     },
     /// a fight's start dialog: 0 settled, 1 not
     result: i32 align(1),
-    /// the loot of a settled fight
-    loot_value: i32 align(1),
 };
 
 /// A cart's good in the fight and who holds it (cmfight.c cm_WareHolder): a character's id, or the fight's own.
@@ -235,8 +229,6 @@ pub const Fight = extern struct {
     defense_factor: f32 = 1.0,
     /// single player's pause
     paused: i32,
-    /// the fight's order clock (cm_RunCutOrders)
-    order_ticks: i32,
     /// what the running fight books (cm_OutcomeBegin .. cm_OutcomeDone)
     outcome: Outcome,
     /// its walk map's size as built, 0 none

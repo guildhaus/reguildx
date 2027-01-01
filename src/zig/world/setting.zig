@@ -18,7 +18,6 @@ pub const Slot = extern struct {
     weight: u8,
     /// 1 when the master letter locked its row
     lock: u8,
-    pad06: [2]u8,
 };
 
 /// A building's production setting (ai_Settings).
@@ -34,7 +33,6 @@ pub const ProductionSetting = extern struct {
     rotate: u8,
     /// nonzero while the record is in use
     used: u8,
-    pad0a: [2]u8,
     slots: [slots]Slot,
     /// the factor the master sells at, 1.0 at the start (ai_SettingFactor)
     factor: f32,

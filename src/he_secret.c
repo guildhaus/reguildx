@@ -390,7 +390,6 @@ void he_RunSecretRoom(HEEVENT *e) {
       case 3:
         e->end = ai_Clock;
         s->secretRoom.spyEvent = -1;
-        s->secretRoom.hunting = 0;
         cm_SendExSetHE(6, e);
         break;
       case 4:
@@ -462,7 +461,6 @@ void he_RunSecretRoom(HEEVENT *e) {
     if ((spy = he_FindNearestSpying(per, agent, s->secretRoom.spyEvent)) != 0) {
       s->secretRoom.target = spy->spying.at;
       s->secretRoom.spyEvent = spy->id;
-      s->secretRoom.hunting = 1;
       s->secretRoom.tries = 0;
       cm_SendChrStop(agent->netId);
       cm_SendChrGotoBuilding(agent->netId, s->secretRoom.target, -1, 0, 1,
@@ -476,7 +474,6 @@ void he_RunSecretRoom(HEEVENT *e) {
       ai_PickActionBuilding(per, 0, kinds.q, 0.0f, 100.0f,
                             &s->secretRoom.target);
       s->secretRoom.spyEvent = -1;
-      s->secretRoom.hunting = 0;
       cm_SendChrStop(agent->netId);
       cm_SendChrGotoBuilding(agent->netId, s->secretRoom.target, -1, 0, 1,
                              "Spy Killer");

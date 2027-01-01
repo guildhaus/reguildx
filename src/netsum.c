@@ -850,7 +850,6 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   ns_Int(r, "attacker", cm_FightAttacker() != 0 ? cm_FightAttacker()->netId : -1);
   ns_Int(r, "defender", cm_FightDefender() != 0 ? cm_FightDefender()->netId : -1);
   ns_Float(r, "defense", -1, cm_Fight->defenseFactor);
-  ns_Int(r, "orderTicks", cm_Fight->orderTicks);
   for (i = 0; i < cm_Fight->nFlags; i++)
     if (cm_FightField(i, &x))
       ns_Int(r, "field", x);

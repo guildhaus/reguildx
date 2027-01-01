@@ -2517,7 +2517,6 @@ static void cm_ResolveTrial(CMPARTY *m) {
   AICHAR *c0, *c1, *c2, *c3, *c4, *c5;
   int crimeIds[32], list[32];
   int i, n, fee;
-  AIPLAYERREC *fin;
 
   cm_TrialLogNext = (cm_TrialLogNext + 1) % 4;
   log->party = m->id;
@@ -2548,9 +2547,6 @@ static void cm_ResolveTrial(CMPARTY *m) {
   if (t->sentence != -1) {
     if ((unsigned)t->sentence >= 4 && ai_IsHuman(c0) && c1->officeKind != 0)
       ai_CountMissionEvent(c0, 0x13);
-    if (c1->officeKind != 0 && (t->sentence == 4 || t->sentence == 6 || t->sentence == 8) &&
-        (fin = gm_PlayerRecord(c0)) != 0)
-      fin->officeSentences++;
     gv_PassSentence(c1, t->sentence, c2, c3, c4);
     fee = t->plan.rating2c / 3;
     cm_SendMoveGoodsUnchecked(c2->netId, c1->netId, ai_TownSlot, fee);

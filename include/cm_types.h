@@ -137,10 +137,10 @@ typedef struct
 typedef char cm_AssertG17GEBMSG[sizeof(G17GEBMSG) == 0x25 ? 1 : -1];
 
 /* CMFIGHTORDER: world.h (src/zig/world/fight.zig) */
-typedef char cm_AssertCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x2c ? 1 : -1];
+typedef char cm_AssertCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x25 ? 1 : -1];
 
 typedef struct
-    G17FIGHTMSG { /* 0x51 bytes, the data of message 0x55 (cm_SendFightAction, its handler 0x4cc7b0
+    G17FIGHTMSG { /* 0x4a bytes, the data of message 0x55 (cm_SendFightAction, its handler 0x4cc7b0
                      runs the command for the fighter slot) */
   int fight;      /* 0x00, the fight's id (the first int of its record) */
   unsigned char cmd; /* 0x04, the command 1 .. 7 */
@@ -150,7 +150,7 @@ typedef struct
   int health;      /* 0x21, the fighter's AICHAR.healthOffset */
   CMFIGHTORDER slot; /* 0x25 */
 } G17FIGHTMSG;
-typedef char cm_AssertG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x51 ? 1 : -1];
+typedef char cm_AssertG17FIGHTMSG[sizeof(G17FIGHTMSG) == 0x4a ? 1 : -1];
 
 typedef struct
     G17CHARMSG { /* 0x1a bytes, the data of message 0xb (cm_SendCreateCharacter, its handler 0x4c6bf0
@@ -337,17 +337,17 @@ typedef struct
 } G17SPYMSG;
 
 typedef struct
-    G17FIGHTORDERMSG { /* 0x34 bytes, the data of messages 0x50 / 0x51 (cm_SendFightOrder / cm_SendFightOrderUpdate
+    G17FIGHTORDERMSG { /* 0x2d bytes, the data of messages 0x50 / 0x51 (cm_SendFightOrder / cm_SendFightOrderUpdate
                         send, the handlers 0x4cc1b0 / 0x4cc270 store the entry) */
   int memberId; /* 0x00, the member whose state (CMMEMBERSTATE.memberId) holds it */
   CMFIGHTORDER entry; /* 0x04, the character's order, copied whole */
-  int fightId; /* 0x30, the sender's *cm_RunningParty (-1: none); the receiver drops a message
+  int fightId; /* 0x29, the sender's *cm_RunningParty (-1: none); the receiver drops a message
                   whose fight is not its player's AICHAR.partyId */
 } G17FIGHTORDERMSG;
-typedef char cm_AssertG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1];
+typedef char cm_AssertG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x2d ? 1 : -1];
 
 /* CMMEMBERSTATE: world.h (src/zig/world/fight.zig) */
-typedef char cm_AssertCMMEMBERSTATE[sizeof(CMMEMBERSTATE) == 0x35c ? 1 : -1];
+typedef char cm_AssertCMMEMBERSTATE[sizeof(CMMEMBERSTATE) == 0x2e4 ? 1 : -1];
 
 typedef struct
     CMAUCTION { /* 0x50 bytes, the state of an auction (cm_RunAuction) that 0x4e3830 hands to the
