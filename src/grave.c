@@ -66,7 +66,7 @@ static void gv_CopyGrave(GVGRAVE *d, const GVGRAVE *s) {
   d->generation = generation;
 }
 
-GVENTRY *gv_List(GVYARD *g, int size) {
+GVENTRY *gv_List(const GVYARD *g, int size) {
   int i, first;
 
   if (g->level < 1 || g->level > 3 || gv_ListEntries[size][g->level] == 0)
@@ -164,7 +164,7 @@ int gv_EntryCount(AIBLD *bld) {
 }
 /* 0x4ef4f0, 1 unless the part i (0 .. 3) of the record r is missing (the pointer at +8 + 4 * i is 0 or the flag byte at +0x18 + i is 0) */
 
-int gv_SizeOpen(GVYARD *g, int i) {
+int gv_SizeOpen(const GVYARD *g, int i) {
 
   if (i == 0) {
     if (gv_List(g, 0) == 0 || g->open[0] == 0)
@@ -239,7 +239,7 @@ GVENTRY *gv_ListEntry(GVYARD *r, int i, unsigned char n) {
 }
 /* 0x4ef6b0, the index of the entry e (GVENTRY, its size the list 0 .. 3) within its list of the graveyard record r (GVYARD.lists); -1 for another list */
 
-int gv_EntryIndex(GVYARD *g, GVENTRY *e) {
+int gv_EntryIndex(const GVYARD *g, const GVENTRY *e) {
   if (e->size == 0)
     return e - gv_List(g, 0);
   if (e->size == 1)
@@ -253,8 +253,8 @@ int gv_EntryIndex(GVYARD *g, GVENTRY *e) {
 /* 0x4ef710, 1 when the entry b is held by the character a (GVENTRY.familyId == AICHAR.familyId) and the holder is not
    0x7fff */
 
-int gv_EntryHeldBy(void *a, GVENTRY *e) {
-  AICHAR *ch = a;
+int gv_EntryHeldBy(const void *a, GVENTRY *e) {
+  const AICHAR *ch = a;
   unsigned short v;
 
   v = ch->familyId;
@@ -264,27 +264,27 @@ int gv_EntryHeldBy(void *a, GVENTRY *e) {
 }
 /* 0x4ef740, 1 when the +4 word of a (the callers' character or entry) equals the entry's id */
 
-int gv_EntrySameId(void *a, GVENTRY *e) { return e->id == ((int *)a)[1]; }
+int gv_EntrySameId(const void *a, GVENTRY *e) { return e->id == ((const int *)a)[1]; }
 /* 0x4ef760 */
 
-int gv_EntryIsFree(void *a, GVENTRY *e) {
+int gv_EntryIsFree(const void *a, GVENTRY *e) {
   (void)a;
   return e->id == -1;
 }
 /* 0x4ef770 */
 
-int gv_EntryIsUsed(void *a, GVENTRY *e) {
+int gv_EntryIsUsed(const void *a, GVENTRY *e) {
   (void)a;
   return e->id != -1;
 }
 /* 0x4ef780, 1 when the id a[0] is in the graves of the entry e (gv_EntryCounts[e->size] of them) */
 
-int gv_EntryHasId(void *a, GVENTRY *e) {
+int gv_EntryHasId(const void *a, GVENTRY *e) {
   GVGRAVE *graves = gv_GraveOf(e->grave);
   int i;
 
   for (i = 0; i < gv_EntryCounts[e->size]; i++)
-    if (graves[i].id == *(int *)a)
+    if (graves[i].id == *(const int *)a)
       return 1;
   return 0;
 }
@@ -293,7 +293,7 @@ int gv_EntryHasId(void *a, GVENTRY *e) {
    ends after gv_ListEntries<l>[level] entries (0xff: gv_EntryCount); 0 when none or the size is not open (gv_SizeOpen).
    after walks as the cursor (the original keeps the two in one register) */
 
-GVENTRY *gv_FindEntry(void *a, AIBLD *bld, GVENTRY *after, GVENTRYTEST cb, int l) {
+GVENTRY *gv_FindEntry(const void *a, AIBLD *bld, GVENTRY *after, GVENTRYTEST cb, int l) {
   const AIBLDPROTO *bt;
   GVYARD *g;
   GVENTRY *end;
@@ -530,7 +530,7 @@ void gv_FreeGraveyard(GVYARD *g) {
 }
 /* 0x4f01d0, the message 0x4c60b0 type 0 (graveyard id +4 of g, object id +1 of o, value v, byte b); -1 when g or o is 0 or b is -1 */
 
-static int gv_BuryOrder(GVORDER *m, AICHAR *ch, AIBLD *bld, int v, int b) {
+static int gv_BuryOrder(GVORDER *m, const AICHAR *ch, AIBLD *bld, int v, int b) {
   if (ch == 0 || bld == 0 || b == -1)
     return 0;
   m->chr = ch->netId;
@@ -543,7 +543,7 @@ static int gv_BuryOrder(GVORDER *m, AICHAR *ch, AIBLD *bld, int v, int b) {
   return 1;
 }
 
-int gv_OrderBury(AICHAR *ch, AIBLD *bld, int v, int b) {
+int gv_OrderBury(const AICHAR *ch, AIBLD *bld, int v, int b) {
   GVORDER m;
 
   if (gv_BuryOrder(&m, ch, bld, v, b) == 0)
@@ -632,7 +632,7 @@ int gv_BuryCharacter(int *p) {
    building o for the living character c (its AICHAR.netId; the entry is left to the handler, 0xff) for `years` years at
    the price `price`; returns the sender's result, -1 when c or o is 0 */
 
-int gv_OrderReserveGrave(AICHAR *c, AIBLD *o, int size, short years,
+int gv_OrderReserveGrave(const AICHAR *c, const AIBLD *o, int size, short years,
                          int price) {
   GVORDER m;
 
@@ -763,7 +763,7 @@ int gv_ExtendGrave(GVORDER *m) {
    `size` of the graveyard building o to the character c (its AICHAR.netId), or frees the entry when c is 0 (netId
    -1); returns the sender's result, -1 when o is 0 or entry is -1 */
 
-static int gv_HolderOrder(GVORDER *m, AICHAR *c, AIBLD *o, int size, int entry) {
+static int gv_HolderOrder(GVORDER *m, const AICHAR *c, AIBLD *o, int size, int entry) {
   if (o == 0 || entry == -1)
     return 0;
   m->chr = c == 0 ? -1 : c->netId;
@@ -776,7 +776,7 @@ static int gv_HolderOrder(GVORDER *m, AICHAR *c, AIBLD *o, int size, int entry) 
   return 1;
 }
 
-int gv_OrderSetGraveHolder(AICHAR *c, AIBLD *o, int size, int entry) {
+int gv_OrderSetGraveHolder(const AICHAR *c, AIBLD *o, int size, int entry) {
   GVORDER m;
 
   if (gv_HolderOrder(&m, c, o, size, entry) == 0)
@@ -977,7 +977,7 @@ int gv_AddNewDead(GVORDER *m) {
 /* 0x4f0e80, sends a grave move (GVMOVE, message 0x61, cm_SendGraveMove): the character c (its AICHAR.netId) moves the
    entry `entry` of the size `from` of the graveyard building o to a free entry of the size `to` for the price `price`; returns the message's slot handle (cm_GetSlotState), -1 when it was not sent */
 
-int gv_OrderMoveGrave(AICHAR *c, int to, AIBLD *o, int from, int entry,
+int gv_OrderMoveGrave(const AICHAR *c, int to, const AIBLD *o, int from, int entry,
                       int price) {
   GVMOVE m;
 
@@ -1511,7 +1511,7 @@ GVENTRY *gv_FindWornEntry(AIBLD *bld, unsigned char m) {
    sizes 0 .. 2; unless flag, also times (0.3 + 0.7 * care / 255) * 0.75 with care the entry's GVENTRY.care. Returns the price
    in the player's terms (gm_PlayerFactor) and stores the owner's share of it (gv_SaleShares[kind]) in *out */
 
-int gv_LeasePrice(AICHAR *c, unsigned char care, int kind, int flag, int *out) {
+int gv_LeasePrice(const AICHAR *c, unsigned char care, int kind, int flag, int *out) {
   double x, v;
   int r;
 
@@ -1556,7 +1556,7 @@ int gv_ProtectionPrice(AICHAR *c) {
 /* 0x4f2540, finds the grave entry held by the character a (gv_EntryHeldBy, any size) in the first graveyard building
    (kind 0x1d) of the 256 that has one: *o = the building, *e = the entry, 1; 0 (both 0) when none has */
 
-int gv_FindHeldEntry(void *a, AIBLD **o, GVENTRY **e) {
+int gv_FindHeldEntry(const void *a, AIBLD **o, GVENTRY **e) {
   int i;
   GVENTRY *r;
   AIBLD *b;

@@ -59,7 +59,7 @@ int pcmd_SetGoodsReserve(struct AIOBJ *goods, int reserve);
 /* the master letter's command: sets (on 1) or clears (on 0) the order flag order (one of AI_WORK_ORDER_ACTIVE ..
    AI_WORK_ORDER_UPGRADES) in the work settings of bld and of its master; the send slot, -1: none (also for another
    order or on) */
-int pcmd_SetWorkOrder(struct AIBLD *bld, int order, int on);
+int pcmd_SetWorkOrder(const struct AIBLD *bld, int order, int on);
 
 /* the profession window's command: the player's profession, the title group group (AI_PROFESSION_FIRST ..
    AI_PROFESSIONS), its job the title the player holds in it or the group's first, for AI_PROFESSION_COST_HELD or
@@ -85,14 +85,14 @@ int pcmd_SetFeastMenu(struct AIOBJ *salon, int menu, int music);
 /* the master letter's budget counter and the statistics' masters page: the budget of bld, budget in the player's
    currency (taken into AI_MASTER_BUDGET_MIN .. AI_MASTER_BUDGET_MAX), set in money into bld on arrival, its master's
    budget changed by the difference; the send slot, -1: none */
-int pcmd_SetMasterBudget(struct AIBLD *bld, int budget);
+int pcmd_SetMasterBudget(const struct AIBLD *bld, int budget);
 
 /* the master letter's production setting, sent at its exit: the weights and locks of view's places and the place its
    next spread starts at (view: the letter's copy of bld's setting, lcmap.c ai_SpreadSettingWeight's rule), and the
    factor in percent (taken into AI_SETTING_FACTOR_MIN .. AI_SETTING_FACTOR_MAX, below 0 kept), set into bld's setting
    on arrival, which is made first where bld has none; refused unless the issuer owns bld, it has a master and work
    settings, and the weights keep the setting's goods and their sum. The send slot, -1: none */
-int pcmd_SetProductionSetting(struct AIBLD *bld, const struct AIPRODSETTING *view, int factor);
+int pcmd_SetProductionSetting(const struct AIBLD *bld, const struct AIPRODSETTING *view, int factor);
 
 /* the building window's sale of a forest, quarry or mine bld to the town: on arrival the owner is paid half of its
    earnings and daySum, the town becomes its master and owner, the price is added to its earnings; the send slot, -1:
@@ -126,7 +126,7 @@ int sim_PatrolStepHere(struct HEEVENT *watch, int set, int stage, int endFromEnd
    member list, the orders of the selection, the training): on arrival every machine moves him (sv.c sv_SetJobHere);
    refused unless the issuer owns the worker's building (he leads him) and the building of the job, a kind the windows
    give (production, mining, the deposits, the guild's attack). The send slot, -1: none */
-int pcmd_JobMove(struct AICHAR *worker, struct HEEVENT *job);
+int pcmd_JobMove(const struct AICHAR *worker, const struct HEEVENT *job);
 
 /* the personnel book's (staff HE_HIRE_APPRENTICE, the type's apprentices) or the mercenary book's
    (HE_HIRE_MERCENARY) hire of a worker for the applicant row (0 .. HE_HIRE_ROWS - 1) of bld, who walks to the

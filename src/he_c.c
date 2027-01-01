@@ -166,7 +166,9 @@ typedef struct
 void he_AllocDueIsStart(HEEVENT *ev);
 struct D3OBJECT;
 int sprintf(char *buf, const char *fmt, ...);
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);  /* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home building through a register (push edi) */
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);
+/* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home
+   building through a register (push edi) */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
   AIBLD
@@ -371,8 +373,8 @@ static int he_WatchCatchesHere(HEDETECT *d) {
 /* 0x553cc0, 1 unless the building `p` has a protection money event 0x62 that was paid (HEEVENT.protection.victim is its
    id and answer 1): only an unprotected building is attacked or robbed; a null building gives 1 */
 
-int he_NoProtectionEvent(AIBLD *p) {
-  AIBLD *b = p;
+int he_NoProtectionEvent(const AIBLD *p) {
+  const AIBLD *b = p;
   HEEVENT *e;
   HEEVENT *pr;
 
@@ -388,9 +390,9 @@ int he_NoProtectionEvent(AIBLD *p) {
 /* 0x553d10, 1 unless a quarrel event 0x2e is running between the characters a and b (its victim / threatener are
    their netIds), then 0 */
 
-int he_NoEvent2ePair(AICHAR *a, AICHAR *b) {
-  AICHAR *ca = a;
-  AICHAR *cb = b;
+int he_NoEvent2ePair(const AICHAR *a, const AICHAR *b) {
+  const AICHAR *ca = a;
+  const AICHAR *cb = b;
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_DROHEN); e != 0; e = he_NextEvent()) {
@@ -402,9 +404,9 @@ int he_NoEvent2ePair(AICHAR *a, AICHAR *b) {
 /* 0x553d60, 1 unless an insult news event 0x4b is running from the character a to b (its intimidator / victim are
    their netIds), then 0 */
 
-int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
-  AICHAR *ca = a;
-  AICHAR *cb = b;
+int he_NoEvent4bPair(const AICHAR *a, const AICHAR *b) {
+  const AICHAR *ca = a;
+  const AICHAR *cb = b;
   HEEVENT *e;
 
   for (e = he_FindEvent(1, 0, HE_FURCHT_EINFLOESSEN); e != 0; e = he_NextEvent()) {
@@ -417,8 +419,8 @@ int he_NoEvent4bPair(AICHAR *a, AICHAR *b) {
    (HEEVENT.pamphlet.victim is that character's netId; ai_PamphletAmountCB), then 0; *count (when given) receives the
    number of a's pamphlets */
 
-int he_NoPamphletAgainst(AICHAR *a, AICHAR *b, int *count) {
-  AICHAR *c = b;
+int he_NoPamphletAgainst(const AICHAR *a, const AICHAR *b, int *count) {
+  const AICHAR *c = b;
   HEEVENT *e;
   int n = 0;
 
@@ -5112,7 +5114,7 @@ void he_AllocRoutine(HEEVENT *ev) {
    (AICHAR.heldRounds). On a country site (gm_IsCountrySite) the contact is the object 0x37 (the job kinds 3 / 8 / 9) or 0xfd of
    the building's objects, none when it is of the type 0xfd; 0 when the model's script group is that object.
    Elsewhere 0 when the model was sent to this building already, else the contact is the building's main object */
-int he_FigureContact(AICHAR *p, int *bldId, int *contact) {
+int he_FigureContact(const AICHAR *p, int *bldId, int *contact) {
   int id = -1;
   AIOBJ *o;
   unsigned char kind;
@@ -5158,7 +5160,7 @@ done: /* no contact object: -1 */
    0x1e, the busy job kinds (as he_FigureContact) or held (AICHAR.heldRounds). Without an own building (residence) the
    place is its home (gm_CharacterHome; the scene 0 when neither applies). In a home building the object is 0x2c (else
    0x109; none: 0); otherwise its own building residence and its home object (gm_HomeObject), unless it is in a home */
-int he_FindFigurePlace(AICHAR *p, int *bldId, int *objId, int *scene) {
+int he_FindFigurePlace(const AICHAR *p, int *bldId, int *objId, int *scene) {
   AIOBJ *o = 0;
   AIBLD *b = 0;
   int id = -1;

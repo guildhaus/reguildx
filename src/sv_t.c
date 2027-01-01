@@ -358,7 +358,7 @@ void unk_SetEndGameGate(void) { ai_TutorialRunning = 1; }
    switches to goalState (c == 0) or 0xb, and a timed goal (3) to goalState once tailTime has passed. Counts the
    handled events in campaignSteps */
 
-void ai_CampaignStep(int a, void *b, int c, int d) {
+void ai_CampaignStep(int a, const void *b, int c, int d) {
   TUTEVENT p;
   int (*hook)(TUTEVENT *);
 
@@ -465,7 +465,7 @@ void ai_CampaignStep(int a, void *b, int c, int d) {
    its answer; 1 (no objection) while the tutorial is off, no run is current or the run has no callback, 0 while
    tb_Paused is set */
 
-int ai_ScriptQuery(int a, void *b, int c, int d) {
+int ai_ScriptQuery(int a, const void *b, int c, int d) {
   TUTEVENT args;
 
   if (!ai_TutorialOn)
@@ -534,7 +534,7 @@ int ai_TutorialQueryDefault(TUTEVENT *p) {
    back to it */
 
 int ai_QueryDefault(TUTEVENT *args) {
-  AIBLD *bld;
+  const AIBLD *bld;
 
   if (args->event != 0x1a || !args->obj)
     return 1;
@@ -699,7 +699,7 @@ void ai_HookChapter2Step2(int arg) {
 
 int ai_StepChapter2Step2(TUTEVENT *p) {
   if (p->event == 0x19 && p->obj) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room == 0x10e) {
       ai_Tutorial->state = 0xb;
@@ -714,7 +714,7 @@ int ai_StepChapter2Step2(TUTEVENT *p) {
 
 int ai_StepChapter2Step3(TUTEVENT *p) {
   if (p->event == 0x19 && p->obj) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room == 0x110) {
       ai_Tutorial->state = 0xb;
@@ -729,7 +729,7 @@ int ai_StepChapter2Step3(TUTEVENT *p) {
 
 int ai_StepChapter2Step4(TUTEVENT *p) {
   if (p->event == 0x1a && p->obj) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room == 0x110) {
       ai_Tutorial->state = 0xb;
@@ -745,7 +745,7 @@ int ai_StepChapter2Step4(TUTEVENT *p) {
    without nop padding */
 
 int ai_StepChapter2Step5(TUTEVENT *p) {
-  AIBLD *b;
+  const AIBLD *b;
 
   if (p->event == 0x1b) {
     if (!p->obj)
@@ -792,7 +792,7 @@ void ai_HookChapter2Step5(int arg) {
 
 int ai_StepChapter2Step6(TUTEVENT *p) {
   if (p->event == 0x19 && p->obj && ai_Tutorial->next == 4) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room != 0x13)
       return 3;
@@ -802,7 +802,7 @@ int ai_StepChapter2Step6(TUTEVENT *p) {
     return 1;
   }
   if (p->event == 0x1a && p->obj) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room == 0x13) {
       ai_Tutorial->state = 0xb;
@@ -817,7 +817,7 @@ int ai_StepChapter2Step6(TUTEVENT *p) {
 
 int ai_StepChapter2Step7(TUTEVENT *p) {
   if (p->event == 0x19 && p->obj) {
-    unsigned short *room = p->obj;
+    const unsigned short *room = p->obj;
 
     if (*room == 0x74) {
       ai_Tutorial->state = 0xb;
@@ -1031,7 +1031,7 @@ int ai_QueryChapter3Step2(TUTEVENT *p) {
    entrance dummy ("dummy_EINGANG", message 0x30) and posts the message 0x2f with the same values */
 
 void ai_HookChapter3Step2(int end) {
-  AICHAR *chr;
+  const AICHAR *chr;
   int x, y;
   int i;
 
@@ -1193,10 +1193,13 @@ int ai_QueryChapter3Step10(TUTEVENT *p) {
    through sv_BookBack */
 
 void ai_StepShownChapter3Step4(void) {
-  if (ai_Tutorial->step == 2 && ai_Tutorial->stepArg)
-    sv_BookForward(ai_Tutorial->stepArg);
-  else if (ai_Tutorial->step == 3 && ai_Tutorial->stepArg)
-    sv_BookBack(ai_Tutorial->stepArg);
+  /* the steps 2 and 3 end at a book's page, a window's own record (sv_OpenBook), not the World's */
+  SVBOOK *book = (SVBOOK *)ai_Tutorial->stepArg;
+
+  if (ai_Tutorial->step == 2 && book)
+    sv_BookForward(book);
+  else if (ai_Tutorial->step == 3 && book)
+    sv_BookBack(book);
 }
 /* 0x5774d0, when `arg` is 0 and the building 0x6f2308 is not already of the table byte 0x12: finds a record
    (0x501190 (1, 5, 0x12)), picks 0x4ffe90 (r+0x5d, 1, 0, 0x74) and passes it (0x521960 (r, q+2, 0x631090)) */
@@ -1250,7 +1253,7 @@ void ai_HookChapter5Intro(int arg) {
    cm_SendMoveGoodsUnchecked (netId, -1, 0, 0x3e80) */
 
 void ai_HookChapter5Step4(int end) {
-  AICHAR *chr;
+  const AICHAR *chr;
 
   chr = &ai_Chars[ai_PlayerId];
   if (end)
@@ -1263,7 +1266,7 @@ void ai_HookChapter5Step4(int end) {
    lets it apply for the first candidate's office (amt_ApplyForOffice) */
 
 void ai_HookChapter5Step5(int end) {
-  AICHAR *chr;
+  const AICHAR *chr;
   AMTCAND cand;
   int i;
 

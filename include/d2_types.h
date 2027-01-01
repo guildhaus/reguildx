@@ -307,8 +307,7 @@ typedef struct
   short pad2e2;
   /* tl: no scale between hihi and user (user tl:0x2f0: ai_BuildTownMap, the dialogs); where the TL keeps the
      slider's value scale, if anywhere, is open */
-  void *
-      user; /* 0x2e8, unused by d2: a dialog keeps its own record of the object here
+  const void *user; /* 0x2e8, unused by d2: a dialog keeps its own record of the object here
                (mission's mission type, menu's gypsy row) */
 } D2OBJ;
 

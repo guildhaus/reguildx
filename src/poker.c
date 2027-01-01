@@ -33,7 +33,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 
 /* 0x4a7140, starts a game of character p in g: the stake from p's money, the deck, two random opponents */
 
-int ai_PokerStart(AICHAR *p, G10GAME *g) {
+int ai_PokerStart(const AICHAR *p, G10GAME *g) {
   double d;
   int i, j, k;
   AICHAR *n;

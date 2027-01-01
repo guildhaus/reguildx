@@ -35,7 +35,7 @@ static inline WORLD_RO GVGRAVE *gv_YardGraves(const GVYARD *g) {
 }
 #endif
 #define gv_Yard(b) gv_YardOf((b)->yard) /* the graveyard building b's record, 0 none */
-GVENTRY *gv_List(GVYARD *g, int size); /* the first entry of the size, 0 when the yard's level has none */
+GVENTRY *gv_List(const GVYARD *g, int size); /* the first entry of the size, 0 when the yard's level has none */
 typedef struct
     GVCANNON { /* 0x20 bytes, the state of the cannon scene (sv_t 0x57e270 ..), in the save's local trailer */
   int bld; /* 0x00, the record id (rec + 1) the scene was last set up for, -1 after the reset */
@@ -88,7 +88,7 @@ struct SBBANK;
 struct SBSAMPLE *sb_GetSample(struct SBBANK *bank, char *name); /* 0x426030 */
 struct AIMSG;
 int cm_SendLongMessage(struct AIMSG *msg); /* 0x4c4b70 */
-void cm_BeginFieldBlock(void *o, int id);  /* 0x4c3ba0 */
+void cm_BeginFieldBlock(const void *o, int id);  /* 0x4c3ba0 */
 int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v);      /* 0x4c3d00 */
 int cm_SendFieldDeltas(void);        /* 0x4c49a0 */
@@ -124,10 +124,10 @@ void gv_ReleaseEffect(int id);                /* 0x4edf10 */
 void gv_ExplodeShot(int damage, int effectId, struct SHOTREC *shot,
                     GVEFFARG *out);          /* 0x4ee360 */
 void gv_UpdateEffects(void);                 /* 0x4edf80 */
-int gv_RequestEffectLoad(struct AIBLD *bld); /* 0x4eea70 */
+int gv_RequestEffectLoad(const struct AIBLD *bld); /* 0x4eea70 */
 int gv_ReserveEffect(int id);                /* 0x4eeaa0 */
 int gv_StopEffect(int id);                   /* 0x4eeb00 */
-int gv_FireShots(struct AIBLD *bld, struct AICHAR *ch, struct SHOTREC *a,
+int gv_FireShots(const struct AIBLD *bld, const struct AICHAR *ch, struct SHOTREC *a,
                  struct SHOTREC *b, struct SHOTREC *d, float v, int cost,
                  int x);                                /* 0x4eeb70 */
 GVEFFECT *gv_GetEffect(int id);                         /* 0x4eedd0 */
@@ -140,22 +140,22 @@ void cm_SendApDelta(int charId, int delta);          /* 0x4c5f60 */
 void gv_BuildingCannon(struct AIBLD *o, int *balls, int *kind); /* 0x4ef170 */
 void gv_CannonScatter(struct AIBLD *o, float *spread,
                       float *speedSpread);  /* 0x4ef260 */
-float gv_CannonItemFactor(struct AIBLD *o); /* 0x4ef330 */
+float gv_CannonItemFactor(const struct AIBLD *o); /* 0x4ef330 */
 int gv_GraveCount(struct AIBLD *o);         /* 0x4ef3c0 */
 int gv_GravesInUse(struct AIBLD *o);        /* 0x4ef440 */
 int gv_EntryCount(struct AIBLD *o);         /* 0x4ef470 */
-int gv_SizeOpen(struct GVYARD *r, int i);   /* 0x4ef4f0 */
+int gv_SizeOpen(const struct GVYARD *r, int i);   /* 0x4ef4f0 */
 struct GVENTRY *gv_ListEntry(struct GVYARD *r, int i,
                              unsigned char n);           /* 0x4ef570 */
-int gv_EntryIndex(struct GVYARD *g, struct GVENTRY *e);  /* 0x4ef6b0 */
+int gv_EntryIndex(const struct GVYARD *g, const struct GVENTRY *e);  /* 0x4ef6b0 */
 /* gv_FindEntry's test of an entry against its argument a */
-typedef int (*GVENTRYTEST)(void *a, struct GVENTRY *e);
-int gv_EntryHeldBy(void *a, struct GVENTRY *e); /* 0x4ef710, a: the AICHAR */
-int gv_EntrySameId(void *a, struct GVENTRY *e); /* 0x4ef740 */
-int gv_EntryIsFree(void *a, struct GVENTRY *e); /* 0x4ef760 */
-int gv_EntryIsUsed(void *a, struct GVENTRY *e); /* 0x4ef770 */
-int gv_EntryHasId(void *a, struct GVENTRY *e);  /* 0x4ef780 */
-struct GVENTRY *gv_FindEntry(void *a, struct AIBLD *bld, struct GVENTRY *after,
+typedef int (*GVENTRYTEST)(const void *a, struct GVENTRY *e);
+int gv_EntryHeldBy(const void *a, struct GVENTRY *e); /* 0x4ef710, a: the AICHAR */
+int gv_EntrySameId(const void *a, struct GVENTRY *e); /* 0x4ef740 */
+int gv_EntryIsFree(const void *a, struct GVENTRY *e); /* 0x4ef760 */
+int gv_EntryIsUsed(const void *a, struct GVENTRY *e); /* 0x4ef770 */
+int gv_EntryHasId(const void *a, struct GVENTRY *e);  /* 0x4ef780 */
+struct GVENTRY *gv_FindEntry(const void *a, struct AIBLD *bld, struct GVENTRY *after,
                              GVENTRYTEST cb, int l);         /* 0x4ef7c0 */
 struct GVENTRY *gv_LoadGraveyard(struct AIBLD *o, int *e); /* 0x4ef900 */
 GVGRAVE *gv_RandomGrave(struct AIBLD *o);                  /* 0x4ef930 */
@@ -176,17 +176,17 @@ void *mem_Alloc(int size, char *tag); /* 0x4223c0, allocates zeroed memory */
 void mem_Free(void *p);               /* 0x422620 */
 GVYARD *gv_GrowGraveyard(struct AIBLD *o); /* 0x4eff50 */
 void gv_FreeGraveyard(GVYARD *g);          /* 0x4f0180 */
-int gv_OrderBury(struct AICHAR *ch, struct AIBLD *o, int v,
+int gv_OrderBury(const struct AICHAR *ch, struct AIBLD *o, int v,
                  int b);      /* 0x4f01d0 */
 int gv_BuryCharacter(int *p); /* 0x4f0240 */
 int gv_Bury(struct AICHAR *ch, struct AIBLD *o, int v, int b); /* the port's: gv_OrderBury applied in place */
-int gv_OrderReserveGrave(struct AICHAR *c, struct AIBLD *o, int size,
+int gv_OrderReserveGrave(const struct AICHAR *c, const struct AIBLD *o, int size,
                          short years, int price); /* 0x4f0430 */
 int gv_ReserveGrave(GVORDER *m);                  /* 0x4f0490 */
 int gv_OrderExtendGrave(struct AICHAR *c, struct AIBLD *o, int v, int b,
                         short s, int x); /* 0x4f0700 */
 int gv_ExtendGrave(GVORDER *m);          /* 0x4f0770 */
-int gv_OrderSetGraveHolder(struct AICHAR *c, struct AIBLD *o, int size,
+int gv_OrderSetGraveHolder(const struct AICHAR *c, struct AIBLD *o, int size,
                            int entry); /* 0x4f0900 */
 int gv_SetGraveHolder(GVORDER *m);     /* 0x4f0970 */
 int gv_OrderOpenSize(struct AICHAR *c, struct AIBLD *o,
@@ -197,7 +197,7 @@ int gv_OrderAdjustEntry(struct AIBLD *o, int v, int b, int x); /* 0x4f0c20 */
 int gv_AdjustEntry(GVORDER *m);                                /* 0x4f0c80 */
 int gv_OrderNewDead(struct AIBLD *o, int x);                   /* 0x4f0d70 */
 int gv_AddNewDead(struct GVORDER *m);                          /* 0x4f0dd0 */
-int gv_OrderMoveGrave(struct AICHAR *c, int to, struct AIBLD *o, int from,
+int gv_OrderMoveGrave(const struct AICHAR *c, int to, const struct AIBLD *o, int from,
                       int entry, int price); /* 0x4f0e80 */
 int gv_MoveGrave(GVMOVE *m);                 /* 0x4f0ed0 */
 int gv_OrderRaiseDead(struct AIBLD *o, int size, int entry, int grave,
@@ -219,13 +219,13 @@ struct CHARACTER *gm_PlaceOnStage(int id, int a, int b, struct D3VECTOR *p,
 void gm_ChooseHeadIcon(struct AICHAR *c);                      /* 0x4fb890 */
 GVENTRY *gv_FindWornEntry(struct AIBLD *bld, unsigned char m); /* 0x4f22a0 */
 
-int gv_FindHeldEntry(void *a, struct AIBLD **o,
+int gv_FindHeldEntry(const void *a, struct AIBLD **o,
                      struct GVENTRY **e); /* 0x4f2540 */
 int gv_FindReservedEntry(void *a, struct AIBLD **o,
                          struct GVENTRY **e);                     /* 0x4f25d0 */
 float gv_SeanceChance(struct AIBLD *o);                           /* 0x4f2660 */
 int gv_GetTableRecord(int i, AIDEC *out);                         /* 0x4f2720 */
-int gv_FindTableRecord(struct AICHAR *c, unsigned b, AIDEC *out); /* 0x4f2870 */
+int gv_FindTableRecord(const struct AICHAR *c, unsigned b, AIDEC *out); /* 0x4f2870 */
 extern AIDEC gv_Decisions
     []; /* 0x611258, 0x1d AIDEC records of 0x24 bytes (the AI decision table) */
 
@@ -279,12 +279,12 @@ int gm_GetWorth(unsigned short id);                     /* 0x50a640 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 struct AIMSG;
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
-                     void *v); /* 0x4c3c00 */
+                     const void *v); /* 0x4c3c00 */
 struct
     AITIME; /* f3gm.h typedef (gm_AddTime); file-scope so the gm_AddTime prototype below is stable */
 void gm_AddTime(struct AITIME *c, int hours, int mins, int secs); /* 0x4fe140 */
 
-int gv_CannonCost(struct AICHAR *o, int a, int b, int d, int *n,
+int gv_CannonCost(const struct AICHAR *o, int a, int b, int d, int *n,
                   int *price);                                /* 0x4ef090 */
 int gv_MovePrice(struct AICHAR *c, int k1, int k2, int *out); /* 0x4f2440 */
 int gv_ProtectionPrice(
@@ -294,95 +294,95 @@ int gv_CrimeTextLaw2to8(char *out, CRIME r, int mode);   /* 0x4f30a0 */
 int gv_CrimeTextLaw9to16(char *out, CRIME r, int mode);  /* 0x4f31d0 */
 int gv_CrimeTextLaw17to28(char *out, CRIME r, int mode); /* 0x4f3270 */
 int gv_CrimeText(char *out, CRIME r, int mode);          /* 0x4f3580 */
-struct AICHAR *gv_FindAccused(struct AICHAR *c, int max, int *ids,
+struct AICHAR *gv_FindAccused(const struct AICHAR *c, int max, int *ids,
                               int *cnt); /* 0x4f41b0 */
 void gv_PassSentence(struct AICHAR *c, int a, struct AICHAR *judge,
                      struct AICHAR *assessor1,
                      struct AICHAR *assessor2);           /* 0x4f4460 */
 void gv_SentenceText(struct AICHAR *c, int a, char *out); /* 0x4f48f0 */
 
-int ord_ApplyForOffice(struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
+int ord_ApplyForOffice(const struct AICHAR *c, ORDMSG *m); /* 0x4f4e20 */
 struct HEEVENT *he_NextEvent(void);                         /* 0x53e300 */
 
-int ord_ResidenceHouseOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
-int ord_ChangeProfessionOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f4ff0 */
+int ord_ResidenceHouseOrder(const struct AICHAR *c, ORDMSG *m);            /* 0x4f4f20 */
+int ord_ChangeProfessionOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f4ff0 */
 void ord_PrivilegeDialog(char *text, int mode,
                         int arg); /* 0x4f8200, the privilege dialog */
 
-int gv_SetTableRecord(struct AICHAR *c, int i, int v); /* 0x4f2750 */
+int gv_SetTableRecord(const struct AICHAR *c, int i, int v); /* 0x4f2750 */
 int gv_OnDecisionValue(GVDECMSG *p);                   /* 0x4f27d0 */
 
 int gv_Accuse(int i, int v, int a, int b, int obj); /* 0x4f2e30 */
 
 void gv_GraveyardTurn(struct AIBLD *o); /* 0x4f1de0 */
-int gv_LeasePrice(struct AICHAR *c, unsigned char care, int kind, int flag,
+int gv_LeasePrice(const struct AICHAR *c, unsigned char care, int kind, int flag,
                   int *out);                          /* 0x4f2330 */
 int cm_SendRelations(int subject, int viewer, int delta, int kind);     /* 0x4c4b00 */
-int gm_CharCurrency(struct AICHAR *c, signed char p); /* 0x509ee0 */
+int gm_CharCurrency(const struct AICHAR *c, signed char p); /* 0x509ee0 */
 
-int ord_MedicusOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f5070 */
+int ord_MedicusOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f5070 */
 
-int ord_AccusationOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f50f0 */
+int ord_AccusationOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f50f0 */
 
-int ord_BlackmailBuildingOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f5190 */
-int ord_IntimidateOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f52e0 */
-int ord_BlackmailContactOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f5350 */
-int ord_DismissOfficeOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f5c30 */
-int ord_LawOrder(struct AICHAR *c, ORDMSG *m);               /* 0x4f5d50 */
-int ord_LawOrder2(struct AICHAR *c, ORDMSG *m);              /* 0x4f5f00 */
-int ord_ResidenceTownHouseOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f5200 */
-int ord_ResidenceVillaOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f53c0 */
-int ord_Bodyguard1Order(struct AICHAR *c, ORDMSG *m);           /* 0x4f54a0 */
-int ord_Credit50Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f5580 */
-int ord_ResidencePalazzoOrder(struct AICHAR *c, ORDMSG *m);          /* 0x4f5660 */
-int ord_Bodyguard2Order(struct AICHAR *c, ORDMSG *m);         /* 0x4f5730 */
-int ord_Credit100Order(struct AICHAR *c, ORDMSG *m);          /* 0x4f58e0 */
-int ord_ShorterCourtshipOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f59b0 */
+int ord_BlackmailBuildingOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f5190 */
+int ord_IntimidateOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f52e0 */
+int ord_BlackmailContactOrder(const struct AICHAR *c, ORDMSG *m);  /* 0x4f5350 */
+int ord_DismissOfficeOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f5c30 */
+int ord_LawOrder(const struct AICHAR *c, ORDMSG *m);               /* 0x4f5d50 */
+int ord_LawOrder2(const struct AICHAR *c, ORDMSG *m);              /* 0x4f5f00 */
+int ord_ResidenceTownHouseOrder(const struct AICHAR *c, ORDMSG *m);            /* 0x4f5200 */
+int ord_ResidenceVillaOrder(const struct AICHAR *c, ORDMSG *m);            /* 0x4f53c0 */
+int ord_Bodyguard1Order(const struct AICHAR *c, ORDMSG *m);           /* 0x4f54a0 */
+int ord_Credit50Order(const struct AICHAR *c, ORDMSG *m);         /* 0x4f5580 */
+int ord_ResidencePalazzoOrder(const struct AICHAR *c, ORDMSG *m);          /* 0x4f5660 */
+int ord_Bodyguard2Order(const struct AICHAR *c, ORDMSG *m);         /* 0x4f5730 */
+int ord_Credit100Order(const struct AICHAR *c, ORDMSG *m);          /* 0x4f58e0 */
+int ord_ShorterCourtshipOrder(const struct AICHAR *c, ORDMSG *m);         /* 0x4f59b0 */
 
-int ord_LeaseShareOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f60b0 */
-int ord_ImmunityOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f6180 */
-int ord_CheapStealthTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6270 */
-int ord_CheapFightTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6340 */
-int ord_CheapRhetoricTrainingOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f6410 */
-int ord_CheapCraftTrainingOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f64e0 */
-int ord_CheapFoulDeedsOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f65c0 */
+int ord_LeaseShareOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f60b0 */
+int ord_ImmunityOrder(const struct AICHAR *c, ORDMSG *m);  /* 0x4f6180 */
+int ord_CheapStealthTrainingOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f6270 */
+int ord_CheapFightTrainingOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f6340 */
+int ord_CheapRhetoricTrainingOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f6410 */
+int ord_CheapCraftTrainingOrder(const struct AICHAR *c, ORDMSG *m);  /* 0x4f64e0 */
+int ord_CheapFoulDeedsOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f65c0 */
 
-int ord_BewitchOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f66b0 */
+int ord_BewitchOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f66b0 */
 
-int ord_FakeTortureOrder(struct AICHAR *c, ORDMSG *m);            /* 0x4f68d0 */
-int ord_EarlyReleaseOrder(struct AICHAR *c, ORDMSG *m);           /* 0x4f69a0 */
-int ord_CheapBuildingOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f6a70 */
-int ord_TownBuilding1Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6c60 */
-int ord_TownBuilding2Order(struct AICHAR *c, ORDMSG *m);            /* 0x4f6d30 */
-int ord_CounterEspionageOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f67c0 */
-int ord_MisappropriationOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f6b40 */
+int ord_FakeTortureOrder(const struct AICHAR *c, ORDMSG *m);            /* 0x4f68d0 */
+int ord_EarlyReleaseOrder(const struct AICHAR *c, ORDMSG *m);           /* 0x4f69a0 */
+int ord_CheapBuildingOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f6a70 */
+int ord_TownBuilding1Order(const struct AICHAR *c, ORDMSG *m);            /* 0x4f6c60 */
+int ord_TownBuilding2Order(const struct AICHAR *c, ORDMSG *m);            /* 0x4f6d30 */
+int ord_CounterEspionageOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f67c0 */
+int ord_MisappropriationOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f6b40 */
 
-int ord_SeatSwapOrder(struct AICHAR *c, ORDMSG *m);      /* 0x4f6e00 */
-int ord_HatredOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f6f10 */
-int ord_HearingOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f70f0 */
-int ord_ExpelWorkerOrder(struct AICHAR *c, ORDMSG *m);   /* 0x4f7200 */
-int ord_ConvertOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7300 */
-int ord_PeaceOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f7400 */
-int ord_PenanceOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f74f0 */
-int ord_SummonInquisitorOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f75e0 */
-int ord_SpymasterOrder(struct AICHAR *c, ORDMSG *m);     /* 0x4f7000 */
+int ord_SeatSwapOrder(const struct AICHAR *c, ORDMSG *m);      /* 0x4f6e00 */
+int ord_HatredOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f6f10 */
+int ord_HearingOrder(const struct AICHAR *c, ORDMSG *m);       /* 0x4f70f0 */
+int ord_ExpelWorkerOrder(const struct AICHAR *c, ORDMSG *m);   /* 0x4f7200 */
+int ord_ConvertOrder(const struct AICHAR *c, ORDMSG *m);       /* 0x4f7300 */
+int ord_PeaceOrder(const struct AICHAR *c, ORDMSG *m);         /* 0x4f7400 */
+int ord_PenanceOrder(const struct AICHAR *c, ORDMSG *m);       /* 0x4f74f0 */
+int ord_SummonInquisitorOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f75e0 */
+int ord_SpymasterOrder(const struct AICHAR *c, ORDMSG *m);     /* 0x4f7000 */
 
-int ord_MiracleOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f76e0 */
-int ord_CheapRestorationDukeOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f77d0 */
-int ord_CheapRestorationPrinceOrder(struct AICHAR *c, ORDMSG *m);         /* 0x4f78b0 */
-int ord_CheapRestorationImperialPrinceOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7990 */
-int ord_CheapBribeOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ca0 */
-int ord_MasterSneakOrder(struct AICHAR *c, ORDMSG *m);       /* 0x4f7d70 */
-int ord_WarlordOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f7ef0 */
-int ord_MasterOratorOrder(struct AICHAR *c, ORDMSG *m);        /* 0x4f8070 */
-int ord_InterrogationOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f7a60 */
-int ord_DismissalOrder(struct AICHAR *c, ORDMSG *m);      /* 0x4f7b80 */
-int ord_InterrogationOrder2(struct AICHAR *c, ORDMSG *m); /* 0x4f7e40 */
-int ord_InterrogationOrder3(struct AICHAR *c, ORDMSG *m); /* 0x4f7fc0 */
-int ord_DismissWorkerOrder(struct AICHAR *c, ORDMSG *m);  /* 0x4f8140 */
+int ord_MiracleOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f76e0 */
+int ord_CheapRestorationDukeOrder(const struct AICHAR *c, ORDMSG *m);         /* 0x4f77d0 */
+int ord_CheapRestorationPrinceOrder(const struct AICHAR *c, ORDMSG *m);         /* 0x4f78b0 */
+int ord_CheapRestorationImperialPrinceOrder(const struct AICHAR *c, ORDMSG *m);       /* 0x4f7990 */
+int ord_CheapBribeOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f7ca0 */
+int ord_MasterSneakOrder(const struct AICHAR *c, ORDMSG *m);       /* 0x4f7d70 */
+int ord_WarlordOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f7ef0 */
+int ord_MasterOratorOrder(const struct AICHAR *c, ORDMSG *m);        /* 0x4f8070 */
+int ord_InterrogationOrder(const struct AICHAR *c, ORDMSG *m);  /* 0x4f7a60 */
+int ord_DismissalOrder(const struct AICHAR *c, ORDMSG *m);      /* 0x4f7b80 */
+int ord_InterrogationOrder2(const struct AICHAR *c, ORDMSG *m); /* 0x4f7e40 */
+int ord_InterrogationOrder3(const struct AICHAR *c, ORDMSG *m); /* 0x4f7fc0 */
+int ord_DismissWorkerOrder(const struct AICHAR *c, ORDMSG *m);  /* 0x4f8140 */
 
 extern int (*ord_OrderHandlers[0x3a])(
-    struct AICHAR *c,
+    const struct AICHAR *c,
     ORDMSG *m); /* 0x611768, the order handler of each order number */
 /* ints, as d2.h's */
 int d2_OpenForm(int x, int y, char *name); /* 0x4741f0, d2.h: loads the view, returns its number */
@@ -393,10 +393,10 @@ void d2_SetPointerSprite(int a, int pic);     /* 0x476f80, d2.h / gfx.h */
 int sv_RunFrame(const void *cb, unsigned mask); /* 0x5309a0 (sv.h SVSCREEN) */
 extern int sv_PopRequest;                     /* 0x6f22a0 */
 extern int d2_ClickId;                      /* 0xf8a668 */
-int ord_DispatchOrder(int id, struct AICHAR *c, ORDMSG *m); /* 0x4f81c0 */
+int ord_DispatchOrder(int id, const struct AICHAR *c, ORDMSG *m); /* 0x4f81c0 */
 
-int ord_DivorceOrder(struct AICHAR *c, ORDMSG *m);    /* 0x4f5800 */
-int ord_WageReportOrder(struct AICHAR *c, ORDMSG *m); /* 0x4f5a80 */
+int ord_DivorceOrder(const struct AICHAR *c, ORDMSG *m);    /* 0x4f5800 */
+int ord_WageReportOrder(const struct AICHAR *c, ORDMSG *m); /* 0x4f5a80 */
 int gm_CharacterWages(
     unsigned short id, int flag,
     ORDWAGES *
@@ -414,7 +414,7 @@ struct AIBLD *gm_BuildNext(void); /* 0x501030 */
 int gm_FindById(
     struct AIBLD **bld, struct AIOBJ **obj, struct AICHAR **chr,
     int id); /* 0x4fea50, fills *bld with the object of the id (ai.h's prototype) */
-int gm_EquipmentValue(struct AIBLD *b, int condition); /* 0x509b10 */
+int gm_EquipmentValue(const struct AIBLD *b, int condition); /* 0x509b10 */
 void ord_CountGridObjects(void);                   /* 0x4f8360 */
 
 char d3sm_GetVertex(struct D3SM *h, int x, int z,
@@ -443,7 +443,7 @@ void ord_AddGridAmount(
         py); /* 0x4f8460, kind: a law record (CRIME.law; the caller cm_ExAddCrime pushes the byte unwidened) */
 void ord_SubGridAmount(int who, unsigned char kind); /* 0x4f8590 */
 
-int ord_RandomObjectId(struct AICHAR *c); /* 0x4f8700 */
+int ord_RandomObjectId(const struct AICHAR *c); /* 0x4f8700 */
 
 void ord_AppendStatisticsRound(void); /* 0x4f88c0 */
 

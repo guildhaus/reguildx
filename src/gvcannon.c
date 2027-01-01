@@ -64,8 +64,8 @@ void gv_CannonKind(int n, G9KIND *out) {
    the cost *price = (2 * b + 500) * (a * 0.25 + 1) * d * 32 from the strength b (0 .. 100) and the balls d (1 .. 3);
    1 when o's money reaches *n and its inventory's worth (gm_SumListAmounts) covers the cost */
 
-int gv_CannonCost(AICHAR *o, int a, int b, int d, int *n, int *price) {
-  AICHAR *ch = o;
+int gv_CannonCost(const AICHAR *o, int a, int b, int d, int *n, int *price) {
+  const AICHAR *ch = o;
   int kind, lvl, balls;
   float fl;
 
@@ -135,8 +135,8 @@ void gv_CannonScatter(AIBLD *o, float *spread, float *speedSpread) {
 }
 /* 0x4ef330, a factor of the object o: 1.0 (1.05 with item 0x259), plus 0.05 with item 0x25b and plus 0.05 with item 0x261 */
 
-float gv_CannonItemFactor(AIBLD *o) {
-  AIBLD *bld;
+float gv_CannonItemFactor(const AIBLD *o) {
+  const AIBLD *bld;
   float x;
 
   bld = o;

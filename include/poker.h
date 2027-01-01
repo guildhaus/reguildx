@@ -12,8 +12,7 @@ struct AMTKIND;
 #pragma pack(pop)
 typedef struct
     G10SEAT { /* 0x34 bytes; seat 0 is the player, 1 and 2 the NPCs */
-  AICHAR *
-      who; /* 0x00, the player's character (seat 0) or an opponent (ai_PokerOpponents) */
+  const AICHAR *who; /* 0x00, the player's character (seat 0) or an opponent (ai_PokerOpponents) */
   int model;   /* 0x04, 0x639 + the model's index (0x4fb770) */
   int card[5]; /* 0x08, indices into the deck, -1 = none */
   int bet; /* 0x1c, what the seat has put into the pot this round (+= stake2) */
@@ -51,7 +50,7 @@ extern G10GAME *ai_PokerTab;      /* 0xf83654 */
 extern G10CARD ai_PokerDeck[24];    /* 0xf83660 */
 extern AICHAR ai_PokerOpponents[2]; /* 0xf837e0 */
 
-int ai_PokerStart(AICHAR *p, G10GAME *g);                       /* 0x4a7140 */
+int ai_PokerStart(const AICHAR *p, G10GAME *g);                       /* 0x4a7140 */
 int ai_PokerDealRound(G10GAME *g);                              /* 0x4a7430 */
 unsigned short ai_PokerStep(void);                              /* 0x4a74e0 */
 int ai_PokerFindPair(int *hand, int shown, int skip, int *out); /* 0x4a7650 */

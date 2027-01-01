@@ -35,7 +35,7 @@ struct HEEVENT *he_NextEvent(void);           /* 0x53e300 */
 int cm_SendExSetHE(int kind, struct HEEVENT *p); /* 0x4c4c60, cm.c */
 
 struct AICHAR *ahm_OwnerChar(
-    struct AIBLD
+    const struct AIBLD
         *p); /* 0x4eaa50, the character the alchemist object p belongs to */
 int ahm_RecipeCount(
     struct AICHAR *
@@ -123,7 +123,7 @@ int ahm_SendCreateAlchemist(
 int cm_SendCreateAlchemist(void *p); /* 0x4c6170 */
 
 int ahm_StepValue(const AHMCANDIDATE *s); /* 0x4ec320 */
-int ahm_ObjectValue(struct AIBLD *p); /* 0x4ec3d0 */
+int ahm_ObjectValue(const struct AIBLD *p); /* 0x4ec3d0 */
 int ahm_CreateAlchemist(
     AHMCREATEMSG *
         m); /* 0x4ec500, the alchemist character of the creation message m; its id or 0xffff */

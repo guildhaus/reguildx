@@ -31,7 +31,7 @@ extern int di_MinX;
 extern int d3t_BoxCornerIdx;   /* 0x5f3418 (d3_tools.c) */
 extern int gm_CntNodeTree;
 
-extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
+extern int ai_EspionageAmountCB(const struct AICHAR *ch, int unused);
 
 extern int ai_PermsDirty;
 
@@ -150,7 +150,7 @@ typedef struct
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
   HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
-int ai_ShowBuildingRows(AICHAR *ch, int max,
+int ai_ShowBuildingRows(const AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
@@ -562,8 +562,7 @@ void ai_UpdateBldCarts(SVBOOK *book, AIBLD *bld) {
   if (book->page == 2 && d2_ClickId == 5) {
     for (i = 0; i < 3; i++) {
       if (ai_BldCartButtons[i] != -1 && d2_PointerObj == ai_BldCartButtons[i])
-        sv_SelectPanelObject(d2_Objs_ptr[ai_BldCartButtons[i]].user, -1,
-                             "");
+        sv_SelectPanelObject((AIBLD *)d2_Objs_ptr[ai_BldCartButtons[i]].user, -1, ""); /* the cart's own (above) */
     }
   }
 }
@@ -3540,7 +3539,7 @@ static void *lc_MapPickRun(unsigned int flags, AMOUNTCFG *req, char *name, LCMAP
       if (dm_L.lclick != 0 && d2_PointerObj != -1) {
         for (i = 0; i < 0x10; i++) {
           if (map.spotCtrls[i] != -1 && d2_PointerObj == map.spotCtrls[i]) {
-            picked = d2_Objs_ptr[map.spotCtrls[i]].user;
+            picked = (void *)d2_Objs_ptr[map.spotCtrls[i]].user; /* a record this window put there */
             if (picked != 0 && spotCb != 0) {
               d2_SetViewEnabled(map.view, 0);
               d2_EnableObject(d2_WinsTbl[map.screen].parent, 0);
@@ -4219,7 +4218,7 @@ int ai_SabotageCallback(AIBLD *place, AIBLD *target) {
    price block-scoped, other declaration orders, the loop's continue as if / else, base folded into price, the
    event loop's init outside the for, 0..63 externs) the TL keeps the view in edi. The exe is byte either way
    (round 17). */
-int ai_EspionageAmountCB(AICHAR *ch, int unused) {
+int ai_EspionageAmountCB(const AICHAR *ch, int unused) {
   int ordered;
   int running;
   int win;
@@ -4325,7 +4324,7 @@ int ai_EspionageAmountCB(AICHAR *ch, int unused) {
    tells it with the text 0x1709, a right click or the button 1 close it. Returns 1 once the beating was ordered,
    else 0 */
 
-int ai_BeatingCallback(AICHAR *ch, int n) {
+int ai_BeatingCallback(const AICHAR *ch, int n) {
   int ordered;
   int ok;
   int price;
@@ -4421,7 +4420,7 @@ int ai_BeatingCallback(AICHAR *ch, int n) {
    follows when the order 0x16 reports the flag 2 for the culprit. A right click closes it. Nothing for an empty
    culprit or none held */
 
-void ai_EvidenceDetailsWindow(AICHAR *me, AICHAR *culprit) {
+void ai_EvidenceDetailsWindow(AICHAR *me, const AICHAR *culprit) {
   int n;
   int i;
   int k;
@@ -4550,7 +4549,7 @@ void ai_EvidenceBookWindow(AIBLD *bld) {
   d2_CloseView(win);
   sv_CameraFollow();
 }
-int ai_BribeAmountCB(AICHAR *ch, int n);
+int ai_BribeAmountCB(const AICHAR *ch, int n);
 
 /* 0x5b4820, the bribe window "misc\perga_rolle" (ai_OpenRobberBribe's amount menu callback, with the picked
    character ch): the text 0x174d (ch, the player's currency) with a money slider (up to 0.078 % of the two
@@ -4564,7 +4563,7 @@ int ai_BribeAmountCB(AICHAR *ch, int n);
    their symbol ids in reverse order, so ch is id 4, and the hash of ch->id then sorts each
    gm_GetWorth(ai_PlayerId) + gm_GetWorth(ch->id) with the player's call first */
 
-int ai_BribeAmountCB(AICHAR *ch, int n) {
+int ai_BribeAmountCB(const AICHAR *ch, int n) {
   int given;
   int win;
   int text;
@@ -4670,7 +4669,7 @@ void ai_OpenRobberBribe(AIBLD *bld) {
    0x175b), else tells the letter failed (0x175c); the second button or a right click close it. Returns 1 once
    the letter went out, else 0 */
 
-int ai_DrohbriefAmountCB(AICHAR *ch, int unused) {
+int ai_DrohbriefAmountCB(const AICHAR *ch, int unused) {
   int sent;
   int n;
   int win;
@@ -4790,8 +4789,8 @@ void ai_DenounceWindow(AIBLD *bld) {
   int text;
   int ok;
   int cancel;
-  AICHAR *culprit;
-  AICHAR *judge;
+  const AICHAR *culprit;
+  const AICHAR *judge;
   AMOUNTCFG cfg;
   char title[0x40];
   char note[0x200];
@@ -4866,7 +4865,7 @@ void ai_DenounceWindow(AIBLD *bld) {
    (from and to the player, flags 2, the game time, ch's netId and a random text variant 0..0x1c), the second
    button or a right click close it. Returns 1 once the pamphlet went out, else 0 */
 
-int ai_PamphletAmountCB(AICHAR *ch, int unused) {
+int ai_PamphletAmountCB(const AICHAR *ch, int unused) {
   int sent;
   int count;
   int win;
@@ -5373,7 +5372,7 @@ void ai_FeastWindow(AIBLD *bld, AIOBJ *table) {
           for (k = 0; k < 4; k++)
             if (guests[k] != 0)
               *id++ = guests[k]->id;
-          pick = ai_AmountMenu(&cfg, "$ZZum Fest einladen", 0, 0);
+          pick = (AICHAR *)ai_AmountMenu(&cfg, "$ZZum Fest einladen", 0, 0); /* a guest of the party (ai_EvalFest) */
           if (pick != 0) {
             for (k = 0; k < 4; k++) {
               if (guests[k] == 0) {
@@ -7297,7 +7296,7 @@ G9DOMIZIL *ai_FindUsableGoodIndex(int id, int *index) {
    object's +0x21 must be set. The callers read it as "the character has the skill" (cm.c: "the skill 0x16f" /
    0x2b5) or "has the good" (the item 0x290 gate of the ai message callbacks, the office bonus of f3gm.c) */
 
-int ai_InventoryHas(AICHAR *ch, int id) {
+int ai_InventoryHas(const AICHAR *ch, int id) {
   AIOBJ *o;
 
   o = gm_Query(AI_CHAR_OBJECTS(ch), 1, 0, id);
@@ -8351,7 +8350,7 @@ int ai_OpenBuildingListPage(void) {
    0xa8 .. 0xad, the round sum 0xae (0xb3 for the building classes 4 / 0x10 / 0x13), 0xaf, and the result as a
    profit 0xb0 or a loss 0xb1; it stays until a right click */
 
-void ai_BuildingDetailWindow(AIBLD *bld) {
+void ai_BuildingDetailWindow(const AIBLD *bld) {
   int balance[0x15];
   const AIBLDPROTO *type;
   int win;

@@ -922,7 +922,7 @@ void cm_PumpSends(void) {
 }
 /* 0x4c3ba0, starts a field block about object o (id) */
 
-void cm_BeginFieldBlock(void *o, int id) {
+void cm_BeginFieldBlock(const void *o, int id) {
   AIBLD *a;
   AIOBJ *b;
   AICHAR *c;
@@ -940,7 +940,7 @@ void cm_BeginFieldBlock(void *o, int id) {
    VC6 fuse the three pointers into one base with two differences */
 
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
-                     void *v) {
+                     const void *v) {
   union {
     unsigned char *b;
     unsigned short *w;
@@ -948,15 +948,15 @@ int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
     int *i;
   } p; /* the entry: size, n, field, the deltas */
   union {
-    void *v;
-    unsigned char *b;
-    short *s;
-    int *i;
+    const void *v;
+    const unsigned char *b;
+    const short *s;
+    const int *i;
   } q; /* the caller's values */
   union {
-    unsigned char *b;
-    short *s;
-    int *i;
+    const unsigned char *b;
+    const short *s;
+    const int *i;
   } o; /* the object's values */
   unsigned int i, len;
 
@@ -971,7 +971,7 @@ int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
   *p.b++ = size;
   *p.b++ = n;
   *p.w++ = field;
-  o.b = (unsigned char *)cm_FieldObject + field;
+  o.b = (const unsigned char *)cm_FieldObject + field;
   switch (size) {
   case 1:
     for (i = 0; i < n; i++) {
@@ -1027,7 +1027,7 @@ int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
    pointer per case loads it before the guard */
 
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
-                     void *v) {
+                     const void *v) {
   union {
     unsigned char *b;
     unsigned short *w;
@@ -1035,10 +1035,10 @@ int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
     int *i;
   } p; /* the entry: size, n, field, the values */
   union {
-    void *v;
-    unsigned char *b;
-    short *s;
-    int *i;
+    const void *v;
+    const unsigned char *b;
+    const short *s;
+    const int *i;
   } q; /* the caller's values */
   unsigned int i, len;
 
@@ -7719,8 +7719,7 @@ G17FIELDS ai_DesireBlock;        /* 0xa68ca0 */
 unsigned int cm_LastReqCount; /* 0xa68d1c, "cm_LastRequCount" */
 int ai_DesireBlockLength;           /* 0xa68d20, bytes used in ai_DesireBlock.buf */
 G17MSG *cm_FifoRecv;          /* 0xa68d24, the received messages */
-char *
-    cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
+const char *cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
 int cm_SplitLenMsg; /* 0xa68d30, length of cm_SplitMsg */
 struct AICHAR *
     ai_DesireBlockChar; /* 0xa68d34, the character ai_BeginDesireBlock builds the block for */

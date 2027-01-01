@@ -85,8 +85,7 @@ extern G17FIELDS cm_stFieldBlock; /* 0xa68c20 */
 extern G17FIELDS ai_DesireBlock;  /* 0xa68ca0 */
 extern int ai_DesireBlockLength;     /* 0xa68d20, bytes used in ai_DesireBlock.buf */
 extern G17MSG *cm_FifoRecv;    /* 0xa68d24, the received messages */
-extern char *
-    cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
+extern const char *cm_FieldObject; /* 0xa68d2c, the object of the field block (fields are offsets into it) */
 extern int cm_SplitLenMsg;              /* 0xa68d30, length of cm_SplitMsg */
 extern struct AICHAR *ai_DesireBlockChar; /* 0xa68d34 */
 #define CM_LONG_MESSAGE_SIZE 0x400
@@ -140,9 +139,9 @@ void main_GameLoop(int ctl);        /* 0x53bb20 */
 struct AICHAR *gm_FindChar(int id); /* 0x505df0, ai.h: AICHAR * */
 int gm_CompareTime(const AITIME *a, const AITIME *b); /* 0x4fe210 */
 struct AIBLD *gm_FindBuildingById(int id); /* 0x502020, ai.h: AIBLD * */
-int gm_IsCountrySite(struct AIBLD *bld);      /* 0x502520 */
+int gm_IsCountrySite(const struct AIBLD *bld);      /* 0x502520 */
 struct AIOBJ *
-gm_GetGebaeudeHauptraum(struct AIBLD *bld);     /* 0x501ce0, ai.h: AIOBJ * */
+gm_GetGebaeudeHauptraum(const struct AIBLD *bld);     /* 0x501ce0, ai.h: AIOBJ * */
 struct AIOBJ *gm_Query(void *list, int n, ...); /* 0x4ffe90, ai.h: AIOBJ * */
 struct AICHAR;
 struct AIBLD;
@@ -170,14 +169,14 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
                                   struct AIBLD *a5, unsigned a6, int a7,
                                   int a8); /* 0x507690 */
 struct AIPLAYERREC;
-struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *ch); /* 0x506430 */
+struct AIPLAYERREC *gm_PlayerRecord(const struct AICHAR *ch); /* 0x506430 */
 unsigned gm_TakeOverCharacter(int a, int b);      /* 0x5064d0 */
-int gv_FindHeldEntry(void *a, struct AIBLD **o,
+int gv_FindHeldEntry(const void *a, struct AIBLD **o,
                      struct GVENTRY **e); /* 0x4f2540 */
 struct GVYARD;
 struct GVENTRY;
-int gv_EntryIndex(struct GVYARD *g, struct GVENTRY *e); /* 0x4ef6b0 */
-int gv_OrderBury(struct AICHAR *ch, struct AIBLD *o, int v,
+int gv_EntryIndex(const struct GVYARD *g, const struct GVENTRY *e); /* 0x4ef6b0 */
+int gv_OrderBury(const struct AICHAR *ch, struct AIBLD *o, int v,
                  int b);                     /* 0x4f01d0 */
 int gv_Bury(struct AICHAR *ch, struct AIBLD *o, int v, int b); /* the port's: gv_OrderBury applied in place */
 int gm_FreeBuilding(struct AIBLD *b);        /* 0x5012e0 */
@@ -254,13 +253,13 @@ void cm_SyncLateNames(char *out, int size);
 /* the port's: a day's barrier (docs/simulation.md, the day's turn), a sync whose answer runs turn on arrival (main.c
    main_DayTurn); its sequence number */
 unsigned cm_SendDayBarrier(void (*turn)(void));
-void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
+void cm_BeginFieldBlock(const void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
-                     void *v); /* 0x4c3c00 */
+                     const void *v); /* 0x4c3c00 */
 int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v); /* 0x4c3d00 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
-                     void *v);                           /* 0x4c3d90 */
+                     const void *v);                           /* 0x4c3d90 */
 void ai_BeginDesireBlock(struct AICHAR *p);                /* 0x4c3e70 */
 int ai_AddDesireDelta(int k, float v);                     /* 0x4c3eb0 */
 void cm_SetSpeedLevel(unsigned int v);                   /* 0x4c3ef0 */
@@ -604,7 +603,7 @@ struct AICHAR *gm_SpawnCharacter(unsigned char flags, int p2, int p3,
                                  unsigned char p4, unsigned char p5,
                                  struct AIBLD *p6);   /* 0x4fddb0 */
 struct AIOBJ *gm_QueryNext(void);                     /* 0x4ffcc0 */
-struct AIOBJ *gm_BuildingMainObject(struct AIBLD *b); /* 0x501b50 */
+struct AIOBJ *gm_BuildingMainObject(const struct AIBLD *b); /* 0x501b50 */
 void gm_FreeObject(struct AIOBJ *obj);                /* 0x5034b0 */
 extern struct AIBLD *sv_PickedObject;               /* 0x75ec60 */
 typedef struct G17B16 {
@@ -634,7 +633,7 @@ void cm_FightSlotPutDown(CMFIGHTORDER *f); /* 0x4d70a0 */
 void cm_FightSlotWinner(CMFIGHTORDER *f);  /* 0x4d7150 */
 int cm_Attack(CMMEMBERSTATE *rec, struct AICHAR *c,
               struct AICHAR *g);                /* 0x4d7360 */
-int ai_InventoryHas(struct AICHAR *ch, int id); /* 0x5ba6b0 */
+int ai_InventoryHas(const struct AICHAR *ch, int id); /* 0x5ba6b0 */
 void cm_PlantEscapeFlag(CMFIGHTORDER *f);         /* 0x4d7190 */
 void cm_ClearParty(int id);                     /* 0x4e5180 */
 void ai_GameFrame(void);                        /* 0x591520 */
@@ -693,7 +692,7 @@ struct CMBOMB *cm_LayBomb(struct D3VECTOR *p);                /* 0x4ce290 */
 char d3sm_GetVertex(struct D3SM *h, int x, int z,
                     struct D3VECTOR *out);      /* 0x45f100, d3_sm.c */
 float gm_HealthRatio(struct AICHAR *c);         /* 0x4fc8e0, f3gm.h */
-float gm_GetSkill(struct AICHAR *c, int skill); /* 0x504ec0 */
+float gm_GetSkill(const struct AICHAR *c, int skill); /* 0x504ec0 */
 int he_ShowNews(int pid, int fl, char *text, int unused, int ev,
                 char *text2);         /* 0x53dda0 */
 extern AIWEAPON ai_WeaponRecords[10]; /* 0x60c7c0 */
@@ -865,7 +864,7 @@ struct D3SM *d3sm_Create(struct D3FLMAP *t, int size,
                          int mask); /* 0x45eeb0, d3_sm.h */
 void gm_ShuffledBytes(unsigned char n, unsigned char *out); /* 0x505be0 */
 int gm_BuildingSkill(
-    struct AIBLD *b, unsigned k,
+    const struct AIBLD *b, unsigned k,
     int flag); /* 0x5092e0, f3gm.h (not includable here, cm.c lead comment) */
 extern struct SBBANK *cm_FightSounds;          /* 0x6f0d0c */
 extern struct SBBANK *cm_CrossbowSounds;       /* 0x6f0d10 */
@@ -980,7 +979,7 @@ extern struct D2WIN
 
 int cm_LootCarts(CMPARTY *a, AIBLD *b, struct AICHAR *d, float f); /* 0x4d3ea0 */
 float gm_GoodsPrice(unsigned id, unsigned char p); /* 0x5089c0, a price */
-int gm_CharCash(struct AICHAR *ch);           /* 0x509e60 */
+int gm_CharCash(const struct AICHAR *ch);           /* 0x509e60 */
 
 void cm_RunCutOrders(CMMEMBERSTATE *rec); /* 0x4d76a0 */
 
@@ -1114,7 +1113,7 @@ void d2_SetViewEnabled(int view, int on);                       /* 0x475590 */
 struct SBSAMPLE *cm_QueueVoice(int id, struct SBBANK *bank, char *text, int var,
                                unsigned int delay); /* 0x4e32d0 */
 void cm_RunSceneTicks(int a);                        /* 0x4e3570 */
-int amt_SendOfficeMessage(unsigned char a, struct AICHAR *b, struct AICHAR *c,
+int amt_SendOfficeMessage(unsigned char a, const struct AICHAR *b, const struct AICHAR *c,
                           int d, unsigned char e); /* 0x4e6680 */
 int cm_StartEventArg(char *name, char *cmd);       /* 0x4e2c30 */
 void cm_WaitEvent(int a);                           /* 0x4e2c70 */
@@ -1123,7 +1122,7 @@ int cm_UnloadVoiceBank(
         a); /* 0x4e3290, drops the reference of the voice bank a (0 in the replay mode) */
 void cm_WaitEventFull(int a);                        /* 0x4e2d40 */
 void cm_EndSpecialTrack(void);                      /* 0x4e3640 */
-void ai_CampaignStep(int a, void *b, int c, int d); /* 0x576040 */
+void ai_CampaignStep(int a, const void *b, int c, int d); /* 0x576040 */
 void cm_RunCouncilSession(CMPARTY *a);               /* 0x4d8e20 */
 extern int
     cm_DialogFrameFlags; /* 0x60d360, the frame wait of the dialogs (0x5309a0) */

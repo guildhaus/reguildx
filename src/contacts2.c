@@ -140,8 +140,8 @@ int ai_HasQuicksavePlayer(void);
    found character only the request handle is cleared. The mouse event 0x14673a0 / the answer
    0xf8a668 == 1 sets sv_PopRequest 1, a click on the control (d2_PointerObj == obj) 3. The pump
    0x5309a0 (this function, 0x67fff) ends with 0x4758f0 (wnd). Void. */
-void ai_TailorChatWindow(AICHAR *req, int n) {
-  AICHAR *rec;
+void ai_TailorChatWindow(const AICHAR *req, int n) {
+  const AICHAR *rec;
   int count;
   int obj;
   AICHAR *found;
@@ -205,7 +205,7 @@ void ai_TailorChatWindow(AICHAR *req, int n) {
 
 /* the chat window as ai_AmountMenu's pick: 0, nothing picked, as the menu's other windows return when they end
    without a deed (@original passes the void window itself, and the menu tests whatever eax holds) */
-static int ai_TailorChatPick(AICHAR *req, int n) {
+static int ai_TailorChatPick(const AICHAR *req, int n) {
   ai_TailorChatWindow(req, n);
   return 0;
 }
@@ -324,7 +324,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
   LCAMOUNTROW rows[5];
   AMOUNTCFG cfg;     /* the config of the amount menu */
   int sel[5];        /* the net id of the record in each row (-1 empty) */
-  AICHAR *chosen[4]; /* the chosen records */
+  const AICHAR *chosen[4]; /* the chosen records */
   int ids[2];        /* the two buttons the row of buttons creates */
   int tick, refresh, form, total;
   unsigned short *idp;
@@ -405,7 +405,7 @@ void ai_BloodRevengeWindow(AIBLD *building) {
     } else if (d2_ClickId != -1) {
       if (d2_PointerObj == ids[0]) {
         if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], total) == 1) {
-          AICHAR *av = rows[0].rec;
+          const AICHAR *av = rows[0].rec;
 
           txt_Format(msg, TXT_MN_BLUTRACHE_EVENT_TAETER, av->id);
           k = 0;
@@ -488,7 +488,7 @@ void ai_CurseWindow(AIBLD *building) {
   AMOUNTCFG cfg; /* the config of the amount menu */
   int ids[2];    /* the two buttons */
   int slider, form;
-  AICHAR *target;
+  const AICHAR *target;
   int limit, v;
 
   if (ai_Chars[ai_PlayerId].roundDeeds & AI_DEED_CURSE_USED) {
@@ -711,7 +711,7 @@ void ai_HomageWindow(AIBLD *building) {
   AMOUNTCFG cfg; /* the config of the amount menu */
   int ids[2];    /* the two buttons */
   int slider, form;
-  AICHAR *target;
+  const AICHAR *target;
   int value;
 
   if (building->owner == 0xffff) {

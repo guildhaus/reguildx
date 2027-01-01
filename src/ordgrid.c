@@ -176,7 +176,7 @@ char ord_RandomCellPoint(int x, int y, D3VECTOR *out) {
    chances each) of a random one of the 20 kinds of the table (4 x 5), through gm_BuildQuery(1, 5, kind),
 until 16 are collected; then one of them at random */
 
-int ord_RandomObjectId(AICHAR *c) {
+int ord_RandomObjectId(const AICHAR *c) {
   int kinds[20];
   int list[16];
   int n;

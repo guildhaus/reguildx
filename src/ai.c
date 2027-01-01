@@ -163,7 +163,7 @@ int ai_WorkLoad(void) {
 }
 /* 0x47dd70, a character kind that works for a master (2..5) */
 
-int ai_WorksForMaster(AICHAR *c) {
+int ai_WorksForMaster(const AICHAR *c) {
   char k;
 
   k = c->kind;

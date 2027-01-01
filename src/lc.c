@@ -58,7 +58,7 @@ extern int gm_CntNodeTree;
 
 int ai_SabotageCallback(AIBLD *place, AIBLD *target);
 
-extern int ai_EspionageAmountCB(struct AICHAR *ch, int unused);
+extern int ai_EspionageAmountCB(const struct AICHAR *ch, int unused);
 
 extern int ai_PermsDirty;
 
@@ -2450,7 +2450,7 @@ void ai_ConstructionWindow(void) {
 }
 
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
+                           const struct AICHAR *c);
 void ai_ChooseCoatOfArms(void);
 struct AIBLD;
 void ai_TechEffectsWindow(AIBLD *bld);
@@ -5297,7 +5297,7 @@ void ai_MistressAffairWindow(AICHAR *player, AICHAR *ch, HEEVENT *ev) {
   int slot;
   int btn[2];
   AMOUNTCFG cfg;
-  AICHAR *pick;
+  const AICHAR *pick;
   char prompt[0x40];
   char text[0x200];
   char ask[0x200];
@@ -5411,7 +5411,7 @@ void ai_MistressWindow(AIBLD *bld) {
   int enabled[4]; /* the event's stage is 0 */
   AMOUNTCFG cfg;
   HEEVENT *ev;
-  AICHAR *pick;
+  const AICHAR *pick;
   char prompt[0x40];
   char title[0x40];
   char text[0x200];
@@ -8643,9 +8643,9 @@ void ai_MoneyExchangeWindow(AIBLD *bank) {
   sv_CameraFollow();
 }
 
-int ai_ShowBuildingRows(AICHAR *ch, int max,
+int ai_ShowBuildingRows(const AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
+int ai_ShowLoanRows(const AICHAR *ch, int max, CREDITLISTROW *rows, int win,
                     int form); /* 0x5bd330, defined below */
 
 /* 0x59dc00, the money lender's info window "locations\geldleihe\geldleihe_info" on the character ch (771 B), the
@@ -8655,7 +8655,7 @@ int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
    change: page 1 the character's buildings (ai_ShowBuildingRows, or 0x18f2 when none), page 2 his loans as up to 9 credit
    rows (ai_ShowLoanRows, or 0x18f3), the loan rows are freed when page 1 is built; a right click closes it, the
    rows are freed at the end */
-void ai_MoneyLenderInfoWindow(AICHAR *ch, int n) {
+void ai_MoneyLenderInfoWindow(const AICHAR *ch, int n) {
   CREDITLISTROW rows[9];
   int down;
   int up;
@@ -8756,7 +8756,7 @@ void ai_MoneyLenderInfoWindow(AICHAR *ch, int n) {
 }
 /* the info window as ai_AmountMenu's pick: 0, nothing picked, as the menu's other windows return when they end
    without a deed (@original passes the void window itself, and the menu tests whatever eax holds) */
-static int ai_MoneyLenderInfoPick(AICHAR *ch, int n) {
+static int ai_MoneyLenderInfoPick(const AICHAR *ch, int n) {
   ai_MoneyLenderInfoWindow(ch, n);
   return 0;
 }
@@ -9558,7 +9558,7 @@ typedef struct
 
 /* unit split: the declarations that moved to townwin (copies: drop what lc does not use) */
 int ai_PickNothing(
-    AICHAR *c,
+    const AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
 /* unit split: the functions of townwin the rest of lc uses */
 void ai_Top5Window(void);
@@ -9567,7 +9567,7 @@ void ai_Top5Window(void);
 
 /* unlinked: the special-amount list's pick callback of the office applicants' column, which picks nothing (returns
    0); LINK folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in ai_OfficeApplicantsWindow points */
-int ai_PickNothing(AICHAR *c, int n) {
+int ai_PickNothing(const AICHAR *c, int n) {
   (void)c;
   (void)n;
   return 0;
@@ -9642,7 +9642,7 @@ typedef struct
   int id;         /* +0x00, 0 .. 7 */
   unsigned int count; /* +0x04, the rows of the page */
   int control; /* +0x08, the tab's button (ai_SpecialAmountWindow), -1: none yet */
-  unsigned int (*fill)(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+  unsigned int (*fill)(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                        AMOUNTCFG *filter);
   int (*show)(int view, int page, int scrollPage, unsigned int n,
               LCAMOUNTROW *rows);

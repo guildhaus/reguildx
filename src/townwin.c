@@ -182,7 +182,7 @@ void ai_ShowProdSlot(int view, int part, LCPRODSLOT *slot, int input, unsigned c
 void lc_PlayerInJail(void);
 int ai_SearchResourceWindow(AIBLD *bld);
 int ai_ExtractResourceWindow(AIBLD *bld);
-int ai_PickNothing(AICHAR *c, int n);
+int ai_PickNothing(const AICHAR *c, int n);
 
 /* 0x59f9a0, the town hall's list of the buildings for sale "locations\Rathaus\Rathaus_Geb_Info": every building of
    the query (1, 6) with AIBLD_FL_FOR_SALE and a running sale event 0x1b gets a row (text 0x17f5: the
@@ -354,14 +354,14 @@ void ai_TownHallContact(AIBLD *building, AIOBJ *room) {
    0x115), the power bit 0x4000 is set and the text 0x19ff shown; the campaign hears 0x2e before and after */
 
 void ai_CitizenRightWindow(AIBLD *b) {
-  AICHAR *me;
+  const AICHAR *me;
   int worth;
   AIOBJ *cash;
   int win;
   int bought;
   int i;
   int k;
-  AICHAR *c;
+  const AICHAR *c;
   AITIME due;
 
   me = &ai_Chars[ai_PlayerId];
@@ -441,12 +441,12 @@ void ai_CitizenRightWindow(AIBLD *b) {
 }
 
 /* the port's (lc.h) */
-int lc_ApplyForOffice(AICHAR *me, unsigned int office) {
+int lc_ApplyForOffice(const AICHAR *me, unsigned int office) {
   return cm_AwaitSlot(amt_ApplyForOffice(me, office), SV_FRAME_WAIT);
 }
 
 int ai_PickNothing(
-    AICHAR *c,
+    const AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
 /* 0x5a0220, the applicants of the office kind office "locations\rathaus\amtsbewerbung2" for the character me
    (from ai_OfficeApplicationWindow): while the office is open (amt_GetFirstOffice) the up to 4 characters that
@@ -456,7 +456,7 @@ int ai_PickNothing(
    column in the special-amount list and the office's info. Returns 1 when the application went through (the
    campaign hears 0x2f) */
 
-int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
+int ai_OfficeApplicantsWindow(const AICHAR *me, unsigned int office) {
   int shown;
   int win;
   int ok;
@@ -465,7 +465,7 @@ int ai_OfficeApplicantsWindow(AICHAR *me, unsigned int office) {
   int apply;
   int colWidth;
   int outs[3];
-  AICHAR *chars[4];
+  const AICHAR *chars[4];
   AMTOFFICE rec;
   LCAMOUNTROW rows[4];
   int n;
@@ -569,7 +569,7 @@ athausmtsbewerbung" of the town hall: a player whose
 void ai_OfficeApplicationWindow(void) {
   int changed;
   int full;
-  AICHAR *me;
+  const AICHAR *me;
   int shown;
   int ctls[LC_OFFICE_CANDIDATES];
   AMTCAND list[LC_OFFICE_CANDIDATES];
@@ -963,7 +963,7 @@ void ai_GuildLevel1Window(AIBLD *building) {
    player's second office and sex, 8, the picked character pick->id) and the pump 0x5309a0 (0x5a13f0, 0x677c7); a click
    (0xf8a668 == 0) sends the request 0x4e9ce0 (the player, {1, pick->netId}) and 0x6f22a0 = 3 (returns 1);
    0xf8a668 == 1 only raises 0x6f22a0; 0x4758f0 at the end, returns whether the request went through */
-int ai_GuildLevel3RequestCB(AICHAR *pick, int n) {
+int ai_GuildLevel3RequestCB(const AICHAR *pick, int n) {
   G8REQ req; /* amt_ExecuteMayorPowerMessage's request: kind, id */
   int win;
   int id;
@@ -1325,7 +1325,7 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
   int bought;
   float worth;
   float x;
-  AICHAR *me;
+  const AICHAR *me;
 
   (void)room;
   buyBtn = -1;
@@ -1403,9 +1403,9 @@ void ai_IndulgenceWindow(AIBLD *bld, AIOBJ *room) {
    faith, sends the owner of the kinds 6 / 7 the news 0x1974 (0x5ff) and shows the text 0x1973. In a church of
    the player's faith only the text 0x1970 */
 void ai_BaptismWindow(AIBLD *bld, AIOBJ *room) {
-  AICHAR *me = &ai_Chars[ai_PlayerId];
-  AICHAR *owner;
-  AICHAR *c;
+  const AICHAR *me = &ai_Chars[ai_PlayerId];
+  const AICHAR *owner;
+  const AICHAR *c;
   AICHAR *rel;
   int price;
   int win;
@@ -1619,7 +1619,7 @@ void ai_ConfessionWindow(AIBLD *bld) {
   int graves;
   int win;
   int amount;
-  AICHAR *me;
+  const AICHAR *me;
 
   if (bld->owner == 0xffff)
     return;
@@ -1705,7 +1705,7 @@ void ai_SermonWindow(AIBLD *bld) {
   int state;
   HEEVENT *ev;
   int cancelBtn;
-  AICHAR *target;
+  const AICHAR *target;
 
   int payBtn;
   int pickBtn;

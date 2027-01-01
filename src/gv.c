@@ -574,7 +574,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
 }
 /* 0x4eea70, the message 'nCTa' (0x4c6230) with the building bld's id; returns its result (ai_CannonScene waits on the slot it names) */
 
-int gv_RequestEffectLoad(struct AIBLD *bld) {
+int gv_RequestEffectLoad(const struct AIBLD *bld) {
   int m[2];
 
   m[0] = 'aTCn';
@@ -649,7 +649,7 @@ static int gv_StartOrSendShot(GVSHOTMSG *m) {
    also files an accusation, gv_Accuse (8, 1, ch)), and each ball is sent as message 0x67 (GVSHOTMSG); returns the last answer, -1
    when nothing was sent */
 
-int gv_FireShots(AIBLD *bld, AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
+int gv_FireShots(const AIBLD *bld, const AICHAR *ch, SHOTREC *a, SHOTREC *b, SHOTREC *d,
                  float v, int cost, int x) {
   /* @original memcpy: the first ball reads the charge back from v2's slot;
      a plain v2 = v is forwarded into it by VC6 (the parameter read, 3 bytes

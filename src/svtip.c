@@ -255,8 +255,8 @@ void ai_HandleItemDrag(void) {
   int bkind;
   int item;
   D3OBJECT *sel;
-  AICHAR *ch;
-  void *user;
+  const AICHAR *ch;
+  const void *user;
   const AIOBJPROTO *g;
 
   item = 0;
@@ -425,8 +425,8 @@ int ai_OpenItemTooltip(int idx) {
   const AIOBJPROTO *item;
   float factor;
   AIWEAPON *w;
-  AIBLD *bld;
-  AICHAR *c;
+  const AIBLD *bld;
+  const AICHAR *c;
   AICHAR *master;
   D2WIN *win;
   int i;
@@ -583,7 +583,7 @@ int ai_OpenUpgradeTooltip(int idx) {
   int view;
   const AIOBJPROTO *item;
   D2WIN *win;
-  AIBLD *bld;
+  const AIBLD *bld;
   const AIBLDPROTO *bt;
   int i;
   int cls;
@@ -678,11 +678,11 @@ int ai_OpenHelpTooltip(char *s) {
    relatives[0] alive 0x30, a pair event 0x41 for it 0x31, else 0x32); the worth (0x2e), the byte +0x00c
    (text 0x33), the bits 0x3000 clear: the children relatives[3 .. 7] (text 0x34, none 0x35); section 3 the
    five skill bars (sv_DrawBalanceBar, texts 0x16b7 ..); then ai_CampaignStep (7, ch); returns the view */
-int ai_OpenCharTooltip(AICHAR *ch) {
+int ai_OpenCharTooltip(const AICHAR *ch) {
   int view;
   LCAMOUNTROW row; /* c's amount row */
   char line[0x100];
-  AICHAR *c;
+  const AICHAR *c;
   AICHAR *p;
   HEEVENT *ev;
   int rank;
@@ -804,11 +804,11 @@ int ai_OpenCharTooltip(AICHAR *ch) {
    0x253, else officeKind / secondOffice), the line 0x37, the worth, the partner (0x2f .. 0x32), the byte +0x00c
    (0x33) and the children (0x34, none 0x35); section 3 the five skill bars; then the frame pump (the right
    button closes it) and the view closed */
-void ai_CharInfoWindow(AICHAR *ch) {
+void ai_CharInfoWindow(const AICHAR *ch) {
   int view;
   LCAMOUNTROW row; /* c's amount row */
   char line[0x100];
-  AICHAR *c;
+  const AICHAR *c;
   AICHAR *p;
   HEEVENT *ev;
   int any;
@@ -909,7 +909,7 @@ void ai_InitBookmarks(void) {
 }
 
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c);
+                           const struct AICHAR *c);
 
 /* 0x589450, drops the stale bookmarks (113 B): every set one (building not -1) whose building is gone
    (gm_FindBuildingById), whose object is set but gone (gm_FindObjectInst) or whose permission for the own player
@@ -966,7 +966,7 @@ void ai_SelectBookmark(void) {
    0x205e, the building, the room's text) or, without a room or for the room 0xfd, "%s = %G" */
 void ai_SetBookmark(int idx) {
   char buf[0x100];
-  AIBLD *a;
+  const AIBLD *a;
   AIOBJ *o;
 
   a = ai_PlayerBuilding;
@@ -1212,7 +1212,7 @@ void ai_SpeedKeys(void) {
 /* 0x589e00, fills bookmark slot i from the building b (79 B): the slot's building = b->id, and its object = the id
    (AIOBJ.objId) of the building's main object (gm_BuildingMainObject, else gm_GetGebaeudeHauptraum; none for the
    kind 0x1d), -1 without an object */
-void ai_BookmarkSetBuilding(int i, AIBLD *b) {
+void ai_BookmarkSetBuilding(int i, const AIBLD *b) {
   AIOBJ *o;
 
   o = 0;
@@ -1232,7 +1232,7 @@ void ai_BookmarkSetBuilding(int i, AIBLD *b) {
    building type 0xf) when there is one, the next key the home (AICHAR.residence) of the first character of the kind 6,
    then from F4 on every building the player's character owns (key 4) whose type's kind is not 2 */
 void ai_BookmarksPreset(void) {
-  AIBLD *b;
+  const AIBLD *b;
   int i;
   int n;
 

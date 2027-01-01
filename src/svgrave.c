@@ -165,7 +165,7 @@ typedef struct
   int w;
 } CANNONROT;
 struct SBBANK;
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
 /* unit split: the definitions of sv_t the functions of svgrave use */
@@ -186,7 +186,7 @@ typedef struct GVROW {
 /* a dead person shown by the graveyard contact window's detail (GVWIN.items, GVDETAILWIN.items; ai_GraveDetail) */
 typedef struct GVITEM {
   int btn;        /* 0x00, its picture object, -1: none */
-  GVGRAVE *grave; /* 0x04, the dead person, 0: an unused item */
+  const GVGRAVE *grave; /* 0x04, the dead person, 0: an unused item */
   int id;         /* 0x08, the grave's id, -1: unused */
 } GVITEM;
 
@@ -233,7 +233,7 @@ typedef struct GVDETAILWIN {
    highlighted when it is open, else the first button is highlighted and the selection falls back to 0; the
    selected button is checked */
 void ai_GraveSizeButtons(AIBLD *rec, GVWIN *w) {
-  GVYARD *yard;
+  const GVYARD *yard;
   int i;
 
   yard = gv_Yard(rec);
@@ -325,7 +325,7 @@ void ai_GraveList(AIBLD *rec, GVWIN *w, int sel) {
   d2_ScrollWindow(w->list);
 }
 
-void ai_GraveDeadName(GVGRAVE *e, char *out);
+void ai_GraveDeadName(const GVGRAVE *e, char *out);
 
 /* 0x582b40, the detail of the selected grave in the graveyard contact window: rec = the graveyard building, w = the
    window (its detail and detailScroll sections, the selected row, the slider, the items (GVITEM)), clicked = the row just clicked (the list keeps its scroll position
@@ -462,7 +462,7 @@ void ai_GraveDetail(AIBLD *rec, GVWIN *w, int clicked, int flag) {
 /* 0x5830f0, the name line of a dead person in a grave (ai_GraveDetail, ai_RentGraveDetail): his office (v2c,
    1 .. 9) as a text id on top of the male 0x253 / female 0x27b base of the office titles by his sex, then his
    first and family name ("%s %s %s" 0x623594), or just the two names ("%s %s" 0x60c7b8) */
-void ai_GraveDeadName(GVGRAVE *e, char *out) {
+void ai_GraveDeadName(const GVGRAVE *e, char *out) {
   if (e->office) {
     if (e->sex == 0)
       txt_Format(out, (intptr_t)"%s %s %s", e->office + TXT_AEMTER_MAENNLICH,
@@ -477,7 +477,7 @@ void ai_GraveDeadName(GVGRAVE *e, char *out) {
 /* 0x583150, the second line of a dead person in a grave (ai_GraveDetail): the two texts the record points to at
    +0x30 / +0x34 as text ids (their male v30 + 0x114 / nameId + 0x130 or female + 0x11e / + 0x18f forms by g->sex;
    txt_Format's "%s" takes a text id), both as "%s, %s", one alone, or an empty line */
-void ai_GraveDeadDescription(GVGRAVE *g, char *out) {
+void ai_GraveDeadDescription(const GVGRAVE *g, char *out) {
   if (g->titleLevel && g->nameId) {
     if (g->sex == 0)
       txt_Format(out, (intptr_t)"%s, %s", g->titleLevel + TXT_TITEL_MAENNLICH,
@@ -505,8 +505,7 @@ typedef struct GVPICK {
   GVENTRY *entry;      /* 0x00, the selected grave entry */
   int size;            /* 0x04, its size (list) */
   unsigned char index; /* 0x08, its index in that list (gv_EntryIndex) */
-  GVGRAVE *
-      grave; /* 0x0c, the dead person picked in it, 0: the grave itself (the slider) */
+  const GVGRAVE *grave; /* 0x0c, the dead person picked in it, 0: the grave itself (the slider) */
   int id; /* 0x10, that dead person's id, -1: none */
 } GVPICK;
 
@@ -782,7 +781,7 @@ int ai_GraveDetailOpen(GVDETAILWIN *w, char *title) {
    selected button is checked */
 void ai_GraveSizeButtonsAt(AIBLD *rec, int win, int section, int *btns,
                            int *selp) {
-  GVYARD *yard;
+  const GVYARD *yard;
   int i;
 
   yard = gv_Yard(rec);
@@ -1182,7 +1181,7 @@ void ai_RentGraveSelect(AIBLD *rec) {
    waited for and the form closes with 1. The bar and the selection are cleared at the end */
 int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
   AIMSG msg;
-  AICHAR *c;
+  const AICHAR *c;
   int win;
   int yes;
   int no;
@@ -2218,8 +2217,8 @@ void ai_GraveyardContact(AIBLD *rec) {
 void ai_GraveHauntContact(AIBLD *rec) {
   AIMSG msg;
   AMOUNTCFG q;
-  AICHAR *p;
-  AICHAR *f;
+  const AICHAR *p;
+  const AICHAR *f;
   int win;
   int slider;
   int btnPay;
@@ -2330,8 +2329,8 @@ void ai_GraveHauntContact(AIBLD *rec) {
 void ai_GraveAgeContact(AIBLD *rec) {
   AMOUNTCFG q;
   char line[0x200];
-  AICHAR *p;
-  AICHAR *f;
+  const AICHAR *p;
+  const AICHAR *f;
   int win;
   int btnPay;
   int btnLeave;
@@ -2501,7 +2500,7 @@ void ai_GraveHelperContact(AIBLD *rec) {
    the camera follows again */
 void ai_GraveInsuranceContact(AIBLD *rec) {
   AIMSG msg;
-  AICHAR *f;
+  const AICHAR *f;
   int win;
   int btnTake;
   int btnLeave;
@@ -2624,7 +2623,7 @@ void ai_GraveyardSeanceContact(AIBLD *rec) {
    selected character ch and the skill sel (1 / 2 / 4): the question txt 0x413a (ch's id) in a yes / no message box;
    no -> 0. Yes: the message 0x8f from the player (flags 1, the game time, ch's netId, sel, the objId of the
    object gm_Query (rec->objList, 1, 0, 0x211) finds, a reasoned guess: the kind 0x211; -1 without one); 1 */
-int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
+int ai_UpgradeWorkerSend(AIBLD *rec, const AICHAR *ch, int sel) {
   AIMSG msg;
   char line[0x400];
   AIOBJ *obj;
@@ -2661,7 +2660,7 @@ int ai_UpgradeWorkerSend(AIBLD *rec, AICHAR *ch, int sel) {
    player bar and the selection close and the camera follows again */
 void ai_UpgradeWorkerWindow(AIBLD *rec) {
   char line[0x400];
-  AICHAR *f;
+  const AICHAR *f;
   int win;
   int btn1;
   int btn2;

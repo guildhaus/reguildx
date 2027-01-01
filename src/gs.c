@@ -100,7 +100,7 @@ int gv_GetTableRecord(int i, AIDEC *out) {
 }
 /* 0x4f2750, sets the AI decision record i (AIDEC.cur) to v, clamped to the record's min .. max: sends message 0x46
    (cm_SendDecisionValue) with the netId of the character c (-1 for none); -1 for a bad record or a free character */
-int gv_SetTableRecord(AICHAR *c, int i, int v) {
+int gv_SetTableRecord(const AICHAR *c, int i, int v) {
   AIDEC rec;
   GVDECMSG m;
   int id;
@@ -144,7 +144,7 @@ int gv_OnDecisionValue(GVDECMSG *p) {
 }
 /* 0x4f2870, finds the AI decision record of the office held by the character c (AICHAR.officeKind, +0x166) with the number b and copies it to out; 0 when none */
 
-int gv_FindTableRecord(AICHAR *c, unsigned b, AIDEC *out) {
+int gv_FindTableRecord(const AICHAR *c, unsigned b, AIDEC *out) {
   AIDEC *rec;
   int i;
 
@@ -926,12 +926,13 @@ int gv_HeldCrimeCount(int culprit, unsigned short t) {
    them per culprit (up to 0x300 culprits) and returns the culprit with the most; ids[] gets the ids of its crimes (up
    to max), *cnt their number; 0 when there is none (the seance's ghost: ai_SeanceGhost) */
 
-struct AICHAR *gv_FindAccused(struct AICHAR *c, int max, int *ids, int *cnt) {
+struct AICHAR *gv_FindAccused(const struct AICHAR *c, int max, int *ids, int *cnt) {
   int count[0x300];
   AICHAR *who[0x300];
   CRIME *rec[0x200];
   int i, j, k, n, nw, nr, bestn;
-  AICHAR *ch, *o, *best;
+  const AICHAR *ch;
+  AICHAR *o, *best;
 
   ch = c;
   *cnt = 0;

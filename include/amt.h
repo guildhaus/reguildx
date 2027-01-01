@@ -21,9 +21,9 @@ _Static_assert(sizeof(amt_Offices) / sizeof(amt_Offices[0]) == AMT_OFFICES, "amt
 extern AMTKIND amt_Kinds[AMT_KINDS];      /* 0x60ed58 */
 extern const float amt_Pay[]; /* 0x5edfbc */
 extern float amt_Rates[];     /* 0x60ec90, 7 floats per row */
-int amt_FindOffice(struct AICHAR *c, struct AMTKIND *kind,
+int amt_FindOffice(const struct AICHAR *c, struct AMTKIND *kind,
                    struct AMTOFFICE *office);                  /* 0x4e6030 */
-int amt_GetOfficeRate(struct AICHAR *c, int x, float *out); /* 0x4e60b0 */
+int amt_GetOfficeRate(const struct AICHAR *c, int x, float *out); /* 0x4e60b0 */
 
 void amt_InitTable(void);   /* 0x4e5cd0 */
 typedef struct AMTRATEROW { /* 0x28 bytes, a row of amt_TabA / amt_TabB */
@@ -56,20 +56,20 @@ extern int amt_Flip;                  /* 0x60f118, 2 at the start */
 extern G7GRP gm_BuildingItemGroups[]; /* 0x61a348 */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,
                               int amount);     /* 0x4c4830 */
-void cm_BeginFieldBlock(void *o, int id); /* 0x4c3ba0 */
+void cm_BeginFieldBlock(const void *o, int id); /* 0x4c3ba0 */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
-                     void *v);                                    /* 0x4c3c00 */
+                     const void *v);                                    /* 0x4c3c00 */
 int cm_SendFieldDeltas(void);                                     /* 0x4c49a0 */
 int cm_SendRelations(int subject, int viewer, int delta, int kind);                 /* 0x4c4b00 */
 int cm_GetSlotState(int h);                                       /* 0x4c3ae0 */
-int amt_ApplyForOffice(struct AICHAR *c, unsigned int kind);      /* 0x4e6180 */
+int amt_ApplyForOffice(const struct AICHAR *c, unsigned int kind);      /* 0x4e6180 */
 int amt_CheckApplication(struct AMTAPP *m);                       /* 0x4e6360 */
 int amt_AcceptApplication(AMTAPP *m);                             /* 0x4e6430 */
 int amt_SendOfficeFree(char a);                                   /* 0x4e65e0 */
-int amt_SendOfficeCandidates(struct AICHAR *c, struct AICHAR *x); /* 0x4e6600 */
+int amt_SendOfficeCandidates(const struct AICHAR *c, const struct AICHAR *x); /* 0x4e6600 */
 int amt_SendOfficeOwner(char a, struct AICHAR *b,
                         unsigned char c); /* 0x4e6650 */
-int amt_SendOfficeMessage(unsigned char a, struct AICHAR *b, struct AICHAR *c,
+int amt_SendOfficeMessage(unsigned char a, const struct AICHAR *b, const struct AICHAR *c,
                           int d, unsigned char e); /* 0x4e6680 */
 int amt_CheckOfficeMessage(struct AMTMSG *m);      /* 0x4e6710 */
 
@@ -80,8 +80,8 @@ int amt_ExecuteOfficeMessage(AMTMSG *p); /* 0x4e67a0 */
 int amt_GiveOffice(unsigned char office, struct AICHAR *owner);
 void amt_SetEventOwner(int id);          /* 0x4e6b40 */
 void amt_SetPersonOwner(int id);         /* 0x4e6b70 */
-int amt_SendOfficeSwap(struct AICHAR *requester, struct AICHAR *b,
-                       struct AICHAR *c);                /* 0x4e6ba0 */
+int amt_SendOfficeSwap(const struct AICHAR *requester, const struct AICHAR *b,
+                       const struct AICHAR *c);                /* 0x4e6ba0 */
 int amt_ExecuteSwapMessage(AMTTRADE *m);                 /* 0x4e6c50 */
 int amt_ClearOffices(struct AICHAR *c);                  /* 0x4e6d80 */
 void amt_ClearOfficesIfAll(struct AICHAR *c, int all);   /* 0x4e6e20 */
@@ -94,15 +94,15 @@ int amt_GetColumnOffices(int col, int max, AMTOFFICE *out); /* 0x4e6fc0 */
 int amt_GetColumnOfficesOwned(int col, int max,
                               struct AMTOFFICE *out);        /* 0x4e7040 */
 int amt_GetTownOffices(int all, int max, AMTOFFICE *out); /* 0x4e70f0 */
-int amt_GetOfficeCandidates(struct AICHAR *c, int n,
+int amt_GetOfficeCandidates(const struct AICHAR *c, int n,
                             struct AMTCAND *out); /* 0x4e7150 */
-int amt_GetOfficeCandidatesFull(struct AICHAR *c, int n, AMTCAND *out,
+int amt_GetOfficeCandidatesFull(const struct AICHAR *c, int n, AMTCAND *out,
                                 int *full);                     /* 0x4e7320 */
 struct AICHAR *amt_GetOfficeHolder(int k);                      /* 0x4e7510 */
 struct AICHAR *amt_GetSuperiorOfficeHolder(int k);              /* 0x4e7550 */
 int amt_CanTakeOffice(struct AICHAR *c, int k);                 /* 0x4e75c0 */
 int amt_GetOfficeApplicants(int k, int n, struct AICHAR **out); /* 0x4e76b0 */
-int amt_GetEligibleOffices(struct AICHAR *c, int n, int *out);  /* 0x4e7770 */
+int amt_GetEligibleOffices(const struct AICHAR *c, int n, int *out);  /* 0x4e7770 */
 
 int amt_GetOpenOffice(int k);                   /* 0x4e78a0 */
 int amt_GetCreateRanges(int k, AMTRANGE *r);    /* 0x4e78f0 */
@@ -130,15 +130,15 @@ void amt_ElectGuildMasters(unsigned int kind);     /* 0x4e8dc0 */
 void amt_RecalcTownOffices(void);
 void amt_CheckOffices(void);                 /* 0x4e9260 */
 int amt_HasTownObject(int k);                /* 0x4e9400 */
-int amt_MayorBonusStep(struct AICHAR *c);    /* 0x4e94a0 */
-int amt_CanUseMayorShare(struct AICHAR *c); /* 0x4e94e0 */
-int amt_CanUseMayorPower(struct AICHAR *c); /* 0x4e95a0 */
+int amt_MayorBonusStep(const struct AICHAR *c);    /* 0x4e94a0 */
+int amt_CanUseMayorShare(const struct AICHAR *c); /* 0x4e94e0 */
+int amt_CanUseMayorPower(const struct AICHAR *c); /* 0x4e95a0 */
 
 struct G8REQ;                                                   /* am.h */
-int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
-int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
+int amt_ExecutePriceMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
+int amt_ExecuteShareMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
 
-int amt_ExecuteMayorPowerMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
+int amt_ExecuteMayorPowerMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
 
 void amt_ChangeDistrictOpinion(struct AICHAR *c, int d, int v); /* 0x4ea550 */
 float amt_GetDistrictLiking(struct AICHAR *c, int d);           /* 0x4ea5c0 */

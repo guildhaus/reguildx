@@ -175,7 +175,7 @@ typedef struct
   int flags; /* 0xc, its marks when the row was built (a change rebuilds the list) */
 } LCSALEROW;
 int ai_PickNothing(
-    AICHAR *c,
+    const AICHAR *c,
     int n); /* the unlinked pick callback below (sv_ReturnZero in the exe) */
 
 /* unit split: the definitions of lc the functions of crimewin use */
@@ -185,7 +185,7 @@ void lc_PlayerInJail(void);
 int ai_SearchResourceWindow(AIBLD *bld);
 int ai_ExtractResourceWindow(AIBLD *bld);
 void ai_Top5Window(void);
-int ai_PickNothing(AICHAR *c, int n);
+int ai_PickNothing(const AICHAR *c, int n);
 
 /* 0x5a3f10, the burglary window "locations\diebesgilde\diebesgilde_einbruch" (the map pick's callback: ai_MapPick
    calls it with its context, not read here, and the picked building bld): a protected building
@@ -199,7 +199,7 @@ int ai_BurglaryWindow(AIBLD *place, AIBLD *bld) {
   int burgleBtn;
   AIMSG msg;
   char buf[0x400];
-  AICHAR *owner;
+  const AICHAR *owner;
   int win;
   int textId;
   int cancelBtn;
@@ -318,7 +318,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
   AIBLD *bld;
   AIOBJ *o;
   HEEVENT *ev;
-  AICHAR *ch;
+  const AICHAR *ch;
 
   (void)place;
   bld = 0;
@@ -850,7 +850,7 @@ void ai_TrainingContact(AIBLD *building, AIOBJ *room) {
   } while (sv_RunFrame(ai_TrainingContact, 0x67fff) != 0);
 }
 
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
 /* clang-format off */
@@ -864,10 +864,10 @@ int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
    the place, arg[2] the player's building, the selected characters as ids), pays 3, accuses the player (gv_Accuse
    0x1a) and closes; with nobody selected the text 0x19e3. The second button and a right click close it. Returns 1
    once the kidnapping was ordered */
-int ai_KidnapWindow(AICHAR *victim, int unused) {
+int ai_KidnapWindow(const AICHAR *victim, int unused) {
   int done;
   int picked;
-  AIBLD *bld;
+  const AIBLD *bld;
   int ok;
   int cancel;
   AIMSG msg;
@@ -1131,8 +1131,8 @@ void ai_HostageEscape(AIBLD *bld) {
   int placeObj;
   char failText[0x400];
   char text[0x400];
-  AICHAR *ch;
-  AICHAR *owner;
+  const AICHAR *ch;
+  const AICHAR *owner;
   HEEVENT *ev;
 
   ch = &ai_Chars[ai_PlayerId];

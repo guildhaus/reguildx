@@ -891,7 +891,7 @@ struct SBSAMPLE *snd_FindVoiceSample(int id, struct SBBANK *bank, char *text,
   char buf[0x104];
   struct SBSAMPLE *s;
   int isvar;
-  AICHAR *c;
+  const AICHAR *c;
 
   if (snd_SfxEnabled == 0)
     return 0;

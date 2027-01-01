@@ -428,7 +428,7 @@ unsigned int rt_ChooseTabGood(AIBLD *b, int x, unsigned int def) {
       for (i = 0; i < 0x30; i++)
         objs[i] = -1;
       n = 0;
-      s = d2_Objs_ptr[tabs[d2_arRadios[g].sel]].user;
+      s = (AIOBJ *)d2_Objs_ptr[tabs[d2_arRadios[g].sel]].user; /* the tab's record, set above */
       if (s != 0)
         s = gm_Query(AI_OBJ_LINKS(s)->list, 1, 0, ob_POTENTIAL);
       else

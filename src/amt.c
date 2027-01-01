@@ -182,7 +182,7 @@ float amt_Rating(AICHAR *subject, AICHAR *viewer, int mode, int flag) {
 /* 0x4e6030, the office of the character c (the table 0x925120, first 30 records, found by the id +4): copies the record to *office and the record of its kind
    (0x60ed58, 0x18 bytes) to *kind; 1 when found (c exists, +0x166 non-zero) */
 
-int amt_FindOffice(AICHAR *c, AMTKIND *kind, AMTOFFICE *office) {
+int amt_FindOffice(const AICHAR *c, AMTKIND *kind, AMTOFFICE *office) {
   int i, r;
 
   r = 0;
@@ -203,7 +203,7 @@ int amt_FindOffice(AICHAR *c, AMTKIND *kind, AMTOFFICE *office) {
 /* 0x4e60b0, the rate (the float table 0x60ec90, 7 per row) of the office x for the character c (+0x166 his rank, +0x167 the next one): 1 and *out when the
    level of x is within one above the level of +0x167 and above that of +0x166 */
 
-int amt_GetOfficeRate(AICHAR *c, int x, float *out) {
+int amt_GetOfficeRate(const AICHAR *c, int x, float *out) {
   if (c != 0 && c->id != 0xffff && x != 0 && x < 0x1e && c->officeKind < 0x1e &&
       c->prevOffice < 0x1e) {
     if (amt_Kinds[c->prevOffice].level + 1 >= amt_Kinds[x].level &&
@@ -221,7 +221,7 @@ int amt_GetOfficeRate(AICHAR *c, int x, float *out) {
    office (f1: the first office took it, f2/f1 together: an office was open) and send the second office's index as m.o2. The final checks
    repeat the open test of the plain kind. */
 
-int amt_ApplyForOffice(AICHAR *c, unsigned int kind) {
+int amt_ApplyForOffice(const AICHAR *c, unsigned int kind) {
   int i, f1, f2;
   AMTAPP m;
   AMTKIND k;
@@ -409,7 +409,7 @@ int amt_SendOfficeFree(char a) {
 }
 /* 0x4e6600, amt_SendOfficeMessage of the office of the character c (amt_FindOffice) with the rival x (kind 2, code 1); -1 when c has no office or x is 0 */
 
-int amt_SendOfficeCandidates(AICHAR *c, AICHAR *x) {
+int amt_SendOfficeCandidates(const AICHAR *c, const AICHAR *x) {
   AMTKIND k;
   AMTOFFICE o;
 
@@ -429,7 +429,7 @@ int amt_SendOfficeOwner(char a, AICHAR *b, unsigned char c) {
 /* 0x4e6680, sends the office message (cm_SendOfficeRecord, message 0x45): the office a, the ids of the characters b and c (their +4, or -1),
    the kind d and the code e; returns the send slot of the message, -1 when a is not one of the 42 office records */
 
-static int amt_OfficeMessage(AMTMSG *m, unsigned char a, AICHAR *b, AICHAR *c, int d, unsigned char e) {
+static int amt_OfficeMessage(AMTMSG *m, unsigned char a, const AICHAR *b, const AICHAR *c, int d, unsigned char e) {
   int i, netIdB, netIdC;
   AMTOFFICE *p;
 
@@ -459,7 +459,7 @@ static int amt_OfficeMessage(AMTMSG *m, unsigned char a, AICHAR *b, AICHAR *c, i
   return 1;
 }
 
-int amt_SendOfficeMessage(unsigned char a, AICHAR *b, AICHAR *c, int d,
+int amt_SendOfficeMessage(unsigned char a, const AICHAR *b, const AICHAR *c, int d,
                           unsigned char e) {
   AMTMSG m;
 
@@ -684,7 +684,7 @@ void amt_SetPersonOwner(int id) {
    Returns the message slot (the return value of cm_SendTradeMessage), -1 when a, b or c is 0 or has no office. The
    counter-espionage wrapper 0x5cb1e0 (lc.c) waits on the slot. */
 
-int amt_SendOfficeSwap(AICHAR *requester, AICHAR *b, AICHAR *c) {
+int amt_SendOfficeSwap(const AICHAR *requester, const AICHAR *b, const AICHAR *c) {
   AMTKIND k1, k2;
   AMTOFFICE o1, o2;
   AMTTRADE m;
@@ -949,7 +949,7 @@ int amt_GetTownOffices(int all, int max, AMTOFFICE *out) {
    level 0). Writes up to n entries to out (n * 4 bytes of it are cleared first), returns their number capped at n; the callers are the application list 0x4ea8e0 and the
    AI decision 0x497490 (am.c), which applies for a random candidate */
 
-int amt_GetOfficeCandidates(AICHAR *c, int n, AMTCAND *out) {
+int amt_GetOfficeCandidates(const AICHAR *c, int n, AMTCAND *out) {
   int cnt, i, j, k, kind, found, stop;
   float rate;
 
@@ -1011,7 +1011,7 @@ int amt_GetOfficeCandidates(AICHAR *c, int n, AMTCAND *out) {
    *full to 1 (when full is not 0). Returns the number of candidates, capped at n; the town hall window 0x5a0590 uses *full to tell "all offices full" from "no
    office open" */
 
-int amt_GetOfficeCandidatesFull(AICHAR *c, int n, AMTCAND *out, int *full) {
+int amt_GetOfficeCandidatesFull(const AICHAR *c, int n, AMTCAND *out, int *full) {
   int cnt, i, j, k, kind, f, found, stop;
   float rate;
 
@@ -1154,7 +1154,7 @@ int amt_GetOfficeApplicants(int k, int n, AICHAR **out) {
    scan stops after an office that takes two persons; returns their number. Only reached through the page fill 0x5bfd90
    (the special-amount window), which counts the characters who applied for these offices */
 
-int amt_GetEligibleOffices(AICHAR *c, int n, int *out) {
+int amt_GetEligibleOffices(const AICHAR *c, int n, int *out) {
   AMTKIND a;
   AMTOFFICE list[6];
   int m, i, cnt, want, id, level;
@@ -2331,8 +2331,8 @@ int amt_HasTownObject(int k) {
 }
 /* 0x4e94a0, a mayor's (+0x169 = 0x1e .. 0x21) bonus step: -1 when the bit 0x4000000 of +0x1c8 is set, else 1 or -2 by the action points > 2 */
 
-int amt_MayorBonusStep(AICHAR *c) {
-  AICHAR *v = c;
+int amt_MayorBonusStep(const AICHAR *c) {
+  const AICHAR *v = c;
 
   if (v->secondOffice >= 0x1e && v->secondOffice <= 0x21) {
     if ((v->roundDeeds & AI_DEED_MAYOR_PRICE) != 0)
@@ -2347,8 +2347,8 @@ int amt_MayorBonusStep(AICHAR *c) {
    building does not qualify (the AI decide callback 0x4a0090, the office window 0x5a0f10 / 0x5a1000). No side
    effects */
 
-int amt_CanUseMayorShare(AICHAR *c) {
-  AICHAR *cv;
+int amt_CanUseMayorShare(const AICHAR *c) {
+  const AICHAR *cv;
   int v;
   AIBLD *it;
 
@@ -2381,8 +2381,8 @@ int amt_CanUseMayorShare(AICHAR *c) {
 }
 /* 0x4e95a0, the third step of the same power (a type level of 3+, bit 0x10000000, AP 8+); see amt_CanUseMayorShare */
 
-int amt_CanUseMayorPower(AICHAR *c) {
-  AICHAR *cv;
+int amt_CanUseMayorPower(const AICHAR *c) {
+  const AICHAR *cv;
   int v;
   AIBLD *it;
 
@@ -2438,7 +2438,7 @@ static void amt_NoticeQuickjump(int inPlace, int pid, char *text, int news, int 
    names) and c gets it as a message box when it is a player character (kind 6). Always 0. The port's: the news by
    inPlace (amt_Notice) */
 
-int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
+int amt_ExecutePriceMessage(const AICHAR *c, G8REQ *m, int inPlace) {
   int best;
   const AIBLDPROTO *bt; /* the building's type */
   AIBLD *it;
@@ -2550,7 +2550,7 @@ int amt_ExecutePriceMessage(AICHAR *c, G8REQ *m, int inPlace) {
    and c the text 0x1661 as a message box. Returns 1 when done, 0 for another message, a missing object or its own / no
    owner. The port's: the news by inPlace (amt_Notice, amt_NoticeQuickjump) */
 
-int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
+int amt_ExecuteShareMessage(const AICHAR *c, G8REQ *m, int inPlace) {
   AIBLD *o;
   int loss, cnt, i;
   float f;
@@ -2619,7 +2619,7 @@ int amt_ExecuteShareMessage(AICHAR *c, G8REQ *m, int inPlace) {
    0x5fb / 0x5fd / 0x5fe) to the other characters and, when the kind of c is 6, to c itself. Returns -1 when the roll
    is <= 0.3 and 1 otherwise, 0 when the message does not fit the office kind. The port's: the news by inPlace
    (amt_Notice) */
-int amt_ExecuteMayorPowerMessage(AICHAR *c, G8REQ *m, int inPlace) {
+int amt_ExecuteMayorPowerMessage(const AICHAR *c, G8REQ *m, int inPlace) {
   float rf;
   int ret, n, dmg, i, j, ci, id, found;
   char kind;

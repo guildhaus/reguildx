@@ -89,7 +89,7 @@ void ai_PokerWindow2(
 struct AICHAR;
 struct G10GAME;
 int ai_PokerStart(
-    struct AICHAR *p,
+    const struct AICHAR *p,
     struct G10GAME *
         g); /* 0x4a7140, poker.c: starts a poker game of the player's character into g (ai_PokerState), 0 when it cannot */
 unsigned short ai_PokerStep(
@@ -103,7 +103,7 @@ int gm_GetWorth(
     unsigned short id); /* 0x50a640, f3gm.c: the worth of the character id */
 struct AICHAR;
 struct AIPLAYERREC *gm_PlayerRecord(
-    struct AICHAR *
+    const struct AICHAR *
         c); /* 0x506430, f3gm.c: the player record of a character (kinds 5 / 6 / 7), 0 else */
 extern POKERUI ai_PokerUi; /* 0x62dda0 */
 int ai_OpenPokerWindow(
@@ -138,7 +138,7 @@ void sv_BuildScreenLayout(
 int cm_SendRelations(
     int subject, int viewer, int delta,
     int kind); /* 0x4c4b00, cm.c: message 0x1b, the viewer's opinion of the subject changes by delta */
-float gm_Mix(struct AICHAR *a, struct AICHAR *b,
+float gm_Mix(const struct AICHAR *a, const struct AICHAR *b,
              int c); /* 0x504e20, f3gm.c: the mix of two relation values */
 int sv_MessageBoxGreen(
     intptr_t a, intptr_t b,
@@ -171,8 +171,8 @@ void gm_AddTime(
     struct AITIME *c, int hours, int mins,
     int secs); /* 0x4fe140, f3gm.c: adds hours / minutes / seconds to the clock */
 int gm_MinutesBetween(
-    struct AITIME *a,
-    struct AITIME
+    const struct AITIME *a,
+    const struct AITIME
         *b); /* 0x4fe280, f3gm.c: the minutes from clock a to clock b */
 struct HEEVENT *ai_FindTheaterPlay(
     struct AIBLD *
@@ -217,7 +217,7 @@ void sv_ReleaseNamePlates(
     void); /* 0x52e190, sv.c: drops the contact plates (the objects lose their
               +0x224 hook, the plate table is cleared) */
 struct D3OBJECT *
-sv_RegisterNamePlate(char *name, char *text,
+sv_RegisterNamePlate(char *name, const char *text,
                      int b); /* 0x52e1c0, sv.c: finds or creates the contact
 plate of the object called name (text shown, b the icon), returns
 the object or 0 */

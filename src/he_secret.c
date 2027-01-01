@@ -149,7 +149,7 @@ typedef struct
 unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defines it returning int; this unit's callers read the 16-bit result (mov si,ax / movzx): the original's units saw a 16-bit declaration */
 /* clang-format on */
 struct D3OBJECT;
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out); /* 0x4a63f0 (amt_ai.h) */
 typedef struct
     HEINN { /* he_RunInnSim's list of the inns (he_FindGuestInn walks it, 12 bytes each) */
@@ -650,7 +650,7 @@ int he_NoEvent9aFor(int bldId, AICHAR *c) {
 /* 0x56f3b0, 1 when no running domicile event 0x9b runs against the character a (its domicile.victim is a's netId); 0
    when one does */
 
-int he_NoEvent9bFor(AICHAR *a) {
+int he_NoEvent9bFor(const AICHAR *a) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_DOMIZIL); r != 0; r = he_NextEvent()) {

@@ -1889,7 +1889,7 @@ CHARACTER *gm_PlaceOnStage(int id, int a, int b, D3VECTOR *p, D3VECTOR *ori) {
 
 void cm_SendKillCharacter(int a, int b); /* 0x4c4e00 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
-                     void *v);                 /* 0x4c3d90 */
+                     const void *v);                 /* 0x4c3d90 */
 int cm_SendFieldValues(void);                  /* 0x4c49e0 */
 void gm_PartnerStep(AICHAR *c);                         /* 0x4fccc0 */
 
@@ -2178,8 +2178,8 @@ int gm_ExpectedDeathAge(AICHAR *c) {
    above adultAge, before that the line from birthVitality to vitality over the years up to adultAge; plus healthOffset,
    not below 0 */
 
-float gm_CharacterHealth(AICHAR *c) {
-  AICHAR *ch = c;
+float gm_CharacterHealth(const AICHAR *c) {
+  const AICHAR *ch = c;
   float a, f;
 
   if (ch->id == 0xffff)
@@ -2198,7 +2198,7 @@ float gm_CharacterHealth(AICHAR *c) {
    a free slot or a dead one) */
 
 float gm_CharacterBaseHealth(AICHAR *c) {
-  AICHAR *ch = c;
+  const AICHAR *ch = c;
   float a;
 
   if (ch->id == 0xffff)
@@ -2214,7 +2214,7 @@ float gm_CharacterBaseHealth(AICHAR *c) {
    free slot or a dead one) */
 
 float gm_HealthRatio(AICHAR *c) {
-  AICHAR *ch = c;
+  const AICHAR *ch = c;
 
   if (ch->id == 0xffff)
     return 0.0f;
@@ -2813,8 +2813,8 @@ AIOBJ *gm_HomeObject(AIBLD *bld) {
 }
 /* 0x4fdcb0, the home of the character c: its own building residence with the object of gm_HomeObject (out3 = its id, -1 without) and out2 = the building id; without one the next building of ai_Buildings (round-robin from gm_HomeSearchStart) of kind 3 / 0x16 / 0x0f. Returns the building, 0 when none */
 
-AIBLD *gm_CharacterHome(AICHAR *c, int *out2, int *out3) {
-  AICHAR *ch = c;
+AIBLD *gm_CharacterHome(const AICHAR *c, int *out2, int *out3) {
+  const AICHAR *ch = c;
   AIOBJ *o;
   const AIBLDPROTO *type;
   int i;

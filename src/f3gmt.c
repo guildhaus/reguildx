@@ -93,7 +93,7 @@ extern struct D2COLKEY
 /* unit split: the declarations of f3gm before the moved functions */
 struct AMTKIND;
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
-                     void *v);                 /* 0x4c3d90 */
+                     const void *v);                 /* 0x4c3d90 */
 int cm_SendFieldValues(void);                  /* 0x4c49e0 */
 extern float gm_BirthChance[6];
 void *cm_GetSlotValue(int h);                /* 0x4c3b10 */
@@ -154,7 +154,7 @@ int gm_CompareTime(const AITIME *a, const AITIME *b) {
 }
 /* 0x4fe280, the minutes from clock a to clock b (days, hours and minutes; the seconds are not used) */
 
-int gm_MinutesBetween(AITIME *a, AITIME *b) {
+int gm_MinutesBetween(const AITIME *a, const AITIME *b) {
   return ((((b->year - a->year) * 0x18 - a->hour) + b->hour) * 0x3c - a->min) +
          b->min;
 }
@@ -183,7 +183,7 @@ void gm_AddTime2(AITIME *c, int unused, int hours, int mins, int secs) {
 int gm_Season(GMDATE *d) { return d->year % 4; }
 /* 0x4fe350, the season of the clock c (day % 4) */
 
-int gm_ClockSeason(AITIME *c) { return c->year % 4; }
+int gm_ClockSeason(const AITIME *c) { return c->year % 4; }
 /* 0x4fe370, builds the building lookup tables: gm_ClassBuildingTbl (the first building type of the goods classes 6 .. 16, fixed numbers) and gm_GoodBld (for every good in a building type's slot list: the first building type of its class plus the class run length * the position of this building type in its run of equal kinds / that run's length, the smallest such); goods in no slot list get the first building type of their class */
 
 void gm_InitBuildingTables(void) {
@@ -2044,7 +2044,7 @@ AIBLD *gm_CreateBuilding(unsigned char k, unsigned short own) {
   return b;
 }
 /* 0x501b50, the main object of the building b, chosen by its building class (gm_BuildingClass): the classes 1 / 7 / 8 look by kind for the object 0x205 (kind 0x1d), 0x12e (0x16), 0x54 (4) or 0xfd (0x1f); class 4 takes the object 0xf7, a country site (gm_IsCountrySite) the 0xfd; otherwise (or when that object is missing) the first room of the kind's prototype list (an object of goods class 2 other than 0xfd). Returns the object, 0 when there is none */
-AIOBJ *gm_BuildingMainObject(AIBLD *b) {
+AIOBJ *gm_BuildingMainObject(const AIBLD *b) {
   const AIBLDPROTO *bt;
   const AIOBJPROTO *g;
   AIOBJ *o;
@@ -2093,7 +2093,7 @@ AIOBJ *gm_BuildingMainObject(AIBLD *b) {
 }
 /* 0x501ce0, the main room of the building b ("gm_GetGebaeudeHauptraum", ai.c's error texts): the object 0xfd of a country site (gm_IsCountrySite), the 0x54 of a kind-type 4 building, else the first object of the goods class 2 in its list that is not the 0xfd; 0 when there is none */
 
-AIOBJ *gm_GetGebaeudeHauptraum(AIBLD *b) {
+AIOBJ *gm_GetGebaeudeHauptraum(const AIBLD *b) {
   const AIBLDPROTO *k;
   AIOBJ *o;
 
@@ -2350,12 +2350,12 @@ int gm_MayTakeJob(int k, int c) {
 }
 /* 0x5024f0, 1 when the building b is of the type 10 (the town market) */
 
-int gm_IsMarketplace(AIBLD *b) { return ai_BldProtos[b->type].kind == gt_MARKTPLATZ; }
+int gm_IsMarketplace(const AIBLD *b) { return ai_BldProtos[b->type].kind == gt_MARKTPLATZ; }
 /* 0x502520, 1 when the building b is a site outside the town with a scene of its own and the outside room
    ob_AUSSEN_RAUM (cm.c picks that scene by it): the forest, quarry, mine, robbers' camp, Kontor, graveyard and gypsy
    camp */
 
-int gm_IsCountrySite(AIBLD *b) {
+int gm_IsCountrySite(const AIBLD *b) {
   unsigned char k;
 
   if (b == 0)
@@ -2754,7 +2754,7 @@ void gm_FreeObject(AIOBJ *obj) {
 }
 
 /* 0x503530, the permission bits of the character p in the building b (or, without a building, for the object obj or the character c): what he may do there, by the class byte of the building's type record (a case per class: the master (+0x25) and the owner (+0x27) compared with p, the six job bytes at +0x223 of the type record searched for the job of p in the type (gm_TitleJob); class 0x1d is ai_PermissionBits1d). Bits seen: 0x1 enter, 0x800 led by p (c's building is owned by p), 0x4000 / 0x5000 / 0x2200 granted per object and job; GM_PERM_WORK lets p work the building (the port's sim follows that bit for the reserve of a store's goods: src/zig/sim/world.zig World.worksBuilding); the exact meaning of the other bits is open. With gm_AllowAll everything is allowed (-1, -2 for the classes 3 / 0x21); a building without owner (0xffff) allows nothing */
-unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, AICHAR *c) {
+unsigned gm_PermissionBits(unsigned p, AIBLD *bld, AIOBJ *obj, const AICHAR *c) {
   const AIBLDPROTO *btype;
   int i;
   unsigned v;
@@ -3677,12 +3677,12 @@ int gm_TitleRank(int n) {
 }
 /* 0x504e00, the 0x504ec0 value of (a, b) times 252, truncated (a tail through __ftol) */
 
-int gm_SkillPoints(AICHAR *c, int skill) {
+int gm_SkillPoints(const AICHAR *c, int skill) {
   return (int)(gm_GetSkill(c, skill) * 252.0f);
 }
 /* 0x504e20, mixes the two 0x504ec0 values u = f (a, c) and v = f (b, c): ((u * u - v) * 0.4 + 0.6 + (u - v * v) * 0.6 + 0.4) * 0.5 */
 
-float gm_Mix(AICHAR *a, AICHAR *b, int c) {
+float gm_Mix(const AICHAR *a, const AICHAR *b, int c) {
   float u, v, x, y;
 
   u = gm_GetSkill(a, c);
@@ -3710,8 +3710,8 @@ float gm_Mix2(float u, float v) {
    clamped to 0 .. 1 and scaled by 0.5 (0.75) when 0x56f3b0 (c) is 0 and 0x5ba6b0 (c, 0x2c4) is 0 (else).
    The port's: the bonuses are added by the records' ids, which every machine shares, where the original's order of
    their slots, outside a shared region each machine's own, could round a sum of three or more otherwise */
-float gm_GetSkill(AICHAR *c, int skill) {
-  AICHAR *ch;
+float gm_GetSkill(const AICHAR *c, int skill) {
+  const AICHAR *ch;
   HEEVENT *it;
   float s, acc, r;
   int v;
@@ -4036,7 +4036,7 @@ int gm_CatchUpperDisease(AICHAR *c) {
 /* 0x505840, cures one disease of the character c: from a random start the first of the eight disease fields 2 .. 9 of
    its word +0x2c that is set is cleared and the word sent. Returns the disease kind, 0 when it had none */
 
-int gm_CureDisease(AICHAR *c) {
+int gm_CureDisease(const AICHAR *c) {
   int held[8];
   unsigned w, sent;
   int f, found, n, disease;
@@ -4497,8 +4497,8 @@ void gm_RankPlayers(int *count, GMRANK *out) {
 /* 0x506430, the player record (gm_PlayerRecords, AIPLAYERREC) of the character c: for the kinds 5 / 6 / 7 whose
    familyId has AI_PLAYER_RECORD set its bits AI_PLAYER_RECORD_SLOT are the slot; 0 for any other character */
 
-AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
-  AICHAR *ch = c;
+AIPLAYERREC *gm_PlayerRecord(const AICHAR *c) {
+  const AICHAR *ch = c;
   int slot;
 
   if ((ai_IsHuman(ch) || ch->kind == AICHAR_COMPUTER) &&
@@ -4510,7 +4510,7 @@ AIPLAYERREC *gm_PlayerRecord(AICHAR *c) {
     return &gm_PlayerRecords[slot];
   return 0;
 }
-GMPLAYERVIEW *gm_PlayerView(AICHAR *c) {
+GMPLAYERVIEW *gm_PlayerView(const AICHAR *c) {
   AIPLAYERREC *rec = gm_PlayerRecord(c);
 
   return rec != 0 ? &gm_PlayerViews[rec - gm_PlayerRecords] : 0;
@@ -4519,10 +4519,10 @@ GMPLAYERVIEW *gm_PlayerView(AICHAR *c) {
    finds each id, its health at +8 set) into *n and returns 1 when one of them is older than 0xb (its age at +0xa) */
 
 int gm_HasAdultRelative(AICHAR *c, int *n) {
-  AICHAR *ch = c;
+  const AICHAR *ch = c;
   AICHAR *rel;
   int r, cnt, k;
-  int *q;
+  const int *q;
 
   r = 0;
   cnt = 0;
@@ -4661,7 +4661,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   return sa;
 }
 
-int gm_CharSumAmounts(struct AICHAR *c);           /* 0x509eb0 */
+int gm_CharSumAmounts(const struct AICHAR *c);           /* 0x509eb0 */
 int cm_SendMoveObject(int a, int b, int c);        /* 0x4c5010 */
 
 /* the port's: a death's inheritance runs in a shared region on every machine (he_c.c he_RunKillPlayer, lcamt.c
@@ -4685,7 +4685,7 @@ static void gm_EstateNews(int pid, char *text, int tflags, int news, char *text2
    player who has dead among its relatives; a player heir gets 0x1c4a with the list of the buildings (0x1c4b, at
    most 6 named, "and n more" 0xb6) and the money (0x1c4c). Names: the caller (he.c) and the news (a reasoned
    guess for "inheritance") */
-void gm_InheritEstate(AICHAR *dead, AICHAR *heir) {
+void gm_InheritEstate(const AICHAR *dead, const AICHAR *heir) {
   AIBLD *blds[0x80];
   char t1[0x800];
   char t2[0x1000];
@@ -5698,7 +5698,7 @@ int gm_ListObjectsAfter(AIBLD *b, AIOBJ *proto, int *out) {
 }
 /* 0x508d70, the building's condition (AIBLD.condition) */
 
-int gm_BuildingCondition(AIBLD *b) { return b->condition; }
+int gm_BuildingCondition(const AIBLD *b) { return b->condition; }
 /* 0x508d80, the income / cost summary of the building b for the owner id into out (0x15 ints, cleared first):
    the wages of the characters working there per job (out[6 + j]) and title (out[4 + t], a worker of neither
    takes the title 0 wage), each scaled by the building's wage rate in percent, or for a kind 0x1e building with
@@ -5707,8 +5707,8 @@ int gm_BuildingCondition(AIBLD *b) { return b->condition; }
    out[0xd] / out[0xe]) and 0x16 (out[0x13]), out[0x11] the income, out[0x14] income - costs; nothing but zeros
    when id is not the owner. Returns 0 when costs and income are both zero, else 1 */
 
-int gm_BuildingBalance(AIBLD *b, unsigned id, int *out) {
-  AIBLD *bld;
+int gm_BuildingBalance(const AIBLD *b, unsigned id, int *out) {
+  const AIBLD *bld;
   const AIBLDPROTO *kind;
   AICHAR *own;
   AICHAR *c;
@@ -5906,7 +5906,7 @@ int gm_BuildingValues(AIBLD *b, int *out) {
 /* 0x5092e0, the skill k of the building b: of the kind record's 0x40 object slots (+0x23, prototype ids, bit 15
    a flag) those whose skill byte (+0x1a3) is k and whose object the building holds add their value (+0x1e3);
    with flag the sum is scaled by the building's condition in percent (rounded) */
-int gm_BuildingSkill(AIBLD *b, unsigned k, int flag) {
+int gm_BuildingSkill(const AIBLD *b, unsigned k, int flag) {
   const AIBLDPROTO *kind;
   int i, s, proto;
   const unsigned short *slot;
@@ -6026,7 +6026,7 @@ int gm_FixedWorkMinutesBetween(AITIME *a, AITIME *b) {
    capacity its cap[1] (of a market the larger of both caps); else those goods, the capacity its cap[0], and nothing
    for a market. Every goods of a market counts. 0 when the building has no object 0xfd or no store */
 
-int gm_BuildingGoodsList(AIBLD *bld, AIGOODSLIST *out, int kind) {
+int gm_BuildingGoodsList(const AIBLD *bld, AIGOODSLIST *out, int kind) {
   AIOBJ *store, *o;
   const AIOBJPROTO *g;
   int cap;
@@ -6067,8 +6067,8 @@ int gm_BuildingGoodsList(AIBLD *bld, AIGOODSLIST *out, int kind) {
    market rules), with another goods filter: kind != 0 lists only the goods of type 0x17, kind 0 all others, and a
    market gets no exception (f3snd.c uses it for the building classes 0x1e .. 0x20) */
 
-int gm_BuildingGoodsList17(AIBLD *b, AIGOODSLIST *out, int kind) {
-  AIBLD *bld;
+int gm_BuildingGoodsList17(const AIBLD *b, AIGOODSLIST *out, int kind) {
+  const AIBLD *bld;
   AIOBJ *store, *o;
   const AIOBJPROTO *g;
   int cap;
@@ -6106,7 +6106,7 @@ int gm_BuildingGoodsList17(AIBLD *b, AIGOODSLIST *out, int kind) {
 }
 /* 0x509b10, the value of the building b at the condition (percent): its type's base value x 0xf00 plus the price (gm_ItemPrice) of its equipment: each object of the type's list of the kinds 2 / 6 that the building holds, and the objects listed after it (up to the next kind 2 / 6) held inside that one; the sum times condition / 100 */
 
-int gm_EquipmentValue(AIBLD *b, int condition) {
+int gm_EquipmentValue(const AIBLD *b, int condition) {
   char k, found;
   int i;
   unsigned id;
@@ -6197,7 +6197,7 @@ int gm_BuildingKindValue(int kind) {
 }
 /* 0x509dc0, the cost of a new building of the kind for the character c (a record pointer as int): its value (gm_BuildingKindValue) times 0.8 + 0.1 per step the decision 6 (gv_GetTableRecord) lies below 4, and times 0.85 for a character whose +0x166 kind is 0xe */
 
-int gm_BuildingKindCost(AICHAR *c, int kind) {
+int gm_BuildingKindCost(const AICHAR *c, int kind) {
   AIDEC rec;
   int v;
   float f;
@@ -6242,7 +6242,7 @@ int gm_SumListMoney(void *list) {
 }
 /* 0x509e60, the character c's cash: the count of its objects of the home town's currency (moneyGood) */
 
-int gm_CharCash(AICHAR *c) {
+int gm_CharCash(const AICHAR *c) {
   int s;
   AIOBJ *o;
 
@@ -6256,7 +6256,7 @@ int gm_CharCash(AICHAR *c) {
 }
 /* 0x509eb0, the character c's money: the sum of the amounts (count +0x0e) of its inventory's objects of the prototype kind 9 */
 
-int gm_CharSumAmounts(AICHAR *c) {
+int gm_CharSumAmounts(const AICHAR *c) {
   int s;
   AIOBJ *o;
 
@@ -6270,7 +6270,7 @@ int gm_CharSumAmounts(AICHAR *c) {
 }
 /* 0x509ee0, the amount (count) of the character c's currency: the object of its inventory whose prototype is the city id of the player p (each city has its own money) */
 
-int gm_CharCurrency(AICHAR *c, signed char p) {
+int gm_CharCurrency(const AICHAR *c, signed char p) {
   AIOBJ *o;
   int v;
 
@@ -6387,7 +6387,7 @@ AIBLD *gm_ObjectBuilding(AIOBJ *o) {
    returns their number. The port's: not an ended one, which the next minute frees (he_c.c he_RunKredit), so that a
    loan paid back leaves the lists when its post arrives, as the original's local free took it from its own list */
 
-int gm_CreditEvents(int c, AIBLD *bld, HEEVENT **out) {
+int gm_CreditEvents(int c, const AIBLD *bld, HEEVENT **out) {
   int n;
   HEEVENT *ev;
 
@@ -6427,8 +6427,8 @@ int gm_BuildingEvents(unsigned owner, AIBLD *b, int c, HEEVENT **out) {
 /* 0x50a250, the credit offers of the bank b to the person p: up to cnt offers (amount, term 2 .. 7, interest) written to out; returns 3, or 0 when b has no owner, p or cnt is 0 or the bank already has 9 credits running (gm_BuildingEvents). A player (kind 6) gets the bank's kept offers (AIBLD.credits) while one of them is taken (-1) or within the bank's money (gm_SumSlotAmounts); before day 6 a bank of a computer owner tops its money up to 0.2 of the player's worth (at most 64000, cm_SendMoveGoods). New offers: at most worth (gm_GetWorth) x 0.3 (0.6 / 0.45 for the orders 0xf / 0xb of ord_DispatchOrder) and half the bank's money, each 70 .. 100 % of it (the first 1/4, the second 1/2); the interest lies between 0.7 and 1.5 of the bank's AIBLD.interest by the term, less (liking - 50) / 20 (gm_Liking) for a player or a computer player at a computer bank; a player's offers are kept */
 
 int gm_GetCreditOffers(AIBLD *b, AICHAR *p, unsigned cnt, ORDCREDIT *out) {
-  AIBLD *bank = b;
-  AICHAR *ch = p;
+  const AIBLD *bank = b;
+  const AICHAR *ch = p;
   ORDCREDIT *offers = out;
   int budget, worth, maxAmount, i, all, amount, term, interest;
   unsigned k;
@@ -6561,7 +6561,7 @@ int gm_IsBankrupt(AICHAR *p, int n) {
 /* 0x50a810, the first character of the kinds 6 / 7 / 1 / 2 with a job (professionTitle) whose workplace is m; 0
    when none or m is 0 */
 
-struct AICHAR *gm_FindCharacterByMaster(AIBLD *m) {
+struct AICHAR *gm_FindCharacterByMaster(const AIBLD *m) {
   AICHAR *found = 0;
   int i;
 
@@ -6767,7 +6767,7 @@ int gm_FreeStallCapacity(AIOBJ *s, int id, int n) {
 /* 0x50ad70, how many of the object id the character c may take (n wanted, at most 3 of one kind, at most 5 kinds); only the kinds 8 0xc 0x12 0x19 0x22 0x20 0x27 count (kind 9: n), none of the 0x179 / 0x17a and none that the town forbids (0x4cd9d0) for the kinds 6 / 7 */
 
 int gm_TakeableCount(AICHAR *c, int proto, int n) {
-  AICHAR *ch;
+  const AICHAR *ch;
   int found, kinds, v;
   int counted[8] = {8, 0xc, 0x12, 0x19, 0x22, 0x20, 0x27, 0};
   int i;
@@ -7664,7 +7664,7 @@ void gm_ResetStock(void) {
 /* 0x50ccd0, 1 when the character c (flag b1b1 set) owns no home: none of the 0x100 buildings has a type of
    the class 4 and the owner's netId (+0x65) equal to c's netId */
 
-int gm_Homeless(AICHAR *c) {
+int gm_Homeless(const AICHAR *c) {
   int i;
   AIBLD *b;
 
@@ -7694,8 +7694,8 @@ float gm_JobCost(AICHAR *c, int k, int a, int b) {
    building's skill (gm_BuildingSkill kind 1), the owner's (or master's) skill 1 / 1008 for a player character,
    0.1 for AIBLD_FL_STAFF_BONUS, (the workers' mean liking of the owner - 0.5) / 4 and (treatment - 2) / 10 */
 
-float gm_StaffFactor(AIBLD *b, int n, int *ids) {
-  AIBLD *bld = b;
+float gm_StaffFactor(const AIBLD *b, int n, int *ids) {
+  const AIBLD *bld = b;
   const AIBLDPROTO *t;
   AICHAR *c;
   int i, cnt, id;

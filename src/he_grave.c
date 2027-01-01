@@ -318,7 +318,7 @@ int he_RegisterEventTypes88(void) {
    adultVitality - vitality; else (int)(fnum - adultAge) steps of v = v - vitalityLoss + vitalityLoss / v from v =
    adultVitality, then the delta v - vitality (cm_SendFloatDelta, field 0x1c) */
 
-void he_SetLifeByAge(AICHAR *c, unsigned short num) {
+void he_SetLifeByAge(const AICHAR *c, unsigned short num) {
   float f, v, fnum;
   int n;
 
@@ -886,7 +886,7 @@ void he_RunPlunderOffer(HEEVENT *e) {
 
 /* 0x570ea0, 1 when no running haunting event 0x88 has b's netId as its character (+8) and a's netId as its victim
    (haunting.victim); 0 when one does */
-int he_NoEvent88Pair(AICHAR *a, AICHAR *b) {
+int he_NoEvent88Pair(const AICHAR *a, const AICHAR *b) {
   HEEVENT *r;
 
   for (r = he_FindEvent(1, 0, HE_SPUK); r != 0; r = he_NextEvent()) {

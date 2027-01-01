@@ -770,7 +770,7 @@ int ai_FindGoodToMake(int *item, int *obj, AIBLD *b, int f) {
    Domizil entry's mask shares no bit with the character's goodsMask and ai_InventoryHas refuses), else -1.
    st[0] counts the entries, st[1] the unusable, st[2] the usable ones */
 
-void ai_FindWantedItems(AICHAR *p, int n, G9REC *rec, int *st) {
+void ai_FindWantedItems(const AICHAR *p, int n, G9REC *rec, int *st) {
   AIOBJ *e;
   G9REC *r;
   G9DOMIZIL *d;
@@ -908,7 +908,7 @@ int ai_PickPartnerInRange(AICHAR *p, unsigned int fl, int n,
 /* 0x4a5b50: as ai_PickPartnerChain, but the partners come from a random walk over all 768 characters (ai_CharWalkSteps);
    the rating window [lo, hi] (0x50c550) only counts when it is narrower than 0..100 */
 
-int ai_FindPartnersRandomWalk(AICHAR *p, unsigned int a, int *flags, float lo,
+int ai_FindPartnersRandomWalk(const AICHAR *p, unsigned int a, int *flags, float lo,
                               float hi, unsigned short *id) {
   AMOUNTCFG q;
   unsigned int i, c;
@@ -961,7 +961,7 @@ int ai_FindPartnersRandomWalk(AICHAR *p, unsigned int a, int *flags, float lo,
 /* 0x4a5d30: as ai_PickPartnerInRange, but the partner comes from a random walk over all 768 characters (as
    ai_FindPartnersRandomWalk) */
 
-int ai_PickPartnerRandomWalk(AICHAR *p, unsigned int fl, int n,
+int ai_PickPartnerRandomWalk(const AICHAR *p, unsigned int fl, int n,
                              unsigned short *ids, float lo, float hi,
                              unsigned short *id) {
   AMOUNTCFG q;
@@ -1011,7 +1011,7 @@ int ai_PickPartnerRandomWalk(AICHAR *p, unsigned int fl, int n,
    accepted by ai_PassesPartnerFilter, with a previous-office level (gm_CharPrevLevel) within 5 of p's and, when
    the window is narrower than 0..100, a liking in [lo, hi]; ids into out[], returns the number */
 
-unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
+unsigned int ai_FindCandidates(const AICHAR *p, unsigned int n, unsigned int fl,
                                float lo, float hi, unsigned short *out) {
   AMOUNTCFG q;
   unsigned int cnt;
@@ -1122,7 +1122,7 @@ unsigned int ai_PickPartnerChainLevel(AICHAR *p, unsigned int a,
    ai_PassesPartnerFilter reads it): the original compares both bounds against that float, which it never sets (lo and
    hi only switch the test on); its id into *out (-1 for none), returns 1 when found */
 
-int ai_PickActionBuilding(AICHAR *p, int a, __int64 mask, float lo, float hi,
+int ai_PickActionBuilding(const AICHAR *p, int a, __int64 mask, float lo, float hi,
                           int *out) {
   AMOUNTCFG q;
   AIBLD *b;

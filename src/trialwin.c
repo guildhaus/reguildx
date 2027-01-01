@@ -219,7 +219,7 @@ typedef struct
   int id;         /* +0x00, 0 .. 7 */
   unsigned int count; /* +0x04, the rows of the page */
   int control; /* +0x08, the tab's button (ai_SpecialAmountWindow), -1: none yet */
-  unsigned int (*fill)(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+  unsigned int (*fill)(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                        AMOUNTCFG *filter);
   int (*show)(int view, int page, int scrollPage, unsigned int n,
               LCAMOUNTROW *rows);
@@ -242,8 +242,9 @@ struct ORDSTATS;
 void ai_LeftAlignedText(char *text, int x, int y, int w, int font);
 int ai_AmountRowStatus(LCAMOUNTROW *row);
 int ai_AmountRow(int x, int y, int win, int font, LCAMOUNTROW *row, int titled);
-struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter, char *caption, char *caption2, int (*pick)(AICHAR *, int));
-struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(AICHAR *, int));
+const struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter, char *caption, char *caption2,
+                                                int (*pick)(const AICHAR *, int));
+const struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(const AICHAR *, int));
 extern AIAMOUNTTAB ai_AmountTabs[8];
 
 /* 0x5cd8c0, opens a trial (the message 0x2c to the player, flags 2): me accuses target of n crimes. Only while a
@@ -258,7 +259,7 @@ extern AIAMOUNTTAB ai_AmountTabs[8];
    judge and the assessors with it, and the trial applies in place; its sender is me's home's human (aishared.h
    ai_HomePlayer), the player the original's deciding machine read */
 
-int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
+int ai_OpenTrial(const AICHAR *me, const AICHAR *target, int n, int byFaith) {
   unsigned short seated[4];
   int picked;
   AIMSG msg;
@@ -341,7 +342,7 @@ int ai_OpenTrial(AICHAR *me, AICHAR *target, int n, int byFaith) {
    only while one of the crimes is open (state 1) and culprit is not me. The button opens the trial (ai_OpenTrial)
    and closes the window; a right click closes it. Returns 0 */
 
-int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
+int ai_AccuseWindow(const AICHAR *me, const AICHAR *culprit) {
   int n;
   int i;
   int k;
@@ -416,7 +417,7 @@ int ai_AccuseWindow(AICHAR *me, AICHAR *culprit) {
    clicked row opens its accusation window (ai_AccuseWindow), whose result it returns (0x20 when none was opened);
    a right click closes it */
 
-int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
+int ai_AccusationWindow(const AICHAR *me, ORDMSG *m) {
   int n;
   int count;
   int i;
@@ -506,7 +507,7 @@ int ai_AccusationWindow(AICHAR *me, ORDMSG *m) {
    returns (0x20 when none was opened); a right click closes it. The frame pump names ai_AccusationWindow as its
    owner (the original's copy) */
 
-int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
+int ai_FaithAccusationWindow(const AICHAR *me, ORDMSG *m) {
   int n;
   int count;
   int i;
@@ -594,7 +595,7 @@ int ai_FaithAccusationWindow(AICHAR *me, ORDMSG *m) {
    0x1e0b (me, ch, me; "_NACHRICHTEN_NEU_06"). Then me's AI_DEED_INTERROGATED ( the window
    refuses a second one) is set. The port's: the news by show (lc.h) */
 
-void ai_Interrogate(AICHAR *me, AICHAR *ch,
+void ai_Interrogate(const AICHAR *me, const AICHAR *ch,
                     int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   AMTOFFICE offices[6];
   char text[0x200];
@@ -638,9 +639,9 @@ void ai_Interrogate(AICHAR *me, AICHAR *ch,
    the first runs ai_Interrogate (0x91), the second or a right click closes it (2). The port's: every
    machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), so in place */
 
-int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
+int ai_InterrogationWindow(const AICHAR *me, ORDMSG *m) {
   AMOUNTCFG cfg;
-  AICHAR *ch;
+  const AICHAR *ch;
   int win;
   int text;
   int yes;
@@ -703,8 +704,8 @@ int ai_InterrogationWindow(AICHAR *me, ORDMSG *m) {
    and 0x90; click 1 closes; the pump 0x5309a0 (0x657c7) and the exit 0x4758f0. The return is 0x22 when nothing
    was clicked, 0x20 for another kind, 0x40 when the office has no list. The second argument m is not read */
 
-int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
-  AICHAR *ch;
+int ai_WorkerDismissalWindow(const void *chp, ORDMSG *m) {
+  const AICHAR *ch;
   AMTOFFICE out;
   int win;
   int text;
@@ -752,7 +753,7 @@ int ai_WorkerDismissalWindow(void *chp, ORDMSG *m) {
   }
 }
 /* the port's (lc.h) */
-int lc_DismissOfficeHolder(AICHAR *me, AMTOFFICE *office) {
+int lc_DismissOfficeHolder(const AICHAR *me, AMTOFFICE *office) {
   int slot;
 
   amt_SendOfficeMessage(office->number, 0, 0, (ai_Clock.hour > 0xd ? 0xff : 3), 0xff);
@@ -782,8 +783,8 @@ static int lc_DismissalNewsOffice(const AICHAR *ch, const AMTOFFICE *office) {
    (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), its sends in place, its news by he_Notice */
 
-int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
-  AICHAR *ch;
+int ai_DismissalHandler(const AICHAR *me, ORDMSG *m) {
+  const AICHAR *ch;
   AMOUNTCFG cfg;
   AMTOFFICE office;
   char text[0x200];
@@ -865,7 +866,7 @@ int ai_DismissalHandler(AICHAR *me, ORDMSG *m) {
    interrogation window variant 1 / 2 (arg[2]); the clock, flags 2; cm_SendLongMessage (0x4c4b70) returns
    its handle. */
 
-int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
+int ai_SendInterrogationRefusal(const AICHAR *ch, const AICHAR *target, int variant) {
   AIMSG msg;
 
   memset(&msg, 0, sizeof msg);
@@ -890,8 +891,8 @@ int ai_SendInterrogationRefusal(AICHAR *ch, AICHAR *target, int variant) {
    (2). The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), its message, an event, applied in place */
 
-int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
-  AICHAR *ch;
+int ai_InterrogationWindow1(const AICHAR *me, ORDMSG *m) {
+  const AICHAR *ch;
   AMOUNTCFG cfg;
   int win;
   int t;
@@ -957,8 +958,8 @@ int ai_InterrogationWindow1(AICHAR *me, ORDMSG *m) {
    txt_Ptrs[TXT_PA_KIRCHE_EINFLUSS_INFOZEILE] and the text 0x1e1e (the holder's id, the price 4); the port's as
    ai_InterrogationWindow1's */
 
-int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
-  AICHAR *ch;
+int ai_InterrogationWindow2(const AICHAR *me, ORDMSG *m) {
+  const AICHAR *ch;
   AMOUNTCFG cfg;
   int win;
   int t;
@@ -1028,7 +1029,7 @@ int ai_InterrogationWindow2(AICHAR *me, ORDMSG *m) {
    (profession, 1), the fee) and closes the window; a right click closes it. Returns 1 once the left button was
    clicked, else 0 */
 
-int ai_ChooseProfessionWindow(AICHAR *parent, AICHAR *child) {
+int ai_ChooseProfessionWindow(const AICHAR *parent, AICHAR *child) {
   AIMSG msg;
   int fee;
   int win;
@@ -1091,7 +1092,7 @@ int ai_ChooseProfessionWindow(AICHAR *parent, AICHAR *child) {
    the child's powerFlags 0x10000 and closes the window (1); the close button or a right click closes it (0).
    parent (the caller passes the player's character) is not read */
 
-int ai_UniversityWindow(AICHAR *parent, AICHAR *child) {
+int ai_UniversityWindow(const AICHAR *parent, AICHAR *child) {
   int win;
   int ctrl[4];
   AISTUDYOFFER offers[3];

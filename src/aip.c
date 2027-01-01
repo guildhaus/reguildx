@@ -1533,7 +1533,7 @@ int ai_DecideBlutrache(int a, AICHAR *p, int c, AIARG *m, AIARG *m2) {
    every machine runs it in the character pass's region (aishared.h), so the news are he_Notice */
 
 int ai_ExecBlutrache(AICHAR *p, const AILEAF *v) {
-  AICHAR *who[4];
+  const AICHAR *who[4];
   AICHAR *o;
   int cost, n, i, d;
 

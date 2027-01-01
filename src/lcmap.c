@@ -763,7 +763,7 @@ float ai_SettingRandom(AIPRODSETTING *rec) {
    14; then the weights of the used slots are stepped by one, slot after slot round the seven, until they sum to
    100 (a weight stays within 0 .. 100) */
 
-void ai_FillSettingWeights(AIBLD *bld, AIPRODSETTING *rec) {
+void ai_FillSettingWeights(const AIBLD *bld, AIPRODSETTING *rec) {
   const G7GRP *grp;
   unsigned int sum;
   int count;
@@ -835,7 +835,7 @@ AIPRODSETTING *ai_FindSetting(int id) {
    G7GRP: the key byte and ten good ids) in the three special groups gm_SpecialItemGroups (the kinds gb_MINE, gb_WALDSTUECK
    and gb_STEINBRUCH) first, then in the 37 groups of gm_BuildingItemGroups; the group or 0 */
 
-const G7GRP *ai_FindItemGroup(AIBLD *bld) {
+const G7GRP *ai_FindItemGroup(const AIBLD *bld) {
   char c;
   int i;
 
@@ -897,7 +897,7 @@ void *ai_ProdSetting(AIBLD *bld) {
 /* the port's: the master letter's own copy of bld's setting (pcmd.h pcmd_SetProductionSetting): the record, else
    one as ai_ProdSetting would make it, its seed left out (the command makes the record on arrival); 0 for a building
    without goods */
-int ai_SettingView(AIBLD *bld, AIPRODSETTING *view) {
+int ai_SettingView(const AIBLD *bld, AIPRODSETTING *view) {
   AIPRODSETTING *rec = ai_FindSetting(bld->id);
 
   if (rec != 0) {
@@ -1055,9 +1055,9 @@ void ai_FreeSettings(void) { memset(ai_Settings, 0, sizeof(ai_Settings)); }
    ai_Clock.year > 0x74) with the buyer's id, the building, the amount and the owner's share into ai_NewsText, shown
    to the owner's netId (he_ShowNews, kind 0x5ff); nothing for another owner kind. The port's: by show (lc.h) */
 
-void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld, int share, int amount,
+void ai_ShowIndulgenceNews(const AICHAR *buyer, const AICHAR *ownerRec, AIBLD *bld, int share, int amount,
                            int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
-  AICHAR *owner;
+  const AICHAR *owner;
   int text;
 
   owner = ownerRec;
@@ -1077,9 +1077,9 @@ void ai_ShowIndulgenceNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld, int shar
    (ai_ExecuteBuyIndulgence 0x49cb60 on taking over the rooms, ai_ConfessionWindow 0x5a2b60 at the church). The port's:
    by show (lc.h) */
 
-void ai_ShowPaymentNews(AICHAR *buyer, AICHAR *ownerRec, AIBLD *bld,
+void ai_ShowPaymentNews(const AICHAR *buyer, const AICHAR *ownerRec, AIBLD *bld,
                         int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
-  AICHAR *owner;
+  const AICHAR *owner;
 
   owner = ownerRec;
   if (ai_IsHuman(owner)) {
@@ -1401,7 +1401,7 @@ void ai_NoticeEvidenceVoid(AICHAR *told, AICHAR *culprit) {
    or more with 0x41bc) and the closing text (0x41be for several, 0x41bd for one), and shown to the sender
    ("_NACHRICHTEN_ZIGEUNER_05"). The port's: by show (lc.h) */
 
-void ai_GypsyDeliveryText(AICHAR *from, int n, AICHAR **to,
+void ai_GypsyDeliveryText(const AICHAR *from, int n, const AICHAR **to,
                           int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   char line[128];
   int i;

@@ -104,7 +104,7 @@ void ai_BuildingWindow(
     struct AIBLD *
         bld); /* 0x5b84f0, the options window of a building (sell, renovate, upgrade, ...) */
 int ai_BeatingCallback(
-    struct AICHAR *ch,
+    const struct AICHAR *ch,
     int n); /* 0x5b3f30, the beating window (lcdom.c), the amount menu's pick callback */
 void ai_ManagedBuildingWindow(
     struct AIBLD *
@@ -113,7 +113,7 @@ struct AMOUNTCFG;
 struct AICHAR;
 void ai_AmountInfoWindow(
     int kind,
-    struct AICHAR
+    const struct AICHAR
         *ch); /* 0x5c1a80, the info box of an amount kind (ch is not read) */
 void ai_AmountKindMenu(
     void (*pick)(int kind), char *caption,
@@ -124,10 +124,10 @@ void ai_OpenLawBook(
     int book); /* 0x5c2160, the law book 0x111 / 0x112 / 0x113 */
 void ai_LawBookInfoWindow(int textId,
                           int lawText); /* 0x5c2410, the info box of one law */
-struct AICHAR *ai_AmountMenu(
+const struct AICHAR *ai_AmountMenu(
     struct AMOUNTCFG *cfg, char *caption, char *prompt,
     int (*pick)(
-        struct AICHAR *,
+        const struct AICHAR *,
         int)); /* 0x5c1130, the special-amount menu: returns the chosen character record (0: none) */
 void ai_PersonnelBook(
     struct AIBLD *bld,
@@ -357,80 +357,80 @@ void ai_FreePicture(void); /* 0x5bc0f0 */
 struct AICHAR;
 struct ORDMSG;
 int ai_DismissalHandler(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5ce950, the dismissal order's ask */
 struct AICHAR;
 struct ORDMSG;
-int ai_BewitchOrder(struct AICHAR *me,
+int ai_BewitchOrder(const struct AICHAR *me,
                     struct ORDMSG *m); /* 0x5cacd0, the bewitch order's ask */
 struct AICHAR;
 struct ORDMSG;
-int ai_DismissOfficeAsk(struct AICHAR *me, struct ORDMSG *m); /* 0x5ca560 */
-int ai_PenanceWindow(struct AICHAR *me,
+int ai_DismissOfficeAsk(const struct AICHAR *me, struct ORDMSG *m); /* 0x5ca560 */
+int ai_PenanceWindow(const struct AICHAR *me,
                      struct ORDMSG *m); /* 0x5cca40, the penance order's ask */
 struct AICHAR;
 struct ORDMSG;
 int ai_ExpelWorkerWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cbe00, the expel-worker order's ask */
-int ai_MiracleWindow(void *ch, struct ORDMSG *m); /* 0x5cd2e0 */
+int ai_MiracleWindow(const void *ch, struct ORDMSG *m); /* 0x5cd2e0 */
 struct AICHAR;
 struct ORDMSG;
-int ai_HearingWindow(struct AICHAR *me,
+int ai_HearingWindow(const struct AICHAR *me,
                      struct ORDMSG *m); /* 0x5cba90, the hearing order's ask */
 int ai_ConvertWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cc700, the conversion order's ask */
 struct AICHAR;
 struct ORDMSG;
-int ai_PeaceWindow(struct AICHAR *me,
+int ai_PeaceWindow(const struct AICHAR *me,
                    struct ORDMSG *m); /* 0x5cc2b0, the peace order's ask */
 int ai_ChangeProfessionWindow(
-    struct AICHAR *me, struct ORDMSG *m); /* 0x5cd400, the profession change */
-int ai_ProfessionJob(struct AICHAR *me, int group);
-int ai_ProfessionCost(struct AICHAR *me, int group);
+    const struct AICHAR *me, struct ORDMSG *m); /* 0x5cd400, the profession change */
+int ai_ProfessionJob(const struct AICHAR *me, int group);
+int ai_ProfessionCost(const struct AICHAR *me, int group);
 struct AICHAR;
 struct ORDMSG;
-int ai_HatredWindow(struct AICHAR *me,
+int ai_HatredWindow(const struct AICHAR *me,
                     struct ORDMSG *m); /* 0x5cb4f0, the hatred order's ask */
 /* 0x5ce4b0, carries out the interrogation. The port's: show is he_ShowNews from the player's window, he.h he_Notice
    from the AI's branch, which every machine runs */
-void ai_Interrogate(struct AICHAR *me, struct AICHAR *ch,
+void ai_Interrogate(const struct AICHAR *me, const struct AICHAR *ch,
                     int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 int ai_InterrogationWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5ce610, the interrogation order's ask */
 int ai_InterrogationWindow1(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cede0, the interrogation order's ask, variant 1 */
 int ai_InterrogationWindow2(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cf020, the interrogation order's ask, variant 2 */
 int ai_ChooseProfessionWindow(
-    struct AICHAR *parent,
+    const struct AICHAR *parent,
     struct AICHAR *
         child); /* 0x5cf260, the profession chooser: parent apprentices child */
 int ai_UniversityWindow(
-    struct AICHAR *parent,
+    const struct AICHAR *parent,
     struct AICHAR *
         child); /* 0x5cf4f0, the university window: the player sends child to study */
 struct AICHAR;
 struct ORDMSG;
-int ai_LawPrivilegeWindow(struct AICHAR *me, struct ORDMSG *m); /* 0x5ca150 */
+int ai_LawPrivilegeWindow(const struct AICHAR *me, struct ORDMSG *m); /* 0x5ca150 */
 struct AICHAR;
 struct ORDMSG;
-int ai_MisappropriationWindow(struct AICHAR *me,
+int ai_MisappropriationWindow(const struct AICHAR *me,
                               struct ORDMSG *m); /* 0x5ca860 */
 struct ORDMSG;
 int ai_CourtshipWindow(
-    struct AICHAR *ch,
+    const struct AICHAR *ch,
     struct ORDMSG *m); /* 0x5c6d00, the courtship order's ask */
 int ai_FaithAccusationWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *
         m); /* 0x5ce1a0, the accusation by faith (ai_AccusationWindow's twin) */
 int ai_AccusationWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cde90, the accusation order's ask */
 void ai_ShowCharacterNews(struct AICHAR *cRec, char *text); /* 0x5a9110 */
 void ai_ShowEvidenceVoidNews(struct AICHAR *toldRec,
@@ -451,14 +451,14 @@ void ai_DomizilMessage12(
 struct AICHAR;
 struct ORDMSG;
 int ai_MedicusHandler(
-    struct AICHAR *ch,
+    const struct AICHAR *ch,
     struct ORDMSG *
         m); /* 0x5c8bc0, the medicus order's ask (ord_MedicusOrder); m is not read */
 int ai_DivorceDialog(
-    struct AICHAR *ch,
+    const struct AICHAR *ch,
     struct ORDMSG *
         m); /* 0x5c8ef0, the divorce order's ask (ord.c 0x4f5800); m is not read */
-int ai_WorkerDismissalWindow(void *ch, struct ORDMSG *m); /* 0x5ce7f0 */
+int ai_WorkerDismissalWindow(const void *ch, struct ORDMSG *m); /* 0x5ce7f0 */
 typedef struct
     AMOUNTCFG { /* 0x50 bytes, the config of the special-amount menu ai_AmountMenu (lc.c) */
   int flags; /* +0x00, 1 / 0x20400 / 0x2040a .. (the gypsy windows: 1) */
@@ -527,27 +527,27 @@ void ai_UpdateTownMap(
     LCMAPWIN *m); /* 0x5a7cd0, the town map window's per-frame update */
 void ai_CloseMapWindow(LCMAPWIN *m); /* 0x5a82f0 */
 const G7GRP *ai_FindItemGroup(
-    struct AIBLD *
+    const struct AIBLD *
         bld); /* 0x5a84d0, the item group (am_types.h G7GRP) of a building's type byte, 0 when none */
 /* 0x5a9470, the gypsys' delivery news of the sender from (a character) about its n targets to. The port's: show is
    he_ShowNews where one machine runs the caller (the player's window), he.h he_Notice where every machine does */
-void ai_GypsyDeliveryText(struct AICHAR *from, int n, struct AICHAR **to,
+void ai_GypsyDeliveryText(const struct AICHAR *from, int n, const struct AICHAR **to,
                           int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 struct AICHAR;
 struct ORDMSG;
-int ai_BlackmailBuildingListener(struct AICHAR *me,
+int ai_BlackmailBuildingListener(const struct AICHAR *me,
                                  struct ORDMSG *m); /* 0x5c9550 */
 struct AICHAR;
 struct ORDMSG;
-int ai_BlackmailContact(struct AICHAR *me, struct ORDMSG *m); /* 0x5c9c50 */
+int ai_BlackmailContact(const struct AICHAR *me, struct ORDMSG *m); /* 0x5c9c50 */
 struct AICHAR;
 struct ORDMSG;
-int ai_IntimidateContact(struct AICHAR *me, struct ORDMSG *m); /* 0x5c9ff0 */
+int ai_IntimidateContact(const struct AICHAR *me, struct ORDMSG *m); /* 0x5c9ff0 */
 int ai_CounterEspionage(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cae00, the counter-espionage order's ask */
 int ai_SeatSwapWindow(
-    struct AICHAR *me,
+    const struct AICHAR *me,
     struct ORDMSG *m); /* 0x5cb250, the seat swap order's ask */
 int ai_AmountLimit(int param_1, int param_2, int param_3,
                    int *param_4); /* 0x5bd060 */
@@ -561,7 +561,7 @@ void ai_ShowOfficeNews(struct AICHAR *holder,
 typedef struct
     LCAMOUNTROW { /* 0x38 bytes, one row of the special-amount list (ai_AmountRowStatus /
                      ai_AmountRow / ai_DrawAmountRow; the lists of lc / cmscene / menu / he / svtip) */
-  struct AICHAR *rec; /* 0x00, the character the row shows (0 = empty) */
+  const struct AICHAR *rec; /* 0x00, the character the row shows (0 = empty) */
   int ctl
       [2]; /* 0x04, the row's controls (ai_AmountRow): the frame picture, the liking slider */
   int office; /* 0x0c, of a vacant seat: its office, the text 0x253 + it (ai_ShowOfficeRows) */
@@ -615,7 +615,7 @@ int lc_BuildingModels(int kind, char names[][LC_MODEL_PATH]);
 #define LC_BUILD_GROUP_GUARD 7
 int lc_BuildGroupOpen(int group);
 void lc_SendConstruction(int kind, int group, struct D3OBJECT *site, const char *model);
-int lc_SendMasterHire(struct AIBLD *bld, int room); /* lcamt.c */
+int lc_SendMasterHire(const struct AIBLD *bld, int room); /* lcamt.c */
 /* the store window's (lcdom.c ai_StorageWindow) prices, its capacity's end and the rows of ai_NewStorageSlotWindow's
    slots, its choice */
 #define LC_STORE_SLOT_PRICE 0x1f40
@@ -691,9 +691,9 @@ int lc_ProductionRefusal(struct AIOBJ *store, int good);
 struct HEEVENT *lc_ProductionJob(struct AIBLD *bld, struct AIOBJ *store, int good);
 /* the courtship's confirm (lcamt.c ai_CourtshipConfirm): the courtship message of the player and the character
    partner, waited for; its slot state */
-int lc_SendCourtship(struct AICHAR *partner);
+int lc_SendCourtship(const struct AICHAR *partner);
 #define LC_COURTSHIP_CANDIDATES 9 /* the most ai_FindCandidateIds finds, ai_CourtshipListWindow's rows */
-void ai_FindCandidateIds(struct AICHAR *p, int *n, int *out); /* 0x5c64c0, lcamt.c */
+void ai_FindCandidateIds(const struct AICHAR *p, int *n, int *out); /* 0x5c64c0, lcamt.c */
 /* the order numbers of the privileges panel (ord.c ord_OrderHandlers) whose windows the test player runs */
 enum { LC_ORDER_MEDICUS = 2, LC_ORDER_INSULT = 8, LC_ORDER_DIVORCE = 14, LC_ORDER_DEPOSE = 18,
        LC_ORDER_EMBEZZLE = 33, LC_ORDER_DISMISSAL = 50 };
@@ -707,43 +707,44 @@ enum { LC_ORDER_MEDICUS = 2, LC_ORDER_INSULT = 8, LC_ORDER_DIVORCE = 14, LC_ORDE
 /* the port's: the buttons' code of the orders' windows, for the test player (testplay.c) as well; each waits for its
    own message and returns its slot state. The medicus' yes (lcamt.c ai_MedicusHandler): ch pays and in one of two
    cases is cured and paid the price, text gets the window's answer (LC_MEDICUS_TEXT bytes) */
-int lc_PayMedicus(struct AICHAR *ch, int price, char *text);
-int lc_MedicusPrice(struct AICHAR *ch); /* the price the medicus window offers: 2 % of ch's worth */
+int lc_PayMedicus(const struct AICHAR *ch, int price, char *text);
+int lc_MedicusPrice(const struct AICHAR *ch); /* the price the medicus window offers: 2 % of ch's worth */
 /* the divorce's first button (ai_DivorceDialog): ch and its spouse part, the spouse paid the price */
-int lc_Divorce(struct AICHAR *ch, struct AICHAR *spouse, int price);
-int lc_DivorcePrice(struct AICHAR *ch); /* the price the divorce window asks: 8 % of ch's worth */
+int lc_Divorce(const struct AICHAR *ch, const struct AICHAR *spouse, int price);
+int lc_DivorcePrice(const struct AICHAR *ch); /* the price the divorce window asks: 8 % of ch's worth */
 /* the insult letter's first button (ai_BlackmailContactWindow) of the player to the victim; text1 / text2 get its two
    drawn texts */
-int lc_SendInsult(struct AICHAR *victim, unsigned short *text1, unsigned short *text2);
+int lc_SendInsult(const struct AICHAR *victim, unsigned short *text1, unsigned short *text2);
 /* what the embezzlement (ai_MisappropriationWindow) of the office holder owner yields, drawn once per window */
-int lc_EmbezzleSum(struct AICHAR *owner);
+int lc_EmbezzleSum(const struct AICHAR *owner);
 /* its first button: me takes the sum, owner's embezzlement marked used */
-int lc_Embezzle(struct AICHAR *me, struct AICHAR *owner, int sum);
+int lc_Embezzle(const struct AICHAR *me, const struct AICHAR *owner, int sum);
 /* the deposition's pick (ai_DismissOfficeAsk) of ch, whose office is held: the group "absetzen" of me for owner; the
    group's slot state */
-int lc_DeposeOffice(struct AICHAR *me, struct AICHAR *owner, struct AICHAR *ch);
+int lc_DeposeOffice(const struct AICHAR *me, const struct AICHAR *owner, const struct AICHAR *ch);
 #define LC_OFFICE_CANDIDATES 6 /* the most offices the town hall's list shows (ai_OfficeApplicationWindow) */
 #define LC_OFFICE_APPLICANTS 4 /* the applicants an office takes (ai_OfficeApplicantsWindow's button) */
 /* the applicants window's apply button (townwin.c ai_OfficeApplicantsWindow) of me for the office kind office */
-int lc_ApplyForOffice(struct AICHAR *me, unsigned int office);
+int lc_ApplyForOffice(const struct AICHAR *me, unsigned int office);
 /* the dismissal's first button (trialwin.c ai_DismissalHandler): me has the office record office freed */
-int lc_DismissOfficeHolder(struct AICHAR *me, struct AMTOFFICE *office);
-int ai_InventoryHas(struct AICHAR *ch, int id);              /* 0x5ba6b0 */
+int lc_DismissOfficeHolder(const struct AICHAR *me, struct AMTOFFICE *office);
+int ai_InventoryHas(const struct AICHAR *ch, int id);              /* 0x5ba6b0 */
 void ai_ObjectAngle(void *out_, struct D3OBJECT *plot);      /* 0x58fd90 */
 void ai_ObjectPosition(struct D3VECTOR *out,
                        struct D3OBJECT *plot); /* 0x58fd40 */
 /* 0x5a8b80, 0x5a8c00. The port's: show is he_ShowNews from the player's window, he_Notice from a computer's execute,
    which every machine runs (amr_b.c ai_ExecuteBuyIndulgence) */
-void ai_ShowIndulgenceNews(struct AICHAR *buyer, struct AICHAR *ownerRec, struct AIBLD *bld, int share, int amount,
+void ai_ShowIndulgenceNews(const struct AICHAR *buyer, const struct AICHAR *ownerRec, struct AIBLD *bld, int share,
+                           int amount,
                            int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
-void ai_ShowPaymentNews(struct AICHAR *buyer, struct AICHAR *ownerRec, struct AIBLD *bld,
+void ai_ShowPaymentNews(const struct AICHAR *buyer, const struct AICHAR *ownerRec, struct AIBLD *bld,
                         int (*show)(int pid, int from, char *text, int tflags, int news, char *text2));
 struct G9DOMIZIL *ai_FindUsableGood(int id); /* 0x5ba620 */
 int ai_PassesPartnerFilter(
     unsigned short me, unsigned short id, struct AMOUNTCFG *cfg,
     int unused); /* 0x5c33c0, whether id passes the amount menu's partner filter cfg for me */
 int ai_PassesBuildingFilter(
-    struct AICHAR *me, struct AMOUNTCFG *cfg,
+    const struct AICHAR *me, struct AMOUNTCFG *cfg,
     struct AIBLD *
         bld); /* 0x5c37a0, whether bld passes the amount menu's building filter cfg for me */
 struct G8USE;
@@ -759,7 +760,7 @@ int ai_CourtshipRounds(
     int idA,
     int idB); /* 0x5c6620, the courtship rounds the suitor idA needs for idB (2 .. 15) */
 int ai_ApplyTrialStep(
-    struct AICHAR *ch,
+    const struct AICHAR *ch,
     int skill); /* 0x5d08c0, raises a skill of ch by a trial step (skill 0 .. 4) */
 int ai_IsBuildingOpen(
     struct AIBLD *b, unsigned int *open,
@@ -853,20 +854,20 @@ void ai_OpenRobberBribe(struct AIBLD *bld); /* 0x5b4bf0 */
 int ai_DrohbriefWindow(struct AIBLD *bld);  /* 0x5b4fb0 */
 void ai_LeftAlignedText(char *text, int x, int y, int w,
                         int font); /* 0x5bd1f0 */
-struct AICHAR *ai_SpecialAmountListWindow(int kind, struct AMOUNTCFG *filter,
+const struct AICHAR *ai_SpecialAmountListWindow(int kind, struct AMOUNTCFG *filter,
                                           char *caption, char *caption2,
-                                          int (*pick)(struct AICHAR *,
+                                          int (*pick)(const struct AICHAR *,
                                                       int)); /* 0x5bea50 */
-struct AICHAR *
+const struct AICHAR *
 ai_SpecialAmountWindow(struct AMOUNTCFG *filter, char *caption, int tab,
-                       int (*pick)(struct AICHAR *, int)); /* 0x5c0970 */
-int ai_PassesMapPickFilter(struct AICHAR *me, struct AMOUNTCFG *cfg,
+                       int (*pick)(const struct AICHAR *, int)); /* 0x5c0970 */
+int ai_PassesMapPickFilter(const struct AICHAR *me, struct AMOUNTCFG *cfg,
                            struct AIBLD *bld); /* 0x5c39a0 */
-int ai_GiftWindow(struct AICHAR *giver, struct AICHAR *chr);     /* 0x5c6050 */
+int ai_GiftWindow(const struct AICHAR *giver, struct AICHAR *chr);     /* 0x5c6050 */
 void ai_HandleMapKey(void);     /* 0x591170, a key of the map window */
 void ai_InventoryPanel(void);   /* 0x5bac10, the inventory panel */
 void ai_PlayerStatsPanel(void); /* 0x5bcc70, the player's stats panel */
-void ai_BuildingDetailWindow(struct AIBLD *bld); /* 0x5bc790, a building's balance (the stats panel's row) */
+void ai_BuildingDetailWindow(const struct AIBLD *bld); /* 0x5bc790, a building's balance (the stats panel's row) */
 void ai_CityStatsPanel(void);   /* 0x5c7f00, the city's stats panel */
 void ai_PlayerComparePanel(
     void);                     /* 0x5c82f0, the two players' comparison panel */

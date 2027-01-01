@@ -220,7 +220,7 @@ typedef struct
   int id;         /* +0x00, 0 .. 7 */
   unsigned int count; /* +0x04, the rows of the page */
   int control; /* +0x08, the tab's button (ai_SpecialAmountWindow), -1: none yet */
-  unsigned int (*fill)(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+  unsigned int (*fill)(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                        AMOUNTCFG *filter);
   int (*show)(int view, int page, int scrollPage, unsigned int n,
               LCAMOUNTROW *rows);
@@ -238,8 +238,8 @@ struct AICHAR;
 struct ORDSTATS;
 
 /* unit split: the definitions of lcamt the functions of usegood use */
-struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text);
-struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(AICHAR *, int));
+const struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text);
+const struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt, int (*pick)(const AICHAR *, int));
 extern AIAMOUNTTAB ai_AmountTabs[8];
 
 /* the port's (docs/simulation.md, the AI): a computer's use of a good (amr_b.c's and am.c's executes) runs in the
@@ -607,7 +607,7 @@ int ai_UseGoodWeakenSkills(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     memset(&cfg, 0, sizeof(cfg));
@@ -681,7 +681,7 @@ int ai_UseGoodWeakenSkills2(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     memset(&cfg, 0, sizeof(cfg));
@@ -825,7 +825,7 @@ done:
    y = 0.6x + 0.2 the amount is (1 - y + util_RandomF() * y) * 42x + 1, cut so that n + amount stays at 252; a
    nonzero amount goes out with cm_SendAddSkill (the netId, the skill, the amount). Returns 1. */
 
-int ai_ApplyTrialStep(AICHAR *ch, int skill) {
+int ai_ApplyTrialStep(const AICHAR *ch, int skill) {
   float x;
   float y;
   unsigned char amount;
@@ -850,7 +850,7 @@ int ai_ApplyTrialStep(AICHAR *ch, int skill) {
 
 int ai_TrialStep1(AICHAR *ch, G8USE *use) {
   char text[0x100];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
@@ -874,7 +874,7 @@ int ai_TrialStep1(AICHAR *ch, G8USE *use) {
 
 int ai_TrialStep3(AICHAR *ch, G8USE *use) {
   char text[0x100];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
@@ -898,7 +898,7 @@ int ai_TrialStep3(AICHAR *ch, G8USE *use) {
 
 int ai_TrialStep4(AICHAR *ch, G8USE *use) {
   char text[0x100];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     txt_Format(text, TXT_M_VERSCHIEDENE_KIND);
@@ -926,7 +926,7 @@ int ai_UseGoodRaiseRelation(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   int factor;
   int ret;
 
@@ -974,8 +974,8 @@ int ai_QuarrelCallback(AICHAR *ch, G8USE *req) {
   AMOUNTCFG cfg;
   char text[0x100];
   char text2[0x400];
-  AICHAR *a;
-  AICHAR *b;
+  const AICHAR *a;
+  const AICHAR *b;
   int amount;
   int ret;
 
@@ -1067,7 +1067,7 @@ int ai_UseGoodLowerOfficialRelations(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
   G9DOMIZIL *found;
   int level;
   int amount;
@@ -1264,8 +1264,8 @@ int ai_UseGoodSowDiscord(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x400];
-  AICHAR *a;
-  AICHAR *b;
+  const AICHAR *a;
+  const AICHAR *b;
   int ret;
 
   ret = 0;
@@ -1342,7 +1342,7 @@ int ai_UseGoodTributeClaim(AICHAR *ch, G8USE *use) {
 int ai_UseGoodDrainActionPoints(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     memset(&cfg, 0, sizeof(cfg));
@@ -1375,7 +1375,7 @@ int ai_UseGoodDrainSkill(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x200];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
   int i;
 
   if (ai_IsLocalPlayer(ch)) {
@@ -1431,7 +1431,7 @@ int ai_UseGoodHarmBuilding(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x200];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
   int i;
 
   if (ai_IsLocalPlayer(ch)) {
@@ -1557,7 +1557,7 @@ int ai_UseGoodCharmOfficials(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char news[0x800];
   char text[0x200];
-  AICHAR *target;
+  const AICHAR *target;
   int id;
   int step;
   int n;
@@ -1647,7 +1647,7 @@ int ai_UseGoodDrainActionPoints8(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x200];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     memset(&cfg, 0, sizeof(cfg));
@@ -1684,7 +1684,7 @@ int ai_UseGoodHoldRound(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x200];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
 
   if (ai_IsLocalPlayer(ch)) {
     memset(&cfg, 0, sizeof(cfg));
@@ -1723,7 +1723,7 @@ int ai_UseGoodCharmPartner(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   G9DOMIZIL *found;
   int ret;
 
@@ -1773,7 +1773,7 @@ int ai_UseGoodWeakenSkills3(AICHAR *ch, G8USE *use) {
   AMOUNTCFG cfg;
   char text[0x100];
   char news[0x800];
-  AICHAR *target;
+  const AICHAR *target;
   G9DOMIZIL *found;
 
   if (ai_IsLocalPlayer(ch)) {
@@ -1847,7 +1847,7 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
   int laws[0x1d];
   char text[0x100];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   int i;
   G9DOMIZIL *found;
   int twice;
@@ -1920,7 +1920,7 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
   int laws[0x1d];
   char text[0x100];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   int i;
   G9DOMIZIL *found;
   int twice;
@@ -2070,7 +2070,7 @@ int ai_UseGoodPettyLoss(AICHAR *ch, G8USE *use) {
   char text[0x100];
   char line[0x200];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   G9DOMIZIL *found;
 
   if (ai_IsLocalPlayer(ch)) {
@@ -2165,7 +2165,7 @@ int ai_UseGoodDistrust(AICHAR *ch, G8USE *use) {
   char text[0x100];
   char line[0x200];
   char news[0x400];
-  AICHAR *target;
+  const AICHAR *target;
   G9DOMIZIL *found;
 
   if (ai_IsLocalPlayer(ch)) {

@@ -12,7 +12,7 @@
 #include "testplay.h"
 #include "viewchaos.h"
 
-unsigned gm_PermissionBits(unsigned p, struct AIBLD *b, struct AIOBJ *o, struct AICHAR *c); /* 0x503530 */
+unsigned gm_PermissionBits(unsigned p, struct AIBLD *b, struct AIOBJ *o, const struct AICHAR *c); /* 0x503530 */
 
 int viewchaos_ScrollKey;
 int viewchaos_Acting = -1;

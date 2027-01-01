@@ -31,11 +31,11 @@ int he_InitEvents(void);
 void he_FreeEvents(void);
 int he_ReleaseEvents(void);
 int he_FigureContact(
-    struct AICHAR *p, int *bldId,
+    const struct AICHAR *p, int *bldId,
     int *
         contact); /* 0x55ea60, 1 with the building and contact the character works at, 0: not at work */
 int he_FindFigurePlace(
-    struct AICHAR *p, int *bldId, int *objId,
+    const struct AICHAR *p, int *bldId, int *objId,
     int *
         scene); /* 0x55eba0, 1 with the building, object and scene where the character is, 0: none */
 int he_SetEventHandlers(int type, HEHANDLER alloc, HEHANDLER run);
@@ -299,7 +299,7 @@ int he_NoEvent9aFor(
     struct AICHAR *
         c); /* 0x56f360, 1 when no running type 0x9a event has both the building bldId and the netId of the character c */
 int he_NoEvent9bFor(
-    struct AICHAR *
+    const struct AICHAR *
         a); /* 0x56f3b0, 1 when no running domicile event 0x9b has the netId of the character a as its victim */
 void he_LabIncident(struct AICHAR *c, struct HEEVENT *ev, struct AIBLD *b,
                     int state); /* 0x56e070 */
@@ -452,13 +452,13 @@ void he_RunStammtisch(struct HEEVENT *ev);
 void he_SaveMessageFilter(void); /* 0x575600 */
 
 /* declared in other units' headers before (moved to the owner) */
-int he_NoProtectionEvent(struct AIBLD *p);                /* 0x553cc0 */
-int he_NoEvent2ePair(struct AICHAR *a, struct AICHAR *b); /* 0x553d10 */
-int he_NoEvent4bPair(struct AICHAR *a, struct AICHAR *b); /* 0x553d60 */
+int he_NoProtectionEvent(const struct AIBLD *p);                /* 0x553cc0 */
+int he_NoEvent2ePair(const struct AICHAR *a, const struct AICHAR *b); /* 0x553d10 */
+int he_NoEvent4bPair(const struct AICHAR *a, const struct AICHAR *b); /* 0x553d60 */
 int he_EventOnBuilding(int owner);                        /* 0x56f170 */
 int he_NoEvent88Pair(
-    struct AICHAR *a,
-    struct AICHAR *
+    const struct AICHAR *a,
+    const struct AICHAR *
         b); /* 0x570ea0, 1 when no running haunting event 0x88 has b's netId as its character and a's netId as its victim */
 int he_IsMessageKindFiltered(int id);                        /* 0x575640 */
 struct D3OBJECT *he_RandomTransporter(struct D3OBJECT *obj); /* 0x555210 */
@@ -468,7 +468,7 @@ struct HEEVENT *ai_FindTheaterPlay(struct AIBLD *a);            /* 0x5741d0 */
 int he_HasGraveWork(
     struct AIBLD *bld, int size,
     int index); /* 0x573200, 1 when a work event 0x8d of bld is pending on the grave (size, index) */
-int he_NoPamphletAgainst(struct AICHAR *a, struct AICHAR *b,
+int he_NoPamphletAgainst(const struct AICHAR *a, const struct AICHAR *b,
                      int *count); /* 0x553db0 */
 
 extern unsigned char
@@ -501,7 +501,7 @@ extern int
 extern int
     he_BarView_val; /* 0x6faa60, the view "Panel\Event_Leiste" (he_CreateEventBar opens it) */
 void he_SetLifeByAge(
-    struct AICHAR *c,
+    const struct AICHAR *c,
     unsigned short
         num); /* 0x56fbc0, ages the character's life value by num years */
 void he_LoadMessageFilter(

@@ -216,7 +216,7 @@ int ai_CanSpyOn(AIBLD *rec) {
   return r == 0;
 }
 
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 
 /* 0x581020, the cabinet's spy window for the building rec: the form "Locations\Domizil\kabinett_spy" (centred,
@@ -342,7 +342,7 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
   int cost[3];
   float level;
   int worth;
-  AICHAR *p;
+  const AICHAR *p;
   int i;
   int k;
   int id;
@@ -461,7 +461,7 @@ void ai_CabinetSpyOnCharacter(AIBLD *rec) {
 void ai_CabinetSpyByMoney(AIBLD *rec) {
   AMOUNTCFG q;
   int amt[3];
-  AICHAR *p;
+  const AICHAR *p;
   int n;
   int win;
   int slider;
@@ -577,7 +577,7 @@ void ai_CabinetSpyByMoney(AIBLD *rec) {
 void ai_CabinetIntrigueWindow(AIBLD *rec) {
   AMOUNTCFG q;
   char text[0x400];
-  AICHAR *p;
+  const AICHAR *p;
   int worth;
   int price;
   int win;

@@ -1041,7 +1041,7 @@ int ai_EvalFest(AIGRP *g, int send) {
    level + 10) * n, the relation change cm_SendRelations carries (the bewitch window's "Gunst",
    ai_BewitchOrder) */
 
-int ai_RelationGain(AICHAR *payer, AICHAR *target, int n) {
+int ai_RelationGain(const AICHAR *payer, const AICHAR *target, int n) {
   int payerLevel, targetLevel;
 
   payerLevel = gm_CharLevel(payer->id, 0);

@@ -24,8 +24,8 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: the funct
 /* clang-format on */
 
 /* 0x4eaa50, the character the alchemist object p (building kind 0x1e) belongs to: the character with the id of the record at +0x65; 0 when p is another kind or has no record */
-AICHAR *ahm_OwnerChar(AIBLD *p) {
-  AIBLD *o = p;
+AICHAR *ahm_OwnerChar(const AIBLD *p) {
+  const AIBLD *o = p;
 
   if (ai_BldProtos[o->type].kind == gt_DOMIZIL && ahm_Record(o) != 0)
     return gm_FindChar(ahm_Record(o)->alchemist);
@@ -624,8 +624,8 @@ int ahm_StepValue(const AHMCANDIDATE *s) {
    VC6 factor them into (sum + sum2) * 500 and left an extra fxch; sum2 = 0.0f is assigned before the ahm_OwnerChar call, as the original clears the slot
    before the call. */
 
-int ahm_ObjectValue(AIBLD *p) {
-  AIBLD *o = p;
+int ahm_ObjectValue(const AIBLD *p) {
+  const AIBLD *o = p;
   AHMREC *rec;
   AICHAR *c;
   float s, sum, sum2, v;

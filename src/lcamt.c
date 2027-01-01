@@ -139,9 +139,9 @@ typedef struct
   int pic; /* 0x4, its frame picture 0x75a (d2_WinOpenPic), -1: none; the radio group selects it */
   HEEVENT *loan; /* 0x8, the loan it shows (gm_CreditEvents) */
 } CREDITLISTROW;
-int ai_ShowBuildingRows(AICHAR *ch, int max,
+int ai_ShowBuildingRows(const AICHAR *ch, int max,
                         int *ctrls); /* 0x5bd470, defined below */
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
+int ai_ShowLoanRows(const AICHAR *ch, int max, CREDITLISTROW *rows, int win,
                     int form); /* 0x5bd330, defined below */
 typedef struct SVSAVEDVIEW {
   D3VECTOR4 pos;
@@ -156,7 +156,7 @@ typedef struct
 } LCSALEROW;
 void ai_OpenAmountKindMenu(void);
 void ai_OpenAgendaMenu(void);
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, float lo,
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, float lo,
                           float hi, int *out);
 #pragma pack(push, 1)
 typedef struct
@@ -309,7 +309,7 @@ void ai_ShowWindowRow(AIWINDOWROW *row) {
    window, a child window (font 0x56, left margin 0x10) over it with the text 0x1f41 (the loan's bank, amount,
    interest and due date) when the bank is found; returns the number of rows */
 
-int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
+int ai_ShowLoanRows(const AICHAR *ch, int max, CREDITLISTROW *rows, int win,
                     int form) {
   HEEVENT *loans[9];
   int n;
@@ -347,7 +347,7 @@ int ai_ShowLoanRows(AICHAR *ch, int max, CREDITLISTROW *rows, int win,
    room in ctrls the picture becomes clickable (style 3, the building as its user record) and is kept there;
    returns the number of buildings */
 
-int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
+int ai_ShowBuildingRows(const AICHAR *ch, int max, int *ctrls) {
   char text[0x100];
   int filled;
   int n;
@@ -394,7 +394,7 @@ int ai_ShowBuildingRows(AICHAR *ch, int max, int *ctrls) {
    viewer, gm_Liking; 0 for kind 7); a viewer of kind 6 marks its partner with the picture 0x6d3; returns 0 */
 
 int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
-                      LCAMOUNTROW *rows, AICHAR *viewer) {
+                      LCAMOUNTROW *rows, const AICHAR *viewer) {
   int cols[3];
   int col;
   char text[0x100];
@@ -543,7 +543,7 @@ int ai_ShowAmountRows(int win, int kind, AMOUNTCFG *filter, int n,
    frame disabled; returns 0 */
 
 int ai_ShowOfficeRows(int win, int kind, AMOUNTCFG *filter, int n,
-                      LCAMOUNTROW *rows, AICHAR *viewer) {
+                      LCAMOUNTROW *rows, const AICHAR *viewer) {
   int valid;
   int left;
   int i;
@@ -848,7 +848,7 @@ int ai_DrawAmountRow(int x, int y, int win, LCAMOUNTROW *row) {
    zeroed and gets +4 = 0x204, +8 = 0x5eed68, +0xc = 0x5eed6c and +0x10 = 6, then 0x5c0970 (the config, the
    second argument, 0, 0) runs the tabbed list; its result is returned */
 
-struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text) {
+const struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text) {
   AMOUNTCFG cfg;
 
   (void)ch;
@@ -869,17 +869,17 @@ struct AICHAR *ai_SpecialAmountList(AICHAR *ch, char *text) {
    with it, else pick (character, 0) decides (the window disabled meanwhile); a vacant seat ends the viewing. Returns
    the chosen character record (0: none) */
 
-struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
+const struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
                                           char *caption, char *caption2,
-                                          int (*pick)(AICHAR *, int)) {
+                                          int (*pick)(const AICHAR *, int)) {
   int viewing;
   LCAMOUNTROW rows[8];
   AMTOFFICE seats8[5];
   AMTOFFICE seats[6];
   AMTOFFICE seats7[6];
-  AICHAR *chosen;
-  AICHAR *viewer;
-  AICHAR *c;
+  const AICHAR *chosen;
+  const AICHAR *viewer;
+  const AICHAR *c;
   HEEVENT *ev;
   float health;
   int redraw;
@@ -1066,9 +1066,9 @@ struct AICHAR *ai_SpecialAmountListWindow(int kind, AMOUNTCFG *filter,
    its corner icons (ai_AmountRowStatus) and makes it pickable when it passes the partner filter filter
    (ai_PassesPartnerFilter); returns the count */
 
-unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillFamilyTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                               AMOUNTCFG *filter) {
-  AICHAR *c;
+  const AICHAR *c;
   HEEVENT *ev;
   int found;
   int j;
@@ -1165,11 +1165,11 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    gets the corner icons (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable);
    returns the count */
 
-unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillFriendsTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
   unsigned int n;
-  AICHAR *c;
-  AICHAR *t;
+  const AICHAR *c;
+  const AICHAR *t;
   float like;
   unsigned int k;
   int i;
@@ -1222,11 +1222,11 @@ unsigned int ai_FillFriendsTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    the count (at most max) gets the corner icons (ai_AmountRowStatus) and the partner filter filter
    (ai_PassesPartnerFilter, pickable); returns the count */
 
-unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillEnemiesTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
   unsigned int n;
-  AICHAR *c;
-  AICHAR *t;
+  const AICHAR *c;
+  const AICHAR *t;
   float like;
   unsigned int k;
   int i;
@@ -1282,7 +1282,7 @@ unsigned int ai_FillEnemiesTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    first min(max, count) of them (LCAMOUNTROW.rec) with the corner icons (ai_AmountRowStatus) and the partner
    filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
-unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillLoversTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                               AMOUNTCFG *filter) {
   int n;
   unsigned int i;
@@ -1320,7 +1320,7 @@ unsigned int ai_FillLoversTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    the assessors, 4 the torturer; x34 the event's id), up to max of them, each with the corner icons
    (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
-unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillTrialTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
   AICHAR *seats[6];
   int roles[6];
@@ -1440,7 +1440,7 @@ unsigned int ai_FillTrialTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    (insult.marks): fixes the original's bug, which took the first record naming me (0x5bfab0, 0x5bfb55), a refused or
    declined one too in the two minutes before it is freed */
 
-unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillQuarrelTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                                AMOUNTCFG *filter) {
   HEEVENT *ev;
   AICHAR *c;
@@ -1517,11 +1517,11 @@ unsigned int ai_FillQuarrelTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
    each with the corner icons (ai_AmountRowStatus) and the partner filter filter (ai_PassesPartnerFilter, pickable);
    returns the rows filled */
 
-unsigned int ai_FillCandidacyTab(AICHAR *me, unsigned int max,
+unsigned int ai_FillCandidacyTab(const AICHAR *me, unsigned int max,
                                  LCAMOUNTROW *rows, AMOUNTCFG *filter) {
   AICHAR *applicants[6];
-  AICHAR *rivals[3];
-  AICHAR *c;
+  const AICHAR *rivals[3];
+  const AICHAR *c;
   int nApplicants;
   int nRivals;
   unsigned int i;
@@ -1567,10 +1567,10 @@ unsigned int ai_FillCandidacyTab(AICHAR *me, unsigned int max,
    with them, office by office (LCAMOUNTROW.rec, x34 the office), each with the corner icons (ai_AmountRowStatus)
    and the partner filter filter (ai_PassesPartnerFilter, pickable); returns the count */
 
-unsigned int ai_FillOfficeTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+unsigned int ai_FillOfficeTab(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                               AMOUNTCFG *filter) {
   int offices[4];
-  AICHAR *c;
+  const AICHAR *c;
   unsigned int n;
   int nOffices;
   int k;
@@ -1913,7 +1913,7 @@ typedef struct
   int id;         /* +0x00, 0 .. 7 */
   unsigned int count; /* +0x04, the rows of the page */
   int control; /* +0x08, the tab's button (ai_SpecialAmountWindow), -1: none yet */
-  unsigned int (*fill)(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
+  unsigned int (*fill)(const AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
                        AMOUNTCFG *filter);
   /* +0x0c, the page fill (ai_FillFamilyTab .. ai_FillOfficeTab) */
   int (*show)(int view, int page, int scrollPage, unsigned int n,
@@ -1938,7 +1938,7 @@ void ai_ClearAmountTabs(void) {
    character's id, 1), 0 when me and the row character are both of the kinds 6 / 7; me is the player's
    character, the rows of one tab */
 
-void ai_AmountLikingRows(AICHAR *me, unsigned count, int *rows) {
+void ai_AmountLikingRows(const AICHAR *me, unsigned count, int *rows) {
   AICHAR *chr;
 
   if (me == 0 || me->id == 0xffff)
@@ -1966,15 +1966,15 @@ void ai_AmountLikingRows(AICHAR *me, unsigned count, int *rows) {
    ticks while the page is not scrolled the tabs are counted and the open one refilled again (state 3). Returns
    the chosen character record (0: none) */
 
-struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
-                                      int (*pick)(AICHAR *, int)) {
+const struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
+                                      int (*pick)(const AICHAR *, int)) {
   LCAMOUNTROW rows[16];
   int page;
   int hit;
   unsigned long refresh;
-  AICHAR *chosen;
+  const AICHAR *chosen;
   int state;
-  AICHAR *viewer;
+  const AICHAR *viewer;
   int win;
   unsigned int prev;
   int i;
@@ -2149,13 +2149,13 @@ struct AICHAR *ai_SpecialAmountWindow(AMOUNTCFG *filter, char *caption, int tab,
    chosen there closes the menu too unless pick decides or cfg->option14 has bit 4; a right release closes it.
    Returns the chosen character record (0: none); prompt is not read */
 
-struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt,
-                             int (*pick)(AICHAR *, int)) {
+const struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt,
+                             int (*pick)(const AICHAR *, int)) {
   int ctrl;
   int btn[9];
   int order[9];
   int win;
-  AICHAR *r;
+  const AICHAR *r;
   int i;
   int hit;
 
@@ -2245,13 +2245,13 @@ struct AICHAR *ai_AmountMenu(AMOUNTCFG *cfg, char *caption, char *prompt,
    of the row's office (ai_AmountInfoWindow, the window disabled meanwhile; a vacant seat ends the viewing) */
 
 void ai_AmountListWindow(int kind) {
-  AICHAR *viewer;
+  const AICHAR *viewer;
   int viewing;
   int win;
   LCAMOUNTROW rows[8];
   AMTOFFICE seats7[6];
   AMTOFFICE seats[6];
-  AICHAR *c;
+  const AICHAR *c;
   HEEVENT *ev;
   float health;
   int redraw;
@@ -2406,7 +2406,7 @@ void ai_AmountListWindow(int kind) {
    (0x5309a0, this, 0x657c7) with dm_L.rup ending it; closes the view. Both callers also pass a character
    (the row's holder, or 0), which the box does not read */
 
-void ai_AmountInfoWindow(int kind, AICHAR *ch) {
+void ai_AmountInfoWindow(int kind, const AICHAR *ch) {
   int win;
 
   (void)ch;
@@ -2523,11 +2523,11 @@ void ai_AgendaOfficeList(int kind) {
   int shown;
   int n;
   int count;
-  AICHAR *group[4];
+  const AICHAR *group[4];
   AMTOFFICE seats[6];
   AICHAR *holder;
   AICHAR *other;
-  AICHAR *c;
+  const AICHAR *c;
   unsigned int mask;
   int listed;
   int found;
@@ -2878,7 +2878,7 @@ void ai_MasterLetterKindWindow(AIBLD *bld) {
    HE_MEISTER_EINSTELLEN of bld (hireMaster 1), whose run spawns a master with the type's first job and has the owner
    pay his cost (he_c.c he_RunHireMaster); room is the object he walks to, -1 at home. 0 when a master hire event of
    bld (its masterHire.job 0) already runs */
-int lc_SendMasterHire(AIBLD *bld, int room) {
+int lc_SendMasterHire(const AIBLD *bld, int room) {
   AIMSG msg;
   HEEVENT *job;
 
@@ -3008,7 +3008,7 @@ void ai_ShowSettingGoods(int win, AIPRODSLOT *slots, int *sliders, int *locks) {
    the first opening and refreshed its goods (ai_RefreshProdSetting, which finds them all there: every spread keeps
    the goods and the sum), all unsent */
 
-void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
+void ai_MasterLetterSettings(AIBLD *bld, const AICHAR *ch) {
   static const unsigned int orders[AI_WORK_ORDERS] = {AI_WORK_ORDER_ACTIVE, AI_WORK_ORDER_STAFF,
                                                       AI_WORK_ORDER_CARTS, AI_WORK_ORDER_UPGRADES};
   int hasSetting;
@@ -3165,8 +3165,8 @@ void ai_MasterLetterSettings(AIBLD *bld, AICHAR *ch) {
 
 void ai_MasterLetterWindow(AIBLD *bld) {
   const AIBLDPROTO *type;
-  AICHAR *me;
-  AICHAR *master;
+  const AICHAR *me;
+  const AICHAR *master;
   HEEVENT *job;
   int mode;
   int job2;
@@ -3349,7 +3349,7 @@ reject:
    0 any, 1 no owner, 2 an owner, 3 me or none, 4 me, 5 not me, 6 another one, 7 another one not the player; with
    option14 bit 0 an owner listed in cfg->ids fails */
 
-int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
+int ai_PassesBuildingFilter(const AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   const AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
@@ -3433,7 +3433,7 @@ int ai_PassesBuildingFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
    bit 63. The class must be one of classMask's bits (or classMask empty); the owner test cfg->kind and the ids of
    option14 bit 0 as in ai_PassesBuildingFilter */
 
-int ai_PassesMapPickFilter(AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
+int ai_PassesMapPickFilter(const AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
   const AIBLDPROTO *type;
   unsigned int lo;
   unsigned int hi;
@@ -4251,7 +4251,7 @@ void ai_CharInfoPanel(AICHAR *chr, int other) {
    (sv_CheckGoodAmount) the group "gift" moves it from the giver to chr and sets the giver's AI_DEED_GIFT_GIVEN; the
    window closes and it returns 1. A right click or close returns 0 */
 
-int ai_GiftWindow(AICHAR *giver, AICHAR *chr) {
+int ai_GiftWindow(const AICHAR *giver, AICHAR *chr) {
   int slider;
   int least;
   int giveBtn;
@@ -4330,7 +4330,7 @@ struct AICHAR;
    candidates of character p (ai_FindCandidates, the filter 0xc0540a, one less for a female character, sex +9);
    the ids are the characters' net ids, ai_Chars[id].netId (the caller finds them again with gm_FindChar) */
 
-void ai_FindCandidateIds(AICHAR *p, int *n, int *out) {
+void ai_FindCandidateIds(const AICHAR *p, int *n, int *out) {
   unsigned short ids[10];
   int i;
 
@@ -4428,7 +4428,7 @@ int ai_CourtshipRounds(int idA, int idB) {
 }
 
 /* the port's: the confirm's courtship message (lc.h) */
-int lc_SendCourtship(AICHAR *partner) {
+int lc_SendCourtship(const AICHAR *partner) {
   AIMSG msg;
   int slot;
 
@@ -4451,7 +4451,7 @@ int lc_SendCourtship(AICHAR *partner) {
    clock, flags 2) through 0x4c4b70 and waits for its slot (0x4c3ae0 / 0x52fe00), the result 1; click 1 only
    pops; the exit 0x4758f0, d2_ClickId = -1 and di_ClearEvents(0x11) */
 
-int ai_CourtshipConfirm(AICHAR *ch) {
+int ai_CourtshipConfirm(const AICHAR *ch) {
   int win;
   int v;
 
@@ -4488,7 +4488,7 @@ int ai_CourtshipConfirm(AICHAR *ch) {
    below it. A click on a row opens the confirm ai_CourtshipConfirm (the list's objects disabled meanwhile); a
    confirmed courtship closes the list and returns 0x92, a right click returns 2 */
 
-int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
+int ai_CourtshipListWindow(const AICHAR *ch, ORDMSG *m) {
   int n;
   int result;
   int win;
@@ -4560,7 +4560,7 @@ int ai_CourtshipListWindow(AICHAR *ch, ORDMSG *m) {
    the original's post of the whole record could undo a change its run made meanwhile. A computer's ask runs on every
    machine (aip.c ai_CheckVisitAction in the character pass's region): its courtship applies in place */
 
-int ai_CourtshipWindow(AICHAR *ch, ORDMSG *m) {
+int ai_CourtshipWindow(const AICHAR *ch, ORDMSG *m) {
   int state;
   int partner;
   int win;
@@ -5324,12 +5324,12 @@ void ai_PrivilegesPanel(void) {
 }
 
 /* the port's (lc.h) */
-int lc_MedicusPrice(AICHAR *ch) {
+int lc_MedicusPrice(const AICHAR *ch) {
   return (int)(gm_GetWorth(ch->id) * 0.02f);
 }
 
 /* the port's (lc.h) */
-int lc_PayMedicus(AICHAR *ch, int price, char *text) {
+int lc_PayMedicus(const AICHAR *ch, int price, char *text) {
   char note[0x100];
   int slot;
 
@@ -5355,7 +5355,7 @@ int lc_PayMedicus(AICHAR *ch, int price, char *text) {
    the price 2 % of the worth) and its two buttons: yes pays 2 (sv_CheckActionPoints / sv_CheckGoodAmount), and in one
    of two cases cures a disease and pays the price to the player (the texts 0x1d3c + 0x1d3d / 0x1d3e), waits for the
    flag 0x40 to be set and shows the text: 0x81; no or the right button closes the window: 2 */
-int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
+int ai_MedicusHandler(const AICHAR *ch, ORDMSG *m) {
   int price;
   int ret;
   int win;
@@ -5413,14 +5413,14 @@ int ai_MedicusHandler(AICHAR *ch, ORDMSG *m) {
   return ret;
 }
 /* the port's (lc.h) */
-int lc_DivorcePrice(AICHAR *ch) {
+int lc_DivorcePrice(const AICHAR *ch) {
   float worth = (float)gm_GetWorth(ch->id);
 
   return (int)(worth * 0.08);
 }
 
 /* the port's (lc.h) */
-int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
+int lc_Divorce(const AICHAR *ch, const AICHAR *spouse, int price) {
   int none;
   int slot;
 
@@ -5446,7 +5446,7 @@ int lc_Divorce(AICHAR *ch, AICHAR *spouse, int price) {
    (0x1d8f: the text 0x114 + b00d (+ 10 for sex), 8, the price 8 % of the worth plus 4 %, the spouse's id); its
    first button pays 8 and the price (sv_CheckActionPoints / sv_CheckGoodAmount), sends the same fields and the money,
    each waited for, and prints 0x1d90: 0x81; the second button or the right button close it: 2, else 0 */
-int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
+int ai_DivorceDialog(const AICHAR *ch, ORDMSG *m) {
   int win;
   int text;
   AICHAR *spouse;
@@ -5527,7 +5527,7 @@ int ai_DivorceDialog(AICHAR *ch, ORDMSG *m) {
    (me to me, arg[0] me, arg[1] the victim, flags 2, sent now) goes out and waits for its event to finish
    (HEEVENT.stage -1) or me's powerFlags 0x100 (the victim gave in: the text 0x1d5a with the clock 0x60 hours ahead),
    returns 1; button 1 or the right button close it */
-int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
+int ai_BlackmailWindow(const AICHAR *me, AICHAR *victim) {
   char text[256];
   int crimes[0x20];
   AITIME due;
@@ -5609,7 +5609,7 @@ int ai_BlackmailWindow(AICHAR *me, AICHAR *victim) {
    runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its blackmail
    and the relations apply in place */
 
-int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
+int ai_BlackmailBuildingListener(const AICHAR *me, ORDMSG *m) {
   int win;
   int list;
   int count;
@@ -5720,7 +5720,7 @@ int ai_BlackmailBuildingListener(AICHAR *me, ORDMSG *m) {
 }
 
 /* the port's (lc.h) */
-int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) {
+int lc_SendInsult(const AICHAR *victim, unsigned short *text1, unsigned short *text2) {
   AIMSG msg;
   int h;
   int state;
@@ -5750,7 +5750,7 @@ int lc_SendInsult(AICHAR *victim, unsigned short *text1, unsigned short *text2) 
    two random texts 0x1d6d + 0..8 / 0x1d76 + 0..8, flags 2, sent now), waited for, the player pays 2 and gets the text
    0x1d6a; sv_PopRequest 3, returns 1. Button 1: sv_PopRequest 2; the right button 1 */
 
-int ai_BlackmailContactWindow(AICHAR *ch, int n) {
+int ai_BlackmailContactWindow(const AICHAR *ch, int n) {
   char text[0x100];
   AIWINDOWROW row;
   int win;
@@ -5809,10 +5809,10 @@ int ai_BlackmailContactWindow(AICHAR *ch, int n) {
    ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region): its letter
    and the payment apply in place */
 
-int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
+int ai_BlackmailContact(const AICHAR *me, ORDMSG *m) {
   int ret;
   AICHAR *victim;
-  AICHAR *pick;
+  const AICHAR *pick;
   unsigned short text1;
   unsigned short text2;
   AMOUNTCFG cfg;
@@ -5862,7 +5862,7 @@ int ai_BlackmailContact(AICHAR *me, ORDMSG *m) {
    arg[1] ch, flags 2, sent now), then the text 0x1d63 with the clock 0x18 hours ahead and ch's id; sv_PopRequest 4,
    returns 1. Button 1: sv_PopRequest 2; the right button 1 */
 
-int ai_IntimidateWindow(AICHAR *ch, int n) {
+int ai_IntimidateWindow(const AICHAR *ch, int n) {
   char text[0x100];
   AIMSG msg;
   AITIME due;
@@ -5915,7 +5915,7 @@ int ai_IntimidateWindow(AICHAR *ch, int n) {
    The AI's ask runs on every machine (aip.c ai_CheckVisitAction in the character pass's region):
    the payment and the message apply in place */
 
-int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
+int ai_IntimidateContact(const AICHAR *me, ORDMSG *m) {
   int ret;
   AICHAR *victim;
 
@@ -5965,9 +5965,9 @@ int ai_IntimidateContact(AICHAR *me, ORDMSG *m) {
    is enabled once the value differs. Button 0, me paying 2 (sv_CheckActionPoints): the new value (a switch: 1 - cur),
    the set waited for, me pays 2 and the flag is set: 0x80; button 1 or the right button close it */
 
-int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
+int ai_LawPrivilegeWindow(const AICHAR *me, ORDMSG *m) {
   int flag;
-  AICHAR *owner;
+  const AICHAR *owner;
   int ret;
 
   ret = 0;
@@ -6090,7 +6090,7 @@ int ai_LawPrivilegeWindow(AICHAR *me, ORDMSG *m) {
 }
 
 /* the port's (lc.h) */
-int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
+int lc_DeposeOffice(const AICHAR *me, const AICHAR *owner, const AICHAR *ch) {
   int flagSlot;
   int slot;
   int state;
@@ -6118,9 +6118,9 @@ int lc_DeposeOffice(AICHAR *me, AICHAR *owner, AICHAR *ch) {
    (state 2) the text 0x1d9b and 0x90, else the text 0x1d9a and 0x20; nothing picked: 0x20
    @original the refusal block is shared by the state test and the failed group (goto refused) */
 
-int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
-  AICHAR *owner;
-  AICHAR *ch;
+int ai_DismissOfficeAsk(const AICHAR *me, ORDMSG *m) {
+  const AICHAR *owner;
+  const AICHAR *ch;
   AMTKIND ownerKind;
   int officeKind;
 
@@ -6194,7 +6194,7 @@ int ai_DismissOfficeAsk(AICHAR *me, ORDMSG *m) {
 }
 
 /* the port's (lc.h) */
-int lc_EmbezzleSum(AICHAR *owner) {
+int lc_EmbezzleSum(const AICHAR *owner) {
   ORDWAGES wages = {0};
 
   gm_CharacterWages(owner->id, 0, &wages);
@@ -6202,7 +6202,7 @@ int lc_EmbezzleSum(AICHAR *owner) {
 }
 
 /* the port's (lc.h) */
-int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
+int lc_Embezzle(const AICHAR *me, const AICHAR *owner, int sum) {
   int h;
 
   cm_SendMoveGoodsUnchecked(me->netId, -1, 0, sum);
@@ -6218,9 +6218,9 @@ int lc_Embezzle(AICHAR *me, AICHAR *owner, int sum) {
    window with the offer 0x1dc2 (me's id); button 0, me paying 4 (sv_CheckActionPoints), does the same, waits for the
    flag's send and shows the text 0x1dc3 with the sum: 0x90; button 1 or the right button close it */
 
-int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
+int ai_MisappropriationWindow(const AICHAR *me, ORDMSG *m) {
   char text[0x100];
-  AICHAR *owner;
+  const AICHAR *owner;
   int ret = 0;
   int sum;
   int win;
@@ -6274,7 +6274,7 @@ int ai_MisappropriationWindow(AICHAR *me, ORDMSG *m) {
    player (cm_SendApDelta), sends the relation change to ch (cm_SendRelations), tells it (0x1db5, ch twice)
    and closes with 1; the second button or a right click close it. Returns 1 once ch was bewitched, else 0 */
 
-int ai_BewitchWindow(AICHAR *ch, int n) {
+int ai_BewitchWindow(const AICHAR *ch, int n) {
   char text[0x100];
   int win;
   int slider;
@@ -6332,7 +6332,7 @@ int ai_BewitchWindow(AICHAR *ch, int n) {
    above its money) for the relation with the character m->target (ai_RelationGain), sends the payment and the
    relation change: 0x10; a wrong amount or an unknown target: 0x60 */
 
-int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
+int ai_BewitchOrder(const AICHAR *me, ORDMSG *m) {
   AMOUNTCFG cfg;
   char text[0x40];
   AICHAR *target;
@@ -6379,7 +6379,7 @@ int ai_BewitchOrder(AICHAR *me, ORDMSG *m) {
    The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), the payment, the spies' ends and messages applied in place */
 
-int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
+int ai_CounterEspionage(const AICHAR *me, ORDMSG *m) {
   AIMSG msg;
   char text[0x200];
   char *p;
@@ -6469,7 +6469,7 @@ int ai_CounterEspionage(AICHAR *me, ORDMSG *m) {
 /* 0x5cb1e0, the counter-espionage office swap (64 B): amt_SendOfficeSwap (0x4e6ba0) sends the requester's
    request for the two characters; -1 returns 0, another requester returns 1; a player (kind 6) waits on the
    message slot 0x4c3ae0 with the pump 0x52fe00 and returns whether the answer's status is not 2. */
-int ai_SwapSeats(AICHAR *requester, AICHAR *b, AICHAR *c) {
+int ai_SwapSeats(const AICHAR *requester, const AICHAR *b, const AICHAR *c) {
   int h;
 
   h = amt_SendOfficeSwap(requester, b, c);
@@ -6488,11 +6488,11 @@ int ai_SwapSeats(AICHAR *requester, AICHAR *b, AICHAR *c) {
    player has the 6 (sv_CheckActionPoints), swaps them and tells 0x1dca (or 0x1dcb when it failed); either button or a
    right click close it, then 1 */
 
-int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
+int ai_SeatSwapWindow(const AICHAR *me, ORDMSG *m) {
   char text[0x200];
-  AICHAR *first;
-  AICHAR *second;
-  AICHAR *c;
+  const AICHAR *first;
+  const AICHAR *second;
+  const AICHAR *c;
   int office;
   int k1;
   int k2;
@@ -6590,7 +6590,7 @@ int ai_SeatSwapWindow(AICHAR *me, ORDMSG *m) {
    machine runs the AI's branch in the character pass's region (amr_b.c ai_ExecuteUseOffice), its draws from the
    region's stream, its sends in place, its news by he_Notice */
 
-int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
+int ai_HatredWindow(const AICHAR *me, ORDMSG *m) {
   int done;
   int ok;
   int price;
@@ -6598,8 +6598,8 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
   int win;
   AMOUNTCFG cfg;
   char text[0x100];
-  AICHAR *a;
-  AICHAR *b;
+  const AICHAR *a;
+  const AICHAR *b;
   int t;
 
   if (!ai_IsLocalPlayer(me)) {
@@ -6714,13 +6714,13 @@ int ai_HatredWindow(AICHAR *me, ORDMSG *m) {
    the field message, tells 0x1dd9 and returns 0x81; the second button or a right click close it with 2. The port's:
    as ai_HatredWindow's */
 
-int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
+int ai_HearingWindow(const AICHAR *me, ORDMSG *m) {
   int ret;
   int cancel;
   int ok;
   AMOUNTCFG cfg;
   char text[0x200];
-  AICHAR *target;
+  const AICHAR *target;
   int win;
   int t;
   int h;
@@ -6809,8 +6809,8 @@ int ai_HearingWindow(AICHAR *me, ORDMSG *m) {
    pass's region (amr_b.c ai_ExecuteUseOffice), the payment and the flag applied in place, the news by he_Notice; the
    estate and the death too (f3gmt.c gm_InheritEstate) */
 
-int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
-  AICHAR *holder;
+int ai_ExpelWorkerWindow(const AICHAR *me, ORDMSG *m) {
+  const AICHAR *holder;
   int cancel;
   AIBLD *bld;
   int ok;
@@ -6818,8 +6818,8 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
   char text[0x100];
   char news[0x200];
   AICHAR *target;
-  AICHAR *owner;
-  AICHAR *worker;
+  const AICHAR *owner;
+  const AICHAR *worker;
   int ret;
   int win;
   int t;
@@ -6945,15 +6945,15 @@ int ai_ExpelWorkerWindow(AICHAR *me, ORDMSG *m) {
    whose first button, when the player has the 3 (sv_CheckActionPoints), does it and tells 0x1de7; either button or a
    right click close it. Returns 1 once it was done, else 0. The port's: as ai_HatredWindow's */
 
-int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
+int ai_PeaceWindow(const AICHAR *me, ORDMSG *m) {
   int done;
   int ok;
   int cancel;
   int win;
   AMOUNTCFG cfg;
   char text[0x200];
-  AICHAR *a;
-  AICHAR *b;
+  const AICHAR *a;
+  const AICHAR *b;
   int r1;
   int r2;
   int t;
@@ -7050,7 +7050,7 @@ int ai_PeaceWindow(AICHAR *me, ORDMSG *m) {
    the price (sv_CheckGoodAmount), does it and tells 0x1de2 (the number converted); either button or a right click
    close it. Returns 1 once it was done, else 0 */
 
-int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
+int ai_ConvertWindow(const AICHAR *me, ORDMSG *m) {
   int price;
   int done;
   int win;
@@ -7059,7 +7059,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
   int n;
   int i;
   int t;
-  AICHAR *c;
+  const AICHAR *c;
   char text[0x100];
 
   (void)m;
@@ -7149,7 +7149,7 @@ int ai_ConvertWindow(AICHAR *me, ORDMSG *m) {
    character pass's region (amr_b.c ai_ExecuteUseOffice), the crimes retired and the payment in place, the void
    evidence told by he_Notice */
 
-int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
+int ai_PenanceWindow(const AICHAR *me, ORDMSG *m) {
   char text[0x100];
   int win;
   int ok;
@@ -7220,14 +7220,14 @@ int ai_PenanceWindow(AICHAR *me, ORDMSG *m) {
    5: the poorest of the first 8 players (kinds 5 .. 7) gets 3 .. 7 % of his worth for a building found by
       ai_PickActionBuilding (the kinds 0x1b07d43b4; the text 0x1dff). */
 
-void ai_Miracle(AICHAR *me, int which,
+void ai_Miracle(const AICHAR *me, int which,
                 int (*show)(int pid, int from, char *text, int tflags, int news, char *text2)) {
   char text[0x400];
   char title[0x400];
   char line[0x400];
   char healed[0x400];
   char unhealed[0x400];
-  AICHAR *c;
+  const AICHAR *c;
   AIBLD *bld;
   int out;
   int price;
@@ -7350,7 +7350,7 @@ void ai_Miracle(AICHAR *me, int which,
                c->id, skill + TXT_TALENTE);
     strcat(title, text);
   } else if (which == 5) {
-    AICHAR *chars[8];
+    const AICHAR *chars[8];
     int n;
     int worth;
     int v;
@@ -7403,8 +7403,8 @@ void ai_Miracle(AICHAR *me, int which,
    read. The port's: every machine runs the AI's branch in the character pass's region (amr_b.c
    ai_ExecuteUseOffice), the miracle's draws from the region's stream, its sends in place, its news by he_Notice */
 
-int ai_MiracleWindow(void *chp, ORDMSG *m) {
-  AICHAR *ch;
+int ai_MiracleWindow(const void *chp, ORDMSG *m) {
+  const AICHAR *ch;
   int win;
   int ret;
 
@@ -7451,7 +7451,7 @@ int ai_MiracleWindow(void *chp, ORDMSG *m) {
 }
 /* the port's: the job a change of me to the profession group gives, its title in the group or the group's first
    (ai_ChangeProfessionWindow's choice) */
-int ai_ProfessionJob(AICHAR *me, int group) {
+int ai_ProfessionJob(const AICHAR *me, int group) {
   int job;
 
   job = gm_TitleJob(me->id, group);
@@ -7461,7 +7461,7 @@ int ai_ProfessionJob(AICHAR *me, int group) {
 }
 
 /* the port's: the action points (AICHAR.actionPoints) a change of me to the profession group costs */
-int ai_ProfessionCost(AICHAR *me, int group) {
+int ai_ProfessionCost(const AICHAR *me, int group) {
   return gm_TitleJob(me->id, group) != 0 ? AI_PROFESSION_COST_HELD : AI_PROFESSION_COST_NEW;
 }
 
@@ -7475,7 +7475,7 @@ int ai_ProfessionCost(AICHAR *me, int group) {
    cm_SendSetJob, cm_SendApDelta). The campaign step 9 brackets the window. Returns 0x10 once me changed, else 0 (and 0
    for any other kind) */
 
-int ai_ChangeProfessionWindow(AICHAR *me, ORDMSG *m) {
+int ai_ChangeProfessionWindow(const AICHAR *me, ORDMSG *m) {
   int win;
   char **name;
   int group;

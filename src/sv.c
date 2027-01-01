@@ -161,7 +161,7 @@ void sv_ResetScreenClip(void) {
 }
 /* 0x520f90, checks that the character o has n action points (+0x194); otherwise a message box with the text 0x74 (n); 1 when ok */
 
-int sv_CheckActionPoints(AICHAR *o, int n) {
+int sv_CheckActionPoints(const AICHAR *o, int n) {
   char buf[0x80];
 
   if (o->actionPoints < n && n != 0) {
@@ -841,7 +841,7 @@ int sprintf(char *buf, const char *fmt, ...); /* 0x5de652 */
 struct D2SURF;
 void ai_SwitchRoom(int index, unsigned room);             /* 0x59e0a0 */
 unsigned gm_PermissionBits(unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-                           struct AICHAR *c); /* 0x503530 */
+                           const struct AICHAR *c); /* 0x503530 */
 char *strupr(char *);                         /* 0x5ea986 */
 extern float gm_DayStartHours[], gm_DayEndHours[];    /* 0x617830 / 0x617840 */
 
@@ -3808,7 +3808,7 @@ void sv_OpenCartPanel(AIOBJ *c) {
 extern char *ai_Unk7662c0p;
 void ai_TechTreeWindow(struct AIBLD *param_1, int param_2);       /* 0x591bf0 */
 int sv_PickNothing(
-    AICHAR *c,
+    const AICHAR *c,
     int n); /* the unlinked pick callback at the end (sv_ReturnZero in the exe) */
 
 /* 0x528ee0, opens the default info panel when no panel is open (sv_PanelForm): without a selected building the
@@ -6137,7 +6137,7 @@ void sv_ReleaseNamePlates(void) {
    object becomes pickable (mask 1). Returns the object, 0 when it is not found or all records are used (the
    "RegisterStatusText()" message is formatted but not shown) */
 
-D3OBJECT *sv_RegisterNamePlate(char *name, char *text, int look) {
+D3OBJECT *sv_RegisterNamePlate(char *name, const char *text, int look) {
   int i;
   char msg[0x100];
 
@@ -6402,7 +6402,7 @@ void sv_ValueBar(int x, int y, int value, int k) {
    k + 2 / k + 3 and the current value over it in k / k + 1; above the base the current value in k + 4 / k + 5 and
    the base over it in k, its half tile in k too (the original pushes k there). */
 
-void sv_DrawBalanceBar(int x, int y, AICHAR *c, int skill, int k) {
+void sv_DrawBalanceBar(int x, int y, const AICHAR *c, int skill, int k) {
   int cur, base, top, n, odd, w, i;
 
   w = d2_Pics[k].w + 2;
@@ -8138,7 +8138,7 @@ struct D3TRAIN *
 int sv_FrameMask; /* 0x760638 */
 /* unlinked: the item button's amount-menu pick callback (sv_UpdatePanel), which picks nothing (returns 0); LINK
    folds it (/OPT:ICF) into sv_ReturnZero, 0x52a040, where the original's reference in sv_UpdatePanel points */
-int sv_PickNothing(AICHAR *c, int n) {
+int sv_PickNothing(const AICHAR *c, int n) {
   (void)c;
   (void)n;
   return 0;

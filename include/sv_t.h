@@ -27,8 +27,7 @@ typedef struct
 typedef struct
     TUTEVENT { /* 0x10 bytes, an event of ai_CampaignStep / ai_ScriptQuery as the run's hooks get it */
   int event;   /* 0x00, the event index (TUTRUN.goal / text2Goal compare it) */
-  void *
-      obj; /* 0x04, the building / room / character / book of the event, 0 = none */
+  const void *obj; /* 0x04, the building / room / character / book of the event, 0 = none */
   int stage; /* 0x08, 0 when it starts (a window opens), 1 when it ends (closes) */
   int arg; /* 0x0c, a word of the event (a panel type, a good, an office ..) */
 } TUTEVENT;
@@ -113,8 +112,7 @@ typedef struct
   int stepKind;      /* 0x44, the kind 0 .. 3 of the open step form, 4 = none */
   int stepForm;      /* 0x48, ai_TutorialStepForm's form */
   int stepControl;   /* 0x4c, its control, -1 = none */
-  void *
-      stepArg; /* 0x50, ai_CampaignStep's argument b of the step that ended the chain */
+  const void *stepArg; /* 0x50, ai_CampaignStep's argument b of the step that ended the chain */
   int markerStep; /* 0x54, the marker's path (TUTRUN.marks) */
   int markerPhase; /* 0x58, 1 hidden, 2 waiting at the start, 3 moving, 4 resting at the end */
   unsigned int markerAt; /* 0x5c, d3_Time when the marker's phase started */
@@ -167,9 +165,9 @@ void ai_TutorialMarkerUpdate(
 void unk_ClearEndGameGate(void); /* 0x576020, clears the gate 0x6f2660 */
 void unk_SetEndGameGate(void);   /* 0x576030, sets the gate 0x6f2660 */
 void ai_CampaignStep(
-    int a, void *b, int c,
+    int a, const void *b, int c,
     int d); /* 0x576040, one step of the campaign state machine */
-int ai_ScriptQuery(int a, void *b, int c,
+int ai_ScriptQuery(int a, const void *b, int c,
                    int d); /* 0x576340, calls the run record's callback +0x3c */
 int ai_RunAllows(int mask);        /* 0x5763c0, run mask +0x68 */
 int ai_RunAllowsContact(int mask); /* 0x576410, run mask +0x6c */
@@ -319,7 +317,7 @@ void ai_GraveInsuranceContact(
 void ai_GraveyardChatter(
     struct AIBLD *unused); /* 0x587c90, the graveyard's idle-chatter tick */
 void ai_GraveDeadDescription(
-    struct GVGRAVE *g,
+    const struct GVGRAVE *g,
     char *
         out); /* 0x583150, the second line of a dead person in a grave (ai_GraveDetail) */
 void ai_SeanceRollFormulas(
@@ -339,7 +337,7 @@ int ai_OpenUpgradeTooltip(
 int ai_OpenHelpTooltip(
     char *s); /* 0x588bb0, opens the help tooltip of the record named s */
 int ai_OpenCharTooltip(
-    struct AICHAR
+    const struct AICHAR
         *ch); /* 0x588c60, opens the tooltip view of the character ch */
 
 void ai_InitBookmarks(
@@ -374,7 +372,7 @@ void ai_SlotKeys(
 void ai_SpeedKeys(
     void); /* 0x589cf0, the game speed keys (cm_RaiseSpeedLevel / cm_LowerSpeedLevel) */
 void ai_CharInfoWindow(
-    struct AICHAR
+    const struct AICHAR
         *ch); /* 0x5890c0, the modal info window of the character ch */
 void ai_BookmarksPreset(
     void); /* 0x589e50, presets the function-key bookmarks */

@@ -88,7 +88,7 @@ int amt_GetOwnedOfficePay(void);                    /* 0x4ea990 */
 unsigned char ord_GetRatingByte(int k);             /* 0x4f97a0 */
 float ord_BuildingCapacityRatio(void);              /* 0x4f97c0 */
 int gm_TitleGroup(int k);                           /* 0x504ad0 */
-float gm_GetSkill(struct AICHAR *c, int skill);     /* 0x504ec0 */
+float gm_GetSkill(const struct AICHAR *c, int skill);     /* 0x504ec0 */
 int gm_SumListAmounts(void *list, unsigned char p); /* 0x509e30 */
 struct AIBLD *gm_FirstBuilding(int n);              /* 0x50b010 */
 
@@ -138,9 +138,9 @@ int cm_SendSetField(int objId, int offset, int size, int set, int clear);       
 void cm_SendApDelta(int charId, int delta);                           /* 0x4c5f60 */
 int amt_GetOfficeApplicants(int k, int n, struct AICHAR **out); /* 0x4e76b0 */
 struct ORDMSG;
-int ord_DispatchOrder(int id, struct AICHAR *c,
+int ord_DispatchOrder(int id, const struct AICHAR *c,
                       struct ORDMSG *m);              /* 0x4f81c0 */
-int gm_CharCurrency(struct AICHAR *c, signed char p); /* 0x509ee0 */
+int gm_CharCurrency(const struct AICHAR *c, signed char p); /* 0x509ee0 */
 int gm_GetWorth(unsigned short id);                   /* 0x50a640 */
 /* ai.h declares he_FindEvent with five arguments; 0x496b10 calls it with three */
 
@@ -195,10 +195,10 @@ int gm_FirstTitleNumber(int k); /* 0x504290 */
 /* 0x5044b0 */
 int gm_BuildingJob(int k);                               /* 0x5048e0 */
 int gm_TitleRank(int k);                                /* 0x504ce0 */
-float gm_Mix(struct AICHAR *a, struct AICHAR *b, int c); /* 0x504e20 */
+float gm_Mix(const struct AICHAR *a, const struct AICHAR *b, int c); /* 0x504e20 */
 int gm_BuildingKindValue(int k);                         /* 0x509d30 */
-int gm_BuildingKindCost(struct AICHAR *c, int kind);     /* 0x509dc0 */
-int ord_RandomObjectId(struct AICHAR *c);                /* 0x4f8700 */
+int gm_BuildingKindCost(const struct AICHAR *c, int kind);     /* 0x509dc0 */
+int ord_RandomObjectId(const struct AICHAR *c);                /* 0x4f8700 */
 struct AICHAR *gm_ObjectOwnerChar(struct AIOBJ *o);      /* 0x509ff0 */
 
 /* ---- 0x48e070..0x490b90 (was unk_48e070.h) ---- */
@@ -323,7 +323,7 @@ int ai_DecideGraveyardOwner(int a, AICHAR *p, int b, AIARG *o1,
                             AIARG *o2); /* 0x490690 */
 
 /* callees outside this file */
-void ai_FindWantedItems(struct AICHAR *p, int n, struct G9REC *rec,
+void ai_FindWantedItems(const struct AICHAR *p, int n, struct G9REC *rec,
                         int *st); /* 0x4a5760 */
 /* am.h declares 0x4a63f0 with an __int64 mask; 0x48ff50..0x490350 pass it as two ints */
 /* am.h: id is an int; 0x490690 passes an unsigned short */
@@ -372,7 +372,7 @@ void ai_RollStudyOffers(const struct AICHAR *ch,
                         struct AISTUDYOFFER *out);             /* 0x4948f0 */
 int ai_MasterExamPassed(AICHAR *a, AICHAR *b);                 /* 0x494a30 */
 int ai_EvalFest(AIGRP *g, int send);                           /* 0x494ac0 */
-int ai_RelationGain(AICHAR *payer, AICHAR *target, int n);     /* 0x494d40 */
+int ai_RelationGain(const AICHAR *payer, const AICHAR *target, int n);     /* 0x494d40 */
 int ai_BrawlWin(AICHAR *attacker, AICHAR *defender, int *out); /* 0x494d90 */
 
 /* ---- 0x494e70..0x4984d0 (was unk_494e70.h) ---- */
@@ -392,7 +392,7 @@ int ai_ActionOnStack(int k); /* 0x4957a0 */
 int ai_DecideApplyForOffice(int a, AICHAR *p, int f, AIARG *o1,
                             AIARG *o2);                        /* 0x497490 */
 int ai_ExecuteApplyForOffice(AICHAR *p, const AILEAF *v); /* 0x497630 */
-int amt_ApplyForOffice(struct AICHAR *c, unsigned int kind);   /* 0x4e6180 */
+int amt_ApplyForOffice(const struct AICHAR *c, unsigned int kind);   /* 0x4e6180 */
 int ai_ExecuteBuyBuilding(AICHAR *p, const AILEAF *v);    /* 0x498470 */
 
 int ai_GetDesireByName(char *s);           /* 0x4a47c0, a desire name -> index */
@@ -400,7 +400,7 @@ void ai_BeginDesireBlock(struct AICHAR *p);  /* 0x4c3e70 */
 int ai_AddDesireDelta(int k, float v);       /* 0x4c3eb0 */
 void ai_SendDesireBlock(void);               /* 0x4c4a20 */
 int gm_ExpectedDeathAge(struct AICHAR *c); /* 0x4fc7a0 */
-int amt_GetOfficeCandidates(struct AICHAR *c, int n,
+int amt_GetOfficeCandidates(const struct AICHAR *c, int n,
                             struct AMTCAND *out); /* 0x4e7150 */
 extern void *main_pInstance;            /* 0x75e140, the module handle */
 int ai_RegisterBaseActions(int a);     /* 0x4a16f0 */
@@ -429,14 +429,14 @@ G6RING *ai_NextNearRingEntry(void);                        /* 0x4a3a90 */
 int ai_PickColumnNotFond(AICHAR *p);                      /* 0x4a0410 */
 int ai_DecidePriceManipulation(int a, AICHAR *p, int f, AIARG *o1,
                                AIARG *o2); /* 0x49fc90 */
-int amt_MayorBonusStep(struct AICHAR *c);  /* 0x4e94a0 */
+int amt_MayorBonusStep(const struct AICHAR *c);  /* 0x4e94a0 */
 int ai_ExecuteBuildResidence(AICHAR *p, const AILEAF *v); /* 0x498a80 */
 int ai_DecideUpgradeResidence(int a, AICHAR *p, int f, AIARG *o1,
                               AIARG *o2); /* 0x498b80 */
 int amt_GetColumnOfficesOwned(int col, int max,
                               struct AMTOFFICE *out); /* 0x4e7040 */
 
-int amt_FindOffice(struct AICHAR *c, struct AMTKIND *kind,
+int amt_FindOffice(const struct AICHAR *c, struct AMTKIND *kind,
                    struct AMTOFFICE *office); /* 0x4e6030 */
 
 /* ---- 0x49a0a0..0x4a16f0 (was unk_49a0a0.h) ---- */
@@ -580,18 +580,18 @@ int ai_ExecuteChangeProfession(AICHAR *p, const AILEAF *v); /* 0x49f7f0 */
 int ai_DecideStammtisch(int a, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2);                               /* 0x49f850 */
 int ai_ExecuteStammtisch(AICHAR *p, const AILEAF *v);        /* 0x49fb80 */
-int amt_ExecutePriceMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
+int amt_ExecutePriceMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9660 */
 int ai_ExecutePriceManipulation(AICHAR *p, const AILEAF *v); /* 0x4a0040 */
-int amt_CanUseMayorShare(struct AICHAR *c);                      /* 0x4e94e0 */
+int amt_CanUseMayorShare(const struct AICHAR *c);                      /* 0x4e94e0 */
 int ai_DecideGuildRiot(int a, AICHAR *p, int f, AIARG *o1,
                        AIARG *o2);                              /* 0x4a0090 */
-int amt_ExecuteShareMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
+int amt_ExecuteShareMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9a00 */
 int ai_ExecuteGuildRiot(AICHAR *p, const AILEAF *v);       /* 0x4a01f0 */
 int ai_PickFriendlyColumn(AICHAR *p);                              /* 0x4a05e0 */
-int amt_CanUseMayorPower(struct AICHAR *c);                    /* 0x4e95a0 */
+int amt_CanUseMayorPower(const struct AICHAR *c);                    /* 0x4e95a0 */
 int ai_DecideGuildLevel3(int a, AICHAR *p, int f, AIARG *o1,
                          AIARG *o2); /* 0x4a0890 */
-int amt_ExecuteMayorPowerMessage(struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
+int amt_ExecuteMayorPowerMessage(const struct AICHAR *c, struct G8REQ *m, int inPlace); /* 0x4e9ce0 */
 int ai_ExecuteGuildLevel3(AICHAR *p, const AILEAF *v); /* 0x4a0940 */
 int ai_EvalUpgradeGuild(float *a, float *b, int i, AICHAR *p, int f, AIARG *o1,
                         AIARG *o2); /* 0x4a0990 */
@@ -669,12 +669,12 @@ int ai_PickPartnerInRange(AICHAR *p, unsigned int fl, int n,
                           unsigned short *id); /* 0x4a5a30 */
 extern const int ai_CharWalkSteps[16];         /* 0x5ed100, random steps */
 int ai_FindPartnersRandomWalk(
-    AICHAR *p, unsigned int a, int *flags, float lo, float hi,
+    const AICHAR *p, unsigned int a, int *flags, float lo, float hi,
     unsigned short *id); /* 0x4a5b50, unk_490830.h: other view */
-int ai_PickPartnerRandomWalk(AICHAR *p, unsigned int fl, int n,
+int ai_PickPartnerRandomWalk(const AICHAR *p, unsigned int fl, int n,
                              unsigned short *ids, float lo, float hi,
                              unsigned short *id); /* 0x4a5d30 */
-unsigned int ai_FindCandidates(AICHAR *p, unsigned int n, unsigned int fl,
+unsigned int ai_FindCandidates(const AICHAR *p, unsigned int n, unsigned int fl,
                                float lo, float hi,
                                unsigned short *out); /* 0x4a5ef0 */
 unsigned int ai_PickPartnerChainLevel(AICHAR *p, unsigned int a,

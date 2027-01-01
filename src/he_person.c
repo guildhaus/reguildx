@@ -2623,7 +2623,9 @@ void he_AllocIntimidate(HEEVENT *e) {
 void gm_ChangeOfficeHoldersOpinion(unsigned short subject, int delta);
 void ai_PlagueNews(void);
 /* clang-format off */
-int ai_PickActionBuilding(struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);  /* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home building through a register (push edi) */
+int ai_PickActionBuilding(const struct AICHAR *p, int a, __int64 mask, int lo, float hi, int *out);
+/* 0x4a63f0, @original: amt_ai.c defines lo as a float; this unit passes it as an int, he_AllocBrawl its (null) home
+   building through a register (push edi) */
 /* clang-format on */
 
 /* 0x548230, the run handler of the insult news event (type 0x4b, whose start handler is 0x548110): a pending cm

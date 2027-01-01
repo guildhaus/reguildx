@@ -14,7 +14,7 @@ struct AIBLD *
 gm_BuildQuery(int n,
               ...); /* 0x501190, n (kind, value) filters; 6 takes no value */
 struct AIOBJ *gm_BuildingMainObject(
-    struct AIBLD *
+    const struct AIBLD *
         bld); /* 0x501b50, the main object of the building by its class (an AIOBJ, ai.c +0x2 objId) */
 struct AICHAR *
 gm_FindChar(int id); /* 0x505df0, the character with the id, 0 when none */
@@ -39,10 +39,10 @@ int gm_TitleJobGroup(
 int gm_TitleJob(
     int i,
     int p); /* 0x5044b0, the job byte of the character i in the title group p, 0 when none */
-int gm_IsMarketplace(struct AIBLD *b);   /* 0x5024f0, 1 for the town market */
-int gm_IsCountrySite(struct AIBLD *b); /* 0x502520, 1 for a site outside the town */
+int gm_IsMarketplace(const struct AIBLD *b);   /* 0x5024f0, 1 for the town market */
+int gm_IsCountrySite(const struct AIBLD *b); /* 0x502520, 1 for a site outside the town */
 struct AICHAR *gm_FindCharacterByMaster(
-    struct AIBLD *
+    const struct AIBLD *
         m); /* 0x50a810, the first kind 6 / 7 / 1 / 2 character with a job whose master (+0x16c) is m */
 void gm_ShowSlotObjects(
     struct AIBLD *unused, struct AIOBJ *scene,
@@ -88,7 +88,7 @@ int gm_CatchUpperDisease(
         c); /* 0x5056a0, the character catches one of the upper diseases 5 .. 8; the kind or 0 */
 struct AICHAR;
 int gm_CureDisease(
-    struct AICHAR
+    const struct AICHAR
         *c); /* 0x505840, cures one disease of the character; the kind or 0 */
 struct AICHAR;
 int gm_CureMinorDisease(
@@ -144,7 +144,7 @@ float gm_JobWage(
     struct AICHAR *c, int k, int a,
     int b); /* 0x508740, the wage of a job (a) or title (b) of the building kind k for the character c */
 int gm_BuildingBalance(
-    struct AIBLD *b, unsigned id,
+    const struct AIBLD *b, unsigned id,
     int *
         out); /* 0x508d80, the income / cost summary of the building b for the owner id */
 struct GMHEAD *gm_NameRecord(
@@ -175,7 +175,7 @@ struct AICHAR *gm_SpawnCharacter(unsigned char flags, int p2, int p3,
                                  struct AIBLD *p6);      /* 0x4fddb0 */
 void gm_CountCharacters(void);                           /* 0x4fdfd0 */
 struct AIOBJ *gm_AllocRaum(struct AIBLD *b, unsigned n); /* 0x5031b0 */
-int gm_BuildingGoodsList17(struct AIBLD *b, struct AIGOODSLIST *out,
+int gm_BuildingGoodsList17(const struct AIBLD *b, struct AIGOODSLIST *out,
                            int kind);      /* 0x5099e0 */
 extern GMCHARSTATS gm_CharStatistics; /* 0x91b500 */
 struct ORDWAGES;
@@ -186,13 +186,13 @@ struct AIOBJ *gm_CreateObject(
     int id, int proto,
     int n); /* 0x500190, the new object instance of the prototype proto with the amount n in the holder's list (gm_FindById); 0 on failure */
 void gm_FreeObject(struct AIOBJ *obj);             /* 0x5034b0 */
-int gm_SkillPoints(struct AICHAR *c, int skill);   /* 0x504e00 */
+int gm_SkillPoints(const struct AICHAR *c, int skill);   /* 0x504e00 */
 int gm_HasAdultRelative(struct AICHAR *c, int *n); /* 0x506480 */
 unsigned gm_TakeOverCharacter(int a, int b);       /* 0x5064d0 */
 struct AICHAR;
 void gm_InheritEstate(
-    struct AICHAR *dead,
-    struct AICHAR
+    const struct AICHAR *dead,
+    const struct AICHAR
         *heir); /* 0x506890, the heir inherits the dead character's estate */
 struct AICHAR;
 void gm_ForfeitEstate(
@@ -224,12 +224,12 @@ void gm_SetCapacities(
 extern int gm_AllowAll;                               /* 0x6f2448 */
 float gm_AddHealth(unsigned short id, int d);         /* 0x4fca40 */
 int gm_AddNegative(int id, int proto, int n);         /* 0x500ae0 */
-float gm_CharacterHealth(struct AICHAR *c);           /* 0x4fc820 */
+float gm_CharacterHealth(const struct AICHAR *c);           /* 0x4fc820 */
 float gm_GoodsValue(int p, unsigned id);              /* 0x4ffbf0 */
 void gm_Shuffled(unsigned char n, int *out);          /* 0x505ca0 */
-int gm_BuildingKindCost(struct AICHAR *c, int kind);  /* 0x509dc0 */
+int gm_BuildingKindCost(const struct AICHAR *c, int kind);  /* 0x509dc0 */
 int gm_SumListAmounts(void *list, unsigned char p);   /* 0x509e30 */
-int gm_CharCurrency(struct AICHAR *c, signed char p); /* 0x509ee0 */
+int gm_CharCurrency(const struct AICHAR *c, signed char p); /* 0x509ee0 */
 struct AICHAR *gm_ObjectOwnerChar(struct AIOBJ *o);   /* 0x509ff0 */
 struct ORDCREDIT;
 int gm_GetCreditOffers(struct AIBLD *b, struct AICHAR *p, unsigned cnt,
@@ -242,11 +242,11 @@ struct AIOBJ *gm_PlayerSeat(int p);                           /* 0x504a80 */
 void gm_SendApDelta(int a, int b);                         /* 0x50cc50 */
 int gm_JobBuildingType(int x);                                /* 0x504050 */
 float gm_MapDistance(int a, int b, int c, int d);             /* 0x4ffc90 */
-float gm_Mix(struct AICHAR *a, struct AICHAR *b, int c);      /* 0x504e20 */
+float gm_Mix(const struct AICHAR *a, const struct AICHAR *b, int c);      /* 0x504e20 */
 int gm_PlayerFactor(int a, unsigned char k);                  /* 0x5085f0 */
 struct AIBLD *gm_FirstBuilding(int n);                        /* 0x50b010 */
 int gm_FirstTitleNumber(int x);                               /* 0x504290 */
-float gm_GetSkill(struct AICHAR *c, int skill);               /* 0x504ec0 */
+float gm_GetSkill(const struct AICHAR *c, int skill);               /* 0x504ec0 */
 int gm_GetWorth(unsigned short id);                           /* 0x50a640 */
 int gm_BuildingKindValue(int kind);                           /* 0x509d30 */
 int gm_ConvertMoney(int a, unsigned char k);                  /* 0x5085b0 */
@@ -279,18 +279,18 @@ void gm_RankPlayers(
 float gm_JobCost(struct AICHAR *c, int k, int a, int b); /* 0x50cd40 */
 struct AIOBJ *gm_QueryNext(void);                        /* 0x4ffcc0 */
 int gm_OwnerWorth(struct AIBLD *b, int flag);            /* 0x509c80 */
-struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *c);         /* 0x506430 */
+struct AIPLAYERREC *gm_PlayerRecord(const struct AICHAR *c);         /* 0x506430 */
 int gm_Opinion(int subject, int viewer);                          /* 0x50c520 */
 extern int f3gmt_NOffers_cnt;                                   /* 0x7e3f3c */
 float gm_ObjectValue(int n);                             /* 0x5086b0 */
 int gm_ListStock(struct AIOBJ *l, int id);               /* 0x50ab50 */
 int gm_ListAmountById(struct AIOBJ *l, int id);          /* 0x50ab20 */
 int gm_BuildingClass(int kind);                          /* 0x501d80 */
-int gm_BuildingGoodsList(struct AIBLD *b, struct AIGOODSLIST *out,
+int gm_BuildingGoodsList(const struct AIBLD *b, struct AIGOODSLIST *out,
                          int kind);                          /* 0x5098a0 */
-int gm_BuildingCondition(struct AIBLD *b);                       /* 0x508d70 */
+int gm_BuildingCondition(const struct AIBLD *b);                       /* 0x508d70 */
 int gm_BuildingRank(struct AIBLD *b);                        /* 0x5090b0 */
-int gm_BuildingSkill(struct AIBLD *b, unsigned k, int flag); /* 0x5092e0 */
+int gm_BuildingSkill(const struct AIBLD *b, unsigned k, int flag); /* 0x5092e0 */
 int gm_BuildingKindSkill(
     int kind,
     unsigned
@@ -300,16 +300,16 @@ float gm_StockPrice(
 float gm_CharAge(
     unsigned short id); /* 0x505e30, the age (+0x0a) of the character id */
 float gm_StaffFactor(
-    struct AIBLD *b, int n,
+    const struct AIBLD *b, int n,
     int *
         ids); /* 0x50cdc0, the staff factor of the building b with the persons ids[0 .. n - 1] */
 int gm_CollectOffers(int goods);                        /* 0x500c20 */
-int gm_EquipmentValue(struct AIBLD *b, int condition);      /* 0x509b10 */
+int gm_EquipmentValue(const struct AIBLD *b, int condition);      /* 0x509b10 */
 struct GMSTOCK *gm_FindGoods(int p, unsigned id);       /* 0x4ffc40 */
 struct AIOBJ *gm_FindMarketObject(int id);              /* 0x500ec0 */
 int gm_FreeCapacity(struct AIOBJ *l, int id, int n);    /* 0x50ab80 */
-struct AIOBJ *gm_GetGebaeudeHauptraum(struct AIBLD *b); /* 0x501ce0 */
-int gm_CharCash(struct AICHAR *c);                 /* 0x509e60 */
+struct AIOBJ *gm_GetGebaeudeHauptraum(const struct AIBLD *b); /* 0x501ce0 */
+int gm_CharCash(const struct AICHAR *c);                 /* 0x509e60 */
 int gm_StallValue(struct AIBLD *b);                 /* 0x509f80 */
 float gm_GoodsPrice(unsigned id, unsigned char p);      /* 0x5089c0 */
 float gm_ItemPrice(int item, unsigned char n);          /* 0x5087f0 */
@@ -349,10 +349,10 @@ struct AITIME;
 int gm_CompareTime(const struct AITIME *a, const struct AITIME *b); /* 0x4fe210 */
 struct AITIME;
 int gm_MinutesBetween(
-    struct AITIME *a,
-    struct AITIME *b); /* 0x4fe280, the minutes from clock a to clock b */
+    const struct AITIME *a,
+    const struct AITIME *b); /* 0x4fe280, the minutes from clock a to clock b */
 struct AITIME;
-int gm_ClockSeason(struct AITIME *c); /* 0x4fe350 */
+int gm_ClockSeason(const struct AITIME *c); /* 0x4fe350 */
 struct AITIME;
 void gm_AddTime2(struct AITIME *c, int unused, int hours, int mins,
                  int secs); /* 0x4fe310 */
@@ -367,7 +367,7 @@ struct AICHAR;
 float gm_CatchPlague(struct AICHAR *c);         /* 0x505440 */
 void gm_ChangeObjektZustand(int id, int d);     /* 0x50ca50 */
 float gm_CharacterBaseHealth(struct AICHAR *c); /* 0x4fc890 */
-struct AIBLD *gm_CharacterHome(struct AICHAR *c, int *out2,
+struct AIBLD *gm_CharacterHome(const struct AICHAR *c, int *out2,
                                int *out3); /* 0x4fdcb0 */
 struct AICHAR;
 int gm_DropRank(struct AICHAR *c);          /* 0x504840 */
@@ -399,14 +399,14 @@ int gm_GoodPicture(
 int gm_ResearchClass(int k, int *out); /* 0x50b090 */
 int gm_DonationRank(int c, int d);     /* 0x50b170 */
 struct HEEVENT;
-int gm_CreditEvents(int c, struct AIBLD *bld,
+int gm_CreditEvents(int c, const struct AIBLD *bld,
                     struct HEEVENT **out); /* 0x50a150 */
 int gm_BuildingEvents(unsigned owner, struct AIBLD *b, int c,
                       struct HEEVENT **out);                     /* 0x50a1c0 */
 void gm_UpdateTechTree(struct AIBLD *bld, struct AIOBJ *item); /* 0x50b9f0 */
 int gm_TechTreeWindow(char *form, struct AIBLD *bld,
                       struct AIOBJ *item); /* 0x50c340 */
-int gm_Homeless(struct AICHAR *c);         /* 0x50ccd0 */
+int gm_Homeless(const struct AICHAR *c);         /* 0x50ccd0 */
 
 /* the port's: the child lists an object query keeps open that GMQUERIES saves */
 #define GM_SAVED_QUERY_DEPTH 256

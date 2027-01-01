@@ -144,7 +144,7 @@ void ai_FavourComment(CHARACTER *a) {
   AIGOODSLIST out;
   unsigned int r;
   AICHAR *c;
-  AIBLD *g;
+  const AIBLD *g;
   int level;
 
   x = 0;

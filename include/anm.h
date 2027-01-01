@@ -36,7 +36,7 @@ extern volatile unsigned long d3_Time;       /* 0x6333cc */
 char d3if_SelectScene(int index, char keep); /* 0x4478e0 */
 #include "ai_types.h"                        /* AITIME */
 int gm_ClockSeason(
-    AITIME *c); /* 0x4fe350, the season of the clock c (3: winter?) */
+    const AITIME *c); /* 0x4fe350, the season of the clock c (3: winter?) */
 struct CHARACTER *
 ch_Create(char *name,
           struct D3VECTOR *pos); /* 0x403390, ch.c: CHARACTER *, D3VECTOR * */
@@ -49,7 +49,7 @@ int d3_VecEqual(const struct D3VECTOR *a, const struct D3VECTOR *b,
                 float eps);              /* 0x453e80, d3.h: D3VECTOR */
 struct AIBLD *gm_BuildQuery(int n, ...); /* 0x501190, ai.h: AIBLD * */
 struct AIBLD *gm_BuildNext(void);        /* 0x501030 */
-int gm_IsCountrySite(struct AIBLD *b);      /* 0x502520 */
+int gm_IsCountrySite(const struct AIBLD *b);      /* 0x502520 */
 void anm_Update(void);                   /* 0x4bb860, the animal step (the port's: per tick, sv_SimTick) */
 int anm_Index(const struct CHARACTER *ch); /* the port's: ch's record, -1 when ch is not an animal's character */
 /* the port's: rand() draws from the animals' generator until anm_RngEnd(what anm_RngBegin returned) */

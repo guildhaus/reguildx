@@ -47,7 +47,7 @@ void sv_UpdateFramesPerTick(void);                                /* 0x520ec0 */
 void sv_InitTick(void);                                           /* 0x520ee0 */
 void sv_UnregisterTick(void);                                     /* 0x520f10 */
 void sv_ResetScreenClip(void);                                    /* 0x520f20 */
-int sv_CheckActionPoints(struct AICHAR *o, int n);                       /* 0x520f90 */
+int sv_CheckActionPoints(const struct AICHAR *o, int n);                       /* 0x520f90 */
 int sv_CheckCharacterFlag(struct AIBLD *id);                      /* 0x520fe0 */
 int sv_CheckGoodAmount(const struct AICHAR *o, int n, unsigned char t); /* 0x521040 */
 int sv_CheckStock(short *p, struct AIOBJ *stock, int n,
@@ -177,7 +177,7 @@ void sv_DrawHint(void);                /* 0x52e050 */
 void sv_DrawStatusText(void);          /* 0x52e0c0 */
 void sv_ClearNamePlates(void);         /* 0x52e170 */
 void sv_ReleaseNamePlates(void);       /* 0x52e190 */
-struct D3OBJECT *sv_RegisterNamePlate(char *name, char *text,
+struct D3OBJECT *sv_RegisterNamePlate(char *name, const char *text,
                                       int b);             /* 0x52e1c0 */
 void sv_SetStatusText(char *s);                           /* 0x52e330 */
 void sv_ButtonRow(int f, int y, int *out, int n, ...);    /* 0x52e350 */
@@ -189,7 +189,7 @@ int sv_CreateScrollButtons(int x, int y, int f, int g, int p5, int *b, int *a,
 void sv_FitForm(int f);             /* 0x52ea30 */
 void sv_ValueBar(int x, int y, int value,
                  int k); /* 0x52eaa0, value / 21 half tiles of the picture k */
-void sv_DrawBalanceBar(int x, int y, struct AICHAR *c, int skill,
+void sv_DrawBalanceBar(int x, int y, const struct AICHAR *c, int skill,
                        int k);                                  /* 0x52eb50 */
 void sv_StartBand(void);                                        /* 0x52ee50 */
 void sv_EndBand(void);                                          /* 0x52eed0 */

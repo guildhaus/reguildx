@@ -86,7 +86,7 @@ int gm_FindBuildingKind(
     char *name); /* 0x502060, f3gm.c: the building kind of the name */
 unsigned gm_PermissionBits(
     unsigned p1, struct AIBLD *b, struct AIOBJ *o,
-    struct AICHAR *
+    const struct AICHAR *
         c); /* 0x503530, f3gm.c: the permission bits of the character p in the building b (or the object o) */
 
 struct D3SCENE;
@@ -108,7 +108,7 @@ void d2_ShowPicture(int pic);                          /* 0x46cfd0, d2.c */
 int d2_ClearSurface(struct D2SURF *surf);              /* 0x4796c0, gfx.c */
 void gm_RandomMarketShake(int unk);
 /* 0x4ff450, f3gm.c */ /* the original pushes the player at both call sites; the function does not use it */
-extern char *cm_FieldObject; /* 0xa68d2c */
+extern const char *cm_FieldObject; /* 0xa68d2c */
 extern int ai_Rivals
     []; /* 0x75e160, the difficulty level 0 .. 4 of each opponent (the seven globals ai_Rivals .. opponent_g of the options 0x5d4c70 / 0x5d5640 and of the selection menu 0x537040) */
 void cm_BeginSendGroup(void); /* 0x4c3b30 */
@@ -121,7 +121,7 @@ int cm_SendExSellObject(int buyer, int seller, int item, int count, unsigned cha
                         int price);                             /* 0x4c4880 */
 int cm_SendMoveGoods(int from, int to, unsigned char town, int amount); /* 0x4c47e0 */
 int cm_AddFieldValue(unsigned char size, unsigned char n, unsigned short field,
-                     void *v); /* 0x4c3d90 */
+                     const void *v); /* 0x4c3d90 */
 int cm_SendFieldValues(void);  /* 0x4c49e0 */
 int amt_GetOffice(
     unsigned char i,
@@ -140,7 +140,7 @@ int amt_SendOfficeOwner(char a, struct AICHAR *b,
 void gm_AgeCharacter(
     struct AICHAR *c,
     unsigned short age); /* 0x4fc6f0, f3gm.c: ages the character c to the age */
-int ai_WorksForMaster(struct AICHAR *c); /* 0x47dd70, ai.c */
+int ai_WorksForMaster(const struct AICHAR *c); /* 0x47dd70, ai.c */
 void hmt_Begin(void);                    /* 0x4ad0a0, hmt.c */
 int cm_SendOwnership(
     int a, int b,

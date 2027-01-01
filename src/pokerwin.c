@@ -545,7 +545,7 @@ int ai_PokerGame(void) {
 
 void ai_PokerSeatPanel(int seat, int n, int *cards) {
   char text[0x100];
-  AICHAR *who;
+  const AICHAR *who;
   int o, pic, x, w, h, i;
 
   d2_LastWindow = ai_PokerUi.panel[seat].win;

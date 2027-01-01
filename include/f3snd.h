@@ -151,7 +151,7 @@ extern int snd_QueuePaused; /* 0x6f0b68, nonzero: the queue does not advance */
 extern int snd_QueueTime;   /* 0x6f0b88, time of the last queue change */
 extern volatile unsigned long d3_Time; /* 0x6333cc */
 
-int gm_ClockSeason(AITIME *c); /* 0x4fe350, the season */
+int gm_ClockSeason(const AITIME *c); /* 0x4fe350, the season */
 struct SBSAMPLE *sb_PlaySample(struct SBBANK *bank, char *name, int loops,
                                int pan, int volume, int fade,
                                int delay); /* 0x426fa0, sblib.c */

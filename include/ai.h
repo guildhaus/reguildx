@@ -229,7 +229,7 @@ extern int
     ai_CurrentPlayer; /* 0x6f2590, the player index whose turn the local round loop simulates */
 extern int ai_Difficulty;    /* 0x6f23fc, the game difficulty 0 .. 4 */
 extern AISTORE gm_Offers_xx7[];  /* 0x7e4b20 */
-extern char *cm_FieldObject; /* 0xa68d2c */
+extern const char *cm_FieldObject; /* 0xa68d2c */
 extern int
     ai_TradeMsgOff; /* 0xf86a24, read-only in every source: nonzero suppresses the trade
                        message and its count (never set in this build) */
@@ -261,7 +261,7 @@ void ai_UpdateDesires(void);    /* 0x47da80 */
 void ai_GrowDesires(AICHAR *c); /* 0x47dab0 */
 int ai_WorkLimit(void); /* 0x47dd00, the AI's work limit from the rating */
 int ai_WorkLoad(void);  /* 0x47dd30, the current AI work load */
-int ai_WorksForMaster(AICHAR *c);  /* 0x47dd70 */
+int ai_WorksForMaster(const AICHAR *c);  /* 0x47dd70 */
 AICHAR *ai_StepFeud(AICHAR *c); /* 0x47ddf0 */
 void ai_MasterUpdate(AICHAR *c);   /* 0x47e360 */
 void ai_UpdateCharacters(void);    /* 0x47e560 */
@@ -274,9 +274,9 @@ int ai_BuildingRunsMasters(const AIBLD *b);
 /* the production settings (lcmap.c, ai_bld.h AIPRODSETTING) */
 AIPRODSETTING *ai_FindSetting(int id);                               /* 0x5a84b0 */
 void *ai_ProdSetting(AIBLD *bld);                                /* 0x5a8560 */
-void ai_FillSettingWeights(AIBLD *bld, AIPRODSETTING *rec);          /* 0x5a83b0 */
+void ai_FillSettingWeights(const AIBLD *bld, AIPRODSETTING *rec);          /* 0x5a83b0 */
 void ai_SpreadSettingWeight(AIPRODSETTING *rec, int good, unsigned char weight);
-int ai_SettingView(AIBLD *bld, AIPRODSETTING *view);
+int ai_SettingView(const AIBLD *bld, AIPRODSETTING *view);
 void ai_PlanSlots(AICHAR *ch, AIOBJ *b);         /* 0x47ec20 */
 void ai_SendRemoveEmptyGoods(AIOBJ *stall);      /* 0x47ed60 */
 void ai_EvaluateProduction(AICHAR *ch);          /* 0x47edb0 */
@@ -333,10 +333,10 @@ struct G15TREE *veg_FindType(int type); /* 0x4bc5a0 */
 struct G15PLANT *
 veg_FindPlantId(struct G15PLANT *p,
                 int id); /* 0x4bc670, the plant record with the id (rd.c) */
-void cm_BeginFieldBlock(void *o,
+void cm_BeginFieldBlock(const void *o,
                         int id); /* 0x4c3ba0, starts a message about o */
 int cm_AddFieldDelta(unsigned char size, unsigned char n, unsigned short field,
-                     void *v); /* 0x4c3c00, adds a field */
+                     const void *v); /* 0x4c3c00, adds a field */
 int cm_AddFieldValues(unsigned char size, unsigned char n, unsigned short field,
                       void *v);                             /* 0x4c3d00 */
 void cm_BeginGroup(const char *s);                          /* 0x4c4540 */
@@ -352,15 +352,15 @@ struct AIWEAPON;
 struct AIWEAPON *ai_FindWeaponRecord(int id); /* 0x4cd9d0 */
 struct GVYARD;
 struct GVENTRY;
-int gv_EntryIndex(struct GVYARD *g, struct GVENTRY *e);           /* 0x4ef6b0 */
+int gv_EntryIndex(const struct GVYARD *g, const struct GVENTRY *e);           /* 0x4ef6b0 */
 int ord_GetGridCell(struct D3VECTOR *p, int *x, int *y);          /* 0x4f8300 */
 void gm_AddTime(struct AITIME *c, int hours, int mins, int secs); /* 0x4fe140 */
 void gm_SetTime(
     struct AITIME *c, unsigned char hour, unsigned char min,
     unsigned char
         sec); /* 0x4fe1e0, f3gm.c: sets the time of day of the clock c */
-int gm_MinutesBetween(AITIME *a,
-                      AITIME *b); /* 0x4fe280, minutes between two times */
+int gm_MinutesBetween(const AITIME *a,
+                      const AITIME *b); /* 0x4fe280, minutes between two times */
 struct AIOBJ *gm_FindObjectInst(int id); /* 0x4fe980 */
 int gm_FindById(struct AIBLD **bld, struct AIOBJ **obj, struct AICHAR **chr,
                 int id);          /* 0x4fea50 */
@@ -377,11 +377,11 @@ int gm_BuildingClass(
 struct AIBLD *gm_FindBuildingById(int id);           /* 0x502020 */
 struct AICHAR *gm_FindChar(int id);                  /* 0x505df0 */
 int gm_CharLevel(unsigned short id, int again);      /* 0x505e60, f3gm.c */
-struct AIPLAYERREC *gm_PlayerRecord(struct AICHAR *ch);    /* 0x506430 */
-GMPLAYERVIEW *gm_PlayerView(struct AICHAR *ch); /* the view state of ch's player record, 0 none */
+struct AIPLAYERREC *gm_PlayerRecord(const struct AICHAR *ch);    /* 0x506430 */
+GMPLAYERVIEW *gm_PlayerView(const struct AICHAR *ch); /* the view state of ch's player record, 0 none */
 float gm_ItemPrice(int item, unsigned char n);       /* 0x5087f0 */
 float gm_GoodsPrice(unsigned id, unsigned char p);   /* 0x5089c0, a price */
-int gm_EquipmentValue(struct AIBLD *b, int condition);   /* 0x509b10 */
+int gm_EquipmentValue(const struct AIBLD *b, int condition);   /* 0x509b10 */
 int gm_ListAmount(struct AIOBJ *l, struct AIOBJ *o); /* 0x50aaf0 */
 float gm_Liking(unsigned subject, unsigned viewer, int c);      /* 0x50c550 */
 struct HEEVENT *he_NextEvent(void);       /* 0x53e300, next of he_FindEvent */
