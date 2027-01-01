@@ -10,5 +10,7 @@ void cachecheck_Configure(const char *cmd);
 void cachecheck_Minute(void);
 /* the town's walk map was built and its ground saved (ch.c ch_SaveTownGround): the build checked, when on */
 void cachecheck_TownBuilt(void);
+/* the town's walk map a load put over its build (ls.c ls_PutTownGround): taken as built, when on */
+void cachecheck_TownLoaded(void);
 
 #endif

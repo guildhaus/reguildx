@@ -268,6 +268,7 @@ int ch_PlaceOnGround(CHARACTER *ch,
                                           type (0: none) */
 void ch_SaveGround(struct D3SM *hmap); /* 0x404e60 */
 void ch_SaveTownGround(void);           /* the port's: the town's built ground into ch_arGround0 (ch.c) */
+void ch_TakeTownGround(void);           /* the port's: the same of a loaded map (ls.c ls_PutTownGround) */
 
 /* ---- 0x404360..0x405810 (worker ch2): action queue, camera presets, ground map ---- */
 struct D3OBJECT;

@@ -180,7 +180,12 @@ The rules:
   (`ch_StepFrames`, View). `ch_PresQueue` (the same type x 2000): View, the presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
   lights' blend, the paths. In d3_fl.c, d3_wr_io.c; save: `d3_SaveScene`, the shared form; netsum: a fight's `ground`,
-  `walkMap`, the town's walk map (`townWalkMap`, `townHeights` in `glob`).
+  `walkMap`.
+- the town's walk map (`d3_Scenes_afa5[0].hmap`: its origin, cell size, heights and ground types): World, as its last
+  build made it (d3_sm.c `d3sm_Build`, at the shared code's builds: f3init.c `init_PrepareTownScene`, cm.c
+  `cm_RebuildTownGround`). A build stamps the scene's objects as they stand then, the carts among them, which move on,
+  and in the scene's order then; a load's scene holds neither, nor every object's place to the bit. In d3_sm.c; save:
+  ls.c `ls_WriteTownGround`, put over the load's own build; netsum: `townWalkMap`, `townHeights` in `glob`.
 - `f3gm_ObjectCount`: Derived: the object records in use. In f3gmt.c; save: no: set by the reader; netsum:
   `objectsInUse`.
 - `ai_DefaultEffect`: Derived: from the wind. In shot.c; save: no; netsum: `windScale`.

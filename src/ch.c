@@ -2316,6 +2316,15 @@ void ch_SaveTownGround(void) {
     cachecheck_TownBuilt();
   }
 }
+
+/* the town's ground as a load put the saved map (ls.c ls_PutTownGround), which its check takes as built */
+void ch_TakeTownGround(void) {
+  if (d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap) {
+    ch_SaveGround(d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap);
+    ch_Saved0 = &d3_Scenes_afa5[D3_DEFAULT_SCENE];
+    cachecheck_TownLoaded();
+  }
+}
 /* 0x404ed0, writes the saved ground types of the changed rectangle back into the height map */
 
 void ch_RestoreGround(struct D3SM *hmap) {

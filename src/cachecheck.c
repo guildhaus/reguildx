@@ -284,6 +284,28 @@ void cachecheck_TownBuilt(void) {
   cc_Ticks += t1.QuadPart - t0.QuadPart;
 }
 
+void cachecheck_TownLoaded(void) {
+  D3SM *live = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+  size_t n;
+
+  if (!cc_On || live == 0 || live->entries == 0 || live->data == 0)
+    return;
+  n = (size_t)live->size * (size_t)live->size;
+  if (cc_Town.size != live->size) {
+    free(cc_Town.entries);
+    free(cc_Town.data);
+    cc_Town.size = live->size;
+    cc_Town.entries = malloc(n * sizeof(D3SMENTRY));
+    cc_Town.data = malloc(n);
+  }
+  cc_Town.mask = live->mask;
+  cc_Town.origin = live->origin;
+  cc_Town.cell = live->cell;
+  memcpy(cc_Town.entries, live->entries, n * sizeof(D3SMENTRY));
+  memcpy(cc_Town.data, live->data, n);
+  cc_TownOf = live;
+}
+
 static void cc_TownMap(void) {
   D3SM *live = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
 

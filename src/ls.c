@@ -119,6 +119,7 @@ static int ls_WriteObjects(VFSFILE *f);
 static int ls_ReadCityTowns(VFSFILE *f);
 static int ls_ReadCityPlayerRecords(VFSFILE *f);
 static void ls_NumberBodies(void);
+static int ls_WriteTownGround(VFSFILE *f);
 
 /* the port's (docs/saves.md, the shared part and the local trailer): a save's shared part is the same on every
    machine of a network game, written as the machine of the first human still playing (ai_FirstHomePlayer) has it:
@@ -248,6 +249,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_TABLES(LS_WALK)
     LS_TABLES(LS_HMT)
     LS_TABLES(LS_ROUTES)
+    LS_STEP(ls_WriteTownGround)
     LS_STEP(ls_WriteGameTicks)
     LS_STEP(ls_WriteGameState)
     LS_STEP(ls_WriteLocal)
@@ -1608,6 +1610,86 @@ int ls_ReadOwnSave(char *name, LSHDR *hd) {
   return player;
 }
 
+/* the port's: the town's walk map as its last build made it (d3_sm.c d3sm_Build): its cells a side (0 none), origin,
+   cell size, heights and ground types. A build stamps the scene's objects as they then stand: the carts that have
+   moved on since, in the scene's order of that time, which a load's does not keep, and each object at its place to
+   the bit, which the scene's save does not keep either (d3_wr_io.c d3_SaveShared). So the load's own build differs,
+   and the walks would step on another map until the next build; the load puts the saved map over it
+   (ls_PutTownGround) */
+static int ls_WriteTownGround(VFSFILE *f) {
+  D3SM *m = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+  int n = m != 0 && m->entries != 0 && m->data != 0 ? m->size : 0;
+  unsigned char *types;
+  int k;
+
+  LS_W(&n, 4)
+  if (n == 0)
+    return 1;
+  LS_W(&m->origin, 0xc)
+  LS_W(&m->cell, 0xc)
+  LS_W(m->data, n * n)
+  types = malloc((size_t)n * n);
+  if (types == 0)
+    return 0;
+  for (k = 0; k < n * n; k++)
+    types[k] = (unsigned char)m->entries[k].type;
+  k = vfs_fwrite(types, n * n, 1, f) > 0;
+  free(types);
+  return k;
+}
+
+static struct {
+  int size;
+  D3VECTOR origin, cell;
+  unsigned char *data, *types;
+} ls_Ground;
+
+static int ls_ReadTownGround(VFSFILE *f) {
+  int n;
+
+  free(ls_Ground.data);
+  free(ls_Ground.types);
+  memset(&ls_Ground, 0, sizeof(ls_Ground));
+  LS_R(&n, 4)
+  if (n <= 0)
+    return 1;
+  if (n > 0x400)
+    return 0;
+  ls_Ground.data = malloc((size_t)n * n);
+  ls_Ground.types = malloc((size_t)n * n);
+  if (ls_Ground.data == 0 || ls_Ground.types == 0)
+    return 0;
+  ls_Ground.size = n;
+  LS_R(&ls_Ground.origin, 0xc)
+  LS_R(&ls_Ground.cell, 0xc)
+  LS_R(ls_Ground.data, n * n)
+  LS_R(ls_Ground.types, n * n)
+  return 1;
+}
+
+/* the saved walk map over the load's build, the default scene selected, its ground saved as built (ch.c
+   ch_TakeTownGround) */
+static void ls_PutTownGround(void) {
+  D3SM *m = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
+  int k;
+
+  if (ls_Ground.size != 0 && m != 0 && m->entries != 0 && m->data != 0 && m->size == ls_Ground.size) {
+    m->origin.x = ls_Ground.origin.x;
+    m->origin.y = ls_Ground.origin.y;
+    m->origin.z = ls_Ground.origin.z;
+    m->cell.x = ls_Ground.cell.x;
+    m->cell.y = ls_Ground.cell.y;
+    m->cell.z = ls_Ground.cell.z;
+    memcpy(m->data, ls_Ground.data, (size_t)m->size * m->size);
+    for (k = 0; k < m->size * m->size; k++)
+      m->entries[k].type = ls_Ground.types[k];
+    ch_TakeTownGround();
+  }
+  free(ls_Ground.data);
+  free(ls_Ground.types);
+  memset(&ls_Ground, 0, sizeof(ls_Ground));
+}
+
 static int ls_LoadGameFrom(VFSFILE *h) {
   gm_ResetCharacters();
   ch_DeleteAll();
@@ -1715,6 +1797,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_Version == LS_VERSION ? world_LoadTables(h, LS_ROUTES) == 0
                                 : ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
+  if (ls_ReadTownGround(h) == 0)
+    LS_LOADFAIL
   ls_ReadGameTicks(h);
   if (ls_ReadGameState(h) == 0)
     LS_LOADFAIL
@@ -1725,6 +1809,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   vfs_fclose(h);
   sv_RefreshBanners();
   init_PrepareTownScene();
+  ls_PutTownGround();
   init_AfterTownLoad();
   init_SetDetailLevel(d3_Terrain, 1);
   strcpy(ls_stPathSave.path, ls_LoadedHeader.title);

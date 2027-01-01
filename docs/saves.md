@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10064: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10065: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -29,7 +29,9 @@ records and the id counters (`ai_Ids`), the characters, the player records, the 
 inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the
 laws' current values (`gv_Decisions`, written by hand), the opinions, the statistics, the party records, the
 history's lists, the weather and the wind, the cannons' effects, the missions, the production settings, the
-alchemist candidates' walk and the historical characters' state (`hmt_*`), the carts' routes. A city file
+alchemist candidates' walk and the historical characters' state (`hmt_*`), the carts' routes, then the town's walk
+map as its last build made it, written by hand (ls.c `ls_WriteTownGround`: its cells a side, origin, cell size,
+heights and ground types), which the load puts over its own build (`ls_PutTownGround`). A city file
 (`ls_LoadCity`) is of an earlier version: its records are read field by field, as the original wrote them.
 
 ## The port's blocks
