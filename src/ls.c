@@ -57,6 +57,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_OFFICES "amt_Offices"
 #define LS_OBJECTS "ai_Objects"
 #define LS_CHARS "ai_Chars"
+#define LS_EVENTS "he_Evts"
 #define LS_BUILDINGS                                                           \
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
@@ -394,6 +395,8 @@ void ls_RefsToIds(void) {
         p->value = ai_BuildingOf(p->world) != 0 ? ai_BuildingOf(p->world)->id : 0;
       if (p->kind == CM_SLOT_PARTY)
         p->value = cm_PartyOf(p->world) != 0 ? cm_PartyOf(p->world)->id : 0;
+      if (p->kind == CM_SLOT_EVENT)
+        p->value = he_EventOf(p->world) != 0 ? he_EventOf(p->world)->id : 0;
     }
   }
 }
@@ -425,6 +428,8 @@ void ls_IdsToRefs(void) {
         p->world = ai_BuildingRef(gm_FindBuildingById(p->value));
       if (p->kind == CM_SLOT_PARTY)
         p->world = cm_PartyRef(cm_PartyById(p->value));
+      if (p->kind == CM_SLOT_EVENT)
+        p->world = he_EventRef(he_FindEvent(1, 1, p->value));
     }
   }
 }
@@ -565,20 +570,15 @@ static void ls_NumberBodies(void) {
   }
 }
 
-/* a character as the save holds it: his workplace, residence and job as their records' ids (-1 none; a job freed
-   under him as the cleared slot's id 0, he.c he_DetachFreedJob), as the events' slots are each machine's; the load
-   finds the records by them (ls_FixupAfterLoad) */
+/* a character as the save holds it: his job as its record's id (-1 none; a job freed under him as the cleared slot's
+   id 0, he.c he_DetachFreedJob), which may be of a kind each machine keeps in its own slots; the load finds the
+   record by it (ls_FixupAfterLoad) */
 static void ls_FixSavedChar(void *rec, int i) {
   AICHAR *c = (AICHAR *)rec;
-  AIBLD *b;
 
   (void)i;
   if (c->id == 0xffff)
     return;
-  b = ai_BuildingOf(c->workplace);
-  c->workplace = (AIBLD_REF)(b != 0 ? b->id : -1);
-  b = ai_BuildingOf(c->residence);
-  c->residence = (AIBLD_REF)(b != 0 ? b->id : -1);
   c->job = (HEEVENT_REF)(he_EventOf(c->job) != 0 ? he_EventOf(c->job)->id : c->job != WORLD_REF_NONE ? 0 : -1);
 }
 
@@ -970,15 +970,30 @@ static int ls_EventIdCmp(const void *a, const void *b) {
 
   return i < j ? -1 : i > j;
 }
-/* the used records of he_Evts that are shared (local 0) or this machine's (local 1), by their ids: their count */
-static int ls_EventsById(HEEVENT **out, int local) {
+/* the used records of the events' slots from `from` on that are shared (local 0) or this machine's (local 1), by
+   their ids: their count */
+static int ls_EventsById(HEEVENT **out, int local, int from) {
   int i, n = 0;
 
-  for (i = 0; i < HE_ALL_EVENTS; i++)
+  for (i = from; i < HE_ALL_EVENTS; i++)
     if (he_EventAt((unsigned)i)->kind != 0 && ls_IsLocalEvent(he_EventAt((unsigned)i)) == local)
       out[n++] = he_EventAt((unsigned)i);
   qsort(out, n, sizeof(out[0]), ls_EventIdCmp);
   return n;
+}
+
+/* a shared kind's record as the save holds it: without the script a construction's builders or the bard run, whose
+   ids count anew in each game (evt.c evt_Share); the next stage starts it again */
+static void ls_FixSavedEvent(void *rec, int i) {
+  HEEVENT *e = (HEEVENT *)rec;
+
+  (void)i;
+  if (e->kind == HE_GEBAEUDE_BAUEN) {
+    e->construction.script = -1;
+    if (e->stage == 6)
+      e->construction.placing = 0;
+  } else if (e->kind == HE_BARDE)
+    e->bard.script = -1;
 }
 
 int ls_WriteEventTables(VFSFILE *f) {
@@ -986,8 +1001,11 @@ int ls_WriteEventTables(VFSFILE *f) {
   int i;
   int n;
 
-  /* the port's: the shared records in the order of their ids, not of their slots */
-  n = ls_EventsById(jobs, 0);
+  /* the port's: the shared kinds' records in their slots (LS_EVENTS), the others, which each machine keeps in its own
+     slots (he.c he_FreeRecord), in the order of their ids */
+  if (world_SaveTableFixed(f, LS_EVENTS, ls_FixSavedEvent) == 0)
+    return 0;
+  n = ls_EventsById(jobs, 0, HE_EVENTS);
   LS_W(&n, 4)
   i = 0xa0; /* the size of each record's tail from +0xac */
   LS_W(&i, 4)
@@ -1336,7 +1354,7 @@ static int ls_WriteLocal(VFSFILE *f) {
   for (k = 0; k < 0x100; k++)
     if (ai_Buildings[k].type != 0)
       l.blds++;
-  n = ls_EventsById(boxes, 1);
+  n = ls_EventsById(boxes, 1, 0);
   l.boxes = n;
   LS_W(&l, sizeof(l))
   for (k = 0; k < 0x100; k++)
@@ -2202,8 +2220,8 @@ static int ls_ReadCityPlayerRecords(VFSFILE *f) {
    0x21c bytes of ai_Chars (the id word first, it picks the record): each field from its version (the reference
    fields +0x54 / +0x18c get their base 0x59a / 0x639 added, +0x174 is 2 instead of 4 below 0x10020), some fields
    with their defaults for older versions (+0x20c = -1 and +0x190 = 4 below 0x1003e, the earlier flag words skipped
-   below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036. The references to buildings and events are their
-   ids in either, which ls_FixupAfterLoad turns back. Returns 1, 0 when a read fails. */
+   below 0x1005c); the last chunk +0x210 .. +0x218 from 0x10036. A city file holds the buildings' and the job's ids,
+   a save the job's (ls_FixSavedChar), which ls_FixupAfterLoad turns back. Returns 1, 0 when a read fails. */
 
 int ls_ReadCharacters(VFSFILE *f) {
   int cnt;
@@ -2786,10 +2804,6 @@ static int ls_ReadEvent(VFSFILE *f, int size2) {
   read.generation = rec->generation;
   *rec = read;
   *he_Text(rec) = text;
-  if ((rec->opts & 8) != 0) {
-    he_QuickList[he_QuickTop] = rec;
-    he_QuickTop++;
-  }
   he_EventCnt++;
   return 1;
 }
@@ -2810,19 +2824,30 @@ static int ls_ReadLocalBoxes(void) {
 }
 
 int ls_ReadEventTables(VFSFILE *f) {
-  int n, size2, i;
+  static HEEVENT *listed[HE_ALL_EVENTS];
+  int n, size2, i, k;
 
   he_FreeEvents();
-  LS_R(&n, 4)
-  LS_R(&size2, 4)
   he_EventTop = 0;
   he_QuickTop = 0;
   he_EventCnt = 0;
+  if (world_LoadTables(f, LS_EVENTS) == 0)
+    return 0;
+  he_TakeLoadedRecords();
+  LS_R(&n, 4)
+  LS_R(&size2, 4)
   for (i = 0; i < n; i++)
     if (ls_ReadEvent(f, size2) == 0)
       return 0;
   if (ls_ReadLocalBoxes() == 0)
     return 0;
+  /* the event bar's records in the order of their ids, the message boxes last, as they were read before */
+  for (k = 0; k < 2; k++) {
+    n = ls_EventsById(listed, k, 0);
+    for (i = 0; i < n && he_QuickTop < 0x100; i++)
+      if ((listed[i]->opts & 8) != 0)
+        he_QuickList[he_QuickTop++] = listed[i];
+  }
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     gm_CarryRecords[i].ref = 0;
@@ -2994,16 +3019,15 @@ int ls_FixupAfterLoad(void) {
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff) {
-      if ((int)c->workplace == -1) {
-        c->workplace = WORLD_REF_NONE;
-      } else {
-        gm_FindById(&bld, 0, 0, (int)c->workplace);
+      /* a city file holds the buildings' ids; a save their references, the buildings walked in their slots */
+      if (ls_Version != LS_VERSION) {
+        bld = 0;
+        if ((int)c->workplace != -1)
+          gm_FindById(&bld, 0, 0, (int)c->workplace);
         c->workplace = ai_BuildingRef(bld);
-      }
-      if ((int)c->residence == -1) {
-        c->residence = WORLD_REF_NONE;
-      } else {
-        gm_FindById(&bld, 0, 0, (int)c->residence);
+        bld = 0;
+        if ((int)c->residence != -1)
+          gm_FindById(&bld, 0, 0, (int)c->residence);
         c->residence = ai_BuildingRef(bld);
       }
       if ((int)c->job == -1)
@@ -3111,6 +3135,8 @@ int ls_FixupAfterLoad(void) {
         cm_TxStates_tbl[i].world = ai_BuildingRef(gm_FindBuildingById(cm_TxStates_tbl[i].value));
       if (cm_TxStates_tbl[i].kind == CM_SLOT_PARTY)
         cm_TxStates_tbl[i].world = cm_PartyRef(cm_PartyById(cm_TxStates_tbl[i].value));
+      if (cm_TxStates_tbl[i].kind == CM_SLOT_EVENT)
+        cm_TxStates_tbl[i].world = he_EventRef(he_FindEvent(1, 1, cm_TxStates_tbl[i].value));
     }
   }
   gm_ResetStock();

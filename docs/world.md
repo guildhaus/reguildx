@@ -74,8 +74,8 @@ The rules:
 - `he_Evts` (HEEVENT x 0x400, `HE_EVENTS`): World, the shared kinds' records; `he_LocalEvts` (the same x 0x400): View,
   the other kinds', whose slots follow (world.h `he_EventAt`, `he_EventSlot`). In src/zig/world/event.zig, its tail a
   kind's variant there (decoded from its message, he.c `he_TakeKindData`) or the message's words, whose fields per kind
-  C names (include/he_tail.h); save: `ls_WriteEventTables`, by id; the boxes in the trailer; netsum: `evt`, `errand`,
-  `sevt`, the variant's fields or the words.
+  C names (include/he_tail.h); save: `ls_WriteEventTables`: `he_Evts` the walk, in its slots, the other kinds' by id;
+  the boxes in the trailer; netsum: `evt`, `errand`, `sevt`, the variant's fields or the words.
 - `he_EventViews` (HEEVENTVIEW x 0x800, by the record's slot, `he_EventSlot`): View, a record's place in the event bar,
   its gfx info, the send slot of its last post (Session) and the scene and sound handles each machine makes for it.
   In he.c; save: no, a loaded record starts without them; netsum: local, in its record's row.
@@ -221,7 +221,7 @@ The rules:
 
 - AICHAR `sideId`: World, of a fighter copy (`CMFIGHT.fighters`) only: its side by its leader's place in `ai_Chars`
   plus 1 (cmfight.c `cm_SideId`), 0 none. Not written: no save holds a running fight.
-- AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
+- AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`, written as they are.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written
   as the event's id (ls.c `ls_FixSavedChar`).
 - AIBLD `travelWeight`: World; a city file holds none: its load sets 5000 for every building.

@@ -19,8 +19,9 @@ A global of the World that Zig owns is written as a block of the walk (src/zig/w
 `world_SaveTables`): its C name, its record's size and its count, then its records' bytes, each its layout with what
 is no state zero as netsum's reflection sees it (a `pad…` field, the gaps, a union's variants other than the one its
 record's `netsumVariant` names). A pool's records are written in their slots with their generations, the free ones
-too; what a record holds of one machine's own (a cart's job, a slot of the events; a character's references are
-written as ids) is written as every machine has it (ls.c `ls_FixSavedObject`). A load reads the blocks in the order
+too; what a record holds of one machine's own (a cart's job, a slot of the events; a character's job, which may name
+a record of a kind each machine keeps in its own slots, is written as its id) is written as every machine has it
+(ls.c `ls_FixSavedObject`, `ls_FixSavedChar`). A load reads the blocks in the order
 they were written (ls.c `world_LoadTables`) and takes the bytes as they are; a block whose name, size or count is
 not this build's global fails the load, which is traced ("load: ... the save's ..."). The walked globals, each group
 at its place in the save (ls.c `LS_CRIMES` and the other lists): the objects, with the order of the lists that hold
@@ -104,7 +105,9 @@ load gives its own machine's player back from the trailer (`ai_LocalHuman`); an 
 are read as `AICHAR_HUMAN`. What else each machine has its own way is written alike:
 - the header's view: no building and no room (-1); the player records' cameras: zero; their odds: the day's start
   values (0.5, 1, 1); the banks' offers: none;
-- the events: the shared ones in the order of their ids, not of their slots; the message boxes go to the trailer;
+- the events: the shared kinds' records in their slots (the walk, `he_Evts`, without a construction's or the bard's
+  script), the other kinds' after them in the order of their ids, not of their slots, which are each machine's; the
+  message boxes go to the trailer; a send slot's event (`CM_SLOT_EVENT`) by its id;
 - a cart's job (a pointer into `he_Evts`): 0;
 - the quick list: none;
 - the message queues, in a network game: as a new connection has them (cm.c `ai_ResetMessages`), the last made ids

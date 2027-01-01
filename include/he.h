@@ -201,6 +201,9 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
    of the records' ids, not their slots) in the events' region (aishared.h, AI_PART_EVENTS), where its posts and
    messages apply in place; the per-frame runners leave it out, but for a question's window (he_RunQuickList) */
 int he_KindShared(int kind);
+/* the shared kinds' records a load read into their slots (ls.c ls_ReadEventTables): each one's own state as a new
+   record's, counted, he_EventTop raised to them */
+void he_TakeLoadedRecords(void);
 /* a free record of the pool of the event kind `kind` (ai.h HE_EVENTS), he_EventTop raised to it; 0 when the pool is
    full */
 struct HEEVENT *he_FreeRecord(int kind);

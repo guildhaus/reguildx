@@ -682,6 +682,18 @@ static void he_ResetView(const HEEVENT *ev) {
   v->meetSceneObj = -1;
 }
 
+void he_TakeLoadedRecords(void) {
+  int i;
+
+  for (i = 0; i < HE_EVENTS; i++)
+    if (he_EventAt((unsigned)i)->kind != 0) {
+      he_ResetView(he_EventAt((unsigned)i));
+      he_EventCnt++;
+      if (i > he_EventTop)
+        he_EventTop = i;
+    }
+}
+
 HEEVENT *he_FreeRecord(int kind) {
   int shared = he_KindShared((unsigned char)kind), i, end = shared ? HE_EVENTS : HE_ALL_EVENTS;
 
