@@ -664,7 +664,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   i = 0;
   d3_PointToWorld(*dummy, &(*dummy)->pos, &pos.v);
   for (; i < CH_MAX; i++) {
-    if (ch_List[i] && ch_List[i]->scene == d3_DefaultScene &&
+    if (ch_List[i] && ch_Scene(ch_List[i]) == d3_DefaultScene &&
         ch_List[i]->group == group) {
       if (d3_VecEqual(&CH_OBJ(ch_List[i])->pos, &pos.v, (float)*dist)) {
         found = ch_List[i];
@@ -687,7 +687,7 @@ int chc_CharacterCount(void) {
   int i;
 
   for (i = 0; i < CH_MAX; i++) {
-    if (ch_List[i] && ch_List[i]->scene == d3_DefaultScene)
+    if (ch_List[i] && ch_Scene(ch_List[i]) == d3_DefaultScene)
       n++;
   }
   return n;

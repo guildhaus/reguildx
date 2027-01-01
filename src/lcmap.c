@@ -638,7 +638,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
     ch = ch_List[i];
     if (ch == 0)
       continue;
-    if (ch->scene == &d3_Scenes_afa5[0]) {
+    if (ch_Scene(ch) == &d3_Scenes_afa5[0]) {
       d3_PointToWorld(CH_OBJ(ch), &CH_OBJ(ch)->pos, &pos.v);
       half = (d3_Scenes_afa5[0].hmap)->size * 0.5;
       x = ((pos.x - hm->origin.x) / hm->cell.x - half) * ai_MapCellScale;
@@ -711,7 +711,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
     }
   removed:
     if (m->controls[i] != -1 &&
-        (CH_OBJ(ch)->type == 1 || ch->scene != &d3_Scenes_afa5[0]) &&
+        (CH_OBJ(ch)->type == 1 || ch_Scene(ch) != &d3_Scenes_afa5[0]) &&
         ch_Puppet(ch)->transport == 0) {
       d2_RemoveObj(m->controls[i]);
       m->controls[i] = -1;

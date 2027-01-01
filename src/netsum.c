@@ -237,7 +237,7 @@ static void ns_Place(NSROW *r, CHARACTER *ch) {
     ns_Int(r, "scene", -1);
     return;
   }
-  ns_Int(r, "scene", init_SceneKey(d3t_SceneIndex(ch->scene)));
+  ns_Int(r, "scene", init_SceneKey(d3t_SceneIndex(ch_Scene(ch))));
   for (a = CH_ACTIONS(ch); a != 0; a = ch_ActNext(a), n++) {
     fields[0] = (int)a->type;
     fields[1] = a->count;

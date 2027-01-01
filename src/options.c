@@ -194,7 +194,7 @@ void ai_ApplyGfxOptions(void) {
     d3o_FogScale = 1.0 - ai_GfxFog.byte[0] * 0.01;
   for (i = 0; i < 0x300; i++) {
     c = ch_List[i];
-    if (c != 0 && c->scene == d3_Scenes_afa5)
+    if (c != 0 && ch_Scene(c) == d3_Scenes_afa5)
       CH_OBJ(c)->objectFlags =
           ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ CH_OBJ(c)->objectFlags) & D3OF_SIMPLESHADOW) ^
           CH_OBJ(c)->objectFlags;

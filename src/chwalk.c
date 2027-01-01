@@ -75,12 +75,12 @@ void ch_WalkSound(CHACTION *a, int ground) {
   void *snd;
   char name[0x80];
 
-  if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch->scene &&
+  if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch_Scene(ch) &&
       ch_CurrentGroup == ch->group && ch_Puppet(ch)->slot->frame != CH_STEP_FRAME(a)) {
     if (ch_Puppet(ch)->slot->frame == 4 || ch_Puppet(ch)->slot->frame == 12 ||
         ch_Puppet(ch)->slot->frame == 18 || ch_Puppet(ch)->slot->frame == 24) {
-      if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch->scene)) {
-        if (ch->scene->map) {
+      if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch_Scene(ch))) {
+        if (ch_Scene(ch)->map) {
           strcpy(name, "Normal_s");
           if (ground == 6 || ground == 11)
             strcpy(name, "Stein_s");
@@ -171,7 +171,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
      shown scene (cmfight.c) */
   if (ch->contactSteps < 1 && (ch->kind & 1) &&
       (!ch_Puppet(ch)->slot || !ch_Puppet(ch)->slot->stopped) &&
-      (d3_DefaultScene == ch->scene || ch->scene == d3_Scenes_afa5 || ch_Flag(ch, CH_FIGHT_BODY))) {
+      (d3_DefaultScene == ch_Scene(ch) || ch_Scene(ch) == d3_Scenes_afa5 || ch_Flag(ch, CH_FIGHT_BODY))) {
     if ((n = ch_FindNear300(ch, others))) {
       r = ch_GetNewPath(ch, n, others);
       if (r > 0) {
@@ -182,7 +182,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
             speed = 30.0f;
           else
             speed = 15.0f;
-          if (ch->scene->map)
+          if (ch_Scene(ch)->map)
             speed *= 3.0;
           f = 50.0f / h->cell.x;
           ch_Puppet(ch)->slot->stopRadius = speed * min(2.0f, f);
@@ -228,7 +228,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         CH_WALK_PATH(a) = 0;
       }
       if (a->walk.flags & CH_WALK_DEST) {
-        if (ch->scene == d3_Scenes_afa5 && a->walk.retries > 4)
+        if (ch_Scene(ch) == d3_Scenes_afa5 && a->walk.retries > 4)
           a->walk.flags &= ~CH_WALK_DEST;
         if (!d3_VecEqual(&CH_OBJ(ch)->pos, d3_WorldVec(&a->walk.dest), 5.0f)) {
           a->walk.end.x = a->walk.dest.x;
@@ -288,7 +288,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         else
           speed = 15.0f;
       }
-      if (ch->scene->map)
+      if (ch_Scene(ch)->map)
         speed *= 3.0;
       ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
       ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
@@ -442,7 +442,7 @@ void ch_ActWalk(CHACTION *a) {
   }
   if (!a->count) {
     /* the port's: a shared walk in a building takes no time, as where its scene is not loaded (ch.c ch_PresQueue) */
-    if (ch->scene->dirty || ch_SharedInBuilding(a)) {
+    if (ch_Scene(ch)->dirty || ch_SharedInBuilding(a)) {
       ch_RemoveAction(a);
       return;
     }
@@ -562,7 +562,7 @@ void ch_ActWalkCells(CHACTION *a) {
         memset(ch->contacts, 0, sizeof ch->contacts);
         x = a->walk.x;
         z = a->walk.z;
-        if (d3t_SceneIndex(ch->scene) != a->walk.scene || ch_SharedInBuilding(a)) {
+        if (d3t_SceneIndex(ch_Scene(ch)) != a->walk.scene || ch_SharedInBuilding(a)) {
             ch_RemoveAction(a);
             return;
         }
@@ -663,12 +663,12 @@ void ch_ActWalkCells(CHACTION *a) {
     if (!a->walk.started && ch_Puppet(ch)->slot)
         return;
     ground = ch_FollowGround(a);
-    if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch->scene && ch_CurrentGroup == ch->group
+    if (ch_Puppet(ch)->slot && ch_SndLib && d3_DefaultScene == ch_Scene(ch) && ch_CurrentGroup == ch->group
         && ch_Puppet(ch)->slot->frame != CH_STEP_FRAME(a)) {
         if (ch_Puppet(ch)->slot->frame == 4 || ch_Puppet(ch)->slot->frame == 12 || ch_Puppet(ch)->slot->frame == 18
             || ch_Puppet(ch)->slot->frame == 24) {
-            if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch->scene)) {
-                if (ch->scene->map) {
+            if ((ch->kind & 1) && ch_StepSounds < 3 && d3t_SceneIndex(ch_Scene(ch))) {
+                if (ch_Scene(ch)->map) {
                     strcpy(name, "Normal_s");
                     if (ground == 6 || ground == 11)
                         strcpy(name, "Stein_s");
@@ -747,7 +747,7 @@ next:
                 else
                     speed = 15.0f;
             }
-            if (ch->scene->map)
+            if (ch_Scene(ch)->map)
                 speed *= 3.0;
             ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
             ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
@@ -899,7 +899,7 @@ void ch_ActWalk2RndDummy(CHACTION *a) {
   if (!a->count) {
     h = ch_GetHMap(ch_ActBody(a));
     cur = d3_CurrentScene;
-    scene = d3t_SceneIndex(ch_ActBody(a)->scene);
+    scene = d3t_SceneIndex(ch_Scene(ch_ActBody(a)));
     if (scene != ch_SceneSlot(a->walkToDummy.scene)) {
       ch_RemoveAction(a);
       return;
@@ -1006,7 +1006,7 @@ void ch_ActFade(CHACTION *a) {
     t = 0.0f;
   else if (!(t < 1.0f))
     t = 1.0f;
-  if ((ch->scene == d3_DefaultScene || ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && a->fade.fadeIn &&
+  if ((ch_Scene(ch) == d3_DefaultScene || ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && a->fade.fadeIn &&
       !ch_Flag(ch, CH_NOFADE) && t < 0.1 &&
       ch_FindNear(ch, others, 30.0f)) {
     a->fade.start = (float)((int)tb_GameTicks - 1);
@@ -1211,11 +1211,11 @@ void ch_ClearSceneCallbacks(D3SCENE *scene) {
 
   for (i = 0; i < CH_QUEUE; i++) {
     if (ch_Queue[i].type && ch_Queue[i].inUse && ch_ActBody(&ch_Queue[i]) &&
-        ch_ActBody(&ch_Queue[i])->scene == scene && ch_Queue[i].callback)
+        ch_Scene(ch_ActBody(&ch_Queue[i])) == scene && ch_Queue[i].callback)
       ch_Queue[i].callback = CH_CB_NONE;
   }
   for (i = 0; i < CH_PRES_QUEUE; i++) {
-    if (ch_PresQueue[i].inUse && ch_ActBody(&ch_PresQueue[i]) && ch_ActBody(&ch_PresQueue[i])->scene == scene &&
+    if (ch_PresQueue[i].inUse && ch_ActBody(&ch_PresQueue[i]) && ch_Scene(ch_ActBody(&ch_PresQueue[i])) == scene &&
         ch_PresQueue[i].callback)
       ch_PresQueue[i].callback = CH_CB_NONE;
   }

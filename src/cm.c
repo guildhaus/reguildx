@@ -4700,7 +4700,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
   save = d3_CurrentScene;
   if (cb == 0 || gm_IsCountrySite(cb) == 0) {
     if (p->group != from->id && p->group != -1) {
-      scene = d3t_SceneIndex(p->scene);
+      scene = d3t_SceneIndex(ch_Scene(p));
       if (scene < 0)
         return 0;
       d3if_SelectScene(scene, 1);
@@ -4734,7 +4734,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
       }
     }
   } else {
-    scene = d3t_SceneIndex(p->scene);
+    scene = d3t_SceneIndex(ch_Scene(p));
     d3if_SelectScene(scene, 1);
     if (scene < 0)
       return 0;
@@ -5308,7 +5308,7 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   if (c == 0 || AI_SCENE(c) == 0)
     return 1;
   save = d3_CurrentScene;
-  d3if_SelectScene(d3t_SceneIndex(AI_SCENE(c)->scene), 1);
+  d3if_SelectScene(d3t_SceneIndex(ch_Scene(AI_SCENE(c))), 1);
   ch = AI_SCENE(c);
   pos.x = CH_OBJ(ch)->pos.x;
   pos.y = CH_OBJ(ch)->pos.y;
@@ -5736,7 +5736,7 @@ int cm_ExObjCell(G17MSG *m, G17STAT *s) {
     q = ch_FindByName(m->objCell.name2);
   if (s != 0) {
     r = ch_AddAction(p, 0x2d, m->objCell.x, m->objCell.z,
-                     d3t_SceneIndex(p->scene));
+                     d3t_SceneIndex(ch_Scene(p)));
     /* the port's: none for a walk in a building that this machine cannot show (ch.c ch_PresQueue) */
     if (r != 0) {
       r->walk.flags |= 2; /* 0x2: the walk names its target (no reader names the bit) */
@@ -5750,7 +5750,7 @@ int cm_ExObjCell(G17MSG *m, G17STAT *s) {
     s->ref = 0;
     return 0;
   }
-  ch_AddAction(p, 0x3a, m->objCell.x, m->objCell.z, d3t_SceneIndex(p->scene));
+  ch_AddAction(p, 0x3a, m->objCell.x, m->objCell.z, d3t_SceneIndex(ch_Scene(p)));
   return 0;
 }
 /* 0x4cc110, message 0x4f (no sender in the sources; reasoned: the path cells of a walk): writes up to two cells

@@ -1562,7 +1562,7 @@ void gm_SelectModelVariant(AICHAR *o) {
   if (o != 0 && (m = AI_SCENE(o)) != 0) {
     surf = &CH_OBJ(m)->material->surf[0];
     ops = surf->mesh;
-    if (m->scene != d3_Scenes_afa5) {
+    if (ch_Scene(m) != d3_Scenes_afa5) {
       if ((int)ops->nsets <= 4)
         v = o->netId % ops->nsets;
       else
@@ -1721,7 +1721,7 @@ void gm_ShowHeadIcon(AICHAR *c) {
   if (c == 0)
     return;
   m = AI_SCENE(c);
-  if (m == 0 || gm_IconNames == 0 || m->scene == d3_Scenes_afa5)
+  if (m == 0 || gm_IconNames == 0 || ch_Scene(m) == d3_Scenes_afa5)
     return;
   surf = &CH_OBJ(m)->material->surf[0];
   ops = surf->mesh;

@@ -47,7 +47,11 @@ float cm_SpeedFactor = 1.0f; /* 0x5f1290, 1.0 */
    cutscene's factor slows only the bodies outside the town (its scene's), 0 while no cutscene runs */
 float ch_SceneSpeedFactor = 0.0f;
 
-int ch_InTown(const CHARACTER *ch) { return ch->scene == &d3_Scenes_afa5[D3_DEFAULT_SCENE]; }
+int ch_InTown(const CHARACTER *ch) { return ch->sceneKey == 0; }
+
+D3SCENE *ch_Scene(const CHARACTER *ch) { return &d3_Scenes_afa5[ch_SceneSlot(ch->sceneKey)]; }
+
+void ch_SetScene(CHARACTER *ch, D3SCENE *scene) { ch->sceneKey = ch_SceneKey(d3t_SceneIndex(scene)); }
 
 void ch_HideForView(CHARACTER *ch) {
   if (!ch_InTown(ch))
@@ -125,7 +129,7 @@ int ch_arGround1[65536]; /* 0x14aaa20, ground types of the default scene */
 CHFADE ch_Fades[16];   /* 0x14eaa20 */
 
 /* 0x402140, creates the height map of the character's scene on first use (the same as ch_GetSceneHMap) */
-struct D3SM *ch_GetHMap(CHARACTER *ch) { return ch_GetSceneHMap(ch->scene); }
+struct D3SM *ch_GetHMap(CHARACTER *ch) { return ch_GetSceneHMap(ch_Scene(ch)); }
 /* 0x402220, the same for a scene. The port's: built from the scene's own objects and terrain, which it selects for
    the build; the original selected it only to inflate it, and else built the map out of the selected scene's, the one
    this machine shows */
@@ -282,7 +286,7 @@ int ch_Count(int scene, int all) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && (scene == -1 || ch->scene == &d3_Scenes_afa5[scene]) &&
+    if (ch && (scene == -1 || ch_Scene(ch) == &d3_Scenes_afa5[scene]) &&
         (all || CH_OBJ(ch)->type != 1))
       n++;
   }
@@ -307,7 +311,7 @@ int ch_CountAt(int scene, int all, D3VECTOR *pos, float eps) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && (scene == -1 || ch->scene == &d3_Scenes_afa5[scene]) &&
+    if (ch && (scene == -1 || ch_Scene(ch) == &d3_Scenes_afa5[scene]) &&
         (all || CH_OBJ(ch)->type != 1) && d3_VecEqual(&CH_OBJ(ch)->pos, pos, eps))
       n++;
   }
@@ -321,7 +325,7 @@ void ch_SyncObjectOffsets(void) {
 
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY)))
+    if (ch && ch_Flag(ch, CH_DIRTY) && (ch_Scene(ch) == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY)))
       d3_SetObject078(CH_OBJ(ch), &d3_Origin.v);
   }
 }
@@ -336,7 +340,7 @@ void ch_UpdatePositions(void) {
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
     /* the port's: a fight's body (flag 0x8000) on every machine, the original's fight being the shown scene */
-    if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY))) {
+    if (ch && ch_Flag(ch, CH_DIRTY) && (ch_Scene(ch) == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY))) {
       /* the original added the body's offset, which nothing set: + 0 makes a -0 0 */
       pos.x = CH_OBJ(ch)->pos.x + 0.0f;
       pos.y = CH_OBJ(ch)->pos.y + 0.0f;
@@ -390,9 +394,9 @@ int ch_Delete(CHARACTER *ch) {
       if (CH_OBJ(ch)) {
         cur = -1;
         ch_ReleaseMorph(ch);
-        if (d3_DefaultScene != ch->scene) {
+        if (d3_DefaultScene != ch_Scene(ch)) {
           cur = d3_CurrentScene;
-          d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+          d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
         }
         if (ch_Puppet(ch)->onDelete)
           ch_Puppet(ch)->onDelete(ch);
@@ -504,7 +508,7 @@ void ch_SetLowPoly(unsigned char mode) {
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
     if (ch) {
-      d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+      d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
       if (mode == 2) {
         if (ch_Puppet(ch)->lowPolyBody) {
           d3t_ReleaseObjectTextures(ch_Puppet(ch)->lowPolyBody);
@@ -546,7 +550,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
       }
       return;
     }
-    if (ch->scene == &d3_Scenes_afa5[0]) {
+    if (ch_Scene(ch) == &d3_Scenes_afa5[0]) {
       lowPoly = 1;
       if (ch_LowPoly == 1 && d3_pCamera) {
         dx = d3_pCamera->pos.x - CH_OBJ(ch)->pos.x;
@@ -662,7 +666,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
     strcpy(ch->fullname, buf);
   } else
     strcpy(ch->body, "");
-  ch->scene = d3_DefaultScene;
+  ch_SetScene(ch, d3_DefaultScene);
   CH_OBJ(ch)->stateFlags |= D3OF_TRANSIENT;
   CH_OBJ(ch)->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
   CH_OBJ(ch)->kind = 2;
@@ -674,7 +678,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
   ch->scriptGroup = -1;
   strcpy(ch->name, name);
   CH_OBJ(ch)->objectFlags |= D3OF_SHADOWCASTER;
-  if (!d3t_SceneIndex(ch->scene))
+  if (!d3t_SceneIndex(ch_Scene(ch)))
     CH_OBJ(ch)->flagBits.simpleShadow = ch_ShadowEnabled;
   else
     CH_OBJ(ch)->flagBits.simpleShadow = 0;
@@ -719,13 +723,13 @@ CHARACTER *ch_Create(char *name, D3VECTOR *pos) {
 int ch_MoveToScene(CHARACTER *ch, D3SCENE *scene) {
   char msg[0x100];
 
-  if (ch && ch->scene && scene && d3if_MoveObject(CH_OBJ(ch), ch->scene, scene)) {
+  if (ch && ch_Scene(ch) && scene && d3if_MoveObject(CH_OBJ(ch), ch_Scene(ch), scene)) {
     d3_SetObject078(CH_OBJ(ch), &d3_Origin.v);
     if (ch_Puppet(ch)->transport)
-      d3if_MoveObject(ch_Puppet(ch)->transport->obj, ch->scene, scene);
+      d3if_MoveObject(ch_Puppet(ch)->transport->obj, ch_Scene(ch), scene);
     if (ch_Puppet(ch)->lowPolyBody)
-      d3if_MoveObject(ch_Puppet(ch)->lowPolyBody, ch->scene, scene);
-    ch->scene = scene;
+      d3if_MoveObject(ch_Puppet(ch)->lowPolyBody, ch_Scene(ch), scene);
+    ch_SetScene(ch, scene);
     if (!d3t_SceneIndex(scene))
       CH_OBJ(ch)->flagBits.simpleShadow = ch_ShadowEnabled;
     else
@@ -864,13 +868,13 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   d3_SetObjectRot(obj, &rot);
   if (d3_GetHeightAt(hmap, &obj->pos, &x, &z, &h)) {
     t = hmap->entries[hmap->size * z + x].type;
-    if ((t == 0 || t == 0xd) && !ch->scene->map)
+    if ((t == 0 || t == 0xd) && !ch_Scene(ch)->map)
       goto done;
-    if (ch->scene->map)
-      map_Pick(ch->scene->map, &obj->pos, CH_GROUND_LOD, &x, &z, &h2);
+    if (ch_Scene(ch)->map)
+      map_Pick(ch_Scene(ch)->map, &obj->pos, CH_GROUND_LOD, &x, &z, &h2);
     if (t == 0 || t == 0xd || !(h2 - h < -5.0))
       h = h2;
-    if (!d3t_SceneIndex(ch->scene))
+    if (!d3t_SceneIndex(ch_Scene(ch)))
       h += 3.0f;
     d3_DrawCapture(obj); /* the port's: before the direct write */
     if (now)
@@ -917,7 +921,7 @@ D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
       return 0;
     }
   }
-  if (!d3t_SceneIndex(ch->scene))
+  if (!d3t_SceneIndex(ch_Scene(ch)))
     s->timeout = -1;
   else
     s->timeout = ch_MotionTimeout;
@@ -1027,7 +1031,7 @@ void ch_StopAnim(CHARACTER *ch) {
         f.a = 0;
         ch_Puppet(ch)->morph = d3anim_StartAnim(&obj->material->surf[0], name, f.anim);
         if (ch_Puppet(ch)->morph) {
-          if (!d3t_SceneIndex(ch->scene))
+          if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
           else
             ch_Puppet(ch)->morph->timeout = ch_MorphTimeout;
@@ -1117,7 +1121,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
         f.a = 0;
         ch_Puppet(ch)->morph = d3anim_StartAnim(&obj->material->surf[0], name, f.anim);
         if (ch_Puppet(ch)->morph) {
-          if (!d3t_SceneIndex(ch->scene))
+          if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
           else
             ch_Puppet(ch)->morph->timeout = ch_MorphTimeout;
@@ -1155,7 +1159,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
         d3anim_StartAnim(&obj->material->surf[0], ch_Puppet(ch)->next->name, f.anim);
     ch->lastActionFrame = -1;
     if (ch_Puppet(ch)->slot) {
-      if (!d3t_SceneIndex(ch->scene))
+      if (!d3t_SceneIndex(ch_Scene(ch)))
         ch_Puppet(ch)->slot->timeout = -1;
       else
         ch_Puppet(ch)->slot->timeout = ch_MotionTimeout;
@@ -1274,7 +1278,7 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
       sprintf(msg, "ch_AttachAni(): Could not attach ani: %s", name);
       return 0;
     }
-    if (!d3t_SceneIndex(ch->scene))
+    if (!d3t_SceneIndex(ch_Scene(ch)))
       s->timeout = -1;
     else
       s->timeout = ch_MotionTimeout;
@@ -1426,7 +1430,7 @@ void ch_PresEnd(void) { ch_PresDepth--; }
 
 /* a shared body in a building: a fight's copies (flag 0x8000) run the fight's own walks */
 static int ch_SharedInterior(const CHARACTER *ch) {
-  return !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(d3t_SceneIndex(ch->scene));
+  return !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(d3t_SceneIndex(ch_Scene(ch)));
 }
 
 static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInterior(ch); }
@@ -1519,7 +1523,7 @@ static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
   CHACTION *p;
   int n = 0;
 
-  *scene = d3t_SceneIndex(ch->scene);
+  *scene = d3t_SceneIndex(ch_Scene(ch));
   for (p = CH_ACTIONS(ch); p && p != before; p = ch_ActNext(p))
     if (p->type == 0x33) {
       n++;
@@ -1588,7 +1592,7 @@ CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
   CH_STEP_FRAME(a) = 0;
   ch_Append(ch, list, a);
   if (list == CH_LIST_PRES)
-    a->presScene = d3t_SceneIndex(ch->scene);
+    a->presScene = d3t_SceneIndex(ch_Scene(ch));
   ch_CheckQueue(ch, a);
   return a;
 }
@@ -1775,7 +1779,7 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
       ch_RemoveAction(a);
       return 0;
     }
-    if (ch->scene->hmap && (a->queuedArgs[0] > d3_Scenes_afa5[a->queuedArgs[2]].mapSize ||
+    if (ch_Scene(ch)->hmap && (a->queuedArgs[0] > d3_Scenes_afa5[a->queuedArgs[2]].mapSize ||
                             a->queuedArgs[1] > d3_Scenes_afa5[a->queuedArgs[2]].mapSize)) {
       ch_RemoveAction(before);
       return 0;
@@ -1808,9 +1812,9 @@ int ch_PlaceOnGround(CHARACTER *ch, int force) {
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
       if (force || (type != 0 && type != 0xd)) {
-        if (ch->scene->map)
-          map_Pick(ch->scene->map, &pos.v, CH_GROUND_LOD, &x, &z, &y);
-        if (!d3t_SceneIndex(ch->scene))
+        if (ch_Scene(ch)->map)
+          map_Pick(ch_Scene(ch)->map, &pos.v, CH_GROUND_LOD, &x, &z, &y);
+        if (!d3t_SceneIndex(ch_Scene(ch)))
           pos.y = y + 3.0f;
         else
           pos.y = y;
@@ -2257,7 +2261,7 @@ int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
     if (n >= 16)
       break;
     o = ch_List[ch_Order[k]];
-    if (o && ch != o && ch->scene == o->scene && ch->group == o->group &&
+    if (o && ch != o && ch_Scene(ch) == ch_Scene(o) && ch->group == o->group &&
         (!CH_ACTIONS(o) || CH_ACTIONS(o)->type != '-') && ch_Obstacle(ch, o) &&
         d3_VecEqual(&CH_OBJ(ch)->pos, &CH_OBJ(o)->pos, dist))
       out[n++] = o;
@@ -2294,7 +2298,7 @@ static void ch_StartIdle(CHARACTER *ch) {
     ch_Puppet(ch)->idle = CH_IDLE_NEVER;
     return;
   }
-  s->timeout = d3t_SceneIndex(ch->scene) ? ch_MotionTimeout : -1;
+  s->timeout = d3t_SceneIndex(ch_Scene(ch)) ? ch_MotionTimeout : -1;
   ch_Puppet(ch)->idle = idle;
 }
 
@@ -2378,7 +2382,7 @@ static void ch_UpdatePres(CHARACTER *ch) {
   D3OBJECT *hand;
   int i;
 
-  if (a->presScene != d3t_SceneIndex(ch->scene)) {
+  if (a->presScene != d3t_SceneIndex(ch_Scene(ch))) {
     ch_PresStop(ch);
     return;
   }
@@ -2405,7 +2409,7 @@ static void ch_UpdatePres(CHARACTER *ch) {
 /* the shared queue is done: the parked walks in the body's scene are shown on it, the others dropped */
 static void ch_Unpark(CHARACTER *ch) {
   CHACTION *a;
-  int scene = d3t_SceneIndex(ch->scene);
+  int scene = d3t_SceneIndex(ch_Scene(ch));
 
   while ((a = ch_Puppet(ch)->parked)) {
     if (a->movesAhead || a->walk.scene != scene || d3_Scenes_afa5[scene].dirty) {
@@ -2547,7 +2551,7 @@ int ch_Update(void) {
         ch_UpdateAction(ch_List[i]);
       } else if (pres) {
         ch_UpdatePres(ch_List[i]);
-      } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
+      } else if ((ch_Scene(ch_List[i]) == d3_DefaultScene || ch_InTown(ch_List[i])) &&
                  !(ch_List[i]->flags & (CH_HOLD_ANIM | CH_SITTING)) && !ch_HiddenToWalks(ch_List[i]) &&
                  !ch_Flag(ch_List[i], CH_FIGHT_BODY) && !p->transport) {
         /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
@@ -2556,7 +2560,7 @@ int ch_Update(void) {
           h = ch_GetHMap(ch_List[i]);
           ch_RandomNear(ch_List[i], &pos.v);
           if (d3_GetHeightAt(h, &pos.v, &x, &z, &y))
-            ch_AddAction(ch_List[i], 0x2d, x, z, d3t_SceneIndex(ch_List[i]->scene));
+            ch_AddAction(ch_List[i], 0x2d, x, z, d3t_SceneIndex(ch_Scene(ch_List[i])));
         }
       } else
         ch_SetFlag(ch_List[i], CH_WALKING, 0);
@@ -2565,12 +2569,12 @@ int ch_Update(void) {
       if (p->lowPolyBody)
         ch_UpdateLowPoly(ch_List[i]);
       /* the original's test: the body in the shown interior, drawn (not culled) at the last drawing */
-      if (!act && !pres && p->idle == CH_IDLE_NONE && d3_DefaultScene == ch_List[i]->scene && d3_CurrentScene &&
+      if (!act && !pres && p->idle == CH_IDLE_NONE && d3_DefaultScene == ch_Scene(ch_List[i]) && d3_CurrentScene &&
           !p->slot && !p->next && !p->morph &&
           ch_PFlag(ch_List[i], CHP_IDLE_PENDING) && !ch_Flag(ch_List[i], CH_HOLD_ANIM) &&
           !(CH_OBJ(ch_List[i])->material->flags & 0x40))
         ch_StartIdle(ch_List[i]);
-      if (ch_List[i] && ch_List[i]->scene != CH_OBJ(ch_List[i])->scene)
+      if (ch_List[i] && ch_Scene(ch_List[i]) != CH_OBJ(ch_List[i])->scene)
         err_Message("ch_Update(): invalid c->universe!");
       if (animal)
         anm_RngEnd(prev);
@@ -2702,7 +2706,7 @@ void ch_ActSitDown(CHACTION *a) {
     }
   } else if (ch_ActAnim(a) == -1) {
     cur = d3_CurrentScene;
-    d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+    d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
     ch_SetFlag(ch_ActBody(a), CH_SITTING, 1);
     ch_SetFlag(ch_ActBody(a), CH_HOLD_ANIM, 0);
     d3if_SelectScene(cur, 1);
@@ -2803,7 +2807,7 @@ void ch_ActUsingGate(CHACTION *a) {
   if (a->count)
     return;
   cur = d3_CurrentScene;
-  scene = d3t_SceneIndex(ch->scene);
+  scene = d3t_SceneIndex(ch_Scene(ch));
   if (scene == ch_SceneSlot(a->gate.scene)) {
     ch_RemoveAction(a);
     return;
@@ -2818,7 +2822,7 @@ void ch_ActUsingGate(CHACTION *a) {
     else
       sprintf(buf,
               "UsingGate: d3sm_3D2SuperMap() failed... scene:%s   object:%s",
-              ch->scene->name, obj->name);
+              ch_Scene(ch)->name, obj->name);
   }
   d3if_SelectScene(cur, 1);
   /* the port's: a shared body's fade whatever its model's state here; in the town by its shared visibility, where
@@ -3133,7 +3137,7 @@ D3OBJECT *ch_SpotObject(CHARACTER *ch) {
   CHOBJLIST list;
   D3OBJECT *o;
 
-  if (!ch->spotScene || ch->spotScene != init_SceneKey(d3t_SceneIndex(ch->scene)))
+  if (!ch->spotScene || ch->spotScene != init_SceneKey(d3t_SceneIndex(ch_Scene(ch))))
     return 0;
   if (ch->spot[0])
     o = d3_FindObject(0, 0x160, 0, ch->spot);
@@ -3153,7 +3157,7 @@ static void ch_WalkToSpot(CHARACTER *ch) {
   int cur = d3_CurrentScene;
   D3OBJECT *o;
 
-  d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+  d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
   o = ch_SpotObject(ch);
   d3if_SelectScene(cur, 1);
   if (!o)
@@ -3180,7 +3184,7 @@ void ch_SendToSpot(CHARACTER *ch, int scene, const char *name) {
     h = (h ^ (unsigned char)*c) * CH_FNV_PRIME;
   ch->spotKey = name[0] ? 0 : ch_Mix(h ^ ch_Mix(tb_GameTicks));
   ch->spotScene = init_SceneKey(scene);
-  if (at == d3t_SceneIndex(ch->scene) && !d3_Scenes_afa5[scene].dirty) {
+  if (at == d3t_SceneIndex(ch_Scene(ch)) && !d3_Scenes_afa5[scene].dirty) {
     ch_PresBegin();
     ch_StandUp(ch, "sitzend/aufstehen");
     ch_PresEnd();
@@ -3248,7 +3252,7 @@ void ch_ActMove2Universe(CHACTION *a) {
     return;
   }
   if (a->queue == CH_LIST_SHARED)
-    ch_LeaveScene(ch, d3t_SceneIndex(ch->scene), scene);
+    ch_LeaveScene(ch, d3t_SceneIndex(ch_Scene(ch)), scene);
   if (!ch_MoveToScene(ch, &d3_Scenes_afa5[scene])) {
     err_Message("ch_Move2Universe(): Could not change universe...");
     ch_RemoveAction(a);
@@ -3305,7 +3309,7 @@ void ch_ActMove2Universe(CHACTION *a) {
       memset(ch->spot, 0, sizeof ch->spot);
       ch->spotKey = 0;
       ch->spotScene = 0;
-    } else if (at == d3t_SceneIndex(ch->scene) && !ch->scene->dirty)
+    } else if (at == d3t_SceneIndex(ch_Scene(ch)) && !ch_Scene(ch)->dirty)
       ch_WalkToSpot(ch);
   }
 }
@@ -3330,14 +3334,14 @@ int ch_FollowGround(CHACTION *a) {
     pos.z = obj->pos.z;
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
-      if ((type && type != 13) || ch->scene->map) {
+      if ((type && type != 13) || ch_Scene(ch)->map) {
         obj = CH_OBJ(ch);
-        if (ch->scene->map) {
-          map_Pick(ch->scene->map, &obj->pos, CH_GROUND_LOD, &x, &z, &y2);
+        if (ch_Scene(ch)->map) {
+          map_Pick(ch_Scene(ch)->map, &obj->pos, CH_GROUND_LOD, &x, &z, &y2);
           if (!type || type == 13 || !(y2 - y < -5.0))
             y = y2;
         }
-        if (!d3t_SceneIndex(ch->scene))
+        if (!d3t_SceneIndex(ch_Scene(ch)))
           y += 3.0f;
         d3_DrawCapture(obj); /* the port's: before the direct write */
         obj->pos.y += (y - obj->pos.y) * 0.25f;
@@ -3396,7 +3400,7 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     strncpy(ch->presSaved.hands[hand - 1], name ? name : "", sizeof ch->presSaved.hands[hand - 1] - 1);
   if (name) {
     cur = d3_CurrentScene;
-    d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+    d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
     if (*slot) {
       d3if_Delete(*slot);
       *slot = 0;
@@ -3420,7 +3424,7 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     d3if_SelectScene(cur, 1);
   } else {
     cur = d3_CurrentScene;
-    d3if_SelectScene(d3t_SceneIndex(ch->scene), 1);
+    d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
     if (*slot) {
       d3if_Delete(*slot);
       *slot = 0;
@@ -3550,7 +3554,7 @@ int ch_FindNear300(CHARACTER *ch, CHARACTER **out) {
     if (n >= 16)
       break;
     o = ch_List[ch_Order[k]];
-    if (o && ch != o && ch->scene == o->scene && ch->group == o->group && ch_Obstacle(ch, o) &&
+    if (o && ch != o && ch_Scene(ch) == ch_Scene(o) && ch->group == o->group && ch_Obstacle(ch, o) &&
         d3_VecEqual(&CH_OBJ(ch)->pos, &CH_OBJ(o)->pos, 300.0f))
       out[n++] = o;
   }
@@ -3780,7 +3784,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
      ebx,eax. Without it the product is formed in m's register. */
   int res = 0, m = 2;
   CHACTION *a = ch_Running(ch);
-  int scene = d3t_SceneIndex(ch->scene);
+  int scene = d3t_SceneIndex(ch_Scene(ch));
   D3SM *h;
   int steps, cx, cz, tx, tz, bx, bz, gx, gz;
   int i, j, k, r, e, last, nrest;
@@ -3951,7 +3955,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         gz = CH_WALK_PATH(a)[last].z;
         /* the port's: the body's scene's terrain; the original's d3_Terrain was the selected scene's, the shown one
            where the shared walks step, which only there was the body's */
-        m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
+        m = ch_Scene(ch) == d3_Scenes_afa5 || ch_Scene(ch)->map ? 5 : 2;
         if (!ch_FindFreeCell(h, &CH_OBJ(ch)->pos, d3_WorldVec(&a->walk.dest), gx, gz, &fx,
                              &fz, steps * m, a->walk.flags | 1)) {
           ch_RestoreGround(h);
@@ -3962,7 +3966,7 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
         ch_Path.xy = ch_achPathnameBuf;
         ch_Path.max = 0x200;
         if (h->entries[h->size * sz + sx].type == 0xd) {
-          m = ch->scene == d3_Scenes_afa5 || ch->scene->map ? 5 : 2;
+          m = ch_Scene(ch) == d3_Scenes_afa5 || ch_Scene(ch)->map ? 5 : 2;
           if (ch_FindFreeCell(h, &CH_OBJ(ch)->pos, d3_WorldVec(&a->walk.dest), sx, sz, &fx,
                               &fz, steps * m, a->walk.flags | 1)) {
             sx = fx;
@@ -4091,7 +4095,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   memset(ch->contacts, 0, sizeof ch->contacts);
   gx = a->walk.x;
   gz = a->walk.z;
-  if (d3t_SceneIndex(ch->scene) != a->walk.scene) {
+  if (d3t_SceneIndex(ch_Scene(ch)) != a->walk.scene) {
     ch_RemoveAction(a);
     return 0;
   }

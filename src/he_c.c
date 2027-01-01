@@ -1105,7 +1105,7 @@ void he_TransportFromHome(HEEVENT *e) {
   } else {
     ch = AI_OBJ_VIEW(tr)->sceneObj;
     if (ch != 0 && ch->actions == 0 &&
-        ((ch->scene == &d3_Scenes_afa5[0] &&
+        ((ch_Scene(ch) == &d3_Scenes_afa5[0] &&
           he_CartAtLastPos(ch, t, 100.0f) != 0) ||
          t->transport.rounds > 6)) {
       if (gm_IsMarketplace(to) == 0) {
@@ -4790,7 +4790,7 @@ void he_RunPromotion(HEEVENT *e) {
       evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     if (AI_SCENE(c) != 0) {
       int saved = d3_CurrentScene;
-      int scene = d3t_SceneIndex(AI_SCENE(c)->scene);
+      int scene = d3t_SceneIndex(ch_Scene(AI_SCENE(c)));
       char hand[0x80] = "";
 
       d3if_SelectScene(scene, 1);

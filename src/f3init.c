@@ -580,7 +580,7 @@ void init_LoadObjectScene(int n) {
          where the original drew a dummy of this machine's (ch_FindDummy) */
       for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         o = *q;
-        if (o != 0 && o->scene == &d3_Scenes_afa5[uni]) {
+        if (o != 0 && ch_Scene(o) == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(&o->pos, &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(o)) != 0 || (ch_Puppet(o)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
@@ -727,7 +727,7 @@ void init_LoadBuildingScene(int k) {
       /* the port's: as init_LoadObjectScene's */
       for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         co = *q;
-        if (co != 0 && co->scene == &d3_Scenes_afa5[cls]) {
+        if (co != 0 && ch_Scene(co) == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(&co->pos, &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(co)) != 0 || (ch_Puppet(co)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
@@ -4019,7 +4019,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     /* the port's: the slots of this machine's display too (ch.c ch_Alloc) */
     for (k = 0; k < CH_MAX; k++) {
       t = ch_List[k];
-      if (t != 0 && d3t_SceneIndex(t->scene) == uni) {
+      if (t != 0 && d3t_SceneIndex(ch_Scene(t)) == uni) {
         if (t->group == b->id || t->scriptGroup == o->objId) {
           init_ShowBody(t, 1, &changed);
           ch_PlaceOnGround(t, 0);
@@ -4029,7 +4029,7 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     }
     for (k = 0; k < INIT_CHARACTER_COUNT; k++) {
       c = &ai_Chars[k];
-      if (AI_SCENE(c) != 0 && d3t_SceneIndex(AI_SCENE(c)->scene) == uni) {
+      if (AI_SCENE(c) != 0 && d3t_SceneIndex(ch_Scene(AI_SCENE(c))) == uni) {
         t = AI_SCENE(c);
         if ((t->group == b->id || t->scriptGroup == o->objId) && i < limit) {
           init_ShowBody(t, 1, &changed);
@@ -4044,11 +4044,11 @@ void init_ShowBuildingScene(AIBLD *b, int slot) {
     cart = gm_Query(0, 2, 7, 4, 0x1d);
     while (cart != 0) {
       t = AI_OBJ_VIEW(cart)->sceneObj;
-      if (t->scene == d3_DefaultScene && t->group == b->id) {
+      if (ch_Scene(t) == d3_DefaultScene && t->group == b->id) {
         init_ShowBody(t, 1, &changed);
         ch_PlaceOnGround(t, 0);
         ch_PlaceTransport(t, 1);
-      } else if (t->scene == d3_DefaultScene)
+      } else if (ch_Scene(t) == d3_DefaultScene)
         init_ShowBody(t, 0, &changed);
       cart = gm_QueryNext();
     }
@@ -4254,7 +4254,7 @@ void init_AfterTownLoad(void) {
     c = ai_Chars;
     do {
       if (AI_SCENE(c) != 0) {
-        if (d3t_SceneIndex(AI_SCENE(c)->scene) == 0 && AI_SCENE(c)->group == -1) {
+        if (d3t_SceneIndex(ch_Scene(AI_SCENE(c))) == 0 && AI_SCENE(c)->group == -1) {
           if (CH_OBJ(AI_SCENE(c))->info == 0 ||
               (ch_Puppet(AI_SCENE(c))->lowPolyBody != 0 && ch_Puppet(AI_SCENE(c))->lowPolyBody->info == 0)) {
             ch_InflateModel(AI_SCENE(c));

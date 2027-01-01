@@ -1555,7 +1555,7 @@ static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
   k = gm_ClockSeason(&ai_Clock);
   if ((((float)ai_Clock.hour < gm_DayEndHours[k] && gm_DayStartHours[k] <= (float)ai_Clock.hour) ||
        bt->kind == gt_DIEBESGILDE || bt->kind == gt_STADTWACHE || bt->kind == gt_FRIEDHOF) &&
-      w >= 0 && AI_SCENE(ch) != 0 && &d3_Scenes_afa5[w] != AI_SCENE(ch)->scene)
+      w >= 0 && AI_SCENE(ch) != 0 && &d3_Scenes_afa5[w] != ch_Scene(AI_SCENE(ch)))
     return w;
   return -1;
 }
@@ -1768,7 +1768,7 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
   if (AI_BLD_VIEW(o)->object != 0) {
     if (dst == 0)
       return 0;
-    if (dst->scene == &d3_Scenes_afa5[0]) {
+    if (ch_Scene(dst) == &d3_Scenes_afa5[0]) {
       door = d3_FindObject(AI_BLD_VIEW((o))->object, 0x100, 0, "dummy_TUER");
       if (door != 0)
         d3_PointToWorld(door, &door->pos, &pos.v);
@@ -3472,7 +3472,7 @@ void sv_ColourBanners(int c) {
   for (o = gm_Query(0, 3, 7, 3, c, 4, 0x1d); o != 0; o = gm_QueryNext()) {
     m = AI_OBJ_VIEW(o)->sceneObj;
     if (m != 0) {
-      d3if_SelectScene(d3t_SceneIndex(m->scene), 1);
+      d3if_SelectScene(d3t_SceneIndex(ch_Scene(m)), 1);
       if (ch != 0 && ch->crestPicture != 0 &&
           (ch->kind == AICHAR_COMPUTER || ai_IsHuman(ch))) {
         set = ch->crestPicture - 0x599;
@@ -4851,7 +4851,7 @@ void sv_RunLocationScripts(AIBLD *a) {
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
     if (c == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->group != a->id || c->lifeState <= 0 ||
-        AI_SCENE(c)->scene != d3_DefaultScene)
+        ch_Scene(AI_SCENE(c)) != d3_DefaultScene)
       continue;
     ok = 0;
     name[0] = 0;
@@ -5279,7 +5279,7 @@ void sv_ShowBubble(CHARACTER *ch, int text, char *name) {
   int i, j;
   SVBUBBLE *b;
 
-  if (ch == 0 || ch->scene != d3_DefaultScene)
+  if (ch == 0 || ch_Scene(ch) != d3_DefaultScene)
     return;
   for (i = 0; i < 0x40; i++) {
     if (sv_BubblesArray[i].ch == ch)
@@ -6517,7 +6517,7 @@ void sv_UpdateBand(void) {
       continue;
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
     AI_SELECTED(c) = 0;
-    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
+    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || ch_Scene(AI_SCENE(c)) != d3_DefaultScene)
       continue;
     obj = CH_OBJ(AI_SCENE(c));
     if (obj->info == 0)
@@ -6578,7 +6578,7 @@ void sv_UpdateBandLed(void) {
       continue;
     bits = ai_LedSelectBits(ai_PlayerId, c);
     AI_SELECTED(c) = 0;
-    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
+    if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || ch_Scene(AI_SCENE(c)) != d3_DefaultScene)
       continue;
     obj = CH_OBJ(AI_SCENE(c));
     if (obj->info == 0)

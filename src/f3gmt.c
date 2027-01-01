@@ -2511,7 +2511,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
           owid = 0;
         else
           owid = ai_Chars[own].crestPicture - 0x599;
-        d3if_SelectScene(d3t_SceneIndex(ob->scene), 1);
+        d3if_SelectScene(d3t_SceneIndex(ch_Scene(ob)), 1);
         if (CH_OBJ(ob)->info == 0)
           ch_InflateModel(ob);
         d3if_SelectTextureSet(ch_Puppet(ob)->transport->obj, ch_Puppet(ob)->transport->obj->info,
@@ -2737,7 +2737,7 @@ void gm_FreeObject(AIOBJ *obj) {
     he_View(job)->exSlot = cm_SendExSetHE(-1, job);
   model = AI_OBJ_VIEW(obj)->sceneObj;
   if (model != 0) {
-    d3if_SelectScene(d3t_SceneIndex(model->scene), 1);
+    d3if_SelectScene(d3t_SceneIndex(ch_Scene(model)), 1);
     ch_Delete(model);
     /* the port's: the original left the view naming the deleted body */
     AI_OBJ_VIEW(obj)->sceneObj = 0;

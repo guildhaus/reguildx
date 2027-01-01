@@ -785,7 +785,7 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   LS_W(c->body, 0x40)
   /* the port's: a body in a building's or a room's scene as in one not loaded: which of them are loaded is each
      machine's (f3init.c init_ObjectUniverse) */
-  if (ch_InTown(c) && c->scene->dirty == 0) {
+  if (ch_InTown(c) && ch_Scene(c)->dirty == 0) {
     D3VECTOR4 pos;
 
     /* the port's: the fourth float, D3OBJECT.flickerEnd, is not the character's and not alike on every machine */
@@ -2827,7 +2827,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
            (cm_ExChrWalkToDummy), whose universe the writer cleared */
         for (w = ch_ActPrev(a); w != 0 && w->type != '3'; w = ch_ActPrev(w))
           ;
-        a->walkToDummy.scene = w != 0 ? w->move.scene : ch_SceneKey(d3t_SceneIndex(ch_ActBody(a)->scene));
+        a->walkToDummy.scene = w != 0 ? w->move.scene : ch_SceneKey(d3t_SceneIndex(ch_Scene(ch_ActBody(a))));
       } else if (a->type == '-' || a->type == 0x3a) {
         /* the port's: the walk on cells too, whose path the writer cleared as well */
         a->walk.retryAt = -1;

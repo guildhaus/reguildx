@@ -1980,7 +1980,7 @@ void cm_CollectSceneChars(void) {
   for (r = cm_Fight->fighters; r < cm_Fight->fighters + 32; r++) {
     if ((intptr_t)p >= (intptr_t)&cm_Fight->sceneChars[31])
       break;
-    if (AI_SCENE(r) != 0 && AI_SCENE(r)->scene == d3_DefaultScene)
+    if (AI_SCENE(r) != 0 && ch_Scene(AI_SCENE(r)) == d3_DefaultScene)
       *p++ = r;
   }
 }
@@ -2239,7 +2239,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   n = 0;
   for (i = 0; i < 32; i++) {
     if (cm_Fight->fighters[i].id != 0xffff && AI_SCENE(&cm_Fight->fighters[i]) != 0 &&
-        AI_SCENE(&cm_Fight->fighters[i])->scene == d3_DefaultScene)
+        ch_Scene(AI_SCENE(&cm_Fight->fighters[i])) == d3_DefaultScene)
       cm_Fight->sceneChars[n++] = &cm_Fight->fighters[i];
   }
   for (i = 0; i < 9; i++) {
@@ -4978,7 +4978,7 @@ void cm_FightTick(void) {
 }
 /* a fight body's action callback (ch.c), with its fight's state, generator and scene */
 void cm_FightActionCB(CHACTION *a) {
-  int k, idx = d3t_SceneIndex(ch_ActBody(a)->scene), was, cur;
+  int k, idx = d3t_SceneIndex(ch_Scene(ch_ActBody(a))), was, cur;
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++)
     if (idx >= 0 && cm_ViewOf(cm_Fights[k])->scene == idx)

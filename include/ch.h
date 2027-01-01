@@ -35,7 +35,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   D3VECTOR pos;
   signed char
       lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
-  D3SCENE *scene; /* 0x88 */
+  int sceneKey; /* 0x88, the body's scene by its key (ch_SceneKey), alike on every machine: ch_Scene, ch_SetScene */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
   unsigned char
       contactSteps; /* 0x8e, path cells the contacts table stays valid for: ch_GetNewPath
@@ -122,6 +122,9 @@ typedef struct CHPUPPET {
   struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
+/* the scene slot of the body's scene key on this machine (ch_SceneSlot) */
+D3SCENE *ch_Scene(const CHARACTER *ch);
+void ch_SetScene(CHARACTER *ch, D3SCENE *scene);
 #define CH_OBJ(ch) (ch_Puppet(ch)->obj)
 /* CHARACTER.flags */
 #define CH_DIRTY 0x0001     /* its position changed */
