@@ -93,6 +93,8 @@ pub const globals = [_]Global{
     .{ .c_name = "cm_PartyRuns", .T = [party.count]party.Run },
     .{ .c_name = "cm_FightStores", .T = [fight.store_count]fight.Fight },
     .{ .c_name = "cm_FightOutcomes", .T = [party.count]fight.Outcome },
+    // the slot a new fight looks for a free one from (cmfight.c cm_FightFreeSlot)
+    .{ .c_name = "cm_FightNext", .T = i32 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

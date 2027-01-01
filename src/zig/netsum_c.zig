@@ -169,6 +169,8 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     // new network game sends none (f3init.c init_StartNetworkGame), a saved one loads the same on every machine
     .{ .global = world.global("ai_MissionMode"), .prefix = "missionMode" },
     .{ .global = world.global("ai_Missions"), .prefix = "missions", .hashed = true },
+    // the slot a new fight looks for a free one from (cmfight.c cm_FightFreeSlot)
+    .{ .global = world.global("cm_FightNext"), .prefix = "fightNext" },
 };
 
 var hashed_row: netsum.Row = .{};

@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10069: the original's 0x1005a with a character's
+0x1006a: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -61,7 +61,8 @@ none.
   place in the running minute (docs/network.md, a loaded game's clock), `ai_HomeChars`, whether the day's town
   routines are due and the applicants' next sex; then the walked generators (`simrng_Generators`: the simulation's
   and the AI's streams), the parties' shared runs (`cm_PartyRuns`) and the fights' stores and outcomes
-  (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run). A run whose party
+  (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run) and the slot a new
+  fight looks from (`cm_FightNext`). A run whose party
   record the load dropped before is dropped with it (cmscene.c `cm_TakeLoadedRuns`); the fights' scenes and views
   start empty (cmfight.c `cm_FightResetViews`).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,

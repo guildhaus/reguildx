@@ -151,9 +151,10 @@ The rules:
 - `cm_FightStores` (CMFIGHT x 9: the slots' fights and the idle store, their fighter copies, their members' orders,
   the flags' holders and the laid bombs), `cm_FightOutcomes` (CMOUTCOME x 96, by the party's record): World. In
   src/zig/world/fight.zig; save: the walk, in `RGXSTAT3` (no save holds a running fight, but an ended fight's
-  outcome waits there for its party's run); netsum: table `fight`. `cm_Fight`, the store
-  selected, and the kept store (cmfight.c `cm_KeptStore`, a shown fight's copied at its end for its end dialog and
-  outro) are View, outside.
+  outcome waits there for its party's run); netsum: table `fight`. `cm_FightNext` (the slot a new fight looks for a
+  free one from): World. In src/zig/world/world.zig; save: the walk, in `RGXSTAT3`; netsum: `fightNext` in `glob`.
+  `cm_Fight`, the store selected, and the kept store (cmfight.c `cm_KeptStore`, a shown fight's copied at its end for
+  its end dialog and outro) are View, outside.
 - `cm_FightViews` (CMFIGHTVIEW x 10, by the fight store): View: the fight's scene slot on this machine and whether
   it shows the fight, by fighter copy the scene object it carries, its body and its selection mark, the thrown bombs
   in flight (their object, path and the cell they fall on), the laid bombs' objects, the flags' objects (their

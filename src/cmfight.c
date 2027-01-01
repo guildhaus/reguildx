@@ -322,7 +322,6 @@ int cm_FightSceneOf(const CMFIGHT *f) { return cm_ViewOf(f)->scene; }
 static int cm_Shown(void) { return cm_ViewOf(cm_Fight)->shown; }
 static int cm_FightCur = CM_FIGHT_IDLE; /* the fight selected (cm_Fight) */
 static int cm_FightDepth;               /* cm_FightEnter's nesting */
-static int cm_FightNext;                /* the slot the next fight looks for a free one from */
 #define CM_AUTOFIGHT_SLOTS 32
 
 /* the store and slot of the fighter copy c in whichever store it is, 0 for a record that is none */
@@ -4790,7 +4789,6 @@ void cm_FightResetViews(void) {
   cm_KeptStore.sim.phase = CM_FIGHT_NONE;
   cm_KeptStore.sim.partyId = -1;
   memset(&cm_KeptStore.end, 0, sizeof(cm_KeptStore.end));
-  cm_FightNext = 0;
   cm_FightDepth = 0;
 }
 
@@ -4799,6 +4797,7 @@ void cm_FightResetAll(void) {
   int k;
 
   cm_FightResetViews();
+  cm_FightNext = 0;
   for (k = 0; k < CM_FIGHTS; k++) {
     cm_Fights[k]->groundSize = 0;
     cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
