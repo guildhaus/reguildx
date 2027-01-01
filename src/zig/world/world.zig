@@ -55,6 +55,7 @@ pub const action = @import("action.zig");
 pub const character = @import("character.zig");
 pub const Character = character.Character;
 pub const Action = action.Action;
+pub const fight = @import("fight.zig");
 /// a global of the World, by its name
 pub const get = storage.get;
 
@@ -81,6 +82,8 @@ pub const globals = [_]Global{
     .{ .c_name = "gm_Markets", .T = [market.count]Market },
     .{ .c_name = "cm_Parties_arr", .T = [party.count]Party },
     .{ .c_name = "cm_PartyRuns", .T = [party.count]party.Run },
+    .{ .c_name = "cm_FightStores", .T = [fight.store_count]fight.Fight },
+    .{ .c_name = "cm_FightOutcomes", .T = [party.count]fight.Outcome },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },
@@ -204,4 +207,5 @@ test {
     _ = proto;
     _ = action;
     _ = character;
+    _ = fight;
 }

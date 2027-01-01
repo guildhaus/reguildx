@@ -358,10 +358,11 @@ shows the cutscenes it owes.
   character fights in one fight at a time, as in the original, which ran one fight at a time. Fights pick their
   fighters apart (a building's workers defend it while some of them raid elsewhere; a gang at a gathering place meets
   two others), so without the wait one character could be in two.
-- A fight's state lives in a store (`CMFIGHT`) with a scene of its own, `D3_FIGHT_SCENE0` + the store's index: the
-  last `D3_FIGHT_SCENES` (55 to 63), which no interior or cutscene takes (d3_tools.c `d3t_FindFreeScene`). There is a
-  store per slot, the kept store and the idle store (cm.h `CMFIGHT`, the original's globals of its one fight). The code
-  reads and writes the store selected in place (`cm_Fight`): a shared path selects the fight's by its slot, the
+- A fight's state lives in a store (`CMFIGHT`) with a scene of its own among the last `D3_FIGHT_SCENES` (55 to 63),
+  which no interior or cutscene takes (d3_tools.c `d3t_FindFreeScene`): `D3_FIGHT_SCENE0` + its slot, else the one
+  the kept fight's presentation leaves free (cmfight.c `cm_FreeFightScene`). There is a store per slot and the idle
+  store (src/zig/world/fight.zig, the original's globals of its one fight), and each machine's kept store (View). The
+  code reads and writes the store selected in place (`cm_Fight`): a shared path selects the fight's by its slot, the
   interface the one this machine shows, else the idle store.
 - Phase 0 is the start dialog: every human member playing is asked, until the intro's length, 120 s and a margin
   have passed (`CM_FIGHT_INTRO_MS`); the attacker's 1 settles, a raided defender's 10 / 50 / 90 offers that share.
@@ -381,8 +382,9 @@ shows the cutscenes it owes.
   weapon loss, the carts' goods, the capture's choice (the human's answer, the computer's roll), the guards' bars and
   bounty. Then it carries the fighters' health back (`cm_FightClose`) and drops the bodies and the scene, which is free
   again (`d3if_FreeScene`), unless this machine shows the fight: then its copies become local (`ch_MakeLocal`) and its
-  store swaps with the kept store (`cm_FightKeep`), so that the end dialog and the outro show them where they are,
-  while the slot, free on every machine, takes the store that was kept.
+  store and view are copied to the kept store (`cm_FightKeep`), their bodies' objects and the scene list repointed to
+  the kept copies, so that the end dialog and the outro show them where they are. The slot's store ends alike on
+  every machine, its view empty.
 - What every machine booked is netsum's fight outcome by the party's record (`cm_FightOutcome`): the winner, the
   start's loot, the health carried back, the weapons lost, the end's choice and value.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the

@@ -6807,8 +6807,8 @@ int cm_RemovePartyMember(int id, int who) {
   }
   if (cm_FightSelectParty(id)) {
     for (i = 0; i < 16; i++) {
-      if (cm_Fight->cuts[i].memberId == who) {
-        cm_Fight->cuts[i].memberId = -1;
+      if (cm_Fight->orders[i].memberId == who) {
+        cm_Fight->orders[i].memberId = -1;
         break;
       }
     }

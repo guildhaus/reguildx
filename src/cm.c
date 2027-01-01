@@ -5799,8 +5799,8 @@ int cm_ExFightOrder(G17MSG *m, G17STAT *s) {
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_Fight->cuts[i].memberId == m->cutEntry.memberId) {
-      rec = &cm_Fight->cuts[i];
+    if (cm_Fight->orders[i].memberId == m->cutEntry.memberId) {
+      rec = &cm_Fight->orders[i];
       c = cm_FindFighter(m->cutEntry.entry.charId);
       if (c == 0)
         c = gm_FindChar(m->cutEntry.entry.charId);
@@ -5832,8 +5832,8 @@ int cm_ExFightOrderUpdate(G17MSG *m, G17STAT *s) {
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_Fight->cuts[i].memberId == m->cutEntry.memberId) {
-      r = cm_FightOrderSlot(&cm_Fight->cuts[i],
+    if (cm_Fight->orders[i].memberId == m->cutEntry.memberId) {
+      r = cm_FightOrderSlot(&cm_Fight->orders[i],
                           cm_FindFighter(m->cutEntry.entry.charId));
       if (r->state == m->cutEntry.entry.state) {
         if (r->state != 2 || r->stateArg == m->cutEntry.entry.stateArg)

@@ -150,12 +150,16 @@ The rules:
   netsum: no.
 - `ai_NSites`, `ai_Bauplaetze` (the building sites, G15BK x 16, `AI_SITES`): World. In rdroad.c; save:
   `ls_WriteBuildings`; netsum: no.
-- `cm_FightStores` (CMFIGHT x 10: the fights, their fighter copies, orders and bombs) and their outcomes: World. In
-  cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
+- `cm_FightStores` (CMFIGHT x 9: the slots' fights and the idle store, their fighter copies, their members' orders,
+  the flags' holders and the laid bombs), `cm_FightOutcomes` (CMOUTCOME x 96, by the party's record): World. In
+  src/zig/world/fight.zig; save: no: no save holds a running fight; netsum: table `fight`. `cm_Fight`, the store
+  selected, and the kept store (cmfight.c `cm_KeptStore`, a shown fight's copied at its end for its end dialog and
+  outro) are View, outside.
 - `cm_FightViews` (CMFIGHTVIEW x 10, by the fight store): View: the fight's scene slot on this machine and whether
   it shows the fight, by fighter copy the scene object it carries, its body and its selection mark, the thrown bombs
   in flight (their object, path and the cell they fall on), the laid bombs' objects, the flags' objects (their
-  holders are the store's, `CMFIGHT.holders`) and the boots' model. In cmfight.c; save: no; netsum:
+  holders are the store's, `CMFIGHT.holders`), the boots' model, the sides' roles that pick the voices and AUTOPLAY's
+  clock of each fighter's next order. In cmfight.c; save: no; netsum:
   `ware` in the fighter's row, whether it carries one; the body's place and action; the thrown bombs' cells and
   objects' places, the scene's ground and walk map in the fight's row.
 - `cm_SceneLists` (AICHAR * x 32 x 10, by the fight store, `ai_SceneCharsEntries` while it is selected): Derived: the

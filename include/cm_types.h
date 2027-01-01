@@ -136,61 +136,7 @@ typedef struct
 } G17GEBMSG;
 typedef char cm_AssertG17GEBMSG[sizeof(G17GEBMSG) == 0x25 ? 1 : -1];
 
-typedef struct
-    CMFIGHTORDER { /* 0x2c bytes, a fighter's current order in its member's state (messages 0x50 / 0x51
-                    copy one whole); also the fighter slot of a fight command (message 0x55,
-                    G17FIGHTMSG.slot, cm_FighterAct: charId the fighter, state the command's
-                    activity, stateArg the target, x / z the attacked place, turn a blow struck) */
-  int charId; /* 0x00, the character's netId, -1 when free */
-  int state; /* 0x04, 0 frees the slot (cm_ExFightOrder); message 0x51 updates only an entry
-                in the same state */
-  int orderSlot; /* 0x08, the send slot of the order message for the entry (cm_OrderAttack's
-                    result), -1: none; cm_GetSlotState tells whether it is still pending */
-  unsigned char
-      stepSent; /* 0x0c, the order's first step is under way: the walk to its cell ordered, the throw's cell
-                   fixed (cm_RunCutOrders); cleared before an order is copied in (cm_OrderAttack) */
-  char pad0d[3];
-  union { /* 0x10, by state */
-    struct {
-      int stateArg; /* 0x10, in state 2 message 0x51 also has to match it; in state 2 the netId of
-                       the partner the fighter turns towards (cm_UpdateSceneChars), 0 for an
-                       attack on a ground cell (cm_OrderAttack); in states 1 / 3 / 7 with x the
-                       cell walked to (cm_RunCutOrders); a fight command's target */
-      int x; /* 0x14, in state 2 the ground cell attacked (cm_OrderAttack: weapon kinds
-                0x15e .. 0x176; where a pot or a bomb is thrown) */
-      int z; /* 0x18 */
-      unsigned char
-          held; /* 0x1c, cm_OrderAttack sets it for the formation types 1 .. 3 (AICHAR.formation);
-                   reasoned name: the fighter holds its place (it does not walk to its target,
-                   cm_Attack) */
-      unsigned char
-          turn; /* 0x1d, in state 2: nonzero, the fighter turns towards stateArg (cm_UpdateSceneChars);
-                   the target is in reach (cm_RunCutOrders); in a fight command a blow is
-                   struck (a bomb thrown); 0x1e .. 0x1f unused */
-    };
-    char dummy
-        [0x10]; /* 0x10, in states 4 / 6 the name of the dummy object gone to (cm_RunCutOrders), in
-                   a fight command the escape dummy's name (cm_PlantEscapeFlag) */
-  };
-  union { /* 0x20, by state */
-    struct {      /* state 2 and the fight command */
-      int hit;          /* 0x20, the blow lands (the pot is laid) */
-      int damage;       /* 0x24 */
-      int targetHealth; /* 0x28, the target's new health (its AICHAR.healthOffset) */
-    };
-    struct {     /* state 4 */
-      int cellX; /* 0x20, the cell walked to near the dummy */
-      int cellZ; /* 0x24 */
-    };
-    struct { /* state 6 */
-      unsigned char
-          storeX; /* 0x20, the cell of the goods store walked to */
-      unsigned char storeZ; /* 0x21 */
-      unsigned char
-          storeStep; /* 0x22, 0 to the dummy, 1 to the store, 2 back */
-    };
-  };
-} CMFIGHTORDER;
+/* CMFIGHTORDER: world.h (src/zig/world/fight.zig) */
 typedef char cm_AssertCMFIGHTORDER[sizeof(CMFIGHTORDER) == 0x2c ? 1 : -1];
 
 typedef struct
@@ -400,37 +346,7 @@ typedef struct
 } G17FIGHTORDERMSG;
 typedef char cm_AssertG17FIGHTORDERMSG[sizeof(G17FIGHTORDERMSG) == 0x34 ? 1 : -1];
 
-typedef struct
-    CMMEMBERSTATE { /* 0x35c bytes, cm_MemberStates[16]: a party member's state in the running party (a fight's
-                       orders, a council member's vote, a duel's round), received whole by cm_ExMemberState */
-  char pad00[4];
-  int ready;      /* 0x04, "Ready" in cm_ExMemberState's trace */
-  int valid;      /* 0x08, "Valid" */
-  int textShown;  /* 0x0c, its text is printed (cm_ShowPartyTexts); cleared when the state is received */
-  int memberId;   /* 0x10, the member's netId (CMPARTY.members), "PlayerId" in the trace */
-  char text
-      [0x80]; /* 0x14, in a session: the member's answer text (shown by 0x4e37a0, cleared by the member callbacks) */
-  union {
-    CMFIGHTORDER entries[16]; /* 0x94, of a fight */
-    struct
-    { /* 0x94, of a council session (the member callbacks cm_SessionAskPlayer / cm_SessionAskAI,
-         cm_RunCouncilSession counts them) */
-      int answer; /* 0x94, mode 1: 0 yes, 1 no, 2 abstain; mode 2: the netId voted for; -1 none */
-      union {
-        int click; /* 0x98, how it was given (1 / 2 pick the remark texts) */
-        float
-            amount; /* 0x98, of a trial's plea: the amount the plan record takes as unk0c */
-      };
-      int observer; /* 0x9c, 1: a present member without a vote (no answer is asked) */
-    } session;
-    struct { /* 0x94, of a duel (cm_DuelRound, cut_MainDuell) */
-      unsigned char
-          round; /* 0x94, the round the player chose: 2 insult, 3 roll, 4 pistol shot */
-    } duel;
-  };
-  int result; /* 0x354, the fight's result: 0 settled (the loot sent), 1 not (cm_FightResult) */
-  int lootValue; /* 0x358, the loot value of a settled fight (cm_FightResult, cm_FightLootValue) */
-} CMMEMBERSTATE;
+/* CMMEMBERSTATE: world.h (src/zig/world/fight.zig) */
 typedef char cm_AssertCMMEMBERSTATE[sizeof(CMMEMBERSTATE) == 0x35c ? 1 : -1];
 
 typedef struct

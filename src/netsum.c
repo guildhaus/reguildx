@@ -819,7 +819,7 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   ns_Int(r, "loot", cm_Fight->sim.loot);
   n = cm_Fight->rec.used;
   for (i = 0; i < n && i < CM_FIGHT_MEMBERS; i++)
-    ns_Hex(r, "orders", ns_Fnv32(cm_Fight->cuts[i].entries, sizeof(cm_Fight->cuts[i].entries)));
+    ns_Hex(r, "orders", ns_Fnv32(cm_Fight->orders[i].entries, sizeof(cm_Fight->orders[i].entries)));
   for (i = 0; i < cm_Fight->sim.nWares; i++) {
     ns_Int(r, "ware", cm_Fight->sim.wares[i].objId);
     ns_Int(r, "holder", cm_Fight->sim.wares[i].holder);

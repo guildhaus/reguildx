@@ -276,8 +276,8 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             other = 0;
             n = cm_Fight->rec.used;
             for (i = 0; i < n; i++) {
-              if (cm_Fight->rec.members[i] != -1 && rec != &cm_Fight->cuts[i]) {
-                other = &cm_Fight->cuts[i];
+              if (cm_Fight->rec.members[i] != -1 && rec != &cm_Fight->orders[i]) {
+                other = &cm_Fight->orders[i];
                 break;
               }
             }

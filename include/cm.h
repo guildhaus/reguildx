@@ -1015,79 +1015,9 @@ typedef enum {
 #define CM_FIGHT_CARTS 3    /* CMPARTY.fight.carts */
 #define CM_CART_WARES 3     /* the goods of a cart the scene shows as "WARE_0<n>" (cm_SetupFightScene) */
 #define CM_FIGHT_WARES (CM_FIGHT_CARTS * CM_CART_WARES)
-/* the port's: a good's holder in the fight (cmfight.c cm_WareHolder), where the original wrote AIOBJ.belongsTo */
-typedef struct CMFIGHTWARE {
-  int objId;
-  int holder;
-} CMFIGHTWARE;
-typedef struct CMFIGHTSIM {
-  CMFIGHTPHASE phase;
-  int partyId;           /* the last fight built, kept after its end for its presentation */
-  unsigned int clock;    /* the simulation's ticks since its start */
-  unsigned int ordersAt; /* the clock of the computers' next orders (cm_GiveFightOrders) */
-  int settled;           /* the start dialog settled it: no fight */
-  int loot;              /* the start dialog's loot (cm_FightLootValue): -1 a refused offer */
-  int nWares;
-  CMFIGHTWARE wares[CM_FIGHT_WARES];
-} CMFIGHTSIM;
-/* the port's: what a fight booked, for netsum's fight table, by its party's record until another party takes the
-   record (cmfight.c cm_FightOutcome): its winner, the start dialog's loot, each fighter's health carried back, the
-   weapons lost and the end's choice and value */
-typedef struct CMOUTCOME {
-  int set; /* 0: none */
-  int party;
-  int winner;
-  int loot;
-  int nHealth;
-  int health[2 * 32]; /* netId, the health added */
-  int nLost;
-  int lost[32]; /* netIds */
-  int end;      /* the capture's choice, -1 none */
-  int endValue; /* the loot, robbery or bounty the end booked */
-} CMOUTCOME;
-/* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the
-   members' machines: the bookings move the carts' and the stores' goods at once, where the original's dialog listed
-   them before its owner's messages moved them */
 #define CM_END_GOODS 48
-typedef struct CMFIGHTEND {
-  int booked;
-  int choice; /* the capture: the attacker's (cm_MessageBox's n) or the computer's k; -1 none */
-  int money;  /* the robbery's share of the defender's money */
-  int nGoods; /* the robbery's goods: id, count */
-  int goods[CM_END_GOODS][2];
-  int nCart; /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
-  int cart[CM_END_GOODS][3];
-} CMFIGHTEND;
 /* a fight's walk map's cells at most: the original's bound of a scene's saved ground (ch.c ch_arGround1) */
 #define CM_FIGHT_GROUND 65536
-/* a bomb laid in a fight (cm_LayBomb); its object "ob_BOMBE" is the fight's View's */
-typedef struct CMBOMB {
-  int laid;          /* 0: a free slot */
-  unsigned int time; /* the fight's clock when it was laid */
-  float x, y, z;     /* where it lies */
-} CMBOMB;
-#ifndef WORLD_OPAQUE /* the sim's translation takes no record with a character by value */
-/* the port's: a fight's state (docs/simulation.md, the fight between machines), the original's globals of its one
-   fight; cmfight.c keeps one store per fight slot, the kept one and the idle one */
-typedef struct CMFIGHT {
-  CMFIGHTSIM sim;
-  CMPARTY rec; /* the party record as the fight opened, its gone characters dropped */
-  struct AICHAR fighters[32];
-  CMMEMBERSTATE cuts[CM_FIGHT_MEMBERS]; /* the members' orders: the fight's own, apart from cm_MemberStates */
-  unsigned int attacker, defender; /* the sides' leaders by their sideId (cm_SideId) */
-  unsigned int winner;
-  unsigned int rng;                   /* cm_CutRandom's generator while the fight's code runs */
-  int nFlags; /* the flags the scene's dummies got (cm_PlaceFlagObjects), their objects the fight's View's */
-  int holders[32]; /* by flag: the fighter who took it, his place in fighters plus 1, 0 none */
-  CMBOMB bombs[32];
-  float cellScale, defenseFactor;
-  int paused, orderTicks, attackerRole, defenderRole;
-  unsigned int autoAt[32];
-  CMOUTCOME outcome;
-  int groundSize; /* its walk map's size as built, 0 none */
-  int ground[CM_FIGHT_GROUND]; /* its walk map's ground types as built (cm_FightGround) */
-  CMFIGHTEND end;
-} CMFIGHT;
 /* the store selected: the fight whose code runs, else the one this machine shows, else the idle store */
 extern CMFIGHT *cm_Fight;
 /* the selected fight's sides' leaders and its winner, 0 none */
@@ -1095,7 +1025,6 @@ struct AICHAR *cm_FightAttacker(void);
 struct AICHAR *cm_FightDefender(void);
 struct AICHAR *cm_FightWinner(void);
 int cm_FightSceneOf(const CMFIGHT *f); /* this machine's scene slot of the fight, -1 none (cmfight.c CMFIGHTVIEW) */
-#endif
 /* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_MemberStates */
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its
    effects, applied on this machine at the step's end, as every machine of the fight makes them (cm_FightQueue) */
