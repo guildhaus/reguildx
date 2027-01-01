@@ -612,6 +612,7 @@ static int cm_ApplyRemoveGoods(int objId, int item);
 static int cm_ApplyFieldDeltas(void *fields);
 static int cm_ApplySetField(void *msg);
 static int cm_ApplyFloatDelta(void *msg);
+static int cm_ApplyRelations(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1569,6 +1570,7 @@ int cm_SendFloatDelta(int id, int field, float delta) {
 
 int cm_SendRelations(int subject, int viewer, int delta, int kind) {
   G17MSG m;
+  int slot;
 
   m.rel.subject = subject;
   m.rel.viewer = viewer;
@@ -1577,6 +1579,9 @@ int cm_SendRelations(int subject, int viewer, int delta, int kind) {
   m.rel.kind = kind;
   m.rel.scale = ai_DifficultyScale;
   m.rel.level = (int)ai_DifficultyValue;
+  slot = cm_CallHere(CMMSG_RELATIONS, cm_ApplyRelations, &m.rel);
+  if (slot != -2)
+    return slot;
   return cm_QueueSend(&m);
 }
 /* 0x4c4b70, message 0x1c: msg (0xf8 bytes, AIMSG) as a long message; zeros at 0x38..0x57 become -1 */
@@ -3631,16 +3636,26 @@ static int cm_ApplyFloatDelta(void *msg) {
    kept in -0x7f..0x7f */
 
 int cm_ExRelations(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyRelations(&m->rel);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the opinion change of msg (a G17RELMSG), its ids resolved in it; 1: no such viewer or subject */
+static int cm_ApplyRelations(void *msg) {
+  G17RELMSG *rel = msg;
   int subject, viewer, kind, i, j, v, hi, lo, dn, dp;
   unsigned int n, vi, si;
 
-  subject = cm_ResolveId(m->rel.subject);
-  m->rel.subject = subject;
-  viewer = cm_ResolveId(m->rel.viewer);
-  kind = m->rel.kind;
-  m->rel.viewer = viewer;
+  subject = cm_ResolveId(rel->subject);
+  rel->subject = subject;
+  viewer = cm_ResolveId(rel->viewer);
+  kind = rel->kind;
+  rel->viewer = viewer;
   if (kind == 4) {
-    n = min(max(m->rel.level, 0), 4);
+    n = min(max(rel->level, 0), 4);
     if (n == 4) {
       hi = 0x28;
       lo = -0x73;
@@ -3691,7 +3706,7 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
       for (j = 0; j < 0x300; j++)
         if ((int)ai_Chars[j].netId != v)
           ai_OpinionMemory[j][vi] =
-              (signed char)(int)(ai_OpinionMemory[j][vi] * m->rel.scale);
+              (signed char)(int)(ai_OpinionMemory[j][vi] * rel->scale);
     } else {
       for (si = 0; si < 0x300; si++)
         if ((int)ai_Chars[si].netId == subject)
@@ -3701,26 +3716,24 @@ int cm_ExRelations(G17MSG *m, G17STAT *s) {
       if (kind == 2) {
         v = ai_Opinions[si][vi];
         ai_OpinionMemory[si][vi] = 0;
-        v += m->rel.delta;
+        v += rel->delta;
         v = min(max(-0x7f, v), 0x7f);
         ai_Opinions[si][vi] = (signed char)v;
       } else if (kind == 1) {
-        v = ai_Opinions[si][vi] + m->rel.delta;
+        v = ai_Opinions[si][vi] + rel->delta;
         v = min(max(-0x7f, v), 0x7f);
         ai_Opinions[si][vi] = (signed char)v;
-        if (m->rel.delta >= 0)
+        if (rel->delta >= 0)
           v /= 2;
         v += ai_OpinionMemory[si][vi];
         ai_OpinionMemory[si][vi] = (signed char)min(max(-0x7f, v), 0x7f);
       } else if (kind == 0) {
-        v = ai_Opinions[si][vi] + m->rel.delta;
+        v = ai_Opinions[si][vi] + rel->delta;
         v = min(max(-0x7f, v), 0x7f);
         ai_Opinions[si][vi] = (signed char)v;
       }
     }
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c85c0, handler of type 0x1c: creates the job / message box of the long message (AIMSG, 0xf8 bytes copied
