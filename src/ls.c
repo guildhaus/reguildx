@@ -205,7 +205,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   ls_IdsToRefs();
   return 1;
 }
-/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version 0x1005c (kept in ls_Version), the
+/* 0x5194c0, writes the save game header (LSHDR) field by field to f: the version LS_VERSION (kept in ls_Version), the
    flags (the argument), the home town's slot (its name, the two words +0x40 / +0x44, the byte +0x48), ai_NumPlayers,
    the clock, then the player's character (its texts +0x30 / +0x40, the bytes +0xc, the word +0x54, the bytes +0x164 /
    +0x166 / +0xd, its worth through gm_GetWorth / gm_ConvertMoney and the byte +9) or, without one (ai_PlayerId
@@ -607,7 +607,7 @@ int ls_WriteCharacters(VFSFILE *f) {
   int none;
   int model;
   int cnt;
-  int i;
+  int i, k;
   AICHAR *c;
 
   none = -1;
@@ -667,7 +667,11 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(c->relatives, 0x20)
       LS_W(&c->pregnancy, 4)
       LS_W(c->skills, 5)
-      LS_W(c->desires, 0xa8)
+      for (k = 0; k < AI_DESIRES; k++) {
+        LS_W(&c->desires[k].growth, 4)
+        LS_W(&c->desires[k].decay, 4)
+        LS_W(&c->desires[k].value, 4)
+      }
       LS_W(&c->professionTitle, 1)
       LS_W(&c->staffKind, 1)
       LS_W(&c->officeKind, 1)
@@ -708,7 +712,10 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->donated, 4)
       LS_W(&c->collectionChance, 1)
       LS_W(&c->heldRounds, 1)
-      LS_W(&c->workSet, sizeof(c->workSet))
+      LS_W(&c->workSet.flags, 4)
+      LS_W(&c->workSet.budget, 4)
+      LS_W(&c->workSet.prod, 4)
+      LS_W(&c->workSet.target, 4)
       LS_W(&c->roundDeeds, 4)
       LS_W(&c->standing, 4)
       LS_W(&c->elections, 2)
@@ -1804,11 +1811,11 @@ static void ls_ReadGameState(VFSFILE *h) {
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
                tb_GameTicks, s.minuteUnits, s.simDraws);
 }
-/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 .. 0x1005c; an
-   earlier one than LS_VERSION only of a city, ls_LoadCity) and the fixed globals, then the readers of the subsystems in
-   the writer's order (a map-only save, header flag 2, stops after the scene); a failed reader closes the file (the late
-   ones also free cm_LoadBuf) and returns 0. At the end the town scene is prepared and the save path kept in
-   ls_stPathSave. Returns 1 */
+/* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 ..
+   LS_VERSION; an earlier one than LS_VERSION only of a city, ls_LoadCity) and the fixed globals, then the readers
+   of the subsystems in the writer's order (a map-only save, header flag 2, stops after the scene); a failed reader
+   closes the file (the late ones also free cm_LoadBuf) and returns 0. At the end the town scene is prepared and the
+   save path kept in ls_stPathSave. Returns 1 */
 static int ls_LoadGameFrom(VFSFILE *h);
 
 static int ls_LoadGameFile(VFSFILE *f);
@@ -2420,7 +2427,7 @@ int ls_ReadPlayerRecords(VFSFILE *f) {
 
 int ls_ReadCharacters(VFSFILE *f) {
   int cnt;
-  int i;
+  int i, k;
   unsigned short
       id;    /* the id word at the start of a record: it picks the record */
   int model; /* the body's place in the save's order: not kept, the bodies name their owners (ls_ReadSceneRecords) */
@@ -2474,7 +2481,11 @@ int ls_ReadCharacters(VFSFILE *f) {
     if (ls_Version >= 0x10024)
       LS_R(&c->pregnancy, 4)
     LS_R(c->skills, 5)
-    LS_R(c->desires, 0xa8)
+    for (k = 0; k < AI_DESIRES; k++) {
+      LS_R(&c->desires[k].growth, 4)
+      LS_R(&c->desires[k].decay, 4)
+      LS_R(&c->desires[k].value, 4)
+    }
     LS_R(&c->professionTitle, 1)
     LS_R(&c->staffKind, 1)
     LS_R(&c->officeKind, 1)
@@ -2507,7 +2518,10 @@ int ls_ReadCharacters(VFSFILE *f) {
     LS_R(&c->donated, 4)
     LS_R(&c->collectionChance, 1)
     LS_R(&c->heldRounds, 1)
-    LS_R(&c->workSet, sizeof(c->workSet))
+    LS_R(&c->workSet.flags, 4)
+    LS_R(&c->workSet.budget, 4)
+    LS_R(&c->workSet.prod, 4)
+    LS_R(&c->workSet.target, 4)
     if (ls_Version >= 0x1005c) {
       LS_R(&c->roundDeeds, 4)
       LS_R(&c->standing, 4)
@@ -3511,7 +3525,7 @@ int ls_SendGame(char *name) {
 
 /* 0x520b80, takes the save game that arrived over the network: waits (pumping messages and the network) until
    cm_LoadBuf holds all cm_dwLoadSize bytes, opens it as a memory file, reads its header and, only for a network start
-   (header flag bit 1) of a version up to 0x1005c, the globals as ls_LoadGame does (the id counters, the clock, the
+   (header flag bit 1) of a version up to LS_VERSION, the globals as ls_LoadGame does (the id counters, the clock, the
    own player and its character, the counters, the update block, the party / crime ids
    by version), then the objects, buildings, player records and characters (the characters of kind 6 become kind
    5), the town slots, the Aemter (from 0x10045), the scene (unless header flag bit 2) and the fix-up. Closes the

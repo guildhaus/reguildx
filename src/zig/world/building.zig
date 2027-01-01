@@ -109,6 +109,8 @@ pub const Building = extern struct {
     pub const c_name = "AIBLD";
     pub const c_pack = 1;
     pub const c_anonymous = .{"data"};
+    /// what netsum names a reference to it by (reflect.zig)
+    pub const stable_id = "id";
 
     /// its type, an index of ai_BldProtos (the gb_* defines); 0 a free slot
     type: u8 = 0,

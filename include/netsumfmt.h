@@ -110,6 +110,8 @@ void ns_WorldCompare(int t, int i, NSROW *old);
 void ns_EventFields(NSROW *r, int slot);
 /* the fields of the action a (CHACTION, of either pool) into r, walked from its type, by their names after "act." */
 void ns_ActionFields(NSROW *r, const void *a);
+/* the fields of the character record c (AICHAR) into r, walked from its type */
+void ns_CharFields(NSROW *r, const void *c);
 /* reads the NETSUM flags of the command line: 0 when it has none, else 1, *detail NETSUMDETAIL, and the prefix
    copied to prefix (size bytes) when it has one that fits */
 int ns_Command(const char *cmd, int *detail, char *prefix, int size);

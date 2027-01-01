@@ -1,9 +1,12 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1005c: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
-flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, and
-the port's blocks appended to a full save (`LS_VERSION`). A network game of an earlier version is refused at its start
+0x1005d: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
+characters' fields one by one (`ls_WriteCharacters`), and the port's blocks appended to a full save (`LS_VERSION`). A
+single player save's message queues may hold a message that sets a character's field by its offset in the record (cm.c
+`cm_AddFieldValues`), the offset of the record's layout (src/zig/world/character.zig): a save of an earlier version
+holds another layout's offsets. A network game of an earlier version is refused at its start
 (f3init.c `init_JoinNetworkGame`), and so is any other save of an earlier version (ls.c `ls_LoadGameFrom`). A city
 file of a new game (`ls_LoadCity`, a network game's city by `ls_ReceiveGame`) may be of an earlier version: its
 actions are all free and its characters start without flags. A refused save shows the box of a wrong version and the

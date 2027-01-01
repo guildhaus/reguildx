@@ -280,6 +280,12 @@ export fn ns_ActionFields(r: *NSROW, a: *const world.Action) callconv(.c) void {
     world.putNetsumRowAs(rowOf(r), world.Action, a, "act.");
 }
 
+/// the fields of the character c (of ai_Chars) into r
+export fn ns_CharFields(r: *NSROW, c: *const world.Character) callconv(.c) void {
+    if (@import("builtin").is_test) return;
+    world.putNetsumRow(rowOf(r), world.Character, c);
+}
+
 /// The minute's lines: its summary line and notes, its detail lines (the field changes since the last minute) and,
 /// in a key minute, every field of every entry in use (`key`), which a record can start from. ns_MinuteEnd writes
 /// them to the files and keeps them in the ring.

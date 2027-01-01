@@ -202,7 +202,7 @@ fn refId(comptime globals: []const c_header.Global, comptime F: type, r: F) u32 
     const T = F.Target;
     if (r == .none) return ref_none;
     const table = comptime for (globals) |g| {
-        if (g.T == [@typeInfo(g.T).array.len]T) break g;
+        if (@typeInfo(g.T) == .array and @typeInfo(g.T).array.child == T) break g;
     } else @compileError(@typeName(T) ++ ": no table of the World holds it");
     const target = r.get(storage.get(table)) orelse return ref_dead;
     return @bitCast(@as(i32, @field(target, T.stable_id)));

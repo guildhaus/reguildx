@@ -63,14 +63,6 @@
 
 #define NS_BAD_PTR 0xfffffffeu /* a pointer to none of the records it should point to */
 
-static unsigned int ns_BldId(const AIBLD *b) {
-  if (b == 0)
-    return 0xffffffffu;
-  if (b < ai_Buildings || b >= ai_Buildings + AI_MAX_BUILDINGS)
-    return NS_BAD_PTR;
-  return (unsigned int)b->id;
-}
-
 static unsigned int ns_JobId(const HEEVENT *j) { return j != 0 ? (unsigned int)j->id : 0xffffffffu; }
 
 /* ---- the objects ----------------------------------------------------------------------------------------------- */
@@ -231,12 +223,6 @@ static void ns_ObjRow(NSROW *r, const AIOBJ *o, const NSOBJPLACE *p) {
 
 /* ---- the entries ---------------------------------------------------------------------------------------------- */
 
-/* NS_CHF_STAFF: the round's "staff checked" of a master and his workers (ai.c ai_CheckFreeStaff, ai_SendFreeSpies; a
-   crime master's ai_CheckFreeThieves, ai_SendFreeThieves), alike where the master runs on every machine.
-   NS_CHF_MASTER: the round's bits of a master's AI, alike there too */
-#define NS_CHF_STAFF AI_DEED_STAFF_CHECKED
-#define NS_CHF_MASTER (AI_DEED_MASTER_DONE | AI_DEED_DEPOSITS_ORDERED)
-
 /* a body's shared place (docs/simulation.md, interiors): its scene by its key (a building's or a room's interior,
    whose slot is each machine's), its shared queue by each action's type, count and stop, whose head is what the body
    does there, its spot in its building (ch.c ch_SendToSpot) and the object in its right hand, which the saves hold. A
@@ -300,96 +286,17 @@ static void ns_CollectWorth(void) {
 }
 
 static void ns_CharRow(NSROW *r, const AICHAR *c) {
-  ns_Uint(r, "id", c->id);
-  ns_Uint(r, "kind", c->kind);
-  ns_Uint(r, "netId", c->netId);
-  ns_Uint(r, "lifeState", c->lifeState);
-  ns_Uint(r, "sex", c->sex);
-  ns_Uint(r, "age", c->age);
-  ns_Uint(r, "faith", c->faith);
-  ns_Uint(r, "titleLevel", c->titleLevel);
-  ns_Float(r, "birthVitality", -1, c->birthVitality);
-  ns_Float(r, "vitalityLoss", -1, c->vitalityLoss);
-  ns_Float(r, "adultVitality", -1, c->adultVitality);
-  ns_Float(r, "vitality", -1, c->vitality);
-  ns_Float(r, "adultAge", -1, c->adultAge);
-  ns_Int(r, "healthOffset", c->healthOffset);
-  ns_Int(r, "deathYear", c->deathYear);
-  ns_Hex(r, "ailments", c->ailments);
-  ns_Str(r, "first", c->firstName, sizeof(c->firstName));
-  ns_Str(r, "family", c->familyName, sizeof(c->familyName));
-  ns_Uint(r, "familyId", c->familyId);
-  ns_Int(r, "crestPicture", c->crestPicture);
-  ns_Uint(r, "generation", c->familyGeneration);
-  ns_Ints(r, "relatives", c->relatives, 8);
-  ns_Float(r, "pregnancy", -1, c->pregnancy);
-  ns_Bytes(r, "skills", c->skills, 5);
-  ns_Floats(r, "desires", &c->desires[0].growth, AI_DESIRES * 3);
-  ns_Uint(r, "professionTitle", c->professionTitle);
-  ns_Uint(r, "staffKind", c->staffKind);
-  ns_Uint(r, "officeKind", c->officeKind);
-  ns_Uint(r, "prevOffice", c->prevOffice);
-  ns_Uint(r, "appliedOffice", c->appliedOffice);
-  ns_Uint(r, "secondOffice", c->secondOffice);
-  ns_Int(r, "workplace", (int)ns_BldId(ai_BuildingOf(c->workplace)));
-  ns_Int(r, "residence", (int)ns_BldId(ai_BuildingOf(c->residence)));
-  ns_Int(r, "jobDays", c->jobDays);
+  ns_CharFields(r, c);
   ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);
-  ns_Uint(r, "jobKind", c->jobKind);
-  ns_Int(r, "picture", c->portrait);
-  ns_Int(r, "apPerRoundShown", c->apPerRoundShown);
-  ns_Int(r, "ap", c->actionPoints);
-  /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `ap` on every machine, and
-     its player's machine takes their cost, money, at the round change (main_BeginPlayerRound) */
+  /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `actionPoints` on every machine,
+     and its player's machine takes their cost, money, at the round change (main_BeginPlayerRound) */
   ns_Int(r, "apIncome", ns_ApIncome[c - ai_Chars]);
   ns_Int(r, "apEventCost", ns_ApEventCost[c - ai_Chars]);
   ns_Int(r, "apRounds", ns_ApRounds[c - ai_Chars]);
-  ns_Int(r, "goodsBought", c->goodsBought);
-  ns_Int(r, "earnings", c->earnings);
-  ns_Int(r, "kontorOwnDirection", c->kontorOwnDirection);
-  ns_Int(r, "kontorOtherDirection", c->kontorOtherDirection);
-  ns_Int(r, "inheritance", c->inheritance);
-  ns_Int(r, "donated", c->donated);
-  ns_Uint(r, "collectionChance", c->collectionChance);
-  ns_Uint(r, "heldRounds", c->heldRounds);
-  ns_Uint(r, "formation", c->formation);
-  ns_Uint(r, "weaponWear", c->weaponWear);
-  ns_Hex(r, "roundDeeds", c->roundDeeds & ~(NS_CHF_STAFF | NS_CHF_MASTER));
-  ns_Hex(r, "standing", c->standing);
-  ns_Hex(r, "elections", c->elections);
-  ns_Float(r, "loyalty", -1, c->loyalty);
-  ns_Ints(r, "worthHistory", c->worthHistory, 4);
-  ns_Float(r, "moneyDesireRate", -1, c->moneyDesireRate);
-  ns_Hex(r, "aiConduct", c->aiConduct);
-  ns_Hex(r, "goodsMask", c->goodsMask);
-  ns_Int(r, "avatarId", c->avatarId);
-  ns_Str(r, "ownName", c->ownName, sizeof(c->ownName));
-  ns_Int(r, "feudRival", c->feudRival);
-  ns_Uint(r, "actionMask", c->actionMask);
-  /* the desires' pick (ai_GrowDesires, every machine) and the AI's choice and feud, every machine's (ai.c
-     ai_MasterUpdate) */
-  ns_Uint(r, "currentDesire", c->currentDesire);
-  ns_Uint(r, "prevAction", c->prevAction);
-  ns_Uint(r, "action", c->action);
-  ns_Int(r, "feudStartMemory", c->feudStartMemory);
-  ns_Uint(r, "feudStep", c->feudStep);
-  ns_Uint(r, "feudLength", c->feudLength);
-  ns_Uint(r, "warActionMask", c->warActionMask);
   /* every character's opinion of it and their memory of it (cm.c cm_ExRelations: a message, applied in place by the
      AI's shared parts and its social actions), hashed by row */
   ns_Hex(r, "relations", ns_Fnv32(ai_Opinions[c - ai_Chars], sizeof(ai_Opinions[0])));
   ns_Hex(r, "relationMem", ns_Fnv32(ai_OpinionMemory[c - ai_Chars], sizeof(ai_OpinionMemory[0])));
-  /* the scene party it is in: written by messages (the ready, the end; cmscene.c) */
-  ns_Int(r, "partyId", c->partyId);
-  /* a job freed under him as the cleared slot's id 0 (he.c he_DetachFreedJob) */
-  ns_Int(r, "job", c->job == WORLD_REF_FREED ? 0 : (int)ns_JobId(he_EventOf(c->job)));
-  /* a worker's: the free mark 0x10 and the graveyard's lazing bit 0 (ai.c ai_CheckFreeStaff, ai_EndWorkerPose) */
-  ns_Hex(r, "flags1b4", c->workSet.flags);
-  ns_Hex(r, "roundDeeds.staff", c->roundDeeds & NS_CHF_STAFF);
-  ns_Int(r, "budget", c->workSet.budget);
-  ns_Int(r, "prod", c->workSet.prod);
-  ns_Int(r, "target", c->workSet.target);
-  ns_Hex(r, "roundDeeds.master", c->roundDeeds & NS_CHF_MASTER);
   /* the body's room, its group (a building's id), and its script's group, which the masters' AI counts its idle
      workers by and sv_IsAtDoor reads: moved by message or an event's move in place, and an interior's walks and fades
      take no shared time (docs/simulation.md), so they agree whatever interior a machine shows */

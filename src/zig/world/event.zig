@@ -18,6 +18,8 @@ pub const Event = extern struct {
     pub const c_includes = .{"he_tail_types.h"};
     /// a record of the local pool takes a slot of each machine's own
     pub const netsum_local = .{"generation"};
+    /// what netsum names a reference to it by (reflect.zig)
+    pub const stable_id = "id";
 
     /// the message type it was made from, 0 a free record
     kind: u8,
