@@ -245,54 +245,6 @@ void ai_UpdateWind(void) {
     ai_EffectState.min = now->min;
   }
 }
-/* 0x5dbfc0, writes the wind state to the save game (241 B; the save writer 0x51c870 calls it): the fields of
-   ai_EffectState one by one with vfs_fwrite, the clock of the last update, the sin / cos / base / gust /
-   phase tables and the angle. 0 as soon as a write fails, else 1. */
-
-int ai_SaveWind(struct VFSFILE *f) {
-  if (vfs_fwrite(&ai_EffectState.year, sizeof(ai_EffectState.year), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ai_EffectState.hour, sizeof(ai_EffectState.hour), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(&ai_EffectState.min, sizeof(ai_EffectState.min), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(ai_EffectState.dirX, sizeof(ai_EffectState.dirX), 1, f) <=
-      0)
-    return 0;
-  if (vfs_fwrite(ai_EffectState.dirZ, sizeof(ai_EffectState.dirZ), 1, f) <=
-      0)
-    return 0;
-  if (vfs_fwrite(ai_EffectState.base, sizeof(ai_EffectState.base), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(ai_EffectState.gust, sizeof(ai_EffectState.gust), 1, f) <= 0)
-    return 0;
-  if (vfs_fwrite(ai_EffectState.phase, sizeof(ai_EffectState.phase), 1, f) <= 0)
-    return 0;
-  return vfs_fwrite(&ai_EffectState.angle, sizeof(ai_EffectState.angle), 1, f) > 0;
-}
-/* 0x5dc0c0, reads the wind state from the save game (223 B; the save reader 0x5205f0 calls it from version
-   0x10050): the fields of ai_EffectState in ai_SaveWind's order with ls_Read. 0 as soon as a read fails,
-   else 1. */
-
-int ai_LoadWind(VFSFILE *f) {
-  if (!ls_Read(&ai_EffectState.year, sizeof(ai_EffectState.year), 1, f))
-    return 0;
-  if (!ls_Read(&ai_EffectState.hour, sizeof(ai_EffectState.hour), 1, f))
-    return 0;
-  if (!ls_Read(&ai_EffectState.min, sizeof(ai_EffectState.min), 1, f))
-    return 0;
-  if (!ls_Read(ai_EffectState.dirX, sizeof(ai_EffectState.dirX), 1, f))
-    return 0;
-  if (!ls_Read(ai_EffectState.dirZ, sizeof(ai_EffectState.dirZ), 1, f))
-    return 0;
-  if (!ls_Read(ai_EffectState.base, sizeof(ai_EffectState.base), 1, f))
-    return 0;
-  if (!ls_Read(ai_EffectState.gust, sizeof(ai_EffectState.gust), 1, f))
-    return 0;
-  if (!ls_Read(ai_EffectState.phase, sizeof(ai_EffectState.phase), 1, f))
-    return 0;
-  return ls_Read(&ai_EffectState.angle, sizeof(ai_EffectState.angle), 1, f) != 0;
-}
 /* 0x5dc1a0, the sphere volume record (89 B): radius and size plus the metrics derived from the size
    into out (+0 = radius, +4 = size, +8 = size^2 * 2 pi, +0xc = size^3 * 4/3 pi, +0x10 = that *
    radius). Returns 0 when a negative value comes in, 1 otherwise. */

@@ -355,9 +355,6 @@ void ai_PauseGame(void);           /* 0x5d7e90, the pause game menu */
 void ai_MessageFilterScreen(void); /* 0x5d7f10, the message filter screen */
 void ai_UpdateWind(void);          /* 0x5dbed0, the wind option's update */
 struct VFSFILE;
-int ai_SaveWind(struct VFSFILE *f); /* 0x5dbfc0, writes the wind option */
-int ai_LoadWind(
-    struct VFSFILE *f); /* 0x5dc0c0, reads the wind option from a save game */
 void ai_SaveNetworkGame(
     char *saveName, char *name); /* 0x5d7530, the network game's save screen */
 void ai_NetSaveAcked(int netId, unsigned int hash); /* the port's: a player's ack of the last network save */

@@ -2186,9 +2186,9 @@ void sv_SetupWeather(struct AITIME *t, int reroll) {
       ang = (float)(util_RandomF() * step + ang);
     }
   }
-  /* the port's: the wind only with the roll. A load (reroll 0) keeps the wind its save holds (ls.c ai_LoadWind); the
-     original drew a new one there from this machine's rand(), so each machine of a loaded network game had its own
-     wind, and turned the loaded wind rose (ai_InitWind negates it) */
+  /* the port's: the wind only with the roll. A load (reroll 0) keeps the wind its save holds (ls.c
+     ls_ReadEnvironment); the original drew a new one there from this machine's rand(), so each machine of a loaded
+     network game had its own wind, and turned the loaded wind rose (ai_InitWind negates it) */
   if (reroll != 0)
     ai_InitWind(season, ai_Clock.year, sv_Weather.windX, sv_Weather.windY);
   sv_ThunderStart = 0;

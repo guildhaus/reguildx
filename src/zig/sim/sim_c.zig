@@ -15,6 +15,7 @@ const proto = @import("world").proto;
 // the sim's object holds the World's globals, which C and the game's other objects read by their names
 comptime {
     @import("world").exportGlobals();
+    _ = @import("save_c.zig");
 }
 
 /// The World's starts that are not zero, before anything reads it (main.c WinMain; world.h WORLD_STORAGE).

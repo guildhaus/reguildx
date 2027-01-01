@@ -9,6 +9,7 @@ const layout = @import("layout.zig");
 const storage = @import("storage.zig");
 const ref = @import("ref.zig");
 const reflect = @import("reflect.zig");
+pub const save = @import("save.zig");
 
 pub const Ref = ref.Ref;
 pub const nextGeneration = ref.nextGeneration;
@@ -213,6 +214,7 @@ test {
     _ = layout;
     _ = ref;
     _ = reflect;
+    _ = save;
     _ = simrng;
     _ = proto;
     _ = action;

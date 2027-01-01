@@ -31,8 +31,6 @@ int ls_WriteSceneCharacter(
     struct VFSFILE *f); /* 0x51ad80, writes one scene character record */
 int ls_WriteSceneRecords(struct VFSFILE *f);                    /* 0x51aff0 */
 int ls_WritePlayerSlots(struct VFSFILE *f);                     /* 0x51b340 */
-int ls_WriteRelations(struct VFSFILE *f);                       /* 0x51b890 */
-int ls_WriteStatistics(struct VFSFILE *f);                      /* 0x51b910 */
 int ls_WriteAvatars(void *f);                                   /* 0x51bdb0 */
 int ls_WriteEventTables(struct VFSFILE *f);                     /* 0x51bdc0 */
 int ls_WriteParties(struct VFSFILE *f);                         /* 0x51c2f0 */
@@ -40,6 +38,11 @@ int ls_WriteHistory(struct VFSFILE *f);                         /* 0x51c450 */
 int ls_WriteMessageQueues(struct VFSFILE *f);                   /* 0x51c560 */
 int ls_WriteEnvironment(struct VFSFILE *f);                     /* 0x51c870 */
 int ls_Read(void *buf, int size, int count, struct VFSFILE *f); /* 0x51c920 */
+/* the port's: the World's globals names (C names, separated by spaces), each a block of the save's walk
+   (src/zig/sim/save_c.zig, docs/saves.md), written to f or read from it; 1, 0 when a write or a read fails or a
+   block is not laid out as this build's global */
+int world_SaveTables(struct VFSFILE *f, const char *names);
+int world_LoadTables(struct VFSFILE *f, const char *names);
 int ls_LoadGame(char *name); /* 0x51c950 */
 int ls_LoadCity(char *name); /* ls_LoadGame of a new game's city file, which may be of an earlier version */
 /* the port's: ls_LoadGame of a save game in memory (a replay's recorded save, netrec.h) */
@@ -61,8 +64,6 @@ int ls_ReadCharacters(struct VFSFILE *f);              /* 0x51de70 */
 struct CHARACTER *ls_ReadCharacter(struct VFSFILE *f); /* 0x51e750 */
 int ls_ReadSceneRecords(struct VFSFILE *f);            /* 0x51e900 */
 int ls_ReadPlayerSlots(struct VFSFILE *f);             /* 0x51f080 */
-int ls_ReadRelations(struct VFSFILE *f);               /* 0x51f650 */
-int ls_ReadStatistics(struct VFSFILE *f);              /* 0x51f720 */
 int ls_ReadAvatars(void *f);                           /* 0x51fb80 */
 int ls_ReadEventTables(struct VFSFILE *f);             /* 0x51fb90 */
 int ls_ReadParties(struct VFSFILE *f);                 /* 0x520000 */
@@ -85,7 +86,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x1005d
+#define LS_VERSION 0x1005e
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

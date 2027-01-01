@@ -728,39 +728,6 @@ void hmt_FillCouncils(void) {
     }
   }
 }
-/* 0x4ada80, loads the hmt state from the savegame f; on failure it is reset; 1 or 0 */
-
-int hmt_Load(void *f, int version) {
-  int ok = 0;
-
-  (void)version;
-  if (ls_Read(&hmt_CurrentPerson, sizeof(hmt_CurrentPerson), 1, f) && ls_Read(&hmt_Person, sizeof(hmt_Person), 1, f) &&
-      ls_Read(&hmt_CurrentEvent, sizeof(hmt_CurrentEvent), 1, f) && ls_Read(&hmt_Event, sizeof(hmt_Event), 1, f) &&
-      ls_Read(&hmt_PendingElection, sizeof(hmt_PendingElection), 1, f))
-    ok = 1;
-  if (!ok) {
-    hmt_CurrentPerson = -1;
-    hmt_CurrentEvent = -1;
-    hmt_Person = -1;
-    hmt_Event = -1;
-    hmt_PendingElection = -1;
-    return 0;
-  }
-  return 1;
-}
-/* 0x4adb20, saves the hmt state to the savegame f */
-
-int hmt_Save(VFSFILE *f) {
-  if (!HMT_FW(&hmt_CurrentPerson, 4, 1, f))
-    return 0;
-  if (!HMT_FW(&hmt_Person, 4, 1, f))
-    return 0;
-  if (!HMT_FW(&hmt_CurrentEvent, 4, 1, f))
-    return 0;
-  if (!HMT_FW(&hmt_Event, 4, 1, f))
-    return 0;
-  return HMT_FW(&hmt_PendingElection, 4, 1, f);
-}
 
 #define HMT_START_MONEY                                                        \
   16000000 /* the money a historical character starts with (0xf42400, pushed as an immediate) */

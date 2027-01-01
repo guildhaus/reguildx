@@ -1,6 +1,6 @@
 //! The day's weather and the wind (src/sv.c sv_SetupWeather, src/shot.c): the hours' clouds, thunder and wind rose
 //! the day's roll gives every machine alike, and the wind state the cannon balls fly through. The save keeps both
-//! (ls.c ls_WriteEnvironment, shot.c ai_SaveWind).
+//! (the walk, docs/saves.md).
 
 pub const hours = 24;
 

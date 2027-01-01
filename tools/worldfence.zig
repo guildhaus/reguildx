@@ -66,7 +66,6 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "ls.c", "simulation: the save games' reading (a load writes the World)" },
     .{ "main.c", "mixed: the round loop and the main menu; defines gm_CarryRecords, he_ApEvents" },
     .{ "mission.c", "simulation: the missions" },
-    .{ "mission_io.c", "simulation: the missions' saving and loading" },
     .{ "netsum.c", "check: its desync test changes a player record on purpose" },
     .{ "ord.c", "simulation: the characters' order handlers" },
     .{ "ordgrid.c", "simulation: the crime grid's counts" },

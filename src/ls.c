@@ -41,6 +41,20 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
   if (ls_Read((p), (sz), 1, f) == 0)                                           \
     return 0;
 
+/* the World's globals the save walks (docs/saves.md), by the place of their blocks in the save */
+#define LS_CRIMES "ai_Crimes ai_Evidence"
+#define LS_RELATIONS "ai_Opinions ai_OpinionMemory"
+#define LS_STATISTICS                                                          \
+  "ord_StatisticsInfo ord_RatingRate ord_StatisticsClockRec ai_RatingBase "    \
+  "ai_Rating ord_MessageRecord ord_StatisticsHistory_arr gm_IncomeHistory "    \
+  "ai_Grid"
+#define LS_WEATHER "sv_WinterWx_idx sv_Weather ai_EffectState"
+#define LS_MISSIONS "ai_MissionMode ai_Missions"
+#define LS_SETTINGS "ai_Settings"
+#define LS_HMT                                                                 \
+  "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
+  "hmt_PendingElection"
+
 extern int f3gm_ObjectCount;     /* 0x6f1bdc */
 char d3if_ClearScene(int index); /* 0x447e60 */
 
@@ -78,6 +92,8 @@ extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
 #include "aishared.h" /* the port's: the homes in the save */
 #include "d3_wr_io.h" /* the port's: the scene's shared part */
 
+static int ls_WriteCrimes(VFSFILE *f);
+static int ls_ReadCrimes(VFSFILE *f);
 static int ls_WriteGameTicks(VFSFILE *f);
 static void ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
@@ -169,6 +185,11 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     ls_IdsToRefs();                                                            \
     return 0;                                                                  \
   }
+#define LS_TABLES(names)                                                       \
+  if (world_SaveTables(f, names) == 0) {                                       \
+    ls_IdsToRefs();                                                            \
+    return 0;                                                                  \
+  }
   LS_STEP(ls_WriteObjects)
   LS_STEP(ls_WriteBuildings)
   LS_STEP(ls_WritePlayerRecords)
@@ -177,9 +198,9 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   LS_STEP(amt_SaveAemter)
   LS_STEP(ls_RelinkScene)
   if ((flags & 2) == 0) {
-    LS_STEP(gv_WriteCrimes)
-    LS_STEP(ls_WriteRelations)
-    LS_STEP(ls_WriteStatistics)
+    LS_STEP(ls_WriteCrimes)
+    LS_TABLES(LS_RELATIONS)
+    LS_TABLES(LS_STATISTICS)
     LS_STEP(ls_WriteAvatars)
     LS_STEP(ls_WriteEventTables)
     LS_STEP(ls_WriteParties)
@@ -187,11 +208,11 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_STEP(ls_WriteMessageQueues)
     LS_STEP(ls_WriteEnvironment)
     LS_STEP(ls_WriteSceneRecords)
-    LS_STEP(ai_SaveMissions)
+    LS_TABLES(LS_MISSIONS)
     LS_STEP(ls_WriteNoBookmarks)
-    LS_STEP(ai_SaveSettings)
+    LS_TABLES(LS_SETTINGS)
     LS_STEP(ahm_SaveWalk)
-    LS_STEP(hmt_Save)
+    LS_TABLES(LS_HMT)
     LS_STEP(rt_SaveRoutes)
     LS_STEP(ls_WriteGameTicks)
     LS_STEP(ls_WriteGameState)
@@ -1089,75 +1110,21 @@ int ls_WritePlayerSlots(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51b890, writes the two relation maps ai_Opinions / ai_OpinionMemory (0x300 x 0x300 bytes, row by row) */
+/* the laws' current values (gv_Decisions, C's), then the crimes and the evidence */
+static int ls_WriteCrimes(VFSFILE *f) {
+  int i;
 
-int ls_WriteRelations(VFSFILE *f) {
-  int i, j;
-
-  for (i = 0; i < 0x300; i++)
-    for (j = 0; j < 0x300; j++)
-      LS_W(&ai_Opinions[i][j], 1)
-  for (i = 0; i < 0x300; i++)
-    for (j = 0; j < 0x300; j++)
-      LS_W(&ai_OpinionMemory[i][j], 1)
-  return 1;
+  for (i = 0; i < GV_DECISIONS; i++)
+    LS_W(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur))
+  return world_SaveTables(f, LS_CRIMES);
 }
-/* 0x51b910, writes the statistics: ord_StatisticsInfo field by field, ord_RatingRate, the clock ord_StatisticsClockRec,
-   ai_RatingBase, ai_Rating, the message record ord_MessageRecord, the 16 rounds of ord_StatisticsHistory_arr, the five
-   0x44-byte rows of gm_IncomeHistory and the 8 x 8 cells of the grid ai_Grid (nearGuilt, guilt, objects and the 4
-   bytes of the original's equipment average, 0). Returns 1, 0 when a write fails */
 
-int ls_WriteStatistics(VFSFILE *f) {
-  static const int noEquipment = 0;
-  int i, j;
+static int ls_ReadCrimes(VFSFILE *f) {
+  int i;
 
-  LS_W(&ord_StatisticsInfo.col[0], 4)
-  LS_W(&ord_StatisticsInfo.col[1], 4)
-  LS_W(&ord_StatisticsInfo.col[2], 4)
-  LS_W(&ord_StatisticsInfo.col[3], 4)
-  LS_W(&ord_StatisticsInfo.chars, 4)
-  LS_W(&ord_StatisticsInfo.rating, 4)
-  LS_W(&ord_StatisticsInfo.base, 4)
-  LS_W(&ord_StatisticsInfo.sumC, 4)
-  LS_W(&ord_StatisticsInfo.sumA, 4)
-  LS_W(&ord_StatisticsInfo.score, 4)
-  LS_W(&ord_RatingRate, 4)
-  LS_W(&ord_StatisticsClockRec.year, 4)
-  LS_W(&ord_StatisticsClockRec.hour, 2)
-  LS_W(&ord_StatisticsClockRec.min, 4)
-  LS_W(&ord_StatisticsClockRec.sec, 4)
-  LS_W(&ai_RatingBase, 4)
-  LS_W(&ai_Rating, 4)
-  LS_W(&ord_MessageRecord.enabled, 4)
-  LS_W(&ord_MessageRecord.count, 4)
-  LS_W(&ord_MessageRecord.time, 4)
-  LS_W(&ord_MessageRecord.base, 4)
-  LS_W(&ord_MessageRecord.scale, 4)
-  LS_W(&ord_MessageRecord.value, 4)
-  LS_W(&ord_MessageRecord.limit, 4)
-  LS_W(&ord_MessageRecord.phase, 4)
-  LS_W(&ord_MessageRecord.stage, 4)
-  for (i = 0; i < 16; i++) {
-    LS_W(&ord_StatisticsHistory_arr[i].noFirst, 4)
-    LS_W(&ord_StatisticsHistory_arr[i].combined, 4)
-    LS_W(&ord_StatisticsHistory_arr[i].noSecond, 4)
-    LS_W(&ord_StatisticsHistory_arr[i].score, 4)
-    LS_W(&ord_StatisticsHistory_arr[i].base, 4)
-  }
-  LS_W(gm_IncomeHistory[0], 0x44)
-  LS_W(gm_IncomeHistory[1], 0x44)
-  LS_W(gm_IncomeHistory[2], 0x44)
-  LS_W(gm_IncomeHistory[3], 0x44)
-  LS_W(gm_IncomeHistory[4], 0x44)
-  for (i = 0; i < 8; i++) {
-    for (j = 0; j < 8; j++) {
-      LS_W(&ai_Grid[i][j].nearGuilt, 2)
-      LS_W(&ai_Grid[i][j].guilt, 2)
-      LS_W(&ai_Grid[i][j].objects, 1)
-      LS_W(&noEquipment, 4)
-    }
-  }
-  return 1;
+  for (i = 0; i < GV_DECISIONS; i++)
+    LS_R(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur))
+  return world_LoadTables(f, LS_CRIMES);
 }
 /* 0x51bdb0, the save game step that writes the avatar table (gv_WriteAvatars) */
 
@@ -1408,20 +1375,11 @@ int ls_WriteMessageQueues(VFSFILE *f) {
   LS_W(&cm_LastObjectId, 4)
   return 1;
 }
-/* 0x51c870, writes the environment: sv_WinterWx_idx, then the weather of each hour (sv_Weather clouds, storm,
-   windX, windY), then the wind option (ai_SaveWind) and the effects (gv_WriteEffects); 0 on a failed write */
+/* 0x51c870, writes the environment: the weather and the wind (LS_WEATHER), then the effects (gv_WriteEffects); 0 on
+   a failed write */
 
 int ls_WriteEnvironment(VFSFILE *f) {
-  int i;
-
-  LS_W(&sv_WinterWx_idx, 4)
-  for (i = 0; i < 24; i++) {
-    LS_W(&sv_Weather.clouds[i], 4)
-    LS_W(&sv_Weather.storm[i], 4)
-    LS_W(&sv_Weather.windX[i], 4)
-    LS_W(&sv_Weather.windY[i], 4)
-  }
-  if (ai_SaveWind(f) == 0)
+  if (world_SaveTables(f, LS_WEATHER) == 0)
     return 0;
   if (gv_WriteEffects(f) == 0)
     return 0;
@@ -2051,9 +2009,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     return 1;
   }
   if ((ls_Version < 0x10045 && amt_LoadAemter(h, ls_Version) == 0) ||
-      gv_ReadCrimes(h) == 0 ||
-      (ls_Version >= 0x10016 && ls_ReadRelations(h) == 0) ||
-      ls_ReadStatistics(h) == 0 ||
+      ls_ReadCrimes(h) == 0 || world_LoadTables(h, LS_RELATIONS) == 0 ||
+      world_LoadTables(h, LS_STATISTICS) == 0 ||
       (ls_Version >= 0x1002a && ls_ReadAvatars((void *)h) == 0))
     goto close;
   if (ls_ReadEventTables(h) == 0)
@@ -2068,7 +2025,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     ls_FixupAfterLoad();
     return 0;
   }
-  if ((ls_Version >= 0x1002e && ls_ReadEnvironment(h) == 0) ||
+  if (ls_ReadEnvironment(h) == 0 ||
       ls_FixupAfterLoad() == 0)
     goto close;
   if (ls_HasLocal && ls_LocalCannon)
@@ -2082,19 +2039,19 @@ static int ls_LoadGameFrom(VFSFILE *h) {
      64-bit pointer) until they are looked up here */
   ai_JudgeCatholic = gm_FindChar((int)(intptr_t)ai_JudgeCatholic);
   ai_JudgeProtestant = gm_FindChar((int)(intptr_t)ai_JudgeProtestant);
-  if (ai_LoadMissions(h) == 0)
+  if (world_LoadTables(h, LS_MISSIONS) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10029 && ai_LoadBookmarks(h) == 0)
     LS_LOADFAIL
   if (ls_HasLocal)
     memcpy(ai_Bookmarks, ls_Local.books, sizeof(ls_Local.books));
-  if (ls_Version >= 0x10047 && ai_LoadSettings(h) == 0)
+  if (world_LoadTables(h, LS_SETTINGS) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10049 && ahm_LoadWalk(h) == 0)
     LS_LOADFAIL
   if (ls_Version < 0x10049)
     ahm_StartWalk();
-  if (ls_Version >= 0x10052 && hmt_Load(h, ls_Version) == 0)
+  if (world_LoadTables(h, LS_HMT) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
@@ -2926,86 +2883,6 @@ int ls_ReadPlayerSlots(VFSFILE *f) {
     strcpy(ai_Towns[0].townName, ai_Towns[0].name);
   return 1;
 }
-/* 0x51f650, reads the two relation maps ai_Opinions / ai_OpinionMemory (n x n bytes, a row of 0x300: n = 0x100
-   below 0x1003a, 0x100 below 0x10042 else 0x300; the second map from 0x10036). Returns 1 */
-
-int ls_ReadRelations(VFSFILE *f) {
-  int n, i, j;
-
-  if (ls_Version < 0x1003a)
-    n = 0x100;
-  else if (ls_Version < 0x10042)
-    n = 0x200;
-  else
-    n = 0x300;
-  for (i = 0; i < n; i++)
-    for (j = 0; j < n; j++)
-      LS_R(&ai_Opinions[i][j], 1)
-  if (ls_Version >= 0x10036) {
-    for (i = 0; i < n; i++)
-      for (j = 0; j < n; j++)
-        LS_R(&ai_OpinionMemory[i][j], 1)
-  }
-  return 1;
-}
-/* 0x51f720, reads what ls_WriteStatistics writes: the ten words of ord_StatisticsInfo, ord_RatingRate, the
-   statistics clock (a word, a short and two words), ai_RatingBase, ai_Rating, the nine words of ord_MessageRecord,
-   the 16 records of five words of ord_StatisticsHistory_arr, the five 0x44-byte rows of gm_IncomeHistory and the
-   8 x 8 cells of ai_Grid (nearGuilt, guilt, objects; the original's equipment average skipped). Returns 1, 0 when a
-   read fails. */
-
-int ls_ReadStatistics(VFSFILE *f) {
-  int equipment;
-  int i, j;
-
-  LS_R(&ord_StatisticsInfo.col[0], 4)
-  LS_R(&ord_StatisticsInfo.col[1], 4)
-  LS_R(&ord_StatisticsInfo.col[2], 4)
-  LS_R(&ord_StatisticsInfo.col[3], 4)
-  LS_R(&ord_StatisticsInfo.chars, 4)
-  LS_R(&ord_StatisticsInfo.rating, 4)
-  LS_R(&ord_StatisticsInfo.base, 4)
-  LS_R(&ord_StatisticsInfo.sumC, 4)
-  LS_R(&ord_StatisticsInfo.sumA, 4)
-  LS_R(&ord_StatisticsInfo.score, 4)
-  LS_R(&ord_RatingRate, 4)
-  LS_R(&ord_StatisticsClockRec.year, 4)
-  LS_R(&ord_StatisticsClockRec.hour, 2)
-  LS_R(&ord_StatisticsClockRec.min, 4)
-  LS_R(&ord_StatisticsClockRec.sec, 4)
-  LS_R(&ai_RatingBase, 4)
-  LS_R(&ai_Rating, 4)
-  LS_R(&ord_MessageRecord.enabled, 4)
-  LS_R(&ord_MessageRecord.count, 4)
-  LS_R(&ord_MessageRecord.time, 4)
-  LS_R(&ord_MessageRecord.base, 4)
-  LS_R(&ord_MessageRecord.scale, 4)
-  LS_R(&ord_MessageRecord.value, 4)
-  LS_R(&ord_MessageRecord.limit, 4)
-  LS_R(&ord_MessageRecord.phase, 4)
-  LS_R(&ord_MessageRecord.stage, 4)
-  for (i = 0; i < 16; i++) {
-    LS_R(&ord_StatisticsHistory_arr[i].noFirst, 4)
-    LS_R(&ord_StatisticsHistory_arr[i].combined, 4)
-    LS_R(&ord_StatisticsHistory_arr[i].noSecond, 4)
-    LS_R(&ord_StatisticsHistory_arr[i].score, 4)
-    LS_R(&ord_StatisticsHistory_arr[i].base, 4)
-  }
-  LS_R(gm_IncomeHistory[0], 0x44)
-  LS_R(gm_IncomeHistory[1], 0x44)
-  LS_R(gm_IncomeHistory[2], 0x44)
-  LS_R(gm_IncomeHistory[3], 0x44)
-  LS_R(gm_IncomeHistory[4], 0x44)
-  for (i = 0; i < 8; i++) {
-    for (j = 0; j < 8; j++) {
-      LS_R(&ai_Grid[i][j].nearGuilt, 2)
-      LS_R(&ai_Grid[i][j].guilt, 2)
-      LS_R(&ai_Grid[i][j].objects, 1)
-      LS_R(&equipment, 4)
-    }
-  }
-  return 1;
-}
 /* 0x51fb80, the save game's reader of the avatar table: forwards to gv_ReadAvatars (0x4ed270) */
 
 int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
@@ -3297,25 +3174,11 @@ int ls_ReadMessageQueues(VFSFILE *f) {
   ls_TakeQueuedApEvents();
   return 1;
 }
-/* 0x5205f0, the reader of the weather environment ls_WriteEnvironment writes: the winter-weather flag
-   sv_WinterWx_idx and the 24 hours' clouds, storm, windX and windY of sv_Weather; from version 0x10050 also the
-   wind table (ai_LoadWind) and the effects (gv_ReadEffects). Returns 1, or 0 when a read fails */
+/* the reader of ls_WriteEnvironment: the weather and the wind, then the effects (gv_ReadEffects); 1, 0 when a read
+   fails */
 
 int ls_ReadEnvironment(VFSFILE *f) {
-  int i;
-
-  if (ls_Read(&sv_WinterWx_idx, sizeof(sv_WinterWx_idx), 1, f) == 0)
-    return 0;
-  for (i = 0; i < 24; i++) {
-    LS_R(&sv_Weather.clouds[i], 4)
-    LS_R(&sv_Weather.storm[i], 4)
-    LS_R((int *)&sv_Weather.windX[i], 4)
-    LS_R((int *)&sv_Weather.windY[i], 4)
-  }
-  if (ls_Version >= 0x10050 && ai_LoadWind(f) != 0 &&
-      gv_ReadEffects(f, ls_Version) != 0)
-    return 1;
-  return 0;
+  return world_LoadTables(f, LS_WEATHER) != 0 && gv_ReadEffects(f, ls_Version) != 0;
 }
 /* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids
    back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by

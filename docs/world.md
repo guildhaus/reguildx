@@ -92,10 +92,10 @@ The rules:
 - `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: `ls_WritePlayerSlots`; the header; netsum:
   `currency` in `glob`.
 - `ai_Opinions`, `ai_OpinionMemory`: World. In src/zig/world/relation.zig, world.zig; save:
-  `ls_WriteRelations`; netsum: in `chars`, a hash of each subject's row.
+  the walk; netsum: in `chars`, a hash of each subject's row.
 - `ai_Crimes` (CRIME x 0x200), `ai_Evidence` (EVIDENCE x 0x800): World. In src/zig/world/crime.zig; save:
-  `gv_WriteCrimes`, with the next crime id; netsum: `crimes`, `evidence` in `glob`.
-- `gv_Decisions` (the laws): World. In gs.c; save: `gv_WriteCrimes`, the current values; netsum: `laws` in `glob`.
+  the walk, by slot; netsum: `crimes`, `evidence` in `glob`.
+- `gv_Decisions` (the laws): World. In gs.c; save: ls.c `ls_WriteCrimes`, the current values; netsum: `laws` in `glob`.
 - `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
 - `tb_GameTicks`: World. In tb.c; save: `RGXTICK1`; netsum: `gameTick` in `glob`.
 - `ai_Ids` (AIIDS: the next object, event, plant, crime and party id, the next dynasty number and player record):
@@ -111,8 +111,8 @@ The rules:
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
 - `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
-  save: `ls_WriteEnvironment`; netsum: `winterWx`, `weather` in `glob`.
-- `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: `ai_SaveWind`; netsum: `wind`
+  save: the walk; netsum: `winterWx`, `weather` in `glob`.
+- `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: the walk; netsum: `wind`
   in `glob`.
 - `gv_Effects` (GVEFFECT, the cannon balls), `gv_LastTime`: World. In src/zig/world/cannon.zig, world.zig; save:
   `gv_WriteEffects`, the flights in `RGXSTAT1`; netsum: `cannonBalls`, `cannonClock` in `glob`. A slot's balls' scene
@@ -126,26 +126,24 @@ The rules:
   message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`, the order and the
   generator in `RGXSTAT1`; netsum: `walk.*` in `glob`.
 - `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In
-  src/zig/world/world.zig; save: `hmt_Save`; netsum: `hmt*` in `glob`.
+  src/zig/world/world.zig; save: the walk; netsum: `hmt*` in `glob`.
 - `hst_Lists` (HSTLIST x 4), `hst_TextsOn`: World. In src/zig/world/history.zig, world.zig; save: `ls_WriteHistory`;
   netsum: `hstLists`, `hstTextsOn` in `glob`.
-- `ai_Grid` (AIGRID x 8 x 8, the crime grid): World. In src/zig/world/statistics.zig; save: `ls_WriteStatistics`
-  (a cell's 4 zero bytes after the objects); netsum: `crimeGrid` in `glob`.
+- `ai_Grid` (AIGRID x 8 x 8, the crime grid): World. In src/zig/world/statistics.zig; save: the walk; netsum:
+  `crimeGrid` in `glob`.
 - `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`, `ord_RatingBytes_arr` (the characters' average skills): World. In
-  src/zig/world/world.zig; save: `ls_WriteStatistics`, but the skills (message 0x41 makes them); netsum: `rating*`,
+  src/zig/world/world.zig; save: the walk, but the skills (message 0x41 makes them); netsum: `rating*`,
   `skillAverages` in `glob`.
 - `ord_StatisticsInfo` (ORDSTATS), `ord_StatisticsClockRec`, `ord_StatisticsHistory_arr` (ORDSTATROUND x 16): World.
-  In src/zig/world/statistics.zig; save: `ls_WriteStatistics`; netsum: `statistics*` in `glob`.
+  In src/zig/world/statistics.zig; save: the walk; netsum: `statistics*` in `glob`.
 - `ord_MessageRecord` (ORDMSGREC, the disasters): World. In src/zig/world/statistics.zig; save:
-  `ls_WriteStatistics`; netsum: `disasters` in `glob`.
-- `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: `ls_WriteStatistics`; netsum: `incomeHistory` in
-  `glob`.
+  the walk; netsum: `disasters` in `glob`.
+- `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: the walk; netsum: `incomeHistory` in `glob`.
 - `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
 - `ai_Missions` (MISSION x 0x80), `ai_MissionMode`: World. In src/zig/world/mission.zig, world.zig; save:
-  `ai_SaveMissions` (a mission's 4 zero bytes after its time); netsum: `missionMode`, `missions` in `glob`.
-- `ai_Settings` (AIPRODSETTING x 256, a pool): World; a record's `rotate` and its slots' `lock`, which the player's
-  command and the spread of weights set, are not saved (a load starts them at 0, as the original's). In
-  src/zig/world/setting.zig, world.zig; save: `ai_SaveSettings`; netsum: `setting.*` in `bld`.
+  the walk; netsum: `missionMode`, `missions` in `glob`.
+- `ai_Settings` (AIPRODSETTING x 256, a pool): World. In src/zig/world/setting.zig, world.zig; save: the walk;
+  netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
   netsum: no.
 - `ai_NSites`, `ai_Bauplaetze` (the building sites, G15BK x 16, `AI_SITES`): World. In rdroad.c; save:

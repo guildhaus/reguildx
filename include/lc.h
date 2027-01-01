@@ -355,9 +355,6 @@ extern unsigned short ai_PlayerId;
 /* the plate text ids of the shop-counter contacts (read by the window code as ints) */
 
 void ai_FreeSettings(void); /* 0x5a8920 */
-int ai_LoadSettings(
-    struct VFSFILE *
-        f); /* 0x5a8a20, reads the production settings back from the save f (ls_LoadGame); 0 on an error */
 void ai_FreePicture(void); /* 0x5bc0f0 */
 
 /* declared in other units' headers before (moved to the owner) */
@@ -761,7 +758,6 @@ int ai_UseGood(
 void ai_SendSwapText(struct AICHAR *param_1, struct AICHAR *param_2,
                      struct AICHAR *param_3); /* 0x5a9330 */
 
-int ai_SaveSettings(void *param_1); /* 0x5a8940, saves the settings */
 
 int ai_CourtshipRounds(
     int idA,
