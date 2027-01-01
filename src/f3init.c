@@ -3104,8 +3104,12 @@ char init_TownBuildingHook(D3OBJECT *o, void *ctx) {
   return 1;
 }
 /* 0x511790, prepares the town scene: the flag 4 on every building scene object of the class 6, the hook 0x511700 on all "gb_" objects, the torches (0x5116b0), and the scene's tree is rebuilt */
+/* the port's: a loaded scene (loaded) keeps the transient bits its save holds. The town's walk map's build reads
+   them (d3_sm.c d3sm_ShadowCB: transient 1 stamps its height, 3 not), and a building's are set only here: one begun
+   in play keeps its model's 3, which the original's load makes 1: a loaded game's builds would stamp heights the
+   saved game's do not */
 
-void init_PrepareTownScene(void) {
+void init_PrepareTownScene(int loaded) {
   AIBLD *b;
   D3OBJECT *o;
 
@@ -3113,12 +3117,14 @@ void init_PrepareTownScene(void) {
   while (b != 0) {
     o = AI_BLD_VIEW(b)->object;
     if (o != 0) {
-      o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+      if (!loaded)
+        o->stateFlags = (o->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
       sv_UpdateChimneySmoke(b);
     }
     b = gm_BuildNext();
   }
-  d3_ForEachObject(d3_DefaultScene, 0, 0x40, init_TownBuildingHook, 0);
+  if (!loaded)
+    d3_ForEachObject(d3_DefaultScene, 0, 0x40, init_TownBuildingHook, 0);
   init_RebuildQuadTree();
   ai_CheckBuildSites();
   d3sm_Build(d3_DefaultScene->hmap, d3_Terrain);

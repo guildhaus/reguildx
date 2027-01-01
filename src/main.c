@@ -4917,7 +4917,7 @@ void main_GameLoop(int ctl) {
   sv_BuildScreenLayout(w);
   d3if_SelectScene(D3_DEFAULT_SCENE, 0);
   if ((ai_GameFlags & GAME_NEW) != 0 && (ai_GameFlags & GAME_NETSAVED) == 0) {
-    init_PrepareTownScene();
+    init_PrepareTownScene(0);
     init_RecreateQuadTree();
     ai_BookmarksPreset();
   }

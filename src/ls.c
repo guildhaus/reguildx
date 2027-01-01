@@ -1374,11 +1374,9 @@ int ls_ReadOwnSave(char *name, LSHDR *hd) {
 }
 
 /* the port's: the town's walk map as its last build made it (d3_sm.c d3sm_Build): its cells a side (0 none), origin,
-   cell size, heights and ground types. A build stamps the scene's objects as they then stand: the carts that have
-   moved on since, in the scene's order of that time, which a load's does not keep, and each object at its place to
-   the bit, which the scene's save does not keep either (d3_wr_io.c d3_SaveShared). So the load's own build differs,
-   and the walks would step on another map until the next build; the load puts the saved map over it
-   (ls_PutTownGround) */
+   cell size, heights and ground types. A build stamps the scene's objects as they then stand, the carts among them,
+   which have moved on since. So the load's own build differs, and the walks would step on another map until the
+   next build; the load puts the saved map over it (ls_PutTownGround) */
 static int ls_WriteTownGround(VFSFILE *f) {
   D3SM *m = d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap;
   int n = m != 0 && m->entries != 0 && m->data != 0 ? m->size : 0;
@@ -1529,7 +1527,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     gv_Cannon.bld = -1;
   }
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
-  init_PrepareTownScene();
+  init_PrepareTownScene(1);
   init_RecreateQuadTree();
   if (ls_ReadBodies(h) == 0)
     LS_LOADFAIL
@@ -1559,7 +1557,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   he_MakeLoadedHumanEvents();
   vfs_fclose(h);
   sv_RefreshBanners();
-  init_PrepareTownScene();
+  init_PrepareTownScene(1);
   ls_PutTownGround();
   init_AfterTownLoad();
   init_SetDetailLevel(d3_Terrain, 1);

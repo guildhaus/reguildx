@@ -5,6 +5,7 @@
    unit of rea 8cef7d5b (src/game/d3_sm.c); boundaries in decl/text.dcl */
 #include "sdl3_string.h"
 #include <stdio.h>
+#include <stdint.h>
 #include <stdlib.h>
 #include <math.h>
 #include <string.h>
@@ -362,6 +363,47 @@ void d3sm_Replace(D3SM *h, int from, int to) {
     }
   }
 }
+
+/* the port's: a walk map's build stamps the objects made for the object records (a cart: init_HookObject's kind 4,
+   not in the scene's save) after the scene's, in the records' order in ai_Objects, the same on every machine and
+   after a load. Where stamps overlap their order decides a cell (the brightest value and the last mark, d3s.c), and
+   the scene holds these objects in the order they were made: in play a cart made earlier comes before the buildings
+   begun after it, a load makes every cart after its scene */
+typedef struct D3SMLATER {
+  D3OBJECT *obj;
+  int seq;
+} D3SMLATER;
+
+static D3SMLATER *d3sm_Later;
+static int d3sm_LaterCount, d3sm_LaterSize;
+
+static char d3sm_StampCB(D3OBJECT *obj, D3SM *h) {
+  D3SMLATER *grown;
+
+  if (obj->kind != 4 || obj->owner == 0 || (obj->D3OF_SCENESAVED_B & D3OF_SCENESAVED))
+    return d3sm_ShadowCB(obj, h);
+  if (d3sm_LaterCount == d3sm_LaterSize) {
+    grown = realloc(d3sm_Later, (d3sm_LaterSize + 64) * sizeof(D3SMLATER));
+    if (grown == 0)
+      return d3sm_ShadowCB(obj, h);
+    d3sm_Later = grown;
+    d3sm_LaterSize += 64;
+  }
+  d3sm_Later[d3sm_LaterCount].obj = obj;
+  d3sm_Later[d3sm_LaterCount].seq = d3sm_LaterCount;
+  d3sm_LaterCount++;
+  return 1;
+}
+
+/* one record's objects in the order they were made (a cart's body, then its cart) */
+static int d3sm_ByRecord(const void *a, const void *b) {
+  const D3SMLATER *x = a, *y = b;
+  uintptr_t p = (uintptr_t)x->obj->owner, q = (uintptr_t)y->obj->owner;
+
+  if (p != q)
+    return p < q ? -1 : 1;
+  return x->seq - y->seq;
+}
 /* 0x45e620, (re)builds the map from the terrain and the objects of the default scene.
    tl:0x450350: the TL's does not move the camera, transforms nothing and leaves the triangles to d3sm_ShadowCB.
    The TL's has no ax / ay / az locals (round 77): corner[3] repeats the products `f * t->scale` .. of corner[1],
@@ -474,7 +516,14 @@ void d3sm_Build(D3SM *h, D3FLMAP *t) {
   else
     D3_ZERO(h->data, h->size * h->size);
   /* the TL's d3sm_ShadowCB (tl:0x44fa90) rasterizes each object's triangles itself: no sort */
-  d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_ShadowCB, h);
+  if (d3sm_Walk) {
+    d3sm_LaterCount = 0;
+    d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_StampCB, h);
+    qsort(d3sm_Later, d3sm_LaterCount, sizeof(D3SMLATER), d3sm_ByRecord);
+    for (i = 0; i < d3sm_LaterCount; i++)
+      d3sm_ShadowCB(d3sm_Later[i].obj, h);
+  } else
+    d3_ForEachObject(d3_DefaultScene, 0, 0x40, (D3OBJECTCB)d3sm_ShadowCB, h);
   d3sm_Walk = 0;
   if (h->entries) {
     d3sm_Replace(h, 0xb, 0xc);

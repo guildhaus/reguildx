@@ -192,8 +192,9 @@ The rules:
   `walkMap`.
 - the town's walk map (`d3_Scenes_afa5[0].hmap`: its origin, cell size, heights and ground types): World, as its last
   build made it (d3_sm.c `d3sm_Build`, at the shared code's builds: f3init.c `init_PrepareTownScene`, cm.c
-  `cm_RebuildTownGround`). A build stamps the scene's objects as they stand then, the carts among them, which move on,
-  and in the scene's order then; a load's scene holds neither, nor every object's place to the bit. In d3_sm.c; save:
+  `cm_RebuildTownGround`). A build stamps the scene's objects as they stand then, the carts among them, which move on;
+  the objects made for the object records (the carts) after the scene's, in the records' order, which a load keeps,
+  and a loaded scene keeps its buildings' transient bits (f3init.c `init_PrepareTownScene`). In d3_sm.c; save:
   ls.c `ls_WriteTownGround`, put over the load's own build; netsum: `townWalkMap`, `townHeights` in `glob`.
 - `f3gm_ObjectCount`: Derived: the object records in use. In f3gmt.c; save: no: set by the reader; netsum:
   `objectsInUse`.
