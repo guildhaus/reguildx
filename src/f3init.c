@@ -244,6 +244,7 @@ struct SBBANK;
 #include "simrng.h"       /* the port's simulation generator */
 #include "netrec.h"       /* the port's netrec_Clock: single player's seed */
 #include "ai.h"
+#include "aishared.h" /* the port's shared region: the new game's setup */
 signed char init_BuildingUniverse
     [0x22]; /* 0x76fa60, the universe of each building class's scene */
 struct AIOBJ *ai_SceneObject; /* 0x76fa84 */
@@ -2858,12 +2859,14 @@ int init_StartNetworkGame(char *name) {
     sv_PumpMessages();
     sv_PumpNet();
   }
-  if (flags != 0) {
-    init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT]);
-    init_SetupNewGame(ai_TownSlot);
-  }
+  /* the port's: every machine sets the town up itself, where the original's host did and sent it. At the barrier's
+     answer every machine has run every message the games sent before it (the players' characters, the mission mode,
+     their start money), and no other comes before the next barrier's, which each game sends after its setup */
   netsum_Trace("start: first sync wait");
   sv_NetworkSyncWait(0x24087);
+  init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT]);
+  netsum_Trace("start: sets the town up");
+  init_SetupNewGame(ai_TownSlot);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);
   init_LocalData();
   netsum_Trace("start: second sync wait");
@@ -2963,7 +2966,9 @@ int init_JoinNetworkGame(int saveName) {
    players the city supports beyond the first (init_CreateOpponents with a table of eight job kinds
    0x18 0x27 0x33 0x3f 0x45 0x4b 0x12 0x06, without the kinds the persons already have; with the flag 0x80
    of ai_GameFlags only the kind 0x12), init_OpenTown (0x50f910), and gives the first building of the class 1 the
-   480000 start money. Returns 1 */
+   480000 start money. Returns 1. The port's: every machine runs it alike, in a shared region (aishared.h): its
+   draws come from the round's stream, which the game's seed seeds, and its sends apply in place, their slots done at
+   once, so that none of its waits waits */
 
 int init_SetupNewGame(int n) {
   unsigned long t;
@@ -2972,6 +2977,7 @@ int init_SetupNewGame(int n) {
   int tab[8];
   AIOBJ *o;
   AIBLD *b;
+  AISHARED region;
 
   /* single player's own seed (the port's GAME_SOLO: on its in-process session too); a network game's host sends its
      seed with the mission mode. The port's: through the session as CMSYS_GAME_SEED, whose handler seeds rand() and
@@ -2991,9 +2997,11 @@ int init_SetupNewGame(int n) {
       sv_PumpNet();
     }
   }
-  /* the port's: the setup's own messages run here as their echoes would (cm.h cm_EchoHereBegin), so its waits below
-     for them take no round trip; each still runs at the wait the original's echo ran at, among the same draws */
-  cm_EchoHereBegin();
+  region = ai_SharedBegin(AI_PART_ROUND);
+  /* the relations' difficulty values (cm_SendRelations) as a new process has them, not as a game played before on
+     this machine left them */
+  ai_DifficultyValue = 1.0f;
+  ai_DifficultyScale = 0.5f;
   init_StartNewGame(
       0); /* the original call pushes one argument (0x511422), which the callee does not read */
   if ((int)ai_Towns[n].maxPlayers - ai_NumPlayers > 0) {
@@ -3032,7 +3040,7 @@ int init_SetupNewGame(int n) {
     if (o != 0)
       cm_SendMoveGoodsUnchecked(o->objId, -1, ai_TownSlot, 480000);
   }
-  cm_EchoHereEnd();
+  ai_SharedEnd(region);
   return 1;
 }
 /* 0x5115b0, d3_ForEachObject callback of init_StripTorches: collects o into the list when its name contains

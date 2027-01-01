@@ -149,9 +149,9 @@ How code that every machine runs keeps one machine's side effects to one machine
 - **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine (the
   field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney`). No simulation code is gated to one
   machine: neither the message's issuer nor the original's day master decides anything. What still sends from one
-  machine is a player's input (his windows, his answers, his fight orders, the test player), the new game's setup on
-  the host and the session's own messages. Nor does an event belong to a machine: every record is one state on every
-  machine but a news box, which is its human's machine's display.
+  machine is a player's input (his windows, his answers, his fight orders, the test player), a new network game's
+  markets on the host and the session's own messages. Nor does an event belong to a machine: every record is one
+  state on every machine but a news box, which is its human's machine's display.
 - **C. Event field commands.** Contested event fields change by player commands with compare-and-set: the first in
   the server's order wins, a later one is refused alike everywhere. `watch_bind` is the rule that binds a watch to an
   attack; every attack is a shared kind and binds by it in place (`sim_BindWatchHere`), so no code issues the command.
@@ -226,6 +226,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   and sends it at its exit as the command `production_setting`.
 - **The round** runs in the round's region: `main_RundenBeginn` for every character at the day end's message,
   the day's turn, and after END_ROUND `main_EndRound`'s AP event costs, renovations and budgets.
+- **A new game's setup** (f3init.c `init_SetupNewGame`: the town's characters, buildings, offices and relations) runs
+  in the round's region on every machine, between the start's first two barriers (docs/network.md, the start).
 - **The round's figures** (the round report's lines): the masters, the renovations and the goods made book them in
   place on every machine; the windows by the command `round_spending`. At the day end's message every machine rolls
   every human's figures into the totals (`main_CloseRoundFigures`); a booking after it goes into the next round.

@@ -33,16 +33,17 @@ The server takes the version and the clock from the game's header. The start fla
 game has sent a message after the city, a loaded game's once it is sent on: each loads it after the flag.
 What the games sent before it goes ahead of it.
 
-**The new game's setup** (f3init.c `init_SetupNewGame`) is the host's alone: it makes the town's characters,
-buildings, offices and relations by messages, and reads back what their handlers made (a created character, an
-office's holder), so it waits for its own messages many times, and some of their handlers seed rand(), from which it
-draws. Every echo would cost a round trip, so its own messages run on the host from a copy, put into its receive list
-as it sends them (cm.c `cm_EchoHereBegin`): each runs at the host's next receive, where its echo would have run, and
-the server's echo of it is dropped on arrival. The other games run the messages from the stream as ever. This holds
-because no other message can come between: the setup first waits for the answers to the host's earlier messages,
-and the start's order keeps every other game's messages after the start flag behind the host's first SYNC, which
-follows the setup. A single player game's setup does the same on its in-process session. The trace names the copies
-`echo here` and the dropped echoes `drop`.
+**The new game's setup** (f3init.c `init_StartNetworkGame`, `init_SetupNewGame`) runs on every machine alike; none
+of it travels. The host sends the game's seed and its options' opponents' difficulties with the mission mode
+(`CMSYS_MISSION_MODE`), and waits for it like the others: its handler seeds the simulation's generator (simrng.zig)
+and sets the difficulties the setup gives the computers (f3init.h `init_Rivals`) on every machine. At the answer of
+the start's first barrier every machine has run every message the games sent before it (the players' characters,
+the mission mode, their start money), and none comes before the next barrier's answer, as each game sends its next
+SYNC after its setup. In between every machine makes the town's characters, buildings, offices and relations in a
+shared region (docs/simulation.md): its draws come from the round's stream, its sends apply in place and their slots
+are done at once, so that the setup's many waits for what a send made (a created character, an office's holder) do
+not wait. A single player game's setup takes the same path on its session, its seed and difficulties in
+`CMSYS_GAME_SEED`. After the next barrier the host fills and shakes the markets by messages.
 
 ## The transport
 
@@ -124,8 +125,7 @@ turn k + L + 1. A group keeps the batch of its outermost GROUP_BEGIN. The server
 single player's TIME and CLOCK at the release, not on arrival. Not held: TURN_DONE, the messages the server consumes
 (STATE_HASH, SOLO_CLOCK) and batch 0 (the loading). Batch 0 goes in a fixed order too (session.zig `startOrder`):
 what came before the start flag first, by slot, ahead of the flag, then each game's parts between its SYNCs, a
-barrier's parts by slot, so that the ids the start's creations take do not follow the network's timing, and the
-host's setup has the stream to itself (the start).
+barrier's parts by slot, so that the ids the start's creations take do not follow the network's timing.
 
 **Barriers.** A turn waits only while a SYNC barrier is complete (it is released at the next step), never while a
 sync is still missing: the missing one may be a game's answer to a message that only a turn runs. The answers go to

@@ -88,8 +88,8 @@ void netsum_Trace(const char *fmt, ...);
 int netsum_TraceTail(const char *path);
 /* the trace's last lines copied into buf, at most size bytes (no allocation: the crash handler's); their length */
 unsigned int netsum_TraceTailCopy(char *buf, unsigned int size);
-/* a message (a G17MSG) sent (dir "send"), received ("recv"), an own copy queued to run as its echo ("echo here",
-   cm.h cm_EchoHereBegin) or that echo dropped ("drop"): its type, sender, slot, sequence and first bytes */
+/* a message (a G17MSG) sent (dir "send"), received ("recv") or run in place in a shared region ("here", cm.c
+   cm_RunHere): its type, sender, slot, sequence and first bytes */
 void netsum_TraceMsg(const char *dir, const void *msg);
 
 #endif

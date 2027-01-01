@@ -1352,9 +1352,7 @@ pub const Session = struct {
     /// start flag (each game's character) goes ahead of the flag, by slot (`startGame`). After it each connection's
     /// batch 0 goes in parts ended by its SYNCs, and its part j waits until every connection before it by slot has
     /// sent its j-th SYNC or its first TURN_DONE: the parts of a barrier go by slot. A game's waits for its own
-    /// message there wait for no other game's part, and a game sends nothing at a barrier. So no other game's message
-    /// comes between the host's first part, its new game's setup, whose own messages its game runs without their
-    /// echoes (cm.h cm_EchoHereBegin).
+    /// message there wait for no other game's part, and a game sends nothing at a barrier.
     fn startOrder(s: *const Session, slot: usize) bool {
         const c = &s.conns[slot];
         if ((if (c.group_depth > 0) c.group_batch else c.turns_done) != 0) return false;
