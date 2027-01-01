@@ -3940,12 +3940,12 @@ void init_SetCharacterAnimations(AIBLD *b) {
    building / of its person are shown and the characters near it placed (at most 4, or 8 for the class 0x16;
    ch_List first, then the models of the ai_Chars records) */
 
-/* the port's: a body shown or hidden as the shown building's scene sets it up; a town body's visibility is shared
-   (ch.c ch_Obstacle), so one it changes is counted for the trace */
+/* the port's: a body drawn or not as the shown building's scene sets it up, its shared visibility kept (ch.c
+   ch_Show); a town body's drawing it changes is counted for the trace */
 static void init_ShowBody(CHARACTER *t, int show, int *changed) {
-  if (ch_InTown(t) && ch_Flag(t, CH_HIDDEN) != !show)
+  if (ch_InTown(t) && t->unshown != !show)
     ++*changed;
-  ch_SetVisible(t, show);
+  ch_Show(t, show);
 }
 
 void init_ShowBuildingScene(AIBLD *b, int slot) {
@@ -4223,8 +4223,8 @@ void init_LeaveTownScene(void *bld) {
    sky (sv_UpdateSkyPhase) and the prerender (the map only when no scene switch evicted the textures) */
 
 /* the port's: the town shown again by this machine alone (a building or a room left, the game screen entered), whose
-   bodies are shown as their visibility has them: a town body's is shared (ch.c ch_Obstacle), and the original showed
-   every one, on that machine only */
+   bodies are drawn as their shared visibility has them (ch.c ch_Show); the original showed every one, on that machine
+   only */
 static int init_TownShownHere;
 
 void init_AfterTownShown(void) {
@@ -4262,7 +4262,10 @@ void init_AfterTownLoad(void) {
           }
           if (ch_Flag(AI_SCENE(c), CH_HIDDEN))
             hidden++;
-          ch_SetVisible(AI_SCENE(c), !init_TownShownHere || !ch_Flag(AI_SCENE(c), CH_HIDDEN));
+          if (init_TownShownHere)
+            ch_Show(AI_SCENE(c), !ch_Flag(AI_SCENE(c), CH_HIDDEN));
+          else
+            ch_SetVisible(AI_SCENE(c), 1);
           gm_SelectModelVariant(c);
         }
       }

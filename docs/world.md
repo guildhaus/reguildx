@@ -220,6 +220,8 @@ The rules:
   Not written; hashed local.
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
+- CHARACTER `unshown`, whether this machine draws the body (ch.c `ch_Show`; its visibility `CH_HIDDEN` is World):
+  View. Not written, not hashed.
 
 ## The heap blocks of the World
 

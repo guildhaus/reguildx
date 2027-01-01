@@ -950,7 +950,7 @@ void ch_WalkToObjectTurn(CHARACTER *ch, D3OBJECT *obj) {
 
 void ch_ActSetVisible(CHACTION *a) {
   if (!a->count) {
-    ch_SetVisible(ch_ActBody(a), a->visibility.shown);
+    ch_ActShow(a, a->visibility.shown);
     ch_RemoveAction(a);
   }
 }
@@ -969,29 +969,26 @@ void ch_ActFade(CHACTION *a) {
   D3TEXFLAGS g;
 
   if (!a->count) {
-    /* the port's: a shared body's fade in a building ends at once on every machine; where the building is shown, a
-       fade-in is shown beside the queue (ch_ShowFadeIn) and a fade-out by the stand-in of its move (ch_LeaveScene) */
+    /* the port's: a shared body's fade in a building ends at once on every machine, with the visibility it has where
+       the building is not shown; where it is, a fade-in is shown beside the queue (ch_ShowFadeIn) and a fade-out by
+       the stand-in of its move (ch_LeaveScene) */
     if (ch_SharedInBuilding(a)) {
       if (ch->obj->info && ch_ShownHere(ch)) {
+        ch_SetFlag(ch, CH_HIDDEN, ch->group != -1 || !a->fade.fadeIn);
         if (a->fade.fadeIn)
           ch_ShowFadeIn(ch);
-      } else if (ch->group != -1)
-        ch_SetVisible(ch, 0);
-      else
-        ch_SetVisible(ch, a->fade.fadeIn);
+      } else
+        ch_SetVisible(ch, ch->group == -1 && a->fade.fadeIn);
       goto done;
     }
     if (!ch->obj->material)
       goto done;
     if ((ch_CurrentGroup != ch->group || ch_CurrentScriptGroup != ch->scriptGroup) && !ch_InTown(ch) &&
         !ch_Flag(ch, CH_FIGHT_BODY)) {
-      if (ch->group != -1)
-        ch_SetVisible(ch, 0);
-      else
-        ch_SetVisible(ch, a->fade.fadeIn);
+      ch_ActShow(a, ch->group == -1 && a->fade.fadeIn);
       goto done;
     }
-    ch_SetVisible(ch, 1);
+    ch_ActShow(a, 1);
     memset(&g, 0, sizeof(g));
     g.b[2] &= 0xfe;
     g.b[0] = 0xff;
@@ -1038,9 +1035,9 @@ void ch_ActFade(CHACTION *a) {
     if (ch->lowPolyBody)
       d3_SetObjectAlpha(ch->lowPolyBody, ch->lowPolyBody->info, f);
     if (t == 0.0f)
-      ch_SetVisible(ch, 0);
+      ch_ActShow(a, 0);
     else if (t == 255.0f)
-      ch_SetVisible(ch, 1);
+      ch_ActShow(a, 1);
   done:
     ch_RemoveAction(a);
   }

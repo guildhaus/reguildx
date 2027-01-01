@@ -94,6 +94,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
                    only: the original wrote it into the owner's AICHAR.portrait */
   int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
+  int unshown; /* this machine's drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
   /* the port's: its place in this machine's order of creation, never repeated in the process: it ties ch_Order's
      names (a shared script's figures share a name, "hausbau_char_1", are created in the same order on every machine
      and take slots in another, evt.h evt_Share) and names its morph (ch_MorphName) */
@@ -127,6 +128,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
 #define CH_PAUSED 0x0004   /* its animation is paused (ch_PauseAnim); ch_Update leaves it alone */
 #define CH_WALKING 0x0008  /* a walk moves it */
 #define CH_SITTING 0x0010
+/* the shared visibility (ch_SetVisible); this machine's drawing is CHARACTER.unshown (ch_Show) */
 #define CH_HIDDEN 0x0020
 #define CH_FADING 0x0040
 #define CH_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
@@ -230,6 +232,7 @@ struct D3SM *ch_GetHMap(CHARACTER *ch);                       /* 0x402140 */
 struct D3SM *ch_GetSceneHMap(D3SCENE *scene);                 /* 0x402220 */
 void ch_UpdateFades(void);                                    /* 0x4022e0 */
 void ch_SetVisible(CHARACTER *ch, int show);                  /* 0x402480 */
+void ch_Show(CHARACTER *ch, int show);
 void ch_InflateModel(CHARACTER *ch);                          /* 0x402540 */
 void ch_SetPos(CHARACTER *ch, D3VECTOR *pos, int relight);    /* 0x4025c0 */
 void ch_PlaceAtObject(CHARACTER *ch, D3OBJECT *obj);          /* 0x402640 */
@@ -389,6 +392,7 @@ int ch_ParksWalkOf(const CHARACTER *ch, unsigned int type, const int *args);
 CHACTION *ch_ParkWalk(CHARACTER *ch, unsigned int type, const int *args);
 /* a shared action of a shared body in a building: its walk or fade takes no time */
 int ch_SharedInBuilding(const CHACTION *a);
+void ch_ActShow(const CHACTION *a, int show);
 /* this machine shows the body's building and room */
 int ch_ShownHere(const CHARACTER *ch);
 void ch_ShowFadeIn(CHARACTER *ch);

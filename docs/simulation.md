@@ -32,6 +32,10 @@ The rules:
   drawing fills (ch.c `ch_AttachTransport`).
 - Obstacles are the characters that are not hidden (`ch_Obstacle`), not what the camera shows, and a shared body's
   are shared: a machine's own bodies (below) step around its own alone.
+- A body's visibility (`CH_HIDDEN`, ch.c `ch_SetVisible`) is shared: only shared code changes it, at the same step on
+  every machine. What one machine alone shows or hides (a shown building's bodies, the group on screen, a fade-in
+  beside the queue, a presentation's action) changes the drawing only (`CHARACTER.unshown`, ch.c `ch_Show`). The walks
+  of a machine's own bodies and inside a building, which are that machine's, meet the bodies as it draws them.
 - A path search writes back the town's map as last built (`ch_SaveTownGround`), not a copy taken when the shown scene
   changes. Another scene's ground (not a fight's, which each fight keeps) is saved at a walk's first mark in it
   (ch.c `ch_SetGroundDiamond`, `ch_SaveGround`), whatever scene this machine shows.
@@ -94,7 +98,9 @@ on a machine that never loaded the scene; the machine that shows the building sh
   in the body's scene becomes its presentation once the shared queue is done. One queued before a move out of the
   shown building is walked by a stand-in (`CHARACTER.ghost`, a local copy of the body) that fades out, while the body
   is already where the move took it.
-- Its fades end at once. Where the building is shown, a fade-in runs beside the queue (`ch_ShowFadeIn`).
+- Its fades end at once, with the visibility it has where the building is not shown: hidden for a body of a building
+  (a group), else as the fade has it. Where the building is shown, a fade-in is drawn beside the queue
+  (`ch_ShowFadeIn`).
 - The 0x2f message's walk to a room's object, or to a dummy it draws, is presentation. Its shared result is the
   body's spot (`CHARACTER.spot`, ch.c `ch_SendToSpot`): the object's name, or the draw's key, in the scene the body's
   queued moves end in, kept until a move ends elsewhere. A machine that has the scene loaded walks the body there

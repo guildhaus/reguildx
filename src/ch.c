@@ -51,7 +51,7 @@ int ch_InTown(const CHARACTER *ch) { return ch->scene == &d3_Scenes_afa5[D3_DEFA
 
 void ch_HideForView(CHARACTER *ch) {
   if (!ch_InTown(ch))
-    ch_SetVisible(ch, 0);
+    ch_Show(ch, 0);
 }
 
 float ch_WalkSpeedFactor(const CHARACTER *ch) {
@@ -185,9 +185,9 @@ void ch_UpdateFades(void) {
         if (ch->transport)
           d3_SetObjectAlpha(ch->transport->obj, ch->transport->obj->info, f);
         if (a == 0.0f)
-          ch_SetVisible(ch, 0);
+          ch_Show(ch, 0);
         else if (a == 255.0f)
-          ch_SetVisible(ch, 1);
+          ch_Show(ch, 1);
         ch_Fades[i].ch = 0;
       }
     }
@@ -196,6 +196,16 @@ void ch_UpdateFades(void) {
 /* 0x402480, shows or hides a character and its objects (relights them when shown) */
 
 void ch_SetVisible(CHARACTER *ch, int show) {
+  if (ch && ch->obj) {
+    ch_SetFlag(ch, CH_HIDDEN, !show);
+    ch_Show(ch, show);
+  } else
+    err_Message("ch_SetVisible(): invalid character");
+}
+
+/* the port's: the drawing of ch_SetVisible without the shared visibility, for what one machine alone shows or hides
+   (an interior, a fade-in beside the queue, a presentation's action) */
+void ch_Show(CHARACTER *ch, int show) {
   if (ch && ch->obj) {
     d3if_ShowTree(ch->obj, show);
     if (ch->rightHand)
@@ -209,13 +219,9 @@ void ch_SetVisible(CHARACTER *ch, int show) {
     }
     if (ch->lowPolyBody)
       d3if_Show(ch->lowPolyBody, show);
-    if (show)
-      ch_SetFlag(ch, CH_HIDDEN, 0);
-    else
-      ch_SetFlag(ch, CH_HIDDEN, 1);
+    ch->unshown = !show;
     ch_UpdateLowPoly(ch);
-  } else
-    err_Message("ch_SetVisible(): invalid character");
+  }
 }
 /* 0x402540, inflates the models of a character and its parts (each not loaded yet) */
 
@@ -550,7 +556,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
         if ((ch->group == ch_CurrentGroup &&
              ch->scriptGroup == ch_CurrentScriptGroup) ||
             !ch->scriptGroup) {
-          if (ch->lowPolyBody->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
+          if (ch->lowPolyBody->type == 1 && !ch->unshown) {
             d3if_Show(ch->lowPolyBody, 1);
             d3_RelightObject(ch->lowPolyBody);
           }
@@ -563,7 +569,7 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
             !d3_VecEqual(&ch->lowPolyBody->rotation, &ch->obj->rotation, 0.05f))
           d3_SetObjectRot(ch->lowPolyBody, &ch->obj->rotation);
       } else {
-        if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
+        if (ch->obj->type == 1 && !ch->unshown) {
           d3if_Show(ch->obj, 1);
           d3_RelightObject(ch->obj);
         }
@@ -612,13 +618,13 @@ void ch_UpdateLowPoly(CHARACTER *ch) {
     if ((ch->group == ch_CurrentGroup &&
          ch->scriptGroup == ch_CurrentScriptGroup) ||
         !ch->scriptGroup) {
-      if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
+      if (ch->obj->type == 1 && !ch->unshown) {
         d3if_Show(ch->obj, 1);
         d3_RelightObject(ch->obj);
       }
     } else if (ch->obj->type != 1)
       d3if_Show(ch->obj, 0);
-  } else if (ch->obj->type == 1 && !ch_Flag(ch, CH_HIDDEN)) {
+  } else if (ch->obj->type == 1 && !ch->unshown) {
     d3if_Show(ch->obj, 1);
     d3_RelightObject(ch->obj);
   }
@@ -1419,6 +1425,12 @@ static int ch_SharedInterior(const CHARACTER *ch) {
 
 static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInterior(ch); }
 
+/* the walks of a machine's own bodies and in a building are that machine's presentation, which meets the bodies as it
+   draws them (ch_Show); the others' meet the shared visibility */
+static int ch_HiddenToWalks(const CHARACTER *ch) {
+  return ch->local || ch_SharedInterior(ch) ? ch->unshown : ch_Flag(ch, CH_HIDDEN);
+}
+
 int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch->pres && ch_Display()); }
 
 CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch->pres : CH_ACTIONS(ch); }
@@ -1550,6 +1562,14 @@ int ch_ParksWalkOf(const CHARACTER *ch, unsigned int type, const int *args) {
 CHACTION *ch_ParkWalk(CHARACTER *ch, unsigned int type, const int *args) { return ch_Park(ch, 0, type, args); }
 
 int ch_SharedInBuilding(const CHACTION *a) { return a->queue == CH_LIST_SHARED && ch_SharedInterior(ch_ActBody(a)); }
+
+/* an action shows or hides its body: the shared queue's the body's visibility, the presentation's its drawing only */
+void ch_ActShow(const CHACTION *a, int show) {
+  if (a->queue == CH_LIST_SHARED)
+    ch_SetVisible(ch_ActBody(a), show);
+  else
+    ch_Show(ch_ActBody(a), show);
+}
 
 CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
   CHACTION *a = list != CH_LIST_SHARED || ch->local ? ch_GetFreePresEntry() : ch_GetFreeQueueEntry();
@@ -2171,7 +2191,7 @@ int ch_DrawLog(char *buf, int size, int n) {
   for (pass = 0; pass < 2; pass++)
     for (k = 0; k < count && len < size; k++) {
       ch = ch_List[order[k]];
-      if (ch->obj == 0 || !ch_InTown(ch) || ch_Flag(ch, CH_HIDDEN))
+      if (ch->obj == 0 || !ch_InTown(ch) || ch->unshown)
         continue;
       if (anm_Index(ch) >= 0) {
         if (animals > 0 && ch_Culled(ch->obj) == pass) {
@@ -2217,7 +2237,7 @@ void ch_AnimTest(void) {
    the shared ones only and a machine's own around its own: a display script's figure in the town would otherwise
    turn a shared walk aside, make it wait or hold its fade (CH_NOFADE) on that machine alone */
 static int ch_Obstacle(const CHARACTER *ch, const CHARACTER *o) {
-  return !ch_Flag(o, CH_HIDDEN) && o->local == ch->local;
+  return !ch_HiddenToWalks(o) && o->local == ch->local;
 }
 
 /* 0x405260, up to 16 other characters of the same scene within dist of ch */
@@ -2297,7 +2317,7 @@ void ch_ShowFadeIn(CHARACTER *ch) {
   ch_Fades[k].ch = ch;
   ch_Fades[k].in = 1;
   ch_Fades[k].start = ch_Time;
-  ch_SetVisible(ch, 1);
+  ch_Show(ch, 1);
   memset(&f, 0, sizeof(f));
   f.b[0] = 1;
   d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
@@ -2433,7 +2453,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     last = a;
   }
   g = 0;
-  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch_Flag(ch, CH_HIDDEN) &&
+  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch->unshown &&
       ch->obj->info) {
     cur = d3_CurrentScene;
     d3if_SelectScene(from, 1);
@@ -2519,7 +2539,7 @@ int ch_Update(void) {
       } else if (pres) {
         ch_UpdatePres(ch_List[i]);
       } else if ((ch_List[i]->scene == d3_DefaultScene || ch_InTown(ch_List[i])) &&
-                 !(ch_List[i]->flags & (CH_HOLD_ANIM | CH_SITTING | CH_HIDDEN)) &&
+                 !(ch_List[i]->flags & (CH_HOLD_ANIM | CH_SITTING)) && !ch_HiddenToWalks(ch_List[i]) &&
                  !ch_Flag(ch_List[i], CH_FIGHT_BODY) && !ch_List[i]->transport) {
         /* the port's: the town's characters whatever scene this machine shows, in their own scene (the original's
            were the shown scene's only, d3_CurrentScene): the town's walks are every machine's */
@@ -3255,15 +3275,15 @@ void ch_ActMove2Universe(CHACTION *a) {
   ch->pos.x = 0;
   ch->pos.y = 0;
   ch->pos.z = 0;
-  ch_SetVisible(ch, 1);
-  /* the port's: not into the town, where the visibility is shared (ch_Obstacle) and the shown group each machine's */
+  ch_ActShow(a, 1);
+  /* the port's: the drawing only, as the shown group is each machine's; not into the town */
   if (cur == scene && scene != D3_DEFAULT_SCENE) {
     if ((ch->group != -1 && ch_CurrentGroup != ch->group) ||
         (ch_CurrentScriptGroup != -1 && ch_CurrentScriptGroup != ch->scriptGroup))
-      ch_SetVisible(ch, 0);
+      ch_Show(ch, 0);
   }
   if (ch_ActNext(a) && ch_ActNext(a)->type == 0x38)
-    ch_SetVisible(ch, 0);
+    ch_ActShow(a, 0);
   d3if_SelectScene(cur, 1);
   shared = a->queue == CH_LIST_SHARED;
   ch_RemoveAction(a);
