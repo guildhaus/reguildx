@@ -608,6 +608,7 @@ static int cm_CallHere(int type, int (*apply)(void *), void *arg) {
 }
 
 static int cm_ApplyFieldValues(void *fields);
+static int cm_ApplyRemoveGoods(int objId, int item);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
@@ -1478,7 +1479,16 @@ int cm_SendCartRoute(int to, int from, int objId) {
 
 void cm_SendRemoveGoods(int objId, int item) {
   G17MSG m;
+  GMQUERIES q;
 
+  /* no caller reads the slot: applied here without one, the callers' query cursors kept */
+  if (cm_InPlace()) {
+    cm_TakeLongText(0);
+    gm_SaveQueries(&q);
+    cm_ApplyRemoveGoods(cm_ResolveId(objId), item);
+    gm_RestoreQueries(&q);
+    return;
+  }
   m.type = CMMSG_REMOVE_GOODS;
   m.removeGoods.objId = objId;
   m.removeGoods.item = item;
@@ -3317,22 +3327,30 @@ int cm_ExMoveObject(G17MSG *m, G17STAT *s) {
    holds exactly one of it */
 
 int cm_ExRemoveGoods(G17MSG *m, G17STAT *s) {
+  int r;
+
+  m->removeGoods.objId = cm_ResolveId(m->removeGoods.objId);
+  r = cm_ApplyRemoveGoods(m->removeGoods.objId, m->removeGoods.item);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* item removed from the list of the store object objId when the list holds exactly one of it; 1: not so */
+static int cm_ApplyRemoveGoods(int objId, int item) {
   AIOBJ *y;
   AIOBJ *o;
 
-  m->removeGoods.objId = cm_ResolveId(m->removeGoods.objId);
-  if (gm_FindById(0, &y, 0, m->removeGoods.objId) == 0)
+  if (gm_FindById(0, &y, 0, objId) == 0)
     return 1;
   if (y->proto != ob_LAGERFLAECHE && y->proto != ob_LAGERFLAECHE_ALLGEMEIN)
     return 1;
-  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, m->removeGoods.item);
+  o = gm_Query(AI_OBJ_LINKS(y)->list, 1, 0, item);
   if (o == 0)
     return 1;
   if (o->count != 1)
     return 1;
-  gm_RemoveObject(&AI_OBJ_LINKS(y)->list, m->removeGoods.item);
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
+  gm_RemoveObject(&AI_OBJ_LINKS(y)->list, item);
   return 0;
 }
 /* 0x4c7e20, handler of type 0x15: creates an object of the message's item in the holder and copies its 0x1f-byte
