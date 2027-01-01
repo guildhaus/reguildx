@@ -241,7 +241,6 @@ enum {
   CM_RUN_NONE, /* its time has not come */
   CM_RUN_OPEN  /* answers are taken until the end */
 };
-_Static_assert(CM_PARTY_RUN_WORDS == 6 + CM_PARTY_ANSWERS, "cm_SavePartyRuns' layout");
 _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 _Static_assert(sizeof(cm_PartyRuns[0].answers) == CM_PARTY_ANSWERS * sizeof(int), "CMPARTYRUN.answers");
 _Static_assert(sizeof(cm_PartyRuns[0].state) == CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
@@ -6622,64 +6621,22 @@ int cm_PartyRunStage(const CMPARTY *p, CMRUNSTATE *s) {
   return r->stage;
 }
 
-/* a run as the save holds it: id, stage, 4 words 0 (a minute deadline in the block's sixth version, which a load
-   leaves), the answers; in t its tick deadline, the slots asked and those done; in s its phase, generator and
-   state */
-void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
-                      int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]) {
-  const CMPARTYRUN *r;
-  int i;
-
-  for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    r = &cm_PartyRuns[i];
-    memset(w[i], 0, sizeof(w[i]));
-    w[i][0] = r->id;
-    w[i][1] = r->stage;
-    memcpy(&w[i][6], r->answers, sizeof(r->answers));
-    t[i][0] = r->deadline;
-    t[i][1] = r->asked;
-    t[i][2] = r->answered;
-    s[i][0] = r->phase;
-    s[i][1] = (int)r->rnd;
-    memcpy(&s[i][2], r->state, sizeof(r->state));
-  }
-}
-
-/* after the party records (ls_ReadParties packs them from the first record on): each run goes to its party's. A run
-   of a save without t gets its humans asked and its deadline from the loaded game, as if it opened now; one without
-   s is in its first phase, its generator the party's seed (no kind that asks in phases ran shared before s) */
-void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
-                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
-                      const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]) {
+void cm_TakeLoadedRuns(void) {
   CMPARTYRUN *r;
-  CMPARTY *p;
   int i;
 
-  memset(cm_PartyRuns, 0, sizeof(cm_PartyRuns));
   memset(cm_AskedHere, -1, sizeof(cm_AskedHere));
   memset(cm_AskedPhase, -1, sizeof(cm_AskedPhase));
   cm_FightResetAll();
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
-    if (w[i][1] == CM_RUN_NONE || (p = cm_PartyById(w[i][0])) == 0)
+    r = &cm_PartyRuns[i];
+    if (r->stage == CM_RUN_NONE)
       continue;
-    r = &cm_PartyRuns[p - cm_Parties_arr];
-    r->id = w[i][0];
-    r->stage = w[i][1];
-    memcpy(r->answers, &w[i][6], sizeof(r->answers));
-    if (s != 0) {
-      r->phase = s[i][0];
-      r->rnd = (unsigned)s[i][1];
-      memcpy(r->state, &s[i][2], sizeof(r->state));
-    } else
-      r->rnd = p->seed;
-    if (t != 0) {
-      r->deadline = t[i][0];
-      r->asked = t[i][1];
-      r->answered = t[i][2];
-    } else
-      cm_ArmRun(p, r);
-    netsum_Trace("load: party %d's run asks %x (%x done) until tick %u%s", p->id, r->asked, r->answered, r->deadline,
-                 t != 0 ? "" : ", from the load");
+    if (cm_Parties_arr[i].id != r->id) {
+      memset(r, 0, sizeof(*r));
+      continue;
+    }
+    netsum_Trace("load: party %d's run asks %x (%x done) until tick %u", r->id, r->asked, r->answered, r->deadline);
   }
 }
 

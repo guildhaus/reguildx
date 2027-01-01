@@ -571,69 +571,6 @@ void ahm_FreePrototypes(void) {
   ai_RecipePrototypeCount = 0;
   ai_PlayerPrototypeCount = 0;
 }
-/* 0x4ebfb0, writes the walk state to the save file f (the save game 0x5190b0 in ls.c calls it): the five ints, the
-   original's seed word, then the three candidates (offered as an int, the names, the four talents and the age, the
-   recipe's good); 1 when all was written, 0 when a write failed. The port's walk keeps its order and generator in
-   the state block (ls.c), as the original's seed word held neither: it writes 0 there */
-
-int ahm_SaveWalk(void *f) {
-  const AHMCANDIDATE *c;
-  unsigned short seed = 0;
-  int i, offered;
-
-  if (vfs_fwrite(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) <= 0 ||
-      vfs_fwrite(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) <= 0 ||
-      vfs_fwrite(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) <= 0 ||
-      vfs_fwrite(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) <= 0 ||
-      vfs_fwrite(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) <= 0 ||
-      vfs_fwrite(&seed, sizeof(seed), 1, f) <= 0)
-    return 0;
-  for (i = 0; i < AHM_CANDIDATES; i++) {
-    c = &ahm_CandidateWalk.candidates[i];
-    offered = c->offered;
-    if (vfs_fwrite(&offered, sizeof(offered), 1, f) <= 0 ||
-        vfs_fwrite(&c->firstName, sizeof(c->firstName), 1, f) <= 0 ||
-        vfs_fwrite(&c->familyName, sizeof(c->familyName), 1, f) <= 0 ||
-        vfs_fwrite(&c->creativity, 1, 1, f) <= 0 || vfs_fwrite(&c->craft, 1, 1, f) <= 0 ||
-        vfs_fwrite(&c->knowledge, 1, 1, f) <= 0 || vfs_fwrite(&c->reason, 1, 1, f) <= 0 ||
-        vfs_fwrite(&c->age, 1, 1, f) <= 0 || vfs_fwrite(&c->good, sizeof(c->good), 1, f) <= 0)
-      return 0;
-  }
-  return 1;
-}
-/* 0x4ec140, reads the walk state written by ahm_SaveWalk (0x4ebfb0, the load game 0x51c950 in ls.c calls it from
-   version 0x10049); 1 when all was read, 0 when a read failed. The port's: the order is the prototypes' loaded one
-   shuffled by a generator of the seed word, as the original reshuffled its table at a load; the state block (ls.c)
-   of a save that holds them sets the walk's order and generator after */
-
-int ahm_LoadWalk(void *f) {
-  AHMCANDIDATE *c;
-  unsigned short seed;
-  int i, offered;
-
-  if (ls_Read(&ahm_CandidateWalk.firstName, sizeof(ahm_CandidateWalk.firstName), 1, f) == 0 ||
-      ls_Read(&ahm_CandidateWalk.firstNameStep, sizeof(ahm_CandidateWalk.firstNameStep), 1, f) == 0 ||
-      ls_Read(&ahm_CandidateWalk.familyName, sizeof(ahm_CandidateWalk.familyName), 1, f) == 0 ||
-      ls_Read(&ahm_CandidateWalk.familyNameStep, sizeof(ahm_CandidateWalk.familyNameStep), 1, f) == 0 ||
-      ls_Read(&ahm_CandidateWalk.nextPrototype, sizeof(ahm_CandidateWalk.nextPrototype), 1, f) == 0 ||
-      ls_Read(&seed, sizeof(seed), 1, f) == 0)
-    return 0;
-  for (i = 0; i < AHM_CANDIDATES; i++) {
-    c = &ahm_CandidateWalk.candidates[i];
-    if (ls_Read(&offered, sizeof(offered), 1, f) == 0 || ls_Read(&c->firstName, sizeof(c->firstName), 1, f) == 0 ||
-        ls_Read(&c->familyName, sizeof(c->familyName), 1, f) == 0 || ls_Read(&c->creativity, 1, 1, f) == 0 ||
-        ls_Read(&c->craft, 1, 1, f) == 0 || ls_Read(&c->knowledge, 1, 1, f) == 0 ||
-        ls_Read(&c->reason, 1, 1, f) == 0 || ls_Read(&c->age, 1, 1, f) == 0 ||
-        ls_Read(&c->good, sizeof(c->good), 1, f) == 0)
-      return 0;
-    c->offered = offered != 0;
-  }
-  for (i = 0; i < AHM_MAX_PROTOTYPES; i++)
-    ahm_CandidateWalk.order[i] = (unsigned char)i;
-  simrng_WalkSeed(seed);
-  ahm_ShuffleTable();
-  return 1;
-}
 /* 0x4ec2d0, the candidate i (0 .. 2); 0 for others */
 
 AHMCANDIDATE *ahm_WalkStep(int i) {

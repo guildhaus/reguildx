@@ -116,8 +116,6 @@ int gm_AddObjekt(int id, int proto, int n);     /* 0x500970 */
 void gm_KillSpieler(int c, int mode);           /* 0x503c60 */
 int cm_SendCommand(void *p);                    /* 0x4c61b0 */
 
-int ahm_SaveWalk(void *f); /* 0x4ebfb0 */
-int ahm_LoadWalk(void *f); /* 0x4ec140 */
 int ahm_SendCreateAlchemist(
     struct AIBLD *o,
     const AHMCANDIDATE *

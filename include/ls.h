@@ -33,7 +33,6 @@ int ls_WriteSceneRecords(struct VFSFILE *f);                    /* 0x51aff0 */
 int ls_WritePlayerSlots(struct VFSFILE *f);                     /* 0x51b340 */
 int ls_WriteAvatars(void *f);                                   /* 0x51bdb0 */
 int ls_WriteEventTables(struct VFSFILE *f);                     /* 0x51bdc0 */
-int ls_WriteParties(struct VFSFILE *f);                         /* 0x51c2f0 */
 int ls_WriteHistory(struct VFSFILE *f);                         /* 0x51c450 */
 int ls_WriteMessageQueues(struct VFSFILE *f);                   /* 0x51c560 */
 int ls_WriteEnvironment(struct VFSFILE *f);                     /* 0x51c870 */
@@ -66,7 +65,6 @@ int ls_ReadSceneRecords(struct VFSFILE *f);            /* 0x51e900 */
 int ls_ReadPlayerSlots(struct VFSFILE *f);             /* 0x51f080 */
 int ls_ReadAvatars(void *f);                           /* 0x51fb80 */
 int ls_ReadEventTables(struct VFSFILE *f);             /* 0x51fb90 */
-int ls_ReadParties(struct VFSFILE *f);                 /* 0x520000 */
 int ls_ReadHistory(struct VFSFILE *f);                 /* 0x520200 */
 int ls_ReadMessageQueues(struct VFSFILE *f);           /* 0x520310 */
 int ls_ReadEnvironment(struct VFSFILE *f);             /* 0x5205f0 */
@@ -86,7 +84,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x1005e
+#define LS_VERSION 0x1005f
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

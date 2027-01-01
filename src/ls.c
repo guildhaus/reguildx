@@ -47,10 +47,13 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_STATISTICS                                                          \
   "ord_StatisticsInfo ord_RatingRate ord_StatisticsClockRec ai_RatingBase "    \
   "ai_Rating ord_MessageRecord ord_StatisticsHistory_arr gm_IncomeHistory "    \
-  "ai_Grid"
+  "ai_Grid ord_RatingBytes_arr"
 #define LS_WEATHER "sv_WinterWx_idx sv_Weather ai_EffectState"
 #define LS_MISSIONS "ai_MissionMode ai_Missions"
 #define LS_SETTINGS "ai_Settings"
+#define LS_PARTIES "cm_Parties_arr"
+#define LS_WALK "ahm_CandidateWalk"
+#define LS_STATE_TABLES "simrng_Generators cm_PartyRuns"
 #define LS_HMT                                                                 \
   "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
   "hmt_PendingElection"
@@ -97,7 +100,7 @@ static int ls_ReadCrimes(VFSFILE *f);
 static int ls_WriteGameTicks(VFSFILE *f);
 static void ls_ReadGameTicks(VFSFILE *h);
 static int ls_WriteGameState(VFSFILE *f);
-static void ls_ReadGameState(VFSFILE *h);
+static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
 static int ls_WriteNoBookmarks(VFSFILE *f);
 static void ls_NumberBodies(void);
@@ -203,7 +206,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_TABLES(LS_STATISTICS)
     LS_STEP(ls_WriteAvatars)
     LS_STEP(ls_WriteEventTables)
-    LS_STEP(ls_WriteParties)
+    LS_TABLES(LS_PARTIES)
     LS_STEP(ls_WriteHistory)
     LS_STEP(ls_WriteMessageQueues)
     LS_STEP(ls_WriteEnvironment)
@@ -211,7 +214,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_TABLES(LS_MISSIONS)
     LS_STEP(ls_WriteNoBookmarks)
     LS_TABLES(LS_SETTINGS)
-    LS_STEP(ahm_SaveWalk)
+    LS_TABLES(LS_WALK)
     LS_TABLES(LS_HMT)
     LS_STEP(rt_SaveRoutes)
     LS_STEP(ls_WriteGameTicks)
@@ -1234,39 +1237,6 @@ int ls_WriteEventTables(VFSFILE *f) {
   }
   return 1;
 }
-/* 0x51c2f0, writes the used scene party records (cm_Parties_arr) to the save file f: their count, then per record the
-   id, kind, targetId, flags, used, the 16 member netIds, the offer kind, the 0x98-byte kind payload (+0x7c), the clock
-   time and the host */
-
-int ls_WriteParties(VFSFILE *f) {
-  CMPARTY *p;
-  int n;
-  int i;
-
-  n = 0;
-  for (i = 0; i < 96; i++) {
-    if (cm_Parties_arr[i].id != -1)
-      n++;
-  }
-  LS_W(&n, 4)
-  for (i = 0; i < 96; i++) {
-    p = &cm_Parties_arr[i];
-    if (p->id != -1) {
-      LS_W(&p->id, 4)
-      LS_W(&p->kind, 1)
-      LS_W(&p->targetId, 4)
-      LS_W(&p->flags, 1)
-      LS_W(&p->used, 1)
-      if (vfs_fwrite(p->members, sizeof(int), 0x10, f) <= 0)
-        return 0;
-      LS_W(&p->offerKind, 1)
-      LS_W(&p->eventId, 0x98)
-      LS_W(&p->time, 0xe)
-      LS_W(&p->host, 4)
-    }
-  }
-  return 1;
-}
 /* 0x51c450, saves the history (hst.c) part of a save game: the texts-on byte hst_TextsOn, the offset of the
    current text (hst_TextCurrent - hst_TextFirst), the place of a key list's entry and its key (0 and 0x10 zero
    bytes: no key list is ever filled, hst.c ai_CommandComments) and the four 0x44-byte lists hst_Lists (used flag
@@ -1446,92 +1416,43 @@ static void ls_ReadGameTicks(VFSFILE *h) {
       j->burning.voiceAt = 0;
   }
 }
-/* the port's block after the tick (docs/saves.md, saves): the generators and single player's place in the
-   minute, so that a loaded game draws on as the saved one did, from the tick it was saved at. Its length comes first:
-   a later version appends, an older reader skips what it does not know. Not in it: the presentation's generator
-   (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts are not saved, they start
-   again after a load), the fight's (a fight runs inside its scene and is never saved) */
-static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '1'};
-
-/* an AI stream as the save holds it (simrng.h simrng_AiGet) */
-typedef struct LSAISTREAM {
-  unsigned long long state, inc;
-  unsigned int draws, seeded;
-} LSAISTREAM;
-/* the AI's parts a save of the block's second version holds: AI_PART_ROUND .. AI_PART_MASTERS */
-#define LS_STATE_V2_PARTS 3
+/* the port's block after the tick (docs/saves.md, saves): the state of the C's globals that a loaded game needs to
+   go on as the saved one did, then the walked generators and the parties' runs (LS_STATE_TABLES). Not in it: the
+   presentation's generator (rng_PresRand, this machine's view), the shared scripts' generators (evt.c: the scripts
+   are not saved, they start again after a load), the fight's (a fight runs inside its scene and is never saved) */
+static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '2'};
 
 typedef struct LSSTATE {
-  unsigned long long simState, simInc; /* the simulation's generator (simrng.h) */
-  unsigned int simDraws;
   /* rand(): the machine's own generator (netrec.h); 0 in a save with the trailer RGXLOCL2, which holds it */
   unsigned int rand;
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
   unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
-  /* appended (aishared.h): the AI's streams of its first parts and each player index's human */
-  LSAISTREAM ai[LS_STATE_V2_PARTS];
   int homeChars[AI_HOME_SLOTS];
-  /* appended: the streams of the parts after them */
-  LSAISTREAM aiMore[AI_PARTS - LS_STATE_V2_PARTS];
-  /* appended: whether the day's town routines are still to be made (he.h he_TownDayBegins) */
-  int townDayDue;
-  /* appended: the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant), shared state */
-  int applicantFlip;
-  /* appended: the scene parties' shared runs (cmscene.c cm_SavePartyRuns) */
-  int partyRuns[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS];
-  /* appended: their tick deadlines and the answer slots they wait for */
-  unsigned partyRunTicks[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS];
-  /* appended: their phases, generators and kinds' states */
-  int partyRunPhases[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS];
-  /* appended: the cannon balls' flight that the effects' record leaves out (gv.h gv_GetFlights) */
+  int townDayDue;    /* whether the day's town routines are still to be made (he.h he_TownDayBegins) */
+  int applicantFlip; /* the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant) */
+  /* the cannon balls' flight that the effects' record leaves out (gv.h gv_GetFlights) */
   int cannonFlags[8];
   float cannonPos[8][3][4];
-  /* appended: the alchemist candidates' walk's order and generator (ahm.c), which its record in the original's
-     format leaves out */
-  unsigned char walkOrder[sizeof(ahm_CandidateWalk.order)];
-  unsigned long long walkState, walkInc;
-  unsigned int walkDraws;
 } LSSTATE;
-/* what a save of the block's first, second, third, fifth, sixth, seventh, eighth and ninth version holds */
-#define LS_STATE_V1 offsetof(LSSTATE, ai)
-#define LS_STATE_V2 offsetof(LSSTATE, aiMore)
-#define LS_STATE_V3 offsetof(LSSTATE, townDayDue)
-#define LS_STATE_V5 offsetof(LSSTATE, partyRuns)
-#define LS_STATE_V6 offsetof(LSSTATE, partyRunTicks)
-#define LS_STATE_V7 offsetof(LSSTATE, partyRunPhases)
-#define LS_STATE_V8 offsetof(LSSTATE, cannonFlags)
-#define LS_STATE_V9 offsetof(LSSTATE, walkOrder)
 
 static int ls_WriteGameState(VFSFILE *f) {
   LSSTATE s;
   unsigned int n = sizeof(s);
-  int k;
 
   memset(&s, 0, sizeof(s));
-  simrng_Get(&s.simState, &s.simInc, &s.simDraws);
   s.mission = ai_nSeedMission;
   anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
-  for (k = 0; k < AI_PARTS; k++) {
-    LSAISTREAM *a = k < LS_STATE_V2_PARTS ? &s.ai[k] : &s.aiMore[k - LS_STATE_V2_PARTS];
-
-    simrng_AiGet(k, &a->state, &a->inc, &a->draws, &a->seeded);
-  }
   memcpy(s.homeChars, ai_HomeChars, sizeof(s.homeChars));
   s.townDayDue = he_TownDayIsDue();
   s.applicantFlip = amt_Flip;
-  cm_SavePartyRuns(s.partyRuns, s.partyRunTicks, s.partyRunPhases);
   gv_GetFlights(s.cannonFlags, s.cannonPos);
-  memcpy(s.walkOrder, ahm_CandidateWalk.order, sizeof(s.walkOrder));
-  s.walkState = ahm_CandidateWalk.generator.pcg.state;
-  s.walkInc = ahm_CandidateWalk.generator.pcg.increment;
-  s.walkDraws = ahm_CandidateWalk.generator.draws;
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
   LS_W(&n, sizeof(n))
   LS_W(&s, sizeof(s))
-  return 1;
+  return world_SaveTables(f, LS_STATE_TABLES);
 }
 /* the port's local trailer (docs/saves.md): this machine's view of the game, behind the shared part. Its length and
    its tag end the file, so that a reader finds it from there (ls_FindLocal) and a comparison of the machines' saves
@@ -1718,58 +1639,28 @@ static int ls_FindLocal(const unsigned char *data, unsigned int size) {
    begun (cmscene.c: a party past its time opens at the next minute); one before its seventh has its open runs' ticks
    and humans asked taken anew; one before its eighth has its cannon balls stand still (gv_SetFlights); one before
    its ninth keeps the candidates' walk as ahm_LoadWalk made it from the seed word */
-static void ls_ReadGameState(VFSFILE *h) {
+static int ls_ReadGameState(VFSFILE *h) {
   char tag[sizeof(ls_StateTag)];
   unsigned int n;
   LSSTATE s;
   int k;
 
-  memset(&s, 0, sizeof(s));
   if (!LS_RD(tag, sizeof(tag)) || memcmp(tag, ls_StateTag, sizeof(tag)) != 0 || !LS_RD(&n, sizeof(n)) ||
-      n < LS_STATE_V1 || !LS_RD(&s, n < sizeof(s) ? n : sizeof(s))) {
-    simrng_Seed(0);
-    netrec_SetMinuteUnits(0);
-    he_SetTownDayDue(0);
-    amt_Flip = AMT_FLIP_DRAW;
-    cm_LoadPartyRuns(s.partyRuns, 0, 0);
-    gv_SetFlights(0, 0);
-    return;
-  }
-  simrng_Set(s.simState, s.simInc, s.simDraws);
-  if (n >= LS_STATE_V2) {
-    simrng_AiReset();
-    for (k = 0; k < LS_STATE_V2_PARTS; k++)
-      simrng_AiSet(k, s.ai[k].state, s.ai[k].inc, s.ai[k].draws, s.ai[k].seeded);
-    for (k = LS_STATE_V2_PARTS; k < AI_PARTS && n >= LS_STATE_V3; k++) {
-      const LSAISTREAM *a = &s.aiMore[k - LS_STATE_V2_PARTS];
-
-      simrng_AiSet(k, a->state, a->inc, a->draws, a->seeded);
-    }
-    for (k = 0; k < AI_HOME_SLOTS; k++)
-      ai_SetHomeChar(k, s.homeChars[k]);
-  } else {
-    simrng_AiReset();
-    ai_ResetHomes();
-  }
+      n != sizeof(s) || !LS_RD(&s, sizeof(s)) || world_LoadTables(h, LS_STATE_TABLES) == 0)
+    return 0;
+  for (k = 0; k < AI_HOME_SLOTS; k++)
+    ai_SetHomeChar(k, s.homeChars[k]);
   srand(ls_HasLocal && ls_LocalRand ? ls_Local.rand : s.rand);
   ai_nSeedMission = s.mission;
   anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
   he_SetTownDayDue(s.townDayDue);
-  amt_Flip = n >= LS_STATE_V5 ? s.applicantFlip : AMT_FLIP_DRAW;
-  cm_LoadPartyRuns(s.partyRuns, n > LS_STATE_V6 ? s.partyRunTicks : 0, n > LS_STATE_V7 ? s.partyRunPhases : 0);
-  if (n > LS_STATE_V8)
-    gv_SetFlights(s.cannonFlags, s.cannonPos);
-  else
-    gv_SetFlights(0, 0);
-  if (n > LS_STATE_V9) {
-    memcpy(ahm_CandidateWalk.order, s.walkOrder, sizeof(s.walkOrder));
-    ahm_CandidateWalk.generator.pcg.state = s.walkState;
-    ahm_CandidateWalk.generator.pcg.increment = s.walkInc;
-    ahm_CandidateWalk.generator.draws = s.walkDraws;
-  }
+  amt_Flip = s.applicantFlip;
+  cm_TakeLoadedRuns();
+  gv_SetFlights(s.cannonFlags, s.cannonPos);
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",
-               tb_GameTicks, s.minuteUnits, s.simDraws);
+               tb_GameTicks, s.minuteUnits, simrng_Draws());
+  return 1;
 }
 /* 0x51c950, loads a save game: resets the game, reads the header into ls_LoadedHeader (versions 0x10026 ..
    LS_VERSION; an earlier one than LS_VERSION only of a city, ls_LoadCity) and the fixed globals, then the readers
@@ -2016,7 +1907,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   if (ls_ReadEventTables(h) == 0)
     LS_CLOSEFAIL
   he_ShareLoadedEvents();
-  if (ls_ReadParties(h) == 0)
+  if (world_LoadTables(h, LS_PARTIES) == 0)
     LS_CLOSEFAIL
   if (ls_ReadHistory(h) == 0)
     LS_CLOSEFAIL
@@ -2047,16 +1938,15 @@ static int ls_LoadGameFrom(VFSFILE *h) {
     memcpy(ai_Bookmarks, ls_Local.books, sizeof(ls_Local.books));
   if (world_LoadTables(h, LS_SETTINGS) == 0)
     LS_LOADFAIL
-  if (ls_Version >= 0x10049 && ahm_LoadWalk(h) == 0)
+  if (world_LoadTables(h, LS_WALK) == 0)
     LS_LOADFAIL
-  if (ls_Version < 0x10049)
-    ahm_StartWalk();
   if (world_LoadTables(h, LS_HMT) == 0)
     LS_LOADFAIL
   if (ls_Version >= 0x10053 && rt_LoadRoutes(h) == 0)
     LS_LOADFAIL
   ls_ReadGameTicks(h);
-  ls_ReadGameState(h);
+  if (ls_ReadGameState(h) == 0)
+    LS_LOADFAIL
   /* after the streams: the records' alloc handlers run in the events' region */
   he_RemakeLoadedTownSims();
   he_RemakeLoadedTownDay();
@@ -3006,50 +2896,6 @@ int ls_ReadEventTables(VFSFILE *f) {
     LS_R(&he_ApEvents[i].apIncome, 4)
     LS_R(&he_ApEvents[i].cost, 4)
     LS_R(he_ApEvents[i].name, 0x40)
-  }
-  return 1;
-}
-/* 0x520000, reads the scene party records (cm_Parties_arr) from the save file f, the counterpart of ls_WriteParties:
-   the count, then per record the id, kind, targetId, flags, used, the 16 member netIds (16 words of the old 0x40 bytes
-   below version 0x10059), the offer kind, the 0x98-byte kind payload (+0x7c), the clock (the game clock plus i + 1
-   hours below version 0x1003f) and the host (-1 below 0x10040). Returns 1 */
-
-int ls_ReadParties(VFSFILE *f) {
-  int tmp[0x400];
-  int k;
-  int n, i;
-  CMPARTY *r;
-
-  LS_R(&n, 4)
-  r = cm_Parties_arr;
-  for (i = 0; i < n; i++, r++) {
-    LS_R(&r->id, 4)
-    LS_R(&r->kind, 1)
-    LS_R(&r->targetId, 4)
-    LS_R(&r->flags, 1)
-    LS_R(&r->used, 1)
-    if (ls_Version >= 0x10059) {
-      if (ls_Read(r->members, sizeof(int), 0x10, f) == 0)
-        return 0;
-    } else {
-      if (ls_Read(tmp, 0x40, 0x10, f) == 0)
-        return 0;
-      for (k = 0; k < 16; k++)
-        r->members[k] = tmp[k];
-    }
-    LS_R(&r->offerKind, 1)
-    LS_R(&r->eventId, 0x98)
-    if (ls_Version >= 0x1003f) {
-      LS_R(&r->time, 0xe)
-    } else {
-      memcpy(&r->time, &ai_Clock, sizeof(r->time));
-      gm_AddTime(&r->time, i + 1, 0, 0);
-    }
-    if (ls_Version >= 0x10040) {
-      LS_R(&r->host, 4)
-    } else {
-      r->host = -1;
-    }
   }
   return 1;
 }

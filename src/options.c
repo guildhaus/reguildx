@@ -919,7 +919,7 @@ void ai_LoadScreenImage(char *path) {
    == 0, the port's: or a fight is built, cm_FightsRunning); 1 otherwise.
    @original 0 too while a living player (kind 6 / 7) belonged to a scene party (partyId != -1), whose cutscene ran
    on its machines alone. The port's party runs shared and its save holds its stage, answers, deadline and phase
-   (ls.c, RGXSTAT1), so a party is no reason to refuse */
+   (ls.c, RGXSTAT2), so a party is no reason to refuse */
 
 int ai_HasQuicksavePlayer(void) { return ai_GameState != 0 && !cm_FightsRunning(); }
 /* 0x5d7430, the quicksave: in a normal game (ai_GameFlags bit 2 clear, bit 7 clear) it shows the

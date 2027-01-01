@@ -531,17 +531,9 @@ void cm_PartyRunsTick(void);
    clock stands then
    (netrec.c), as the original's stood in its cutscenes */
 int cm_PartyRunsHold(void);
-/* the shared runs in a save (ls.c's game state block): per party record its id, stage and answers, in a block of
-   its own the tick deadline, the slots asked and those done, and in a third the phase, the generator and the kind's
-   state (0 at a load: from a save without them) */
-#define CM_PARTY_RUN_WORDS 22
-#define CM_RUN_TICK_WORDS 3
-#define CM_RUN_PHASE_WORDS (2 + CM_RUN_STATE_WORDS)
-void cm_SavePartyRuns(int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS], unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
-                      int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
-void cm_LoadPartyRuns(const int w[CM_PARTY_RECORDS][CM_PARTY_RUN_WORDS],
-                      const unsigned t[CM_PARTY_RECORDS][CM_RUN_TICK_WORDS],
-                      const int s[CM_PARTY_RECORDS][CM_RUN_PHASE_WORDS]);
+/* after a load has read the party records and their runs (ls.c): a run whose party is gone is dropped, this
+   machine's asking of them starts afresh */
+void cm_TakeLoadedRuns(void);
 /* 1 while this machine owes the party p's cutscene after its end (netsum, local), else 0 */
 int cm_PartyStageHere(const struct CMPARTY *p);
 /* the outcome of the fight of the party record slot, until another party takes the record (cmfight.c): 0 none, else

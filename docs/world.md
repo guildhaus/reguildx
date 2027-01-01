@@ -85,9 +85,9 @@ The rules:
 - `he_ApEvents`: World. In he.c; save: `ls_WriteEventTables`; netsum: summed per character in `chars`.
 - `gm_CarryRecords`: World. In main.c; save: `ls_WriteEventTables`, its event by id; netsum: no.
 - `cm_Parties_arr` (CMPARTY x 96): World. In src/zig/world/party.zig; save:
-  `ls_WriteParties`; netsum: table `party`.
+  the walk; netsum: table `party`.
 - `cm_PartyRuns` (CMPARTYRUN x 96, by the place in `cm_Parties_arr`): World. In src/zig/world/party.zig; save:
-  `RGXSTAT1`; netsum: in `party`.
+  the walk, in `RGXSTAT2`; netsum: in `party`.
 - `gm_Markets` (GMMARKET x 5): World. In src/zig/world/market.zig; save: `ls_WritePlayerSlots`; netsum: table `mkt`.
 - `ai_Towns` (GMTOWN x 4): World. In src/zig/world/town.zig; save: `ls_WritePlayerSlots`; the header; netsum:
   `currency` in `glob`.
@@ -105,17 +105,17 @@ The rules:
   `ownPlayer`, `currency`.
 - `ai_UpdateInfo`: World. In ai.c; save: the globals, whole; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
-  src/zig/world/simrng.zig, cm.c; save: `RGXSTAT1`; netsum: `rng.*` in `glob`.
+  src/zig/world/simrng.zig, cm.c; save: the walk, in `RGXSTAT2`; netsum: `rng.*` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
-  record's place): View, as `ai_CharScenes`. In anm.c; save: `RGXSTAT1`; netsum: `pos`.
+  record's place): View, as `ai_CharScenes`. In anm.c; save: `RGXSTAT2`; netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
-- `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT1`; netsum: `glob`.
+- `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT2`; netsum: `glob`.
 - `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
   save: the walk; netsum: `winterWx`, `weather` in `glob`.
 - `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: the walk; netsum: `wind`
   in `glob`.
 - `gv_Effects` (GVEFFECT, the cannon balls), `gv_LastTime`: World. In src/zig/world/cannon.zig, world.zig; save:
-  `gv_WriteEffects`, the flights in `RGXSTAT1`; netsum: `cannonBalls`, `cannonClock` in `glob`. A slot's balls' scene
+  `gv_WriteEffects`, the flights in `RGXSTAT2`; netsum: `cannonBalls`, `cannonClock` in `glob`. A slot's balls' scene
   objects, its callback and argument (the cannon window's shot table) are View (gv.c's `gv_EffectViews`).
 - `gv_Cannon` (GVCANNON, the cannon window's sliders, aim and selection): View. In amt.c; save: the local trailer (the
   shared part's `gv_WriteEffects` holds it as reset); netsum: no.
@@ -123,8 +123,8 @@ The rules:
   `cannonShot` in `glob`.
 - `ahm_CandidateWalk` (AHMWALK: the walk that picks the alchemist candidates, the order it takes the player
   prototypes in, its generator and the three candidates offered): World, started at a new game by the game seed's
-  message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: `ahm_SaveWalk`, the order and the
-  generator in `RGXSTAT1`; netsum: `walk.*` in `glob`.
+  message (ahm.c `ahm_StartWalk`). In src/zig/world/candidate_walk.zig; save: the walk; netsum: `walk.*` in
+  `glob`.
 - `hmt_CurrentPerson`, `hmt_Person`, `hmt_CurrentEvent`, `hmt_Event`, `hmt_PendingElection`: World. In
   src/zig/world/world.zig; save: the walk; netsum: `hmt*` in `glob`.
 - `hst_Lists` (HSTLIST x 4), `hst_TextsOn`: World. In src/zig/world/history.zig, world.zig; save: `ls_WriteHistory`;
@@ -132,7 +132,7 @@ The rules:
 - `ai_Grid` (AIGRID x 8 x 8, the crime grid): World. In src/zig/world/statistics.zig; save: the walk; netsum:
   `crimeGrid` in `glob`.
 - `ai_Rating`, `ai_RatingBase`, `ord_RatingRate`, `ord_RatingBytes_arr` (the characters' average skills): World. In
-  src/zig/world/world.zig; save: the walk, but the skills (message 0x41 makes them); netsum: `rating*`,
+  src/zig/world/world.zig; save: the walk; netsum: `rating*`,
   `skillAverages` in `glob`.
 - `ord_StatisticsInfo` (ORDSTATS), `ord_StatisticsClockRec`, `ord_StatisticsHistory_arr` (ORDSTATROUND x 16): World.
   In src/zig/world/statistics.zig; save: the walk; netsum: `statistics*` in `glob`.
