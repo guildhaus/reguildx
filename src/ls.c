@@ -2244,8 +2244,12 @@ static void ls_PutTownGround(void) {
 }
 
 static int ls_LoadGameFrom(VFSFILE *h) {
+  /* a character's release leaves its job by a message (sv_MoveToGroup), which a load in its session would apply to
+     the loaded game */
+  cm_Mute(1);
   gm_ResetCharacters();
   ch_DeleteAll();
+  cm_Mute(0);
   ai_TownChar = 0;
   ai_JudgeCatholic = 0;
   ai_JudgeProtestant = 0;

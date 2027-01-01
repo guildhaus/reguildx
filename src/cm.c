@@ -704,6 +704,10 @@ static int cm_ApplySpawnCharacter(void *msg);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
 
+static int cm_Muted;
+
+void cm_Mute(int on) { cm_Muted = on; }
+
 /* 1 where a send of type is applied by its sender's call without a slot, which none of its callers reads (cm_InPlace):
    the pending long message consumed, the apply counted as in place */
 static int cm_HereWithoutSlot(int type) {
@@ -734,8 +738,8 @@ static int cm_CallHereText(G17MSG *m, int (*apply)(void *)) {
   return cm_CallHere(m->type, apply, &t);
 }
 
-/* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed or the slot is still in use. The
-   port's: inside a shared region applied in place (cm_SendShared) */
+/* 0x4c39c0, queues a copy of src in the send ring; returns its slot, -1: closed, muted or the slot is still in use.
+   The port's: inside a shared region applied in place (cm_SendShared) */
 
 int cm_QueueSend(G17MSG *src) {
   G17MSG *m, *p;
@@ -744,7 +748,7 @@ int cm_QueueSend(G17MSG *src) {
 
   if (viewchaos_Acting == sv_FrameNest)
     netsum_Trace("viewchaos: sent a message of type %d", src->type);
-  if (net_Conn_rec.closed != 0)
+  if (net_Conn_rec.closed != 0 || cm_Muted)
     return -1;
   if (ai_InShared())
     return cm_SendShared(src);

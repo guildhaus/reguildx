@@ -304,6 +304,9 @@ int cm_SendFieldValues(void); /* 0x4c49e0, returns the cm slot of the send */
 /* 1 when a send now is applied at once in place: inside a shared region, no group held, the connection open. Code
    there writes a change itself where nothing reads the send's slot */
 int cm_InPlace(void);
+/* the port's: while on, no message is sent (cm_QueueSend returns -1): a load clears the game it replaces with it on,
+   whose releases would send their changes of a World that is gone into the loaded game's session */
+void cm_Mute(int on);
 void ai_SendDesireBlock(void);  /* 0x4c4a20 */
 int cm_SendSetField(int objId, int offset, int size, int set, int clear); /* 0x4c4a60 */
 int cm_SendFloatDelta(int id, int field, float delta);  /* 0x4c4ac0 */

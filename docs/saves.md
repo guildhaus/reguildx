@@ -201,5 +201,7 @@ A snapshot loaded in place brings back the state saved, as a load from a file do
 the load. What differs is the machine's view (`loc`): an event's send slot and display (`exSlot`, `gfx`), which a load
 lets go of and makes anew. The old game's lists name none of the loaded objects: the
 cleared object table leaves no building's list naming a slot (f3gmt.c `gm_ClearObjects`), which the load's
-`gm_ClearBuildings` would free after the objects were read into it. Every machine that loads the same snapshot at
+`gm_ClearBuildings` would free after the objects were read into it. The old game's characters are released without a
+message (cm.c `cm_Mute`): a release leaves its job by one (sv.c `sv_MoveToGroup`), which the kept session would
+deliver into the loaded game. Every machine that loads the same snapshot at
 the same point goes on alike. SNAPSHOTTEST= tests it (docs/testing.md).
