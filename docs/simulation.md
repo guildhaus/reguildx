@@ -147,10 +147,11 @@ How code that every machine runs keeps one machine's side effects to one machine
   machine counts the event id the message would have taken. Code that runs on one machine only uses `he_ShowNews`,
   which sends.
 - **B. A handler never sends.** A follow-up that every machine can compute is written in place by every machine (the
-  field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney`). The gates for what runs on one
-  machine (cm.h `cm_IsIssuer(s)`, `cm_IsDayMaster()`) are the original's split authority; new code does not use them
-  to decide and send. An event has no such gate: every record is one state on every machine but a news box, which is
-  its human's machine's display.
+  field itself, `gv_Bury`, `amt_ExecuteOfficeMessage`, `sim_MoveBuildingMoney`). No simulation code is gated to one
+  machine: neither the message's issuer nor the original's day master decides anything. What still sends from one
+  machine is a player's input (his windows, his answers, his fight orders, the test player), the new game's setup on
+  the host and the session's own messages. Nor does an event belong to a machine: every record is one state on every
+  machine but a news box, which is its human's machine's display.
 - **C. Event field commands.** Contested event fields change by player commands with compare-and-set: the first in
   the server's order wins, a later one is refused alike everywhere. `watch_bind` is the rule that binds a watch to an
   attack; every attack is a shared kind and binds by it in place (`sim_BindWatchHere`), so no code issues the command.

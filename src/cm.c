@@ -3092,9 +3092,6 @@ int cm_CheckCutsceneReady(G17MSG *m) {
   }
   return 0;
 }
-int cm_IsDayMaster(void) {
-  return (cm_NetFlags & CM_NET_MASTER) != 0;
-}
 /* 0x4c6a20, the handler of the message types that carry no command (0 the empty slot, 3 hello, 5 group begin, 6
    group end, 7 a part of a split message): nothing to do, s->state = CM_SLOT_DONE; 1 for any other type */
 

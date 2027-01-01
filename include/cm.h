@@ -105,13 +105,6 @@ extern int cm_LastObjectId;           /* 0x60bd90, = -1 */
 extern int cm_LeftPlayerId;           /* 0x60bd94, = -1 */
 extern int (*cm_Handlers[0x6a])(
     G17MSG *m, G17STAT *s); /* 0x60bd98, the handler of each message type */
-/* the port's gate of seam B (docs/simulation.md): every machine runs a message's handler, and its slot s is set
-   only on the machine that issued the message, so a follow-up that needs that machine's local state is sent under
-   it alone */
-#define cm_IsIssuer(s) ((s) != 0)
-/* the port's gate of seam B for the day end's steps every machine runs: this machine is the day's master
-   (CM_NET_MASTER; single player's session makes its one machine the master) */
-int cm_IsDayMaster(void);
 extern int (*cm_Checks[0x6a])(
     G17MSG *m); /* 0x60bf40, the check of each type (groups 5..6) */
 extern unsigned int cm_LastReqCount; /* 0xa68d1c, "cm_LastRequCount" */
