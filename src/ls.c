@@ -3440,14 +3440,11 @@ int ls_FixupAfterLoad(void) {
         j->stage = v;
       }
     }
-    if (j->kind == HE_OBJEKT_BAUEN) {
-      /* nothing (the original tests the kind 0xc first and leaves it alone) */
-    } else if (j->kind == HE_GEBAEUDE_BAUEN) {
-      AIBLD *bld; /* the building under construction */
-
-      gm_FindById(&bld, 0, 0, j->construction.building);
-      if (bld != 0)
-        he_ShowConstruction(j);
+    if (j->kind == HE_OBJEKT_BAUEN || j->kind == HE_GEBAEUDE_BAUEN) {
+      /* nothing (the original tests the kind 0xc first and leaves it alone). The port's: a construction site stays
+         as the saved scene holds it, the original showed its stage again (he_ShowConstruction). That pass skips a
+         shown light, which its parent's later stage hides in one pass and its own name shows in the next, so one
+         more pass turned such lights over */
     } else if (j->kind == HE_TRANSPORT) {
       o = gm_FindObjectInst(j->fromId);
       if (o != 0)
