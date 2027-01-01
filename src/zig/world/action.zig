@@ -10,7 +10,8 @@ const Vector = @import("vector.zig").Vector;
 pub const count = 2000;
 
 /// a body by its ch_List slot and the slot's generation, in ref.zig's layout (ch.c ch_BodyRef, ch_BodyOf): a slot
-/// freed or taken again since names no body. The slots and generations are each machine's
+/// freed or taken again since names no body. A shared body's slot and generation are alike on every machine: the
+/// slots fill in the same order, and a new game and a load start every free slot's generation afresh
 pub const Body = enum(u32) {
     pub const c_prefix = "CH_BODY_";
     none = 0,
@@ -63,8 +64,6 @@ pub const callbacks = struct {
 
 pub const Action = extern struct {
     pub const c_name = "CHACTION";
-    /// the body is its row's in netsum (the running action of the body's walk row)
-    pub const netsum_local = .{"body"};
     pub const c_anonymous = .{ "kind_data", "callback_data" };
 
     /// its update is its type's (ch_ActDefinitionsTbl), the original's function pointer; 0 a free record
@@ -207,9 +206,6 @@ pub const KindData = extern union {
 };
 
 pub const Walk = extern struct {
-    /// the target, which the save leaves out
-    pub const netsum_local = .{"target"};
-
     /// the cell walked to, and its scene
     x: i32,
     z: i32,
@@ -223,7 +219,7 @@ pub const Walk = extern struct {
     angle: f32,
     /// the distance to the next path cell when it was taken
     dist: f32,
-    /// the body to walk to, found by tname
+    /// the body to walk to, found by tname; the save writes it freed
     target: Body,
     tname: [0x10]c_char,
     /// the angles it turns to
@@ -347,7 +343,7 @@ test "the callbacks no scripted run reaches put their variant: a script's with i
     try std.testing.expectEqual(@as(?u32, 4321), r.value("act.pickUp.fighter"));
 }
 
-test "a stand-up holds its animation alone; a wait's start is shared, its body is its row's" {
+test "a stand-up holds its animation alone; a wait's start is shared" {
     var a = std.mem.zeroes(Action);
     a.in_use = 1;
     a.type = 0x30;
@@ -359,6 +355,5 @@ test "a stand-up holds its animation alone; a wait's start is shared, its body i
     a.kind_data = .{ .wait = .{ .length = 500, .start = 99 } };
     r = testRow(&a);
     try std.testing.expectEqual(@as(?u32, 99), r.value("act.wait.start"));
-    for (r.names[0..r.n], r.loc[0..r.n]) |name, l|
-        try std.testing.expectEqual(std.mem.eql(u8, name, "act.body"), l);
+    for (r.loc[0..r.n]) |l| try std.testing.expect(!l);
 }

@@ -1058,11 +1058,12 @@ void ch_ActWait(CHACTION *a) {
     ch_RemoveAction(a);
 }
 /* 0x40af90, drops the character's current group and its script group (-1: none) and the two saved
-   scenes; main_StartGame calls it when it starts a game */
+   scenes; main_StartGame calls it when it starts a game. The port's: and the free slots' generations */
 
 void ch_Reset(void) {
   ch_CurrentScriptGroup = ch_CurrentGroup = -1;
   ch_Saved1 = ch_Saved0 = 0;
+  ch_ResetGenerations();
 }
 /* 0x40afb0, clears the action pools and declares the actions */
 
@@ -1119,7 +1120,8 @@ void ch_Close(void) {
   memset(ch_Queue, 0, sizeof(ch_Queue));
   memset(ch_PresQueue, 0, sizeof(ch_PresQueue));
 }
-/* 0x40b240, deletes every live character and empties ch_List (ls_LoadGame clears the old game with it) */
+/* 0x40b240, deletes every live character and empties ch_List (ls_LoadGame clears the old game with it). The port's:
+   the slots' generations start again */
 
 void ch_DeleteAll(void) {
   int i;
@@ -1130,6 +1132,7 @@ void ch_DeleteAll(void) {
       ch_List[i] = 0;
     }
   }
+  ch_ResetGenerations();
 }
 /* 0x40b270, a cleared queue entry appended to the character's queue */
 

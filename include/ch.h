@@ -42,7 +42,8 @@ typedef struct CHWALKSTATE {
 
 typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int id;                  /* index in ch_List, -1 once deleted */
-  unsigned short generation; /* the slot's deletes (ch_BodyRef): a reference to an earlier body names none */
+  /* the slot's deletes since the game's start or load (ch_BodyRef): a reference to an earlier body names none */
+  unsigned short generation;
   int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
   char name[0x20];         /* 0x08, mesh name */
   int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
@@ -393,6 +394,8 @@ void ch_SetActNext(CHACTION *a, const CHACTION *next);
    slot deleted since) */
 unsigned int ch_BodyRef(const CHARACTER *ch);
 CHARACTER *ch_BodyOf(unsigned int ref);
+/* the free slots' generations to 0: a new game (ch_Reset) and a load (ch_DeleteAll) */
+void ch_ResetGenerations(void);
 /* the first action of the body's shared queue, and the setting of it */
 CHACTION *ch_Head(const CHARACTER *ch);
 void ch_SetHead(CHARACTER *ch, const CHACTION *a);

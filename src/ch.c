@@ -366,6 +366,16 @@ unsigned int ch_BodyRef(const CHARACTER *ch) {
   return ch == 0 ? CH_BODY_NONE : (unsigned int)(ch->generation + 1) << 16 | (unsigned int)(ch - ch_Bodies);
 }
 
+/* every free slot's generation back to its start: a new game's and a load's references count the deletes of that game
+   alone, alike on every machine, and not what the family screen and an earlier game deleted on this one */
+void ch_ResetGenerations(void) {
+  int i;
+
+  for (i = 0; i < CH_MAX; i++)
+    if (ch_List[i] == 0)
+      ch_Bodies[i].generation = 0;
+}
+
 CHARACTER *ch_BodyOf(unsigned int ref) {
   unsigned int slot = ref & 0xffff;
 
