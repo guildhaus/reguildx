@@ -20,6 +20,9 @@ const HistoryCommand = @import("values.zig").HistoryCommand;
 const HomeRoom = @import("values.zig").HomeRoom;
 const Master = @import("building.zig").Master;
 const MasterBudget = @import("values.zig").MasterBudget;
+const Mission = @import("mission.zig").Mission;
+const MissionKind = @import("mission.zig").MissionKind;
+const MissionType = @import("mission.zig").MissionType;
 const Money = @import("values.zig").Money;
 const MoneyHolder = @import("object.zig").MoneyHolder;
 const NetId = @import("values.zig").NetId;
@@ -98,6 +101,18 @@ pub const World = struct {
     history_log: ?*?HistoryCommand = null,
     /// what World.startWorkerHire runs; the tests' worlds write the record's fields in a free one
     start_worker_hire: *const fn (World, WorkerHire) void = workerHireFields,
+    /// the running missions (ai_Missions)
+    missions: []the_world.mission.Mission = &.{},
+    /// the game's table of mission types (mission.c ai_MissionTypes)
+    mission_types: []const c.G13TYPE = &.{},
+    /// ai_MissionMode; null: none
+    mission_mode: ?*i8 = null,
+    /// ai_MissionPartner (AI_MISSION_PARTNER_NONE: none); null: none
+    mission_partner: ?*c_int = null,
+    /// the simulation's generator (simrng_Generators); null: none, nothing drawn
+    generator: ?*the_world.simrng.Generator = null,
+    /// ai_GameOver; null: none
+    game_over: ?*c_int = null,
 
     pub fn game() World {
         return .{
@@ -137,7 +152,94 @@ pub const World = struct {
             .move_to_job = gameMoveToJob,
             .run_history = gameRunHistory,
             .start_worker_hire = gameStartWorkerHire,
+            .missions = the_world.missions,
+            .mission_types = &c.ai_MissionTypes,
+            .mission_mode = the_world.mission_mode,
+            .mission_partner = &c.ai_MissionPartner,
+            .generator = &the_world.generators.simulation,
+            .game_over = &c.ai_GameOver,
         };
+    }
+
+    /// The player's running mission, as mission.c ai_FindOwnerMission finds it; null: none.
+    pub fn runningMission(w: World, p: Player) ?Mission {
+        for (w.missions) |*r| {
+            const m: Mission = .{ .raw = r };
+            if (m.missionType() != null and m.owner() == p.netId()) return m;
+        }
+        return null;
+    }
+
+    /// The kind of the type in the game's table (mission.c ai_GetMissionType); null: not in it.
+    pub fn missionKind(w: World, t: MissionType) ?MissionKind {
+        for (w.mission_types) |*r| {
+            if (r.type == @backingInt(t)) return MissionKind.fromInt(r.kind);
+        }
+        return null;
+    }
+
+    /// A type of the kind drawn from the simulation's generator: the n-th of the table's types of the kind, n drawn
+    /// below their count; null, with nothing drawn: the table has none.
+    pub fn drawMissionType(w: World, k: MissionKind) ?MissionType {
+        var n: u16 = 0;
+        for (w.mission_types) |*r| {
+            if (r.kind == k.kind) n += 1;
+        }
+        if (n == 0) return null;
+        const g = w.generator orelse return null;
+        const at = g.random(n);
+        var j: u16 = 0;
+        for (w.mission_types) |*r| {
+            if (r.kind != k.kind) continue;
+            if (j == at) return @fromBackingInt(std.math.cast(u8, r.type) orelse return null);
+            j += 1;
+        }
+        return null;
+    }
+
+    pub fn missionMode(w: World) ?MissionKind {
+        const m = w.mission_mode orelse return null;
+        return MissionKind.fromInt(m.*);
+    }
+
+    /// null: AI_MISSION_MODE_NONE
+    pub fn setMissionMode(w: World, k: ?MissionKind) void {
+        const m = w.mission_mode orelse return;
+        m.* = if (k) |v| @intCast(v.kind) else c.AI_MISSION_MODE_NONE;
+    }
+
+    pub fn missionPartner(w: World) ?NetId {
+        const p = w.mission_partner orelse return null;
+        if (p.* == c.AI_MISSION_PARTNER_NONE) return null;
+        return @fromBackingInt(@bitCast(p.*));
+    }
+
+    pub fn setMissionPartner(w: World, id: ?NetId) void {
+        const p = w.mission_partner orelse return;
+        p.* = if (id) |v| @bitCast(@backingInt(v)) else c.AI_MISSION_PARTNER_NONE;
+    }
+
+    /// The record a new mission takes in the mission mode, once freed is free, as mission.c ai_NewMission picks it:
+    /// the first in the mode of the shared kind, else the first free one; null: none.
+    pub fn missionSlot(w: World, freed: ?Mission, mode: ?MissionKind) ?Mission {
+        if (w.missions.len == 0) return null;
+        if (mode) |k| if (k.kind == MissionKind.shared.kind) return .{ .raw = &w.missions[0] };
+        for (w.missions) |*r| {
+            const m: Mission = .{ .raw = r };
+            if (m.missionType() == null or (freed != null and freed.?.raw == r)) return m;
+        }
+        return null;
+    }
+
+    /// Ends the game, as ai_GameOver ends it at its next frame (main.c), on every machine that applies it.
+    pub fn endGame(w: World) void {
+        const g = w.game_over orelse return;
+        g.* = 1;
+    }
+
+    pub fn gameEnded(w: World) bool {
+        const g = w.game_over orelse return false;
+        return g.* != 0;
     }
 
     /// The history's text command, as the yearly history runs it (hst.c hst_ParseCommandline_2nd_Pass), on every

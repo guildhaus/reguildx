@@ -826,11 +826,7 @@ typedef struct
 /* the port's: the opponents' difficulties of a new game's setup (f3init.h init_Rivals), the host's, from this arg on;
    in CMSYS_MISSION_MODE and CMSYS_GAME_SEED */
 #define CMSYS_SEED_RIVALS 2
-#define CMSYS_MISSION_END 10  /* ends the mission with ai_MissionPartner: arg[CMSYS_MISSION_PARTNER_ID] the partner, \
-                                 arg[CMSYS_MISSION_GAME_OVER] 1 ends the game, arg[CMSYS_MISSION_NEXT] the next mission */
-#define CMSYS_MISSION_PARTNER_ID 0
-#define CMSYS_MISSION_GAME_OVER 4
-#define CMSYS_MISSION_NEXT 8
+#define CMSYS_MISSION_END 10  /* reserved: an older recording's mission end, refused */
 #define CMSYS_REBUILD_HMAP 12  /* rebuilds the default scene's height map */
 #define CMSYS_BANNERS 13  /* colours the banners of the character arg[0] */
 #define CMSYS_SYNC 14  /* sv_NetworkSyncWait: the server holds each until every connection sent one */

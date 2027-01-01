@@ -30,6 +30,7 @@
 #include "d2.h"
 #include "am.h" /* the cannon's aim */
 #include "rt.h"
+#include "mission.h" /* the mission's end */
 
 /* the action points of the threat letter (lcdom.c), the denunciation (ai_DenounceWindow) and the intimidation
    (lcamt.c) */
@@ -821,6 +822,10 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   case TP_MONEY:
     netsum_Trace("testplayer: \"%s\" (money %d)", line, gm_SumSlotAmounts(AI_CHAR_OBJECTS(me), ai_TownSlot));
     tp_SetupSlot = pcmd_TestMoney(st->args[0]);
+    return;
+  case TP_MISSION:
+    netsum_Trace("testplayer: \"%s\" (mission mode %d, partner %d)", line, ai_MissionMode, ai_MissionPartner);
+    tp_SetupSlot = pcmd_TestMission(st->args[0]);
     return;
   }
 }
@@ -3019,6 +3024,24 @@ static void tp_Death(const TPSTEP *st, const char *line) {
   cm_SendFieldValues();
   gm_AddHealth(me->id, -0x7fff);
 }
+/* MISSIONEND's choice at the player's next mission end (mission.h AI_MISSION_CHOICE_*, a type), -1 none */
+static int tp_MissionNext = -1;
+
+int tp_MissionChoice(void) {
+  int r = tp_MissionNext;
+
+  tp_MissionNext = -1;
+  return tp_On ? r : -1;
+}
+
+static void tp_MissionEnd(const TPSTEP *st, const char *line) {
+  if (st->args[0] < AI_MISSION_CHOICE_NONE || st->args[0] > AI_MISSION_CHOICE_QUIT) {
+    netsum_Trace("testplayer: skipped \"%s\": no choice", line);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (choice %d before)", line, tp_MissionNext);
+  tp_MissionNext = st->args[0];
+}
 /* SPEED: the network game's speed level, as the player's speed keys set it (cm_SetSpeedLevel) */
 static void tp_Speed(const TPSTEP *st, const char *line) {
   netsum_Trace("testplayer: \"%s\" (from %u)", line, cm_GetSpeedLevel());
@@ -3514,7 +3537,11 @@ static void tp_Run(const TPSTEP *st) {
   case TP_HISTORY:
   case TP_PEACE:
   case TP_MONEY:
+  case TP_MISSION:
     tp_Setup(st, line);
+    return;
+  case TP_MISSIONEND:
+    tp_MissionEnd(st, line);
     return;
   case TP_MARKETBUY:
     tp_MarketBuy(st, line);

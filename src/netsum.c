@@ -479,6 +479,9 @@ static void ns_GlobRow(NSROW *r) {
   }
   /* the sex the applicants' event gives its next new applicant (amt.c amt_CreateApplicant) */
   ns_Int(r, "amtFlip", amt_Flip);
+  /* the player whose mission is done, whose choice of the next the game waits for: the mission check sets it (he_b.c
+     he_RunMissionCheck), the player command mission_end clears it */
+  ns_Int(r, "missionPartner", ai_MissionPartner);
   /* the laws (gv_Decisions' current values: cm.c's message 0x46, applied in place by the office privileges), the
      crime records and the evidence pairs (cm.c's messages, the crimes retired in place) */
   for (k = 0; k < GV_DECISIONS; k++) {

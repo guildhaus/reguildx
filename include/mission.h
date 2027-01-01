@@ -19,19 +19,36 @@ typedef struct
                     hold (the other timed readers); -1: unused */
 } G13TYPE;
 
-extern G13TYPE ai_MissionTypes[48]; /* 0x601f88 */
+#define AI_MISSION_TYPES 48
+extern G13TYPE ai_MissionTypes[AI_MISSION_TYPES]; /* 0x601f88 */
+
+/* ai_MissionMode without missions */
+#define AI_MISSION_MODE_NONE (-1)
+/* ai_MissionPartner without a mission done */
+#define AI_MISSION_PARTNER_NONE (-1)
+/* the kind of the network's one mission of all players (ai_MissionMode 5, ai_MissionCompleteDialog); the single
+   player's choice of the next mission (ai_ChooseMissionFrom) offers the kinds below it */
+#define AI_MISSION_KIND_SHARED 5
+/* the network's next mission after a mission of another mode is of the next kind, offered below this one
+   (ai_MissionNextDialog) */
+#define AI_MISSION_NEXT_BELOW 4
+/* the choice at a mission's end (pcmd.h pcmd_MissionEnd): the next mission, none, or none and the game's end */
+#define AI_MISSION_END_NEXT 1
+#define AI_MISSION_END_NONE 2
+#define AI_MISSION_END_QUIT 3
+/* pcmd_MissionEnd's type of a next mission drawn from its kind */
+#define AI_MISSION_TYPE_DRAWN 0
+/* ai_ChooseMissionFrom's choice of no mission and its cancel, which quits the game */
+#define AI_MISSION_CHOICE_NONE 0
+#define AI_MISSION_CHOICE_QUIT 0xff
 
 int ai_ClearMissions(void);                              /* 0x4b39f0 */
-unsigned int ai_MissionRandom(unsigned int n);           /* 0x4b3a10 */
 MISSION *ai_FindOwnerMission(struct AICHAR *c);           /* 0x4b3a50 */
 void ai_RestartMission(struct AICHAR *c);                /* 0x4b3a90 */
 G13TYPE *ai_GetMissionType(int type);                    /* 0x4b3ae0 */
 int ai_HasMission(int owner);                            /* 0x4b3b10 */
 int ai_CountMissionTypes(int kind);                      /* 0x4b3b40 */
 G13TYPE *ai_FindMissionType(int kind, G13TYPE *after);   /* 0x4b3b70 */
-void ai_SetFirstMission(int owner, int type);            /* 0x4b3bd0 */
-MISSION *ai_NewRandomMission(int owner, int kind, int x); /* 0x4b3c10 */
-int ai_RandomMissionType(int kind);                      /* 0x4b3c40 */
 MISSION *ai_NewMission(int owner, int type, int x);       /* 0x4b3ca0 */
 
 /* declared in other units' headers before (moved to the owner) */

@@ -160,6 +160,14 @@ int pcmd_CourtshipGift(struct HEEVENT *ev, int gift);
    still ends). The send slot, -1: none */
 int pcmd_LoverEnd(struct HEEVENT *ev);
 int pcmd_LoverAffair(struct HEEVENT *ev);
+/* the choice at the end of the issuer's mission (mission.c ai_MissionCompleteSingle, ai_MissionCompleteDialog,
+   ai_MissionNextDialog): AI_MISSION_END_NEXT with the next mission's type (mission.h; AI_MISSION_TYPE_DRAWN: one of
+   the next kind drawn from the simulation's generator), AI_MISSION_END_NONE or AI_MISSION_END_QUIT. On arrival every
+   machine frees the issuer's running mission and gives him the next one, the mission mode its kind, or sets the mode
+   AI_MISSION_MODE_NONE; ends the game on AI_MISSION_END_QUIT (ai_GameOver); clears ai_MissionPartner. Refused unless
+   the issuer is the mission partner, and for a type of a kind the choice does not offer (src/zig/sim/cmd/
+   mission_end.zig). The send slot, -1: none (also for another choice, a type beside a choice without one) */
+int pcmd_MissionEnd(int choice, int type);
 
 /* the scripted test player's setups (src/zig/sim/cmd/test_setup.zig; testplay.c), applied only in a game whose host
    runs with TESTSETUP (testplay.h tp_SetupsOn), refused NotTesting elsewhere: the player's title level
@@ -169,7 +177,8 @@ int pcmd_LoverAffair(struct HEEVENT *ev);
    any owner (AIBLD.condition, 0 .. AI_BLD_CONDITION_MAX), the upgrade's piece (the prototype
    ob_DIEBESGILDE_GEFAENGNIS of a thieves' guild, ob_ENGELSSTATUE, ob_GARGOYLENKOPF or ob_RUINEN of a graveyard) in the building bld of any owner,
    the history's text command (testplay.h HST_*) run on every machine, the player's money in units of the home
-   town's currency. The send slot, -1: none (also for a level, kind, room, piece, command or money out of its
+   town's currency, the player's running mission of the type, done (the mission check's partner and the mission mode
+   its kind). The send slot, -1: none (also for a level, kind, room, piece, command, money or type out of its
    range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
@@ -182,6 +191,7 @@ int pcmd_TestPiece(struct AIBLD *bld, int piece);
 int pcmd_TestHistory(int command);
 int pcmd_TestPeace(void);
 int pcmd_TestMoney(int amount);
+int pcmd_TestMission(int type);
 
 /* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

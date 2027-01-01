@@ -1,7 +1,8 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
-//! PIECE, HISTORY, PEACE, MONEY): they put the issuing player into the preconditions of the dialogs whose waits for
-//! an own message the test player runs (docs/network.md, waits for an own message), or the game into states the start
-//! game cannot reach, on every machine at the same message, as every command. No window issues them, only testplay.c.
+//! PIECE, HISTORY, PEACE, MONEY, MISSION): they put the issuing player into the preconditions of the dialogs whose
+//! waits for an own message the test player runs (docs/network.md, waits for an own message), or the game into states
+//! the start game cannot reach, on every machine at the same message, as every command. No window issues them, only
+//! testplay.c.
 //! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
 //! line, which the session hands to every machine, so that all apply or all refuse).
 //!
@@ -27,6 +28,10 @@
 //! player's own insult does not take its order from the panel (ord.c ord_BlackmailContactOrder: not in a quarrel).
 //! money: the player's money (World.money), the difference entering or leaving the game (World.moveMoney), so that a
 //! window's money check fails, which the start money of MO_MONEY never lets it.
+//! mission: the player's running mission (its record, else the one a new mission takes: World.missionSlot) of the type
+//! and done, the player the mission partner and the mission mode its kind, as the mission check finds a mission done
+//! (he_b.c he_RunMissionCheck), so that the game asks for the next (the player command mission_end), which no start
+//! game without a mission mode asks; refused for a type the table lacks and while another player's choice is awaited.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -47,6 +52,7 @@ pub const What = enum(i32) {
     history,
     peace,
     money,
+    mission,
 };
 
 pub const Setup = union(What) {
@@ -61,6 +67,7 @@ pub const Setup = union(What) {
     history: world.HistoryCommand,
     peace,
     money: world.Money,
+    mission: world.MissionType,
 };
 
 pub const BuildingCondition = struct { building: world.BuildingId, condition: world.BuildingCondition };
@@ -94,6 +101,7 @@ fn value(ts: TestSetup) i32 {
         .history => |v| @backingInt(v),
         .peace => 0,
         .money => |v| v.units,
+        .mission => |v| @backingInt(v),
     };
 }
 
@@ -118,6 +126,7 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
         .history => .{ .history = std.enums.fromInt(world.HistoryCommand, v) orelse return error.BadValue },
         .peace => if (v == 0) .peace else return error.BadValue,
         .money => .{ .money = world.Money.fromInt(v) orelse return error.BadValue },
+        .mission => .{ .mission = @fromBackingInt(std.math.cast(u8, v) orelse return error.BadValue) },
     } };
 }
 
@@ -137,6 +146,9 @@ pub const ApplyError = error{
     NoBuilding,
     OtherClass,
     HasPiece,
+    NoMissionType,
+    MissionsFull,
+    PartnerWaits,
 } || world.World.ObjectError || world.World.MoneyError;
 
 pub const Effect = struct {
@@ -150,6 +162,9 @@ pub const Effect = struct {
     /// money's money after it
     money: i32 = 0,
     building: ?world.Building = null,
+    mission: ?world.Mission = null,
+    /// mission's place in the table
+    slot: usize = 0,
 };
 
 pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!Effect {
@@ -222,6 +237,19 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             }
             return .{ .player = p, .before = before, .money = w.money(holder) };
         },
+        .mission => |t| {
+            const k = w.missionKind(t) orelse return error.NoMissionType;
+            if (w.missionPartner()) |q| if (q != p.netId()) return error.PartnerWaits;
+            const running = w.runningMission(p);
+            const m = running orelse w.missionSlot(null, k) orelse return error.MissionsFull;
+            const before: i32 = if (m.missionType()) |v| @backingInt(v) else 0;
+            const effect: Effect = .{ .player = p, .before = before, .mission = m, .slot = m.index(w.*) };
+            m.give(p.netId(), t);
+            m.setDone();
+            w.setMissionMode(k);
+            w.setMissionPartner(p.netId());
+            return effect;
+        },
     }
 }
 
@@ -263,6 +291,9 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .history => |k| try out.print("history command {d}", .{@backingInt(k)}),
         .peace => try out.print("quarrels ended: {d}", .{e.before}),
         .money => try out.print("money {d} -> {d}", .{ e.before, e.money }),
+        .mission => |t| try out.print("mission in slot {d}: type {d} -> {d}, done, the partner", .{
+            e.slot, e.before, @backingInt(t),
+        }),
     }
 }
 
@@ -325,6 +356,8 @@ test "encode and decode: a round trip" {
         .peace,
         .{ .money = .{ .units = 0 } },
         .{ .money = .{ .units = std.math.maxInt(u31) } },
+        .{ .mission = @fromBackingInt(1) },
+        .{ .mission = @fromBackingInt(std.math.maxInt(u8)) },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -333,7 +366,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.money) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.mission) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -345,6 +378,9 @@ test "decode: refuses garbage, clamps the action points" {
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.sickness), 1, 0 }));
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.peace), 1, 0 }));
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.money), -1, 0 }));
+    for ([_]i32{ -1, std.math.maxInt(u8) + 1 }) |v| {
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.mission), v, 0 }));
+    }
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
     // a room is no piece; the history command between the two
@@ -581,6 +617,31 @@ test "apply: the player's money down, to none and up from none" {
     e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .money = .{ .units = 500 } }));
     try testing.expectEqual(@as(i32, 0), e.test_setup.before);
     try testing.expectEqual(@as(i32, 500), s.w.money(holder));
+}
+
+test "apply: the player's mission of the type, done, the player the partner and the mode its kind" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    t.addMissionType(0, 1, 0);
+    t.addMissionType(1, 5, 1);
+    _ = t.addMission(0, @backingInt(p624), 1);
+    var e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .mission = @fromBackingInt(5) }));
+    try testing.expectEqual(@as(usize, 1), e.test_setup.slot);
+    const m = s.w.runningMission(s.p).?;
+    try testing.expectEqual(@as(?world.MissionType, @fromBackingInt(5)), m.missionType());
+    try testing.expect(m.isDone());
+    try testing.expectEqual(@as(?world.NetId, p623), s.w.missionPartner());
+    try testing.expectEqual(world.MissionKind.fromInt(1), s.w.missionMode());
+    // again: the same record, its type the new one
+    e = try sim_apply.apply(&s.w, p623, setupCmd(.{ .mission = @fromBackingInt(1) }));
+    try testing.expectEqual(@as(i32, 5), e.test_setup.before);
+    try testing.expectEqual(@as(usize, 1), e.test_setup.slot);
+    try testing.expectEqual(world.MissionKind.fromInt(0), s.w.missionMode());
+    // another player's choice awaited; a type the table lacks
+    const before = t.missionState();
+    try expectRefused(&t, &s.w, p624, setupCmd(.{ .mission = @fromBackingInt(5) }), error.PartnerWaits);
+    try expectRefused(&t, &s.w, p623, setupCmd(.{ .mission = @fromBackingInt(99) }), error.NoMissionType);
+    try testing.expectEqualDeep(before, t.missionState());
 }
 
 test "apply: refused without the setups on" {

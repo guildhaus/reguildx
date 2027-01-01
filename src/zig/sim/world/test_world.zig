@@ -16,6 +16,7 @@ const EventId = @import("event.zig").EventId;
 const EventRef = @import("event.zig").EventRef;
 const HistoryCommand = @import("values.zig").HistoryCommand;
 const Master = @import("building.zig").Master;
+const Mission = @import("mission.zig").Mission;
 const MoneyHolder = @import("object.zig").MoneyHolder;
 const NetId = @import("values.zig").NetId;
 const NoticeLog = @import("notice.zig").NoticeLog;
@@ -73,6 +74,12 @@ pub const TestWorld = struct {
     settings: [2]the_world.setting.ProductionSetting = @splat(std.mem.zeroes(the_world.setting.ProductionSetting)),
     spare_setting: ?*the_world.setting.ProductionSetting = null,
     history_run: ?HistoryCommand = null,
+    missions: [4]the_world.mission.Mission = @splat(std.mem.zeroes(the_world.mission.Mission)),
+    mission_types: [c.AI_MISSION_TYPES]c.G13TYPE = @splat(std.mem.zeroes(c.G13TYPE)),
+    mission_mode: i8 = c.AI_MISSION_MODE_NONE,
+    mission_partner: c_int = c.AI_MISSION_PARTNER_NONE,
+    generator: the_world.simrng.Generator = .{},
+    game_over: c_int = 0,
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -108,7 +115,67 @@ pub const TestWorld = struct {
             .settings = &t.settings,
             .spare_setting = t.spare_setting,
             .history_log = &t.history_run,
+            .missions = &t.missions,
+            .mission_types = &t.mission_types,
+            .mission_mode = &t.mission_mode,
+            .mission_partner = &t.mission_partner,
+            .generator = &t.generator,
+            .game_over = &t.game_over,
         };
+    }
+
+    /// Record i of the mission types as the type of the kind.
+    pub fn addMissionType(t: *TestWorld, i: usize, @"type": i32, kind: i32) void {
+        t.mission_types[i] = std.mem.zeroes(c.G13TYPE);
+        t.mission_types[i].type = @"type";
+        t.mission_types[i].kind = kind;
+    }
+
+    /// Record i of the missions as the running mission of the type of owner (a netId).
+    pub fn addMission(t: *TestWorld, i: usize, owner: u32, @"type": i32) Mission {
+        t.missions[i] = std.mem.zeroes(the_world.mission.Mission);
+        t.missions[i].type = @"type";
+        t.missions[i].owner = @bitCast(owner);
+        return .{ .raw = &t.missions[i] };
+    }
+
+    /// the mission mode, AI_MISSION_MODE_NONE or a kind
+    pub fn setMissionMode(t: *TestWorld, mode: i8) void {
+        t.mission_mode = mode;
+    }
+
+    /// the mission partner, a netId or AI_MISSION_PARTNER_NONE
+    pub fn setMissionPartner(t: *TestWorld, net_id: c_int) void {
+        t.mission_partner = net_id;
+    }
+
+    /// What the missions' commands change: equal before and after shows that nothing wrote any of it.
+    pub const MissionState = struct {
+        records: [4]the_world.mission.Mission,
+        mode: i8,
+        partner: c_int,
+        draws: u32,
+        ended: c_int,
+    };
+
+    pub fn missionState(t: *const TestWorld) MissionState {
+        return .{
+            .records = t.missions,
+            .mode = t.mission_mode,
+            .partner = t.mission_partner,
+            .draws = t.generator.draws,
+            .ended = t.game_over,
+        };
+    }
+
+    /// the draws from the simulation's generator so far
+    pub fn draws(t: *const TestWorld) u32 {
+        return t.generator.draws;
+    }
+
+    /// record i of the missions
+    pub fn missionAt(t: *TestWorld, i: usize) Mission {
+        return .{ .raw = &t.missions[i] };
     }
 
     /// the setups on, as TESTSETUP turns them on in a game

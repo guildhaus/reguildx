@@ -72,6 +72,8 @@ player's church preach against a character, and the check PREACHED sees the othe
 (tests/testplay/sermon.txt).
 HISTORY 21, 25 and 2 bring the robber knights 0x51, the plague 0x59 and the uprising 0x7d
 (tests/testplay/disasters.txt).
+MISSION makes the single player's mission done, and MISSIONEND answers the game's question for the next one, the
+player command mission_end (tests/testplay/mission.txt, a single player run with its recording's replay).
 tests/testplay/load.txt is the test player of the game loaded from the scripted run's quicksave (a save in a party's
 run, below).
 

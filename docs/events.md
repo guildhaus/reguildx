@@ -60,8 +60,12 @@ for the town, so a patrol step, a market trade or a newcomer happens once, whate
 journeyman one of them sends, one set per human, made in place at the weather's point for every human still playing
 (`he_MakeHumanEvents`), the random messages' number and types drawn from the events' stream. Where the original read
 its local player they read the record's human. A human who left gets no new ones, and his title check and random
-messages end unrun. Missions run in single player only. The tips and the tutorial's tour and intro stay one machine's
-presentation, local in netsum.
+messages end unrun. Missions run in single player only: a network game's mode is none. The mission check makes a
+human whose mission is done the mission partner in place; his machine then asks him for the next, and his choice is
+the player command `mission_end` (src/zig/sim/cmd/mission_end.zig), which every machine applies: the done mission
+freed, the next one given (a network dialog's drawn from the simulation's generator), the mission mode set, the
+game ended on quit, the partner cleared. The tips and the tutorial's tour and intro stay one machine's presentation,
+local in netsum.
 
 **The deaths** (0x71, 0x72) lay the body down and kill the character in place. A stage that waited for the body's
 script waits one run instead: the script is each machine's display. The inheritance (`gm_InheritEstate`) and the kill

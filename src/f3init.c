@@ -177,9 +177,6 @@ extern char ai_Unk7e3f40_[];
 extern char ai_OptionsFileArray[288]; /* main.c: the options file (game.INI or INI=) */
 
 void gm_InitMarket(int p);           /* 0x4feb60, f3gm.c */
-struct MISSION;
-struct MISSION *ai_NewRandomMission(int owner, int kind,
-                                   int x); /* 0x4b3c10, mission.h */
 void ai_ShowMissions(int owner);           /* 0x4b5310, mission.c */
 void cm_SetSpeedLevel(unsigned int v);     /* 0x4c3ef0, cm.h */
 int cm_SendCreateNamedCharacter(int parent1, int parent2, short age, unsigned char job, int coat,
@@ -2742,9 +2739,9 @@ extern struct D2SURF *d2_ScreenSurf; /* 0x6ed924 */
 /* 0x510e50, starts a network game: waits for the session flags (cm_NetFlags), the host sends the city file
    (gamedata/cities/AUGSBURG.NET unless name holds one) and every side receives it, stores the player's names in
    game.INI, creates the player's character (message 0x0c, repeated until a slot is free) and waits for it,
-   the host picks the mission (message 9 with a new seed), pays the start money (500000 with main_MoneyCheat,
-   else 2000), the host sets up the town and the markets, and the mission screen is shown; 0 on success, 1 when
-   the game could not be sent, 2 when it could not be received */
+   the host picks the mission mode (message 9 with a new seed: none), pays the start money (500000 with
+   main_MoneyCheat, else 2000), the host sets up the town and the markets, and the mission screen is shown; 0 on
+   success, 1 when the game could not be sent, 2 when it could not be received */
 int init_StartNetworkGame(char *name) {
   char c[0x200];
   char ini[0x104];
@@ -2843,11 +2840,8 @@ int init_StartNetworkGame(char *name) {
     sv_PumpMessages();
     sv_PumpNet();
   }
-  if (ai_MissionMode != -1) {
-    if (ai_MissionMode != 5)
-      ai_nSeedMission = timeGetTime();
-    ai_NewRandomMission(ch->netId, (int)ai_MissionMode, 1);
-  }
+  /* the port's: no mission of the mode for the own player, which the original drew here (0x4b3c10) on each machine
+     for its own player alone; the host sends the mode -1, none */
   if (main_MoneyCheat != 0)
     cm_SendMoveGoods(ch->netId, -1, ai_TownSlot,
                      gm_PlayerFactor(500000, ai_TownSlot));

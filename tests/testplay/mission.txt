@@ -1,0 +1,12 @@
+# The end of a single player's mission (docs/events.md, a human's own events), from the repository: zig build netsim --
+# --solo --record --minutes 480 --testplayer 0=../../tests/testplay/mission.txt, then zig build netreplay --
+# netrec-p0.rec. The setup MISSION makes the player's mission done, as the mission check would, and the game asks for
+# the next at once: the choice of the MISSIONEND after it in the same minute is the answer, the player command
+# mission_end. The type 99 is in no table. The second choice ends the missions, so that the mode's mission check,
+# which a later mission of the run could bring to its end unasked, stops.
+year 0 07:00 MISSION 99 expect refused NoMissionType
+year 0 07:10 MISSION 1 expect applied
+year 0 07:10 MISSIONEND 5 expect applied
+year 0 07:20 MISSION 5 expect applied
+year 0 07:20 MISSIONEND 0 expect applied
+year 0 07:30 MISSIONEND -1 expect skipped

@@ -147,7 +147,11 @@ The rules:
 - `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: the walk; netsum: `incomeHistory` in `glob`.
 - `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
 - `ai_Missions` (MISSION x 0x80), `ai_MissionMode`: World. In src/zig/world/mission.zig, world.zig; save:
-  the walk; netsum: `missionMode`, `missions` in `glob`.
+  the walk; netsum: `missionMode`, `missions` in `glob`. A mission's end changes them by the player command
+  `mission_end`.
+- `ai_MissionPartner` (the player whose mission is done and whose choice of the next the game waits for): World, set
+  by the mission check in the events' region, cleared by `mission_end`. In main.c; save: no; netsum: `missionPartner`
+  in `glob`.
 - `ai_Settings` (AIPRODSETTING x 256, a pool): World. In src/zig/world/setting.zig, world.zig; save: the walk;
   netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;

@@ -479,7 +479,6 @@ int rt_PointCount(struct RTPOINT *p); /* 0x4bdaa0, rt.h */
 extern int ai_NetPlayer;                       /* 0x1460af4 */
 void ai_UpdateDesires(void);                     /* 0x47da80 */
 void ai_UpdateCharacters(void);                /* 0x47e560 */
-void ai_SetFirstMission(int owner, int type);  /* 0x4b3bd0 */
 struct CMPARTY *cm_PartyById(
     int id); /* 0x4e50a0, the used party with the id: its record, 0 without */
 struct CMPARTY *cm_AllocParty(void *src);   /* 0x4e5150 */
@@ -548,8 +547,9 @@ extern int
     cm_RunRating; /* 0x624574, 1: a later server time also advances the rating base */
 extern int
     cm_RunEvents; /* 0x624578, 1: a later server time also runs the event handlers */
-extern int
-    ai_MissionPartner; /* 0x6248a0, the netId of the other player in a network mission (-1 none; set by message 8, cleared by 10) */
+/* 0x6248a0, the netId of the player whose mission is done (-1 none): the mission check (he_b.c he_RunMissionCheck)
+   sets it, the player command mission_end clears it */
+extern int ai_MissionPartner;
 extern struct D3FLMAP
     *d3_Terrain;             /* 0x633738, d3_fl.c: the current terrain map */
 extern int ai_TradeMsgCount; /* 0x6f046c */

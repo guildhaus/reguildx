@@ -4481,15 +4481,8 @@ int cm_ExSysMessage(G17MSG *m, G17STAT *s) {
       for (k = 0; k < INIT_RIVALS; k++)
         init_Rivals[k] = msg.sys.arg[CMSYS_SEED_RIVALS + k];
       break;
-    case CMSYS_MISSION_END:
-      if (ai_MissionPartner == msg.sys.arg[CMSYS_MISSION_PARTNER_ID]) {
-        ai_MissionPartner = -1;
-        if (msg.sys.arg[CMSYS_MISSION_GAME_OVER] == 1)
-          ai_GameOver = 1;
-        if (ai_MissionMode == 5)
-          ai_SetFirstMission(ai_Chars[ai_PlayerId].netId, msg.sys.arg[CMSYS_MISSION_NEXT]);
-      } else
-        ret = 2;
+    case CMSYS_MISSION_END: /* an older recording's: a mission's end is the player command mission_end */
+      ret = CM_SLOT_REFUSED;
       break;
     case CMSYS_REBUILD_HMAP:
       cm_RebuildTownGround();

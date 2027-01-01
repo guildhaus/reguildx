@@ -192,6 +192,18 @@
 //!                                  the run brings would keep the insult order from the panel for a day
 //!   MONEY <amount>                 the player's money in units of the home town's currency, the difference entering
 //!                                  or leaving the game
+//!   MISSION <type>                 the player's running mission of the type (G13TYPE.type of mission.c
+//!                                  ai_MissionTypes), done: the player the mission partner and the mission mode its
+//!                                  kind, as the mission check finds a mission done, so that the game asks for the next
+//!                                  (MISSIONEND)
+//!
+//! The mission's end asks its player for the next mission (mission.c ai_MissionCompleteSingle), which the test player
+//! answers as the script says; its answer is the player command mission_end, whose outcome is the line's:
+//!
+//!   MISSIONEND <type>              the choice the test player makes at its mission's next end: the mission type
+//!                                  (of a kind above the done mission's, below the network's shared one), 0 none or
+//!                                  255 the game's end (mission.h AI_MISSION_CHOICE_*), its success dialog and the
+//!                                  outro clicked away; once. A MISSION in the same minute before it asks at once
 //!
 //! A test of the fights needs one at a known time, which a game brings only by chance (an attack's gathering, a
 //! raid); this one is no player's command, its scene party goes out as the game's own do (testplay.c tp_Fight):
@@ -671,6 +683,8 @@ pub const commands = [_]Command{
     .{ .name = "ROUTE", .sig = "bavv", .player = false },
     .{ .name = "SERMON", .sig = "bv", .player = false },
     .{ .name = "PREACHED", .sig = "", .player = false },
+    .{ .name = "MISSION", .sig = "v" },
+    .{ .name = "MISSIONEND", .sig = "v" },
 };
 
 pub const max_steps = 256;

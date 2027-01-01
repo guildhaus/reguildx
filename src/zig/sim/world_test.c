@@ -5,6 +5,7 @@
 #include "cm_types.h"
 #include "f3gm.h"
 #include "amt.h"
+#include "mission.h"
 
 typedef struct SIMLAYOUT {
   const char *name; /* "G17SYSMSG" (the size) or "G17SYSMSG.kind" (a field's offset) */
@@ -17,7 +18,7 @@ typedef struct SIMLAYOUT {
 const SIMLAYOUT sim_layout[] = {
     SIM_SIZE(G17SYSMSG),      SIM_FIELD(G17SYSMSG, kind), SIM_FIELD(G17SYSMSG, arg),
     SIM_SIZE(AITIME),         SIM_FIELD(AITIME, year),    SIM_FIELD(AITIME, hour),   SIM_FIELD(AITIME, min),
-    SIM_FIELD(AITIME, sec),
+    SIM_FIELD(AITIME, sec),       SIM_SIZE(G13TYPE),          SIM_FIELD(G13TYPE, type),  SIM_FIELD(G13TYPE, kind),
 };
 const unsigned int sim_layout_count = sizeof(sim_layout) / sizeof(sim_layout[0]);
 
@@ -32,6 +33,9 @@ const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 AICHAR *ai_TownChar;
 int tp_SetupsOn;
+G13TYPE ai_MissionTypes[AI_MISSION_TYPES];
+int ai_MissionPartner;
+int ai_GameOver;
 
 void *ai_ProdSetting(AIBLD *bld) {
   (void)bld;

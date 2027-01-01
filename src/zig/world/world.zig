@@ -160,6 +160,8 @@ pub const towns = get(global("ai_Towns"));
 pub const obj_protos = get(global("ai_ObjProtos"));
 pub const bld_protos = get(global("ai_BldProtos"));
 pub const actions = get(global("ch_Queue"));
+pub const missions = get(global("ai_Missions"));
+pub const mission_mode = get(global("ai_MissionMode"));
 
 /// the global named c_name
 pub fn global(comptime c_name: []const u8) Global {

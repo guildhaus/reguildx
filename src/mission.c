@@ -18,16 +18,12 @@
 #include "sblib.h"
 #include "sv.h"
 #include "gv.h"
+#include "pcmd.h"
+#include "testplay.h"
 /* 0x4b39f0, clears the running missions */
 int ai_ClearMissions(void) {
   memset(ai_Missions, 0, sizeof(ai_Missions));
   return 1;
-}
-/* 0x4b3a10, a random number below n (LCG ai_nSeedMission) */
-
-unsigned int ai_MissionRandom(unsigned int n) {
-  ai_nSeedMission = ai_nSeedMission * 0x41c64e6d + 0x3039;
-  return (*((unsigned short *)&ai_nSeedMission + 1) % 0x7fffu) % n;
 }
 /* 0x4b3a50, the running mission of the character c (its owner is c's netId) */
 
@@ -72,20 +68,6 @@ int ai_HasMission(int owner) {
       return 1;
   }
   return 0;
-}
-/* 0x4b3b40, the number of mission types of kind (0..5, else -1) */
-
-int ai_CountMissionTypes(int kind) {
-  int i, n;
-
-  if (kind < 0 || kind > 5)
-    return -1;
-  n = 0;
-  for (i = 0; i < 48; i++) {
-    if (ai_MissionTypes[i].kind == kind)
-      n++;
-  }
-  return n;
 }
 /* 0x4b3b70, the first mission type of kind (after `after` if given) */
 
@@ -160,37 +142,9 @@ G13TYPE ai_MissionTypes[48] = {
     {48, 5, TXT_M4_STRAFGESETZE, 47, 46, 0, -1},
     {49, 5, TXT_M4_GEGNER_GEBAEUDE, 46, 47, 0, -1}}; /* 0x601f88 */
 
-/* 0x4b3bd0, sets mission 0 (ai_Missions[0]): its owner and type, the time cleared */
-void ai_SetFirstMission(int owner, int type) {
-  ai_Missions[0].type = type;
-  ai_Missions[0].owner = owner;
-  ai_Missions[0].time.year = 0;
-  gm_SetTime(&ai_Missions[0].time, 0, 0, 0);
-  ai_Missions[0].fulfilled = 0;
-}
-/* 0x4b3c10, gives owner a random mission of kind */
-
-MISSION *ai_NewRandomMission(int owner, int kind, int x) {
-  return ai_NewMission(owner, ai_RandomMissionType(kind), x);
-}
-/* 0x4b3c40, a random mission type of kind (0xff: none) */
-
-int ai_RandomMissionType(int kind) {
-  int i, j, r, n;
-
-  n = ai_CountMissionTypes(kind);
-  if (n > 0) {
-    r = ai_MissionRandom(n);
-    for (i = 0, j = 0; i < 48; i++) {
-      if (ai_MissionTypes[i].kind == kind)
-        j++;
-      if (j > r)
-        return ai_MissionTypes[i].type;
-    }
-  }
-  return 0xff;
-}
-/* 0x4b3ca0, gives owner a mission of type (in a free slot; game mode 5: always slot 0) */
+/* 0x4b3ca0, gives owner a mission of type (in a free slot; game mode 5: always slot 0). The port's: the mission after
+   one is the player command mission_end's (pcmd.h pcmd_MissionEnd), which draws one of a kind from the simulation's
+   generator where the original drew from ai_nSeedMission (0x4b3c10, 0x4b3c40, 0x4b3a10) */
 
 MISSION *ai_NewMission(int owner, int type, int x) {
   int i;
@@ -368,10 +322,11 @@ int ai_ChooseMission(void) {
 }
 
 /* 0x4b4280, 0x4b4040 with the first n kinds disabled (0x475e40) and a cancel button (returns 0xff); passes
-   0x4b4040 to 0x5309a0 (sic) */
+   0x4b4040 to 0x5309a0 (sic). The port's: the kind picked is the dialog's own, where the original wrote it to
+   ai_MissionMode; the player command mission_end sets the mode (pcmd.h pcmd_MissionEnd) */
 int ai_ChooseMissionFrom(int n) {
   int o0, o1, o2, o3, o4, o5, o6;
-  int view, first, g, r, sel;
+  int view, first, g, r, sel, kind;
 
   r = 0;
   view = d2_OpenForm(0, 0, "Menu\\CHOOSEHISTORY");
@@ -412,24 +367,23 @@ int ai_ChooseMissionFrom(int n) {
     d2_MenuNavigate(g);
     if (d2_ClickId == D2CLICK_TEXT) {
       if (d2_PointerObj == o6) {
-        ai_MissionMode = -1;
-        r = 0xff;
+        r = AI_MISSION_CHOICE_QUIT;
       } else if (d2_PointerObj == o0) {
-        ai_MissionMode = -1;
-        r = 0;
+        r = AI_MISSION_CHOICE_NONE;
       } else {
+        kind = AI_MISSION_MODE_NONE;
         if (d2_PointerObj == o1)
-          ai_MissionMode = 0;
+          kind = 0;
         else if (d2_PointerObj == o2)
-          ai_MissionMode = 1;
+          kind = 1;
         else if (d2_PointerObj == o3)
-          ai_MissionMode = 2;
+          kind = 2;
         else if (d2_PointerObj == o4)
-          ai_MissionMode = 3;
+          kind = 3;
         else if (d2_PointerObj == o5)
-          ai_MissionMode = 4;
+          kind = 4;
         d2_RadioSelect(g, 0);
-        r = ai_ChooseMissionType(ai_MissionMode);
+        r = ai_ChooseMissionType(kind);
         if (r == 0 || r == 0xff)
           continue;
       }
@@ -1093,12 +1047,11 @@ void ai_QuitGame(int x) {
 
 void *ai_MissionSampleBank = 0;               /* 0x6f072c, a sample bank */
 
-/* 0x4b5970, the mission complete dialog (after 0x4b5460): a new mission of the same kind (message 0x0a, then
-   0x4b5360), the end of the missions, or quitting (0x4b5950) */
+/* 0x4b5970, the mission complete dialog (after 0x4b5460): a new mission of the same kind (then 0x4b5360), the end of
+   the missions, or quitting (0x4b5950). The port's: the choice is the player command mission_end (pcmd.h
+   pcmd_MissionEnd), which frees the mission and draws the next on every machine, where the original freed it here and
+   sent the message 0x0a with the next mission it drew */
 void ai_MissionCompleteDialog(int id) {
-  int msg1[CMSYS_ARGS];
-  int msg2[CMSYS_ARGS];
-  int msg3[CMSYS_ARGS];
   AICHAR *c;
   MISSION *nm;
   int again, quit, o1, o2, o3, view, h;
@@ -1106,14 +1059,8 @@ void ai_MissionCompleteDialog(int id) {
   c = &ai_Chars[ai_PlayerId];
   again = 0;
   quit = 0;
-  nm = 0;
-  {
-    G13TYPE *t = ai_GetMissionType(ai_Missions[0].type);
-
-    memset(&ai_Missions[0], 0, sizeof(MISSION));
-    id = (id & ~9) | 0x100;
-    ai_MissionSuccessDialog(t, id);
-  }
+  id = (id & ~9) | 0x100;
+  ai_MissionSuccessDialog(ai_GetMissionType(ai_Missions[0].type), id);
   view = d2_OpenForm(0, 0, "special\\mission");
   d2_CentreViewWindows(view);
   d2_SetForm(view, 1);
@@ -1126,38 +1073,23 @@ void ai_MissionCompleteDialog(int id) {
                     io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE + 2));
   d2_ClickId = -1;
   do {
-    if (d2_ClickId != -1) {
+    if (d2_ClickId != -1 && (d2_PointerObj == o1 || d2_PointerObj == o2 || d2_PointerObj == o3)) {
       if (d2_PointerObj == o1) {
-        nm = ai_NewRandomMission(c->netId, ai_MissionMode, 1);
-        msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
-        msg1[CMSYS_MISSION_GAME_OVER] = 0;
         again = 1;
-        msg1[CMSYS_MISSION_NEXT] = nm->type;
-        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
-        cm_AwaitSlot(h, SV_FRAME_WAIT);
-        sv_PopRequest = 1;
+        h = pcmd_MissionEnd(AI_MISSION_END_NEXT, AI_MISSION_TYPE_DRAWN);
       } else if (d2_PointerObj == o2) {
-        ai_MissionMode = -1;
-        msg2[CMSYS_MISSION_PARTNER_ID] = c->netId;
-        msg2[CMSYS_MISSION_GAME_OVER] = 0;
-        msg2[CMSYS_MISSION_NEXT] = 0;
-        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
-        cm_AwaitSlot(h, SV_FRAME_WAIT);
-        sv_PopRequest = 1;
-      } else if (d2_PointerObj == o3) {
-        ai_MissionMode = -1;
-        msg3[0] = c->netId;
+        h = pcmd_MissionEnd(AI_MISSION_END_NONE, 0);
+      } else {
         quit = 1;
-        msg3[4] = 1;
-        msg3[8] = 0;
-        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg3);
-        cm_AwaitSlot(h, SV_FRAME_WAIT);
-        sv_PopRequest = 1;
+        h = pcmd_MissionEnd(AI_MISSION_END_QUIT, 0);
       }
+      cm_AwaitSlot(h, SV_FRAME_WAIT);
+      sv_PopRequest = 1;
     }
   } while (sv_RunFrame(ai_MissionCompleteDialog, id | 0x80));
   d2_CloseView(view);
-  if (again)
+  nm = ai_FindOwnerMission(c);
+  if (again && nm != 0)
     ai_MissionInfoDialog(nm->type, id);
   else if (quit)
     ai_QuitGame(id);
@@ -1165,16 +1097,15 @@ void ai_MissionCompleteDialog(int id) {
     sb_UnloadSampleBank(ai_MissionSampleBank);
   ai_MissionSampleBank = 0;
 }
-/* 0x4b5c20, the mission complete dialog of the player's running mission: a mission of the next kind (only for
-   kinds 0..3; message 0x0a, then 0x4b5360), the end of the missions, or quitting (0x4b5950) */
+/* 0x4b5c20, the mission complete dialog of the player's running mission: a mission of the next kind (after one of
+   the kinds 0..2; then 0x4b5360), the end of the missions, or quitting (0x4b5950). The port's: the choice is the player
+   command mission_end (pcmd.h pcmd_MissionEnd), as 0x4b5970's */
 
 void ai_MissionNextDialog(int id) {
-  int msg1[CMSYS_ARGS];
-  int msg2[CMSYS_ARGS];
   AICHAR *c;
-  MISSION *nm;
+  MISSION *m;
   G13TYPE *t;
-  int next, again, quit, o1, o2, o3, view, flags, h, i;
+  int next, again, quit, o1, o2, o3, view, flags, h;
 
   o1 = -1;
   next = -1;
@@ -1182,13 +1113,10 @@ void ai_MissionNextDialog(int id) {
   quit = 0;
   t = 0;
   c = &ai_Chars[ai_PlayerId];
-  for (i = 0; i < 0x80; i++) {
-    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
-      t = ai_GetMissionType(ai_Missions[i].type);
-      next = t->kind + 1;
-      memset(&ai_Missions[i], 0, sizeof(MISSION));
-      break;
-    }
+  m = ai_FindOwnerMission(c);
+  if (m != 0) {
+    t = ai_GetMissionType(m->type);
+    next = t->kind + 1;
   }
   id = (id & ~9) | 0x100;
   ai_MissionSuccessDialog(t, id);
@@ -1196,7 +1124,7 @@ void ai_MissionNextDialog(int id) {
   d2_CentreViewWindows(view);
   d2_SetForm(view, 1);
   io_PrintText(TXT_M5_MASTER, c->id);
-  if (next > -1 && next < 4)
+  if (next > -1 && next < AI_MISSION_NEXT_BELOW)
     o1 = d2_GetWinObj(view, 1,
                       io_PrintText(TXT_M5_MASTER + 2, TXT_M5_SPIEL_ENDE));
   o2 = d2_GetWinObj(view, 1,
@@ -1211,18 +1139,12 @@ void ai_MissionNextDialog(int id) {
         again = 1;
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o2) {
-        ai_MissionMode = -1;
-        msg2[CMSYS_MISSION_PARTNER_ID] = c->netId;
-        msg2[CMSYS_MISSION_GAME_OVER] = 0;
-        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg2);
+        h = pcmd_MissionEnd(AI_MISSION_END_NONE, 0);
         cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       } else if (d2_PointerObj == o3) {
-        ai_MissionMode = -1;
-        msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
         quit = 1;
-        msg1[CMSYS_MISSION_GAME_OVER] = 1;
-        h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
+        h = pcmd_MissionEnd(AI_MISSION_END_QUIT, 0);
         cm_AwaitSlot(h, SV_FRAME_WAIT);
         sv_PopRequest = 1;
       }
@@ -1230,12 +1152,10 @@ void ai_MissionNextDialog(int id) {
   } while (sv_RunFrame(ai_MissionNextDialog, flags));
   d2_CloseView(view);
   if (again) {
-    nm = ai_NewRandomMission(c->netId, next, 1);
-    msg1[CMSYS_MISSION_PARTNER_ID] = c->netId;
-    msg1[CMSYS_MISSION_GAME_OVER] = 0;
-    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg1);
+    h = pcmd_MissionEnd(AI_MISSION_END_NEXT, AI_MISSION_TYPE_DRAWN);
     cm_AwaitSlot(h, SV_FRAME_WAIT);
-    ai_MissionInfoDialog(nm->type, id);
+    if ((m = ai_FindOwnerMission(c)) != 0)
+      ai_MissionInfoDialog(m->type, id);
     return;
   }
   if (quit)
@@ -1321,49 +1241,39 @@ void ai_MissionResultByMode(int id) {
 void main_PlayOutro(void); /* 0x53cb40, defined elsewhere */
 
 /* 0x4b6110, the single player's mission complete sequence: 0x4b5460, then the choice of the next mission
-   (0x4b4280 from the next kind on): none (message 0x0a), cancel (message 0x0a with 1, then 0x4b5950) or the
-   new mission (0x4b3ca0, message 0x0a) */
+   (0x4b4280 from the next kind on): none, cancel (then 0x4b5950) or the new mission. The port's: the choice is the
+   player command mission_end (pcmd.h pcmd_MissionEnd), which frees the mission and gives the next on arrival, where
+   the original did here and sent the message 0x0a; the test player makes the choice of its MISSIONEND, the success
+   dialog and the outro clicked away (testplay.h tp_MissionChoice) */
 void ai_MissionCompleteSingle(int id) {
-  int msg[CMSYS_ARGS];
   AICHAR *c;
+  MISSION *m;
   G13TYPE *t;
-  int next, r, h, i;
+  int next, r, h;
 
   t = 0;
   next = -1;
   c = &ai_Chars[ai_PlayerId];
-  for (i = 0; i < 0x80; i++) {
-    if (ai_Missions[i].type != 0 && ai_Missions[i].owner == (int)c->netId) {
-      t = ai_GetMissionType(ai_Missions[i].type);
-      next = t->kind + 1;
-      memset(&ai_Missions[i], 0, sizeof(MISSION));
-      break;
-    }
+  m = ai_FindOwnerMission(c);
+  if (m != 0) {
+    t = ai_GetMissionType(m->type);
+    next = t->kind + 1;
   }
-  id = (id & ~9) | 0x100;
-  ai_MissionSuccessDialog(t, id);
-  main_PlayOutro();
-  r = ai_ChooseMissionFrom(next);
-  if (r == 0) {
-    ai_MissionMode = -1;
-    msg[0] = c->netId;
-    msg[4] = 0;
-    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
-  } else if (r == 0xff) {
-    ai_MissionMode = -1;
-    msg[0] = c->netId;
-    msg[4] = 1;
-    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
-  } else {
-    ai_NewMission(c->netId, r, 1);
-    msg[0] = c->netId;
-    msg[4] = 0;
-    h = cm_SendExSysMessage(CMSYS_MISSION_END, msg);
-    cm_AwaitSlot(h, SV_FRAME_WAIT); /* the port's: frames inside the turns, as the network dialogs' */
+  r = tp_MissionChoice();
+  if (r < 0) {
+    id = (id & ~9) | 0x100;
+    ai_MissionSuccessDialog(t, id);
+    main_PlayOutro();
+    r = ai_ChooseMissionFrom(next);
   }
-  if (r == 0xff)
+  if (r == AI_MISSION_CHOICE_NONE)
+    h = pcmd_MissionEnd(AI_MISSION_END_NONE, 0);
+  else if (r == AI_MISSION_CHOICE_QUIT)
+    h = pcmd_MissionEnd(AI_MISSION_END_QUIT, 0);
+  else
+    h = pcmd_MissionEnd(AI_MISSION_END_NEXT, r);
+  cm_AwaitSlot(h, SV_FRAME_WAIT);
+  if (r == AI_MISSION_CHOICE_QUIT)
     ai_QuitGame(id);
 }
 /* 0x4b62a0, the mission complete sequence: single player 0x4b6110; network: 0x4b5ef0 for the player who did

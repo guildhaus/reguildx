@@ -523,6 +523,33 @@ export fn pcmd_TestMoney(amount: c_int) callconv(.c) c_int {
     return issue(.{ .test_setup = .{ .setup = .{ .money = v } } });
 }
 
+export fn pcmd_TestMission(@"type": c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup mission %d", @"type");
+    const t = std.math.cast(u8, @"type") orelse {
+        boundary.trace("pcmd: test setup mission %d not issued: no mission type", @"type");
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .mission = @fromBackingInt(t) } } });
+}
+
+export fn pcmd_MissionEnd(choice: c_int, @"type": c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue mission end %d type %d", choice, @"type");
+    const ch = std.enums.fromInt(world.MissionEnd, choice) orelse {
+        boundary.trace("pcmd: mission end %d not issued: no choice", choice);
+        return -1;
+    };
+    const drawn = world.mission_type_drawn;
+    if (@"type" != drawn and ch != .next) {
+        boundary.trace("pcmd: mission end %d type %d not issued: a type without a next mission", choice, @"type");
+        return -1;
+    }
+    const t = std.math.cast(u8, @"type") orelse {
+        boundary.trace("pcmd: mission end %d type %d not issued: no mission type", choice, @"type");
+        return -1;
+    };
+    return issue(.{ .mission_end = .{ .choice = ch, .next = if (t == drawn) null else @fromBackingInt(t) } });
+}
+
 /// World.moveMoney for C that every machine runs alike, in place of the money move (message 0xf) the original sent
 /// from there (docs/simulation.md, seam B): from the building's objects to the inventory of the character `to` (an
 /// index of ai_Chars). 0: moved, -1: refused, nothing changed.

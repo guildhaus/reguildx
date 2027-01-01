@@ -41,7 +41,7 @@ enum { TP_WAGE = 1, TP_TREATMENT = 2, TP_NAME = 3, TP_CREST = 4, TP_FEES = 5, TP
        TP_MARKETBUY = 110, TP_GUARDFIGHT = 111, TP_LOSSFIGHT = 112, TP_CAPTURE = 113, TP_AICAPTURE = 114,
        TP_DAMAGED = 115, TP_OPINION = 116, TP_STAYED = 117, TP_BOMBFIGHT = 118,
        TP_CANNON = 119, TP_LEVELUP = 120, TP_GRAVEMOVE = 121, TP_RAISE = 122,
-       TP_ROUTE = 123, TP_SERMON = 124, TP_PREACHED = 125 };
+       TP_ROUTE = 123, TP_SERMON = 124, TP_PREACHED = 125, TP_MISSION = 126, TP_MISSIONEND = 127 };
 
 /* whether the test setups (pcmd.h pcmd_Test*) apply: a game flag, the host's command line's TESTSETUP, which the
    session hands to every machine with its net player (cm.c CMSYS_NET_PLAYER), so that every machine applies or
@@ -88,6 +88,9 @@ int tp_DeathRevives(void);
 int tp_DeathHeir(void);
 /* what the test player bids above an auction round's price (BID), 0: it passes */
 int tp_AuctionRaise(void);
+/* the choice the test player makes at the end of its mission (MISSIONEND's, once): a mission type, 0 none, 0xff
+   quit (mission.h AI_MISSION_CHOICE_*); -1: none, the player chooses in the dialogs */
+int tp_MissionChoice(void);
 /* the choice the test player makes in the capture of the building id in a fight's end dialog (CAPTURE's third
    argument), 0 none */
 int tp_CaptureChoice(int building);
