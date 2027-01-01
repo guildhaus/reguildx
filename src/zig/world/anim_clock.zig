@@ -236,8 +236,6 @@ pub fn rootMotion(place: anytype, shape: anytype, flags: u32, from: i32, to: i32
 
 /// the frames' root move of a relative animation from key's sub0 to frame's sub
 fn relativeMove(shape: anytype, key: i32, sub0: i32, n0: i32, frame: i32, sub: i32, n1: i32) Vector {
-    // zero where the walk starts at or after frame: the engine's place at frame leaves its sum unset there, and
-    // its build starts every local at zero
     var sum: Vector = .{ .x = 0, .y = 0, .z = 0 };
     if (key < frame) {
         const f = 1.0 - @as(f32, @floatFromInt(sub0)) / @as(f32, @floatFromInt(n0));
@@ -672,6 +670,23 @@ test "a relative animation's motion goes from its last place to the frame and su
     motionTo(place, TestFrames{}, &c, 2, 1);
     try std.testing.expectEqual(@as(u32, 1), moved);
     try std.testing.expectEqual(pos, rootPosAt(place, TestFrames{}, &c, 1, 2));
+}
+
+test "a relative animation's place later in the frame it was last at is the move from its last sub-frame" {
+    var pos: Vector = .{ .x = 5, .y = 0, .z = 7 };
+    var rot: Vector = .{ .x = 0, .y = 0, .z = 0 };
+    var moved: u32 = 0;
+    var turned: u32 = 0;
+    const place: TestPlace = .{ .pos = &pos, .rot = &rot, .moved_n = &moved, .turned_n = &turned };
+    var c = testClock(0);
+    c.root_flags = moves;
+    c.last_frame = 1;
+    c.last_sub = 1;
+    // a frame's move of 2 over its 4 ticks, 2 of them taken: 1, along the place's x, which is the world's z
+    const at = rootPosAt(place, TestFrames{}, &c, 1, 3);
+    try std.testing.expectEqual(Vector{ .x = 5, .y = 0, .z = 8 }, at);
+    motionTo(place, TestFrames{}, &c, 3, 1);
+    try std.testing.expectEqual(at, pos);
 }
 
 test "an animation's root place is between its frame and the next at its sub-frame" {

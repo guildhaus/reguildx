@@ -295,8 +295,8 @@ void d3anim_PoseBones(D3OBJECT *obj) {
    animations sum the frames' move deltas from the slot's last position (lastFrame / lastSub) up to frame / sub and
    rotate the sum by the object's matrix, the others interpolate between the slot's frame and nextFrame; posOffset
    is added to both. The else branch indexes data->frames[s->frame] at each use (no frame pointer locals).
-   @original sum is not set when key >= frame (no else as in d3anim_ApplyMotionTo): for key == frame with another
-   sub the sum reads uninitialised stack. */
+   The port's: sum starts at 0 when key >= frame, as in d3anim_ApplyMotionTo; the original's is not set there, so for
+   key == frame with another sub it read the stack's leftovers. */
 
 void d3anim_RootPosAt(D3OBJECT *obj, D3ANIMSLOT *s, int frame, int sub,
                       D3VECTOR *out) {
@@ -327,6 +327,10 @@ void d3anim_RootPosAt(D3OBJECT *obj, D3ANIMSLOT *s, int frame, int sub,
       sum.x = d.x * t;
       sum.y = d.y * t;
       sum.z = d.z * t;
+    } else {
+      sum.x = 0.0f;
+      sum.y = 0.0f;
+      sum.z = 0.0f;
     }
     for (i = key + 1; i < frame; i++) {
       d.x = data->frames[i + 1].move.x - data->frames[i].move.x;
