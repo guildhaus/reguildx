@@ -117,7 +117,7 @@ pub const CartPlace = extern struct {
 };
 
 /// What a body's animations and the things they move stand at after a step, in the town and in a fight: the
-/// engine's objects step them (d3_anim.c), the body takes them after the step and at the minute (ch.c ch_TakeAnims).
+/// shared code writes them and the engine's step of the objects steps them in the record (ch.c, anim_clock.zig).
 /// Elsewhere all of it is none: inside a building the animations are each machine's presentation.
 pub const Animation = extern struct {
     pub const c_name = "CHANIMATION";

@@ -65,6 +65,8 @@ typedef struct CHPUPPET {
   int idle;    /* the idle animation this machine plays on the body (ch_Update): CH_IDLE_* */
   int unshown; /* the drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
   int ghost;   /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
+  /* its record held its animations at the last ch_KeepAnims: else the record takes them from its model there */
+  unsigned char animsKept;
   /* its place in this machine's order of creation, never repeated in the process: it ties ch_Order's names (a shared
      script's figures share a name, "hausbau_char_1", are created in the same order on every machine and take slots in
      another, evt.h evt_Share) and names its morph (ch_MorphName) */
@@ -94,9 +96,11 @@ void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z);
 /* after the engine's step: the town's and the fights' bodies whose models have no animations (no material) take the
    place their objects' paths gave them; the others' root motion and turn moved the bodies (ch_MarkClocks) */
 void ch_TakeMotion(void);
-/* the shared bodies take where their engine objects' animations stand (CHARACTER.anim) where the shared code places
-   them, else none: after each tick's step and at the minute, before its hash */
-void ch_TakeAnims(void);
+/* the shared bodies' records of their animations (CHARACTER.anim) where the shared code places them, else none:
+   before and after each tick's step and at the minute, before its hash. The slots that are not the body's are none; a
+   body whose animations become the shared code's takes its model's; the turn's path and the cart are taken from the
+   engine's objects */
+void ch_KeepAnims(void);
 /* The shared code's starts and changes of a body's animations: where the shared code keeps the body's place, they
    write its record (CHARACTER.anim) first and the model's slot takes the record's values, to draw them; elsewhere
    they write the slot. The words of a slot's flags as the record keeps them: */

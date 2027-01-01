@@ -7387,7 +7387,7 @@ int sv_SimTick(void) {
     cm_PartyRunsTick();
   }
   cm_FightTick();
-  ch_TakeAnims();
+  ch_KeepAnims();
   gm_RestoreQueries(&queries);
   d3draw_EndStep();
   return 1;

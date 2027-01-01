@@ -1643,29 +1643,32 @@ static unsigned char ch_ClockSlots(const CHARACTER *ch) {
   return m;
 }
 
-static void ch_TakeAnim(CHARACTER *ch) {
+/* the body's animations become the shared code's (made, entering the town, a fight's copy): the record takes its
+   model's slots and the animation queued next, as ch_AdoptPlace the place */
+static void ch_AdoptAnims(CHARACTER *ch) {
   const CHPUPPET *p = ch_Puppet(ch);
   CHANIMATION *a = &ch->anim;
-  const D3ANIMSLOT *slots;
-  const D3PATH *path;
-  const D3OBJECT *cart;
-  unsigned char mine;
+  const D3ANIMSLOT *slots = CH_OBJ(ch)->material->surf[0].slots;
   int i;
 
   memset(a, 0, sizeof(*a));
-  if (!ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
-    return;
-  slots = CH_OBJ(ch)->material->surf[0].slots;
-  a->main = p->slot != 0 && p->slot->data != 0 ? ch_SlotOf(ch, p->slot) : 0;
-  a->morph = ch_SlotOf(ch, p->morph);
-  a->sit = ch_SlotOf(ch, p->sitSlot);
-  /* the other slots are the presentation's (an idle animation, ch_StartIdle) */
-  mine = ch_ClockSlots(ch);
   for (i = 0; i < CH_ANIM_SLOTS; i++)
-    if (mine >> i & 1)
-      ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
+    ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
   if (p->next != 0)
     strncpy(a->next, p->next->name, sizeof(a->next) - 1);
+}
+
+/* the turn's path and the cart, which the engine's objects keep */
+static void ch_TakePaths(CHARACTER *ch) {
+  const CHPUPPET *p = ch_Puppet(ch);
+  CHANIMATION *a = &ch->anim;
+  const D3PATH *path;
+  const D3OBJECT *cart;
+
+  a->turning = 0;
+  memset(&a->turn, 0, sizeof(a->turn));
+  a->carting = 0;
+  memset(&a->cart, 0, sizeof(a->cart));
   if ((path = CH_OBJ(ch)->path) != 0) {
     a->turning = 1;
     a->turn.key = path->key;
@@ -1684,12 +1687,39 @@ static void ch_TakeAnim(CHARACTER *ch) {
   }
 }
 
-void ch_TakeAnims(void) {
+static void ch_KeepAnim(CHARACTER *ch) {
+  CHPUPPET *p = ch_Puppet(ch);
+  CHANIMATION *a = &ch->anim;
+  unsigned char mine;
+  int i;
+
+  if (!ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material) {
+    memset(a, 0, sizeof(*a));
+    p->animsKept = 0;
+    return;
+  }
+  if (!p->animsKept)
+    ch_AdoptAnims(ch);
+  p->animsKept = 1;
+  /* the other slots are the presentation's (an idle animation, ch_StartIdle) */
+  mine = ch_ClockSlots(ch);
+  for (i = 0; i < CH_ANIM_SLOTS; i++)
+    if (!(mine >> i & 1))
+      memset(&a->slots[i], 0, sizeof(a->slots[i]));
+  a->main = ch_SlotOf(ch, p->slot);
+  if (a->main != 0 && a->slots[a->main - 1].name[0] == 0)
+    a->main = 0;
+  a->morph = ch_SlotOf(ch, p->morph);
+  a->sit = ch_SlotOf(ch, p->sitSlot);
+  ch_TakePaths(ch);
+}
+
+void ch_KeepAnims(void) {
   int i;
 
   for (i = 0; i < CH_SHARED_MAX; i++)
     if (ch_List[i])
-      ch_TakeAnim(ch_List[i]);
+      ch_KeepAnim(ch_List[i]);
 }
 
 /* the clock back into the engine's slot, which draws it and whose root motion reads it */
@@ -1988,8 +2018,7 @@ static int ch_StepTurn(D3OBJECT *obj, float dt) {
   return r;
 }
 
-/* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body. The record still
-   takes the slot first */
+/* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body */
 static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame) {
   CHARACTER *ch = obj->clockOwner;
   D3ANIMSLOT *s = &obj->material->surf[0].slots[j];
@@ -1997,7 +2026,6 @@ static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt,
   CHANIMCLOCK *c = &ch->anim.slots[j];
   int r;
 
-  ch_TakeClock(c, s, s == ch_Puppet(ch)->morph);
   r = anim_StepClock(ch, c, &data->frames[0].count, (const WVECTOR *)&data->frames[0].move,
                      (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
                      data->nframes, data->relative != 0, now, dt, endFrame, ch);
@@ -2055,6 +2083,8 @@ void ch_MarkClocks(int on) {
   d3anim_ClockEnd = ch_EndClock;
   d3anim_TurnStep = ch_StepTurn;
   d3anim_PlaceBody = ch_PlaceBody;
+  if (on)
+    ch_KeepAnims();
   for (i = 0; i < CH_SHARED_MAX; i++)
     if ((ch = ch_List[i]) != 0 && CH_OBJ(ch) && CH_OBJ(ch)->material) {
       CH_OBJ(ch)->clockOwner = on && ch_PlaceShared(ch) ? ch : 0;
