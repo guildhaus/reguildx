@@ -5256,6 +5256,8 @@ void cm_LoadEventScene(char *name) {
 
 void cm_FadeToBlack(void) {
   if (cm_SkipEvents == 0) {
+    /* the port's: the original overwrote a fade still held here, which kept its slot and stayed drawn black */
+    d2_ReleaseFade(cm_SceneFade);
     cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
     while (cm_SceneFade != 0 && !(cm_SceneFade->flags & 4))
       sv_RunFrame(0, cm_DialogFrameFlags | 0x80);
@@ -5669,6 +5671,8 @@ void cm_ExecCutscene(CMPARTY *m) {
   }
   if (cm_SkipEvents == 0) {
     fl = (sv_FrameMask & ~8) | 0x10080;
+    /* the port's: as in cm_FadeToBlack */
+    d2_ReleaseFade(cm_SceneFade);
     cm_SceneFade = d2_StartFade(0, 0, d2_ScreenWidth, d2_ScreenHVar, "BLACK", 0x5a, 1);
     while (cm_SceneFade != 0 && (cm_SceneFade->flags & 4) == 0)
       sv_RunFrame(0, fl);
