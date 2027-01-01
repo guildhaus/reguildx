@@ -50,7 +50,7 @@ typedef struct CHPUPPET {
   D3PATH *turnAnim;             /* 0x78, the path animation a turn action created (CH_ANIM078) */
   struct D3ANIMSLOT *morph;     /* 0x7c, blend between two animations (ch_MorphName) */
   struct D3ANIMDATA *next;      /* 0x80, animation to start next */
-  signed char nextloops;        /* 0x84 */
+  signed char nextloops;        /* 0x84, the times next plays; a shared body's are its record's (ch_SetNext) */
   struct CHTRANSPORT *transport; /* 0x124, the transport object the body moves with (ch_AttachTransport) */
   D3OBJECT *lowPolyBody;        /* 0x22c, low-poly body */
   /* the original's CHARACTER 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
@@ -133,8 +133,8 @@ void ch_SetAnimRadius(CHARACTER *ch, struct D3ANIMSLOT *s, float radius);
 /* as d3anim_SetFrame: the frame (-1 the last) and its sub-frame and next frame */
 void ch_SetAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame);
 void ch_PutAnimFrame(CHARACTER *ch, struct D3ANIMSLOT *s, int frame, int nextFrame);
-/* the animation the body starts when its current one ends, 0 none */
-void ch_SetNext(CHARACTER *ch, struct D3ANIMDATA *next);
+/* the animation the body starts when its current one ends, 0 none, and the times it plays */
+void ch_SetNext(CHARACTER *ch, struct D3ANIMDATA *next, int loops);
 /* the body's turn, a path of its model through 2 keys (d3anim_CreatePath): the record's clock first, the path takes
    it */
 struct D3PATH *ch_StartTurn(CHARACTER *ch, D3ANIMFLAGS f, struct D3ANIMKEY *keys);

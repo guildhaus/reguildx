@@ -133,6 +133,8 @@ pub const Animation = extern struct {
     sit: u8,
     /// the animation to start when main ends
     next: AnimName,
+    /// the times next plays: its start's loop count, 1 once
+    next_loops: i8,
     turning: bool,
     turn: TurnClock,
     carting: bool,

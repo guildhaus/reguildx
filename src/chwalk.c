@@ -113,7 +113,7 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
   D3ANIMDATA *ad;
   char name[0x60];
 
-  ch_SetNext(ch, 0);
+  ch_SetNext(ch, 0, 0);
   if (ch_Puppet(ch)->morph) {
     ch_MorphName(ch, name);
     ch_ReleaseAnim(ch, name);
@@ -544,7 +544,7 @@ void ch_ActWalkCells(CHACTION *a) {
         }
         ch_ReleaseAnims(ch);
         ch_Walk(ch)->speedScale = 1.0f;
-        ch_SetNext(ch, 0);
+        ch_SetNext(ch, 0, 0);
         ch_Puppet(ch)->morph = 0;
         ch_Puppet(ch)->slot = 0;
         ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
@@ -579,7 +579,7 @@ void ch_ActWalkCells(CHACTION *a) {
         else if (!ch_Puppet(ch)->slot)
             restart = 1;
         if (restart) {
-            ch_SetNext(ch, 0);
+            ch_SetNext(ch, 0, 0);
             if (ch_Puppet(ch)->morph) {
                 ch_MorphName(ch, name);
                 ch_ReleaseAnim(ch, name);

@@ -689,6 +689,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   ns_Float(r, "turnSpeed", -1, a->turn.speed);
   ns_Hex(r, "turnFlags", a->turn.flags);
   ns_Hex(r, "turnPlayFlags", a->turn.playFlags);
+  ns_Int(r, "nextLoops", a->nextLoops);
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch->flags);
   /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a

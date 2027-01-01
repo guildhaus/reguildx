@@ -1065,12 +1065,10 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   a = d3_FindAnim(name);
   walk = ch_WalkAnim(anim);
   if (!a)
-    ch_SetNext(ch, d3_LoadAnimStream(path, name, walk));
-  else
-    ch_SetNext(ch, a);
+    a = d3_LoadAnimStream(path, name, walk);
+  ch_SetNext(ch, a, loops);
   if (!ch_Puppet(ch)->next)
     return 0;
-  ch_Puppet(ch)->nextloops = loops;
   ch_Puppet(ch)->next->refs++;
   return ch_Puppet(ch)->next;
 }
@@ -1153,6 +1151,10 @@ void ch_ReleaseMorph(CHARACTER *ch) {
     ch_Puppet(ch)->morph = 0;
   }
 }
+/* the loops of the animation queued next: the record's where the shared code keeps the body's animations */
+static int ch_NextLoops(const CHARACTER *ch) {
+  return ch_PlaceShared(ch) && CH_OBJ(ch) && CH_OBJ(ch)->material ? ch->anim.nextLoops : ch_Puppet(ch)->nextloops;
+}
 /* 0x403dc0, ends a finished animation or morph and starts the next animation, blending into it */
 
 void ch_CheckAniMorph(CHARACTER *ch) {
@@ -1233,7 +1235,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     f.u.all = 0;
     f.u.c.b0 = 1;
     f.b8 = 1;
-    loops = ch_Puppet(ch)->nextloops;
+    loops = ch_NextLoops(ch);
     if (loops >= 1)
       f.u.c.b0 = loops;
     f.u.c.b1 = loops != 1 ? 8 : 0x18;
@@ -1260,7 +1262,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     } else
       sprintf(msg, "ch_CheckAniMorph(): Could not attach CurrentAnimStream: %s",
               ch_Puppet(ch)->next->name);
-    ch_SetNext(ch, 0);
+    ch_SetNext(ch, 0, 0);
   }
 }
 /* 0x404200, loads the named animations of the character once (and releases them again) */
@@ -1726,8 +1728,10 @@ static void ch_AdoptAnims(CHARACTER *ch) {
   memset(a, 0, sizeof(*a));
   for (i = 0; i < CH_ANIM_SLOTS; i++)
     ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
-  if (p->next != 0)
+  if (p->next != 0) {
     strncpy(a->next, p->next->name, sizeof(a->next) - 1);
+    a->nextLoops = p->nextloops;
+  }
   if (CH_OBJ(ch)->path != 0) {
     a->turning = 1;
     ch_TakeTurn(&a->turn, CH_OBJ(ch)->path);
@@ -1815,7 +1819,6 @@ void ch_PutAnims(CHARACTER *ch) {
   D3SURF *surf;
   D3ANIMSLOT *s;
   D3ANIMFLAGS none;
-  const CHACTION *head;
   int i;
 
   if (!CH_OBJ(ch) || !CH_OBJ(ch)->material)
@@ -1835,12 +1838,9 @@ void ch_PutAnims(CHARACTER *ch) {
       p->sitSlot = s;
   }
   if (a->next[0] != 0 && ch_CacheAnim(ch, a->next))
-    ch_SetNext(ch, d3_FindAnim((char *)a->next));
-  if (p->next != 0) {
+    ch_SetNext(ch, d3_FindAnim((char *)a->next), a->nextLoops);
+  if (p->next != 0)
     p->next->refs++;
-    head = CH_ACTIONS(ch);
-    p->nextloops = head != 0 && (head->type == 0x17 || head->type == 0x2e) ? (signed char)max(1, head->play.times) : 1;
-  }
   d3anim_PoseBones(CH_OBJ(ch));
 }
 
@@ -2012,11 +2012,13 @@ void ch_SetAnimFrame(CHARACTER *ch, D3ANIMSLOT *s, int frame) {
   d3_UpdateObject(CH_OBJ(ch), 1);
 }
 
-void ch_SetNext(CHARACTER *ch, D3ANIMDATA *next) {
+void ch_SetNext(CHARACTER *ch, D3ANIMDATA *next, int loops) {
   ch_Puppet(ch)->next = next;
+  ch_Puppet(ch)->nextloops = next != 0 ? (signed char)loops : 0;
   if (!ch_PlaceShared(ch) || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
     return;
   memset(ch->anim.next, 0, sizeof(ch->anim.next));
+  ch->anim.nextLoops = ch_Puppet(ch)->nextloops;
   if (next != 0)
     strncpy(ch->anim.next, next->name, sizeof(ch->anim.next) - 1);
 }
@@ -3112,7 +3114,7 @@ static void ch_PresStop(CHARACTER *ch) {
   ch_Puppet(ch)->slot = 0;
   if (ch_Puppet(ch)->next) {
     ch_Puppet(ch)->next->refs--;
-    ch_SetNext(ch, 0);
+    ch_SetNext(ch, 0, 0);
   }
   ch_ReleaseMorph(ch);
   if (ch_Puppet(ch)->turnAnim)
@@ -4829,7 +4831,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     ch_Puppet(ch)->morph = 0;
   }
   ch_ReleaseAnims(ch);
-  ch_SetNext(ch, 0);
+  ch_SetNext(ch, 0, 0);
   ch_Puppet(ch)->morph = 0;
   ch_Puppet(ch)->slot = 0;
   ch_Walk(ch)->speedScale = 1.0f;
