@@ -221,7 +221,7 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
   when the building is made or handed to him, its seed from the masters' stream. The master letter edits its own copy
   and sends it at its exit as the command `production_setting`.
 - **The round** runs in the round's region: `main_RundenBeginn` for every character at the day end's message,
-  the day's turn, and `main_EndRound`'s renovations and budgets after END_ROUND.
+  the day's turn, and after END_ROUND `main_EndRound`'s AP event costs, renovations and budgets.
 - **The round's figures** (the round report's lines): the masters, the renovations and the goods made book them in
   place on every machine; the windows by the command `round_spending`. At the day end's message every machine rolls
   every human's figures into the totals (`main_CloseRoundFigures`); a booking after it goes into the next round.
@@ -231,7 +231,8 @@ Per minute (cm.c `cm_ExTime`, every machine): the state hash, the test player, t
 - **AP events** (`he_ApEvents`): the round (`main_RundenBeginn`) and the shared kinds' runs (ransom, pillory,
   apprenticeship, university, lover) register their entries in place, so every machine has the same entries in the
   same slots; `main_RundenBeginn` counts them down on every machine right before its grant, as the original's round
-  start followed its count down, and the player's machine takes its entries' cost.
+  start followed its count down; after END_ROUND every machine takes each human's entries' cost from him while his
+  player plays (`main_EndRound`).
   Netsum's character rows carry each character's sums (`apIncome`, `apEventCost`, `apRounds`). `CMSYS_AP_EVENT` (0x4c)
   stays reserved: only an older save's message queues hold one, and its load registers it.
 

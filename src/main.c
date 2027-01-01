@@ -3571,8 +3571,6 @@ void main_EndRound(void) {
     sv_DestroyScrollForm();
     d2_HidePicture(); /* tl: the background picture (d2.c) */
   }
-  cm_SendMoveGoodsUnchecked(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot,
-                            -he_SumApEventCosts(ai_PlayerId));
   cm_SendExSysMessage(CMSYS_END_ROUND, 0);
   if ((ai_GameFlags & GAME_NETWORK) != 0)
     sv_NetworkSyncWait(0x24087);
@@ -3607,6 +3605,11 @@ void main_EndRound(void) {
      every character, at the sync wait's message point, the draws from the round's stream; a renovation's payment
      and event apply in place as one group (aishared.h) */
   region = ai_SharedBegin(AI_PART_ROUND);
+  /* the port's: every human still playing pays his AP events' costs here on every machine; the original's machine
+     sent its own player's after the round's page, applied before the next minute as this is */
+  for (k = 0; k < AI_MAX_CHARS; k++)
+    if (ai_Chars[k].id != 0xffff && cm_HumanPlaying(&ai_Chars[k]))
+      cm_SendMoveGoodsUnchecked(-1, ai_Chars[k].netId, ai_TownSlot, -he_SumApEventCosts(k));
   k = 0;
   do {
     if (ai_Chars[k].id != 0xffff && !ai_IsHuman(&ai_Chars[k])) {
