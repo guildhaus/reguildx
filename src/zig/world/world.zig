@@ -56,8 +56,13 @@ pub const character = @import("character.zig");
 pub const Character = character.Character;
 pub const Action = action.Action;
 pub const fight = @import("fight.zig");
-/// a global of the World, by its name
+/// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
+
+/// a global of the World, read only: the code outside the simulation reads it so (src/zig/world_rules.zig)
+pub fn read(comptime g: Global) *const g.T {
+    return storage.get(g);
+}
 
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{

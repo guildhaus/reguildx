@@ -460,6 +460,11 @@ pub fn build(b: *std.Build) void {
         .optimize = optimize,
     });
     tests.root_module.addImport("aishared_h", aishared_h.createModule());
+    // the Zig files outside the simulation and the World's own, for the test of the World's fence
+    // (src/zig/world_rules.zig): listed here, so that a new file cannot be left out
+    const view_files = b.addOptions();
+    view_files.addOption([]const []const u8, "names", viewFiles(b));
+    tests.root_module.addOptions("view_files", view_files);
     const test_step = b.step("test", "run the Zig half's unit tests, the zio tests, D3DX's and the tools' tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
@@ -837,6 +842,25 @@ fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
         .root = b.graph.path(.zig_lib, "libc/mingw/libsrc"),
         .files = &.{"dxguid.c"},
     });
+}
+
+/// Every .zig file under src/zig but in its folders sim and world (the simulation and the World's own), as paths
+/// from src/zig with '/', sorted.
+fn viewFiles(b: *std.Build) []const []const u8 {
+    const root = "src/zig";
+    var files: std.ArrayList([]const u8) = .empty;
+    for (listAssets(b, root)) |path| {
+        const rel = std.mem.replaceOwned(u8, b.graph.arena, path[root.len + 1 ..], "\\", "/") catch @panic("OOM");
+        if (!std.mem.endsWith(u8, rel, ".zig")) continue;
+        if (std.mem.startsWith(u8, rel, "sim/") or std.mem.startsWith(u8, rel, "world/")) continue;
+        files.append(b.graph.arena, rel) catch @panic("OOM");
+    }
+    std.mem.sort([]const u8, files.items, {}, struct {
+        fn lt(_: void, x: []const u8, y: []const u8) bool {
+            return std.mem.lessThan(u8, x, y);
+        }
+    }.lt);
+    return files.items;
 }
 
 /// Every .c file directly in `sub_path`, as paths from the project root, sorted.

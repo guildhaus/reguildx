@@ -281,3 +281,18 @@ by pointers: its holder names a record by a reference, and a field of the record
 `level`, a plant map's or an alchemist's `used`). The shared code takes the first free record, alike on every machine,
 and gives it back with its slot's next generation. A full pool gives no record, as the original's out-of-memory path
 gave none; a load fails then.
+
+## The fence
+
+The World is written only by the simulation: the shared code at the message points, and the player commands' apply
+(docs/simulation.md). The code outside it, a frame's, a window's, the checks', reads the World and never writes it. Two
+checks hold the line before a game runs; the World's guard (docs/testing.md) catches at run time what they cannot see.
+
+- **Zig** (src/zig/world_rules.zig, a test of `zig build test`): every .zig file under src/zig but sim/ and world/ (the
+  build lists them) reaches the World's globals only by `world.read`, a `*const`, and the world module's types and
+  const values. The test names the file and line of each `world.get`, writable pointer of the module (`world.chars`,
+  ...) or function that is not a reader's, of each writable pointer to a World record (`*world.Character`,
+  `[]world.Event`), each World global named at the link (`extern var`, `@extern`) and each `@constCast` in a file that
+  imports the World. Its list `writers` names the files outside the two folders that write the World, each with why:
+  the simulation's generators (simrng_c.zig). A global added to the World (world.zig `globals`) or a writable pointer
+  added to the module is fenced without a change to the test.

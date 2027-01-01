@@ -107,4 +107,5 @@ test {
     _ = drawprev_c;
     _ = drawblend_c;
     _ = preview_c;
+    _ = @import("world_rules.zig");
 }

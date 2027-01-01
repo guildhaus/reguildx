@@ -179,7 +179,7 @@ fn putHashed(r: *netsum.Row, comptime g: world.Global, comptime name: []const u8
     var h: u64 = 0;
     if (comptime world.valueCount(g.T) > netsum.max_values) {
         const E = @typeInfo(g.T).array.child;
-        for (world.get(g)) |*e| {
+        for (world.read(g)) |*e| {
             hashed_row.clear();
             world.putNetsumRow(&hashed_row, E, e);
             h = (h ^ hashed_row.hash().shared) *% 0x100000001b3;
@@ -204,7 +204,7 @@ fn worldRow(t: netsum.Table, i: usize, r: *netsum.Row) ?void {
     }
     inline for (reflected) |x| if (x.table == t) {
         // a global of one record is a table of one entry
-        const table = if (@typeInfo(x.global.T) == .array) world.get(x.global) else world.get(x.global)[0..1];
+        const table = if (@typeInfo(x.global.T) == .array) world.read(x.global) else world.read(x.global)[0..1];
         if (i >= table.len) return null;
         const T = @TypeOf(table[0]);
         if (@hasDecl(T, "netsumUsed") and !T.netsumUsed(&table[i])) return null;
@@ -263,9 +263,9 @@ fn eventFields(slot: usize, r: *netsum.Row) void {
     // the host's tests have no game to hold the records
     if (@import("builtin").is_test) return;
     const e = if (slot < world.event.shared_count)
-        &world.events[slot]
+        &world.read(world.global("he_Evts"))[slot]
     else
-        &world.local_events[slot - world.event.shared_count];
+        &world.read(world.global("he_LocalEvts"))[slot - world.event.shared_count];
     world.putNetsumRow(r, world.Event, e);
 }
 
