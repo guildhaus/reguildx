@@ -40,8 +40,6 @@ int chc_CreateCharacter(char **name, float *x, float *y, float *z) {
               "CreateCharacter(): Could not load character");
   else {
     ch->scriptGroup = evt_Cur->group;
-    /* the port's: a figure of this machine's display (ch.c ch_PresQueue) */
-    ch->local = ch_Display();
   }
   return (int)ch;
 }
@@ -62,7 +60,7 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
   d3_PointToWorld(*dummy, &(*dummy)->pos, &pos.v);
   ch = ch_Create(*mesh, &pos.v);
   if (ch) {
-    strcpy(ch->name, *name);
+    strcpy(ch->model, *name);
     strcpy(CH_OBJ(ch)->name, *name);
     rot.x = 0.0f;
     rot.y = 0.0f;
@@ -73,7 +71,6 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
     d3_SetObjectPos(CH_OBJ(ch), &pos.v);
     ch_TakePlace(ch);
     ch->scriptGroup = evt_Cur->group;
-    ch->local = ch_Display();
   } else
     evt_Error(evt_Cur, evt_Cur->pc,
               "CreateCharacterAtDummy(): Could not load character");
@@ -850,7 +847,7 @@ int chc_FindInCharacterName(CHARACTER **ch, char **s) {
     evt_Error(evt_Cur, evt_Cur->pc, "FindInCharacterName(): invalid character");
     return 0;
   }
-  return strstr((*ch)->name, *s) != 0;
+  return strstr((*ch)->model, *s) != 0;
 }
 int chc_PreloadSitMesh(
     CHARACTER **

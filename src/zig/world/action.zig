@@ -5,19 +5,11 @@
 
 const std = @import("std");
 const Vector = @import("vector.zig").Vector;
+const Ref = @import("ref.zig").Ref;
+const Body = @import("body.zig").Body;
 
 /// the World's pool
 pub const count = 2000;
-
-/// a body by its ch_List slot and the slot's generation, in ref.zig's layout (ch.c ch_BodyRef, ch_BodyOf): a slot
-/// freed or taken again since names no body. A shared body's slot and generation are alike on every machine: the
-/// slots fill in the same order, and a new game and a load start every free slot's generation afresh
-pub const Body = enum(u32) {
-    pub const c_prefix = "CH_BODY_";
-    none = 0,
-    freed = 0xffff_ffff,
-    _,
-};
 
 /// a neighbour in the body's queue by its slot in the action's own pool
 pub const Slot = enum(i32) {
@@ -83,7 +75,7 @@ pub const Action = extern struct {
     stop: i8,
     /// updates so far
     count: i32,
-    body: Body,
+    body: Ref(Body),
     prev_slot: Slot,
     next_slot: Slot,
     /// a presentation action's scene: it is dropped once the body left it
@@ -220,7 +212,7 @@ pub const Walk = extern struct {
     /// the distance to the next path cell when it was taken
     dist: f32,
     /// the body to walk to, found by tname; the save writes it freed
-    target: Body,
+    target: Ref(Body),
     tname: [0x10]c_char,
     /// the angles it turns to
     rot: Vector,
@@ -310,9 +302,15 @@ const TestRow = struct {
     }
 };
 
+const test_globals = [_]@import("c_header.zig").Global{.{ .c_name = "action_test_Bodies", .T = [2]Body }};
+
+comptime {
+    if (@import("builtin").is_test) @import("storage.zig").exportAll(&test_globals);
+}
+
 fn testRow(a: *const Action) TestRow {
     var r: TestRow = .{};
-    @import("reflect.zig").putRecordAs(&r, &.{}, Action, a, "act.");
+    @import("reflect.zig").putRecordAs(&r, &test_globals, Action, a, "act.");
     return r;
 }
 
@@ -356,4 +354,18 @@ test "a stand-up holds its animation alone; a wait's start is shared" {
     r = testRow(&a);
     try std.testing.expectEqual(@as(?u32, 99), r.value("act.wait.start"));
     for (r.loc[0..r.n]) |l| try std.testing.expect(!l);
+}
+
+test "an action's body is its record's slot (the body's id), one deleted since names none" {
+    const bodies = @import("storage.zig").get(test_globals[0]);
+    bodies[1] = std.mem.zeroes(Body);
+    bodies[1].id = 1;
+    bodies[1].generation = 4;
+    var a = std.mem.zeroes(Action);
+    a.in_use = 1;
+    a.type = types.wait;
+    a.body = .of(bodies, &bodies[1]);
+    try std.testing.expectEqual(@as(?u32, 1), testRow(&a).value("act.body"));
+    bodies[1].generation = @import("ref.zig").nextGeneration(bodies[1].generation);
+    try std.testing.expectEqual(@as(?u32, @import("reflect.zig").ref_dead), testRow(&a).value("act.body"));
 }

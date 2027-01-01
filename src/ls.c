@@ -777,12 +777,12 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     flags |= CH_HIDDEN;
 
   LS_W(&id, 4)
-  LS_W(c->name, 0x20)
+  LS_W(c->model, 0x20)
   LS_W(&c->group, 4)
   LS_W(&c->scriptGroup, 4)
   LS_W(&flags, 2)
-  LS_W(c->fullname, 0x30)
-  LS_W(c->body, 0x40)
+  LS_W(c->modelStem, 0x30)
+  LS_W(c->animSet, 0x40)
   /* the port's: a body in a building's or a room's scene as in one not loaded: which of them are loaded is each
      machine's (f3init.c init_ObjectUniverse) */
   if (ch_InTown(c) && ch_Scene(c)->dirty == 0) {
@@ -911,7 +911,7 @@ static void ls_ClearLocalAction(CHACTION *rec) {
   switch (rec->type) {
   case 0x2d:
   case 0x3a:
-    rec->walk.target = CH_BODY_FREED; /* the original's -1 */
+    rec->walk.target = WORLD_REF_FREED; /* the original's -1 */
     rec->walk.retryAt = -1;
     break;
   case 0x38:
@@ -2587,14 +2587,14 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   c = ch_AllocAt(id);
   l = &ls_BodyLoads[c->id];
   memset(l, 0, sizeof(*l));
-  LS_R(c->name, 0x20)
+  LS_R(c->model, 0x20)
   LS_R(&c->group, 4)
   LS_R(&c->scriptGroup, 4)
   LS_R(&c->flags, 2)
-  LS_R(c->fullname, 0x30)
-  LS_R(c->body, 0x40)
+  LS_R(c->modelStem, 0x30)
+  LS_R(c->animSet, 0x40)
   LS_R(&pos, 0x10)
-  c->loadPos = pos.v;
+  c->loadPos = d3_ToWorldVec(&pos.v);
   LS_R(&l->rot, 0xc)
   LS_R(&b, 1)
   if (b == 1)
@@ -2682,23 +2682,23 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         uni = 0;
       }
       d3if_SelectScene(uni, 1);
-      sprintf(buf, "%s_%s", ch->fullname, ch->body);
+      sprintf(buf, "%s_%s", ch->modelStem, ch->animSet);
       if (strstr(buf, "hozfaeller") != 0)
-        sprintf(buf, "holzfaeller_%s", ch->body);
+        sprintf(buf, "holzfaeller_%s", ch->animSet);
       sprintf(file, "*%s.bgf", buf);
       strupr(file);
       if (vfs_GetPath(file, vfs_Root, vfs_Root, path) == 0) {
         c = ls_BodyLoads[i].owner;
         c->ownName[0] = 0;
-        strcpy(ch->fullname, gm_CharNameRecord(c->id)->name);
-        u = strrchr(ch->fullname, '_');
+        strcpy(ch->modelStem, gm_CharNameRecord(c->id)->name);
+        u = strrchr(ch->modelStem, '_');
         if (u != 0) {
-          strcpy(ch->body, u + 1);
+          strcpy(ch->animSet, u + 1);
           *u = 0;
         }
-        sprintf(buf, "%s_%s", ch->fullname, ch->body);
+        sprintf(buf, "%s_%s", ch->modelStem, ch->animSet);
       }
-      ch_CreateMesh(ch, buf, &ch->loadPos);
+      ch_CreateMesh(ch, buf, d3_WorldVec(&ch->loadPos));
       if (bld != 0)
         ch->group = bld->id;
       if (part != 0)
@@ -2730,11 +2730,11 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
         AI_OBJ_VIEW(o)->sceneObj = ch;
         if (o->proto == ob_KARREN)
-          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_klein");
+          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_klein");
         else if (o->proto == ob_KARREN_MITTEL)
-          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
+          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
         else if (o->proto == ob_KARREN_GROSS)
-          cart = d3_CreateObject(0, &ch->loadPos, &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
+          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
         else
           cart = 0;
         if (cart != 0) {

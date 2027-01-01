@@ -115,12 +115,12 @@ D3SM *ch_PathMap = 0;          /* 0x63108c */
 unsigned char
     ch_achPathnameBuf[1024]; /* 0x14686e0, the cells path_Find writes for ch_Path */
 CHARACTER *ch_List[CH_MAX]; /* 0x1468ae0, the characters by id (CHARACTER.id) */
-/* the port's: the bodies' records by their slot, in place of the original's heap blocks; a slot's record is a body
-   while ch_List names it. A deleted one keeps what it held, as a freed block did, until its slot is taken again */
-static CHARACTER ch_Bodies[CH_MAX];
+/* the port's: the bodies' drawings by their slot (the records are world.h's ch_Bodies and ch_LocalBodies, in place of
+   the original's heap blocks; a slot's record is a body while ch_List names it. A deleted one keeps what it held, as a
+   freed block did, until its slot is taken again) */
 static CHPUPPET ch_Puppets[CH_MAX];
 
-CHPUPPET *ch_Puppet(const CHARACTER *ch) { return &ch_Puppets[ch - ch_Bodies]; }
+CHPUPPET *ch_Puppet(const CHARACTER *ch) { return &ch_Puppets[ch_BodySlot(ch)]; }
 PATHOUT
 ch_Path; /* 0x14696e0, the result of a path search (xy = ch_achPathnameBuf, max 0x200); nothing of the
                   original reads 0x14696ec..0x1469700 */
@@ -358,31 +358,33 @@ void ch_UpdatePositions(void) {
     }
   }
 }
-/* the port's: a delete retires the references to the slot's body (a contact, an action's body or target). The
-   original's contacts kept a deleted body's address, which a body created there later then matched */
-static void ch_NextGeneration(CHARACTER *ch) { ch->generation = ch->generation >= 0xfffd ? 0 : ch->generation + 1; }
-
-unsigned int ch_BodyRef(const CHARACTER *ch) {
-  return ch == 0 ? CH_BODY_NONE : (unsigned int)(ch->generation + 1) << 16 | (unsigned int)(ch - ch_Bodies);
+/* the port's: every free slot's generation back to its start: a new game's and a load's references count the deletes
+   of that game alone, alike on every machine, and not what the family screen and an earlier game deleted on this one.
+   A reference a listed body still holds to a free slot is freed first, so that the slot's next body is none of its */
+static void ch_FreeGone(CHARACTER_REF *ref) {
+  if (*ref != WORLD_REF_NONE && ch_BodyOf(*ref) == 0)
+    *ref = WORLD_REF_FREED;
 }
 
-/* every free slot's generation back to its start: a new game's and a load's references count the deletes of that game
-   alone, alike on every machine, and not what the family screen and an earlier game deleted on this one */
 void ch_ResetGenerations(void) {
-  int i;
+  CHARACTER *ch;
+  CHACTION *a;
+  int i, k;
 
   for (i = 0; i < CH_MAX; i++)
+    if ((ch = ch_List[i]) != 0)
+      for (k = 0; k < 16; k++) {
+        ch_FreeGone(&ch->walk.contacts[k].body);
+        ch_FreeGone(&ch_Puppet(ch)->walk.contacts[k].body);
+      }
+  for (i = 0; i < CH_QUEUE + CH_PRES_QUEUE; i++) {
+    a = i < CH_QUEUE ? &ch_Queue[i] : &ch_PresQueue[i - CH_QUEUE];
+    if (a->inUse && (a->type == 0x2d || a->type == 0x3a))
+      ch_FreeGone(&a->walk.target);
+  }
+  for (i = 0; i < CH_MAX; i++)
     if (ch_List[i] == 0)
-      ch_Bodies[i].generation = 0;
-}
-
-CHARACTER *ch_BodyOf(unsigned int ref) {
-  unsigned int slot = ref & 0xffff;
-
-  if (ref == CH_BODY_NONE || ref == CH_BODY_FREED || slot >= CH_MAX || ch_List[slot] != &ch_Bodies[slot] ||
-      ch_Bodies[slot].generation + 1u != ref >> 16)
-    return 0;
-  return &ch_Bodies[slot];
+      ch_BodyAt(i)->generation = 0;
 }
 
 /* 0x4028a0, deletes a character: takes it out of the list and releases its objects; its record keeps what it held
@@ -401,7 +403,7 @@ int ch_Delete(CHARACTER *ch) {
       ch_List[i] = 0;
       chc_ForgetCharacter(ch);
       ch->id = -1;
-      ch_NextGeneration(ch);
+      ch_BodyRetire(ch);
       for (i = 0; i < 16; i++)
         if (ch_Fades[i].ch == ch)
           ch_Fades[i].ch = 0;
@@ -431,11 +433,13 @@ int ch_Delete(CHARACTER *ch) {
   return 0;
 }
 int ch_IsBody(const CHARACTER *ch) {
-  return ch >= ch_Bodies && ch < ch_Bodies + CH_MAX && ch_List[ch - ch_Bodies] == ch;
+  return ((ch >= ch_Bodies && ch < ch_Bodies + CH_SHARED_MAX) ||
+          (ch >= ch_LocalBodies && ch < ch_LocalBodies + CH_LOCAL_MAX)) &&
+         ch_List[ch_BodySlot(ch)] == ch;
 }
 static unsigned int ch_Births;
 
-unsigned int ch_Birth(const CHARACTER *ch) { return ch->birth; }
+unsigned int ch_Birth(const CHARACTER *ch) { return ch_Puppet(ch)->birth; }
 
 static int ch_LocalDepth;
 
@@ -465,13 +469,12 @@ CHARACTER *ch_Alloc(void) {
   for (; i < end && ch_List[i]; i++)
     ;
   if (i < end) {
-    ch = &ch_Bodies[i];
+    ch = ch_BodyAt(i);
     ch_ClearRecord(ch);
     memset(&ch_Puppets[i], 0, sizeof(CHPUPPET));
     ch_List[i] = ch;
     ch->id = i;
-    ch->birth = ++ch_Births;
-    ch->local = local;
+    ch_Puppet(ch)->birth = ++ch_Births;
     return ch;
   }
   err_Message("ch_Create:Too many characters!");
@@ -480,7 +483,7 @@ CHARACTER *ch_Alloc(void) {
 /* 0x402a30, allocates an empty character for the given id and puts it in that list slot (0 when the slot is taken) */
 
 CHARACTER *ch_AllocAt(int id) {
-  CHARACTER *ch = &ch_Bodies[id];
+  CHARACTER *ch = ch_BodyAt(id);
 
   if (ch_List[id])
     return 0;
@@ -488,22 +491,22 @@ CHARACTER *ch_AllocAt(int id) {
   memset(&ch_Puppets[id], 0, sizeof(CHPUPPET));
   ch_List[id] = ch;
   ch->id = id;
-  ch->birth = ++ch_Births;
+  ch_Puppet(ch)->birth = ++ch_Births;
   return ch;
 }
-/* the first created body named name, this machine's own bodies (CHARACTER.local) only with local */
+/* the first created body named name, this machine's own bodies (CH_LOCAL) only with local */
 static CHARACTER *ch_FindNamed(const char *name, int local) {
   CHARACTER *found = 0;
   int i;
 
   for (i = 0; i < CH_MAX; i++)
-    if (ch_List[i] && (local || !ch_List[i]->local) && !strcmpi(CH_OBJ(ch_List[i])->name, name) &&
-        (!found || ch_List[i]->birth < found->birth))
+    if (ch_List[i] && (local || !CH_LOCAL(ch_List[i])) && !strcmpi(CH_OBJ(ch_List[i])->name, name) &&
+        (!found || ch_Birth(ch_List[i]) < ch_Birth(found)))
       found = ch_List[i];
   return found;
 }
 /* 0x402a70, finds the character whose object's name matches name (case-insensitive), 0 when none. The port's: the
-   first created (CHARACTER.birth), where the original's was the first by slot: a shared script's figures share a name
+   first created (CHPUPPET.birth), where the original's was the first by slot: a shared script's figures share a name
    (evt.h evt_Share). Shared code never finds a body of this machine's own: a shown fight's copies kept for its outro
    bear the names of a later fight's */
 
@@ -682,11 +685,11 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
     p++;
     if ((q = strrchr(p, '_')))
       *q = 0;
-    strcpy(ch->body, p);
+    strcpy(ch->animSet, p);
     p[-1] = 0;
-    strcpy(ch->fullname, buf);
+    strcpy(ch->modelStem, buf);
   } else
-    strcpy(ch->body, "");
+    strcpy(ch->animSet, "");
   ch_SetScene(ch, d3_DefaultScene);
   CH_OBJ(ch)->stateFlags |= D3OF_TRANSIENT;
   CH_OBJ(ch)->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
@@ -697,7 +700,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
   ch->walkSpeed = 1.0f;
   ch->group = -1;
   ch->scriptGroup = -1;
-  strcpy(ch->name, name);
+  strcpy(ch->model, name);
   CH_OBJ(ch)->objectFlags |= D3OF_SHADOWCASTER;
   if (!d3t_SceneIndex(ch_Scene(ch)))
     CH_OBJ(ch)->flagBits.simpleShadow = ch_ShadowEnabled;
@@ -708,14 +711,14 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
   d3_RelightObject(ch->obj);
   d3_UpdateObject(CH_OBJ(ch), 1);
   ch->kind = 1;
-  if (strstr(ch->name, "RATTE") || strstr(ch->name, "HUND") ||
-      strstr(ch->name, "KATZE") || strstr(ch->name, "PFERD")) {
+  if (strstr(ch->model, "RATTE") || strstr(ch->model, "HUND") ||
+      strstr(ch->model, "KATZE") || strstr(ch->model, "PFERD")) {
     ch->kind = 2;
-    if (strstr(ch->name, "RATTE")) {
+    if (strstr(ch->model, "RATTE")) {
       CH_OBJ(ch)->flagBits.simpleShadow = 0;
       CH_OBJ(ch)->objectFlags &= ~D3OF_SHADOWCASTER;
     }
-    if (strstr(ch->name, "PFERD")) {
+    if (strstr(ch->model, "PFERD")) {
       ch->kind |= 8;
       CH_OBJ(ch)->flagBits.simpleShadow = 0;
     }
@@ -759,7 +762,7 @@ int ch_MoveToScene(CHARACTER *ch, D3SCENE *scene) {
       sprintf(msg,
               "ch_MoveCharacter2Universe(): character deflated, will be "
               "inflated:%s",
-              ch->fullname);
+              ch->modelStem);
       ch_InflateModel(ch);
     }
     return 1;
@@ -920,9 +923,9 @@ D3ANIMSLOT *ch_AttachMotion(CHARACTER *ch, int motion) {
   char path[0x110];
   char msg[0x200];
 
-  sprintf(path, "character/%s/%s_%s.baf", ch->body, ch_ActDefinitionsTbl[motion].name,
-          ch->body);
-  sprintf(name, "%s_%s", ch_ActDefinitionsTbl[motion].name, ch->body);
+  sprintf(path, "character/%s/%s_%s.baf", ch->animSet, ch_ActDefinitionsTbl[motion].name,
+          ch->animSet);
+  sprintf(name, "%s_%s", ch_ActDefinitionsTbl[motion].name, ch->animSet);
   vfs_ToSlashes(name);
   if (path[0]) {
     memset(&f, 0, sizeof(f));
@@ -990,8 +993,8 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
   if (ch_Puppet(ch)->next)
     return 0;
   vfs_ToSlashes(anim);
-  sprintf(path, "character/%s/%s_%s.baf", ch->body, anim, ch->body);
-  sprintf(name, "%s_%s", anim, ch->body);
+  sprintf(path, "character/%s/%s_%s.baf", ch->animSet, anim, ch->animSet);
+  sprintf(name, "%s_%s", anim, ch->animSet);
   vfs_ToSlashes(name);
   a = d3_FindAnim(name);
   walk = ch_WalkAnim(anim);
@@ -1008,7 +1011,7 @@ D3ANIMDATA *ch_SetNextAnim(CHARACTER *ch, char *anim, char loops) {
 /* the port's: a morph's name by the character's birth, unique in the process. The original named it by the
    record's address, which a later character can have, in this game or in the next one of the same process: a morph
    still cached under that name made its ch_StopAnim skip the morph and the root motion, on that machine alone */
-void ch_MorphName(const CHARACTER *ch, char *name) { sprintf(name, "morph_%u", ch->birth); }
+void ch_MorphName(const CHARACTER *ch, char *name) { sprintf(name, "morph_%u", ch_Birth(ch)); }
 /* the port's: frees a morph that found no free slot. The original left it in the cache, unplayed, until a full
    cache dropped it, which each machine's frames decide; meanwhile ch_StopAnim, which finds it by its name, did
    nothing */
@@ -1176,7 +1179,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     f.a = 0;
     /* @original reloaded it not relative: a walk that the cache had dropped then stepped otherwise (ch_WalkAnim) */
     if (!d3_FindAnim(ch_Puppet(ch)->next->name)) {
-      sprintf(msg, "character/%s/%s.baf", ch->body, ch_Puppet(ch)->next->name);
+      sprintf(msg, "character/%s/%s.baf", ch->animSet, ch_Puppet(ch)->next->name);
       d3_LoadAnimStream(msg, ch_Puppet(ch)->next->name, ch_Puppet(ch)->next->relative);
     }
     ch_Puppet(ch)->slot =
@@ -1214,8 +1217,8 @@ void ch_PreloadAnims(CHARACTER *ch, int n, ...) {
     anim = va_arg(ap, char *);
     if (*anim) {
       walk = ch_WalkAnim(anim);
-      sprintf(path, "character/%s/%s_%s.baf", ch->body, anim, ch->body);
-      sprintf(name, "%s_%s", anim, ch->body);
+      sprintf(path, "character/%s/%s_%s.baf", ch->animSet, anim, ch->animSet);
+      sprintf(name, "%s_%s", anim, ch->animSet);
       vfs_ToSlashes(name);
       if (!d3_FindAnim(name)) {
         d3_LoadAnimStream(path, name, walk);
@@ -1283,8 +1286,8 @@ D3ANIMSLOT *ch_AttachAni(CHARACTER *ch, char *name, unsigned char loop) {
   D3ANIMSLOT *s = 0;
 
   vfs_ToSlashes(name);
-  sprintf(file, "character/%s/%s_%s.baf", ch->body, name, ch->body);
-  sprintf(buf, "%s_%s", name, ch->body);
+  sprintf(file, "character/%s/%s_%s.baf", ch->animSet, name, ch->animSet);
+  sprintf(buf, "%s_%s", name, ch->animSet);
   vfs_ToSlashes(buf);
   if (*name) {
     memset(&f, 0, sizeof(f));
@@ -1462,7 +1465,7 @@ void ch_PresEnd(void) { ch_PresDepth--; }
 
 /* a shared body in a building: a fight's copies (flag 0x8000) run the fight's own walks */
 static int ch_SharedInterior(const CHARACTER *ch) {
-  return !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(d3t_SceneIndex(ch_Scene(ch)));
+  return !CH_LOCAL(ch) && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(d3t_SceneIndex(ch_Scene(ch)));
 }
 
 static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInterior(ch); }
@@ -1470,7 +1473,7 @@ static int ch_Routed(const CHARACTER *ch) { return ch_Display() && ch_SharedInte
 /* the walks of a machine's own bodies and in a building are that machine's presentation, which meets the bodies as it
    draws them (ch_Show); the others' meet the shared visibility */
 static int ch_HiddenToWalks(const CHARACTER *ch) {
-  return ch->local || ch_SharedInterior(ch) ? ch_Puppet(ch)->unshown : ch_Flag(ch, CH_HIDDEN);
+  return CH_LOCAL(ch) || ch_SharedInterior(ch) ? ch_Puppet(ch)->unshown : ch_Flag(ch, CH_HIDDEN);
 }
 
 int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch_Puppet(ch)->pres && ch_Display()); }
@@ -1478,7 +1481,7 @@ int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch_Puppet(ch)->pres
 CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch_Puppet(ch)->pres : CH_ACTIONS(ch); }
 
 /* the body whose step is presentation: its step in ch_Update while a presentation runs on it or it is a machine's own
-   (CHARACTER.local), the presentation's action or its end. Another body's presentation is in its view then too, so
+   (CH_LOCAL), the presentation's action or its end. Another body's presentation is in its view then too, so
    that the presentation writes no body's shared state */
 static CHARACTER *ch_PresRunning;
 
@@ -1505,7 +1508,7 @@ CHWALKSTATE *ch_Walk(CHARACTER *ch) { return ch_PresView(ch) ? &ch_Puppet(ch)->w
 /* a body whose place the shared code keeps: a shared one in the town or in a fight. A machine's own body and one in
    a building have the place of their engine object, which the presentation moves there */
 static int ch_PlaceShared(const CHARACTER *ch) {
-  return !ch->local && (ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && !ch_PresView(ch);
+  return !CH_LOCAL(ch) && (ch_InTown(ch) || ch_Flag(ch, CH_FIGHT_BODY)) && !ch_PresView(ch);
 }
 
 D3VECTOR *ch_Pos(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)&ch->pos : &CH_OBJ(ch)->pos; }
@@ -1515,8 +1518,8 @@ D3VECTOR *ch_Rot(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)
 void ch_TakePlace(CHARACTER *ch) {
   if (!ch_PlaceShared(ch) || ch_PresRunning || ch_Display() || !CH_OBJ(ch))
     return;
-  ch->pos = CH_OBJ(ch)->pos;
-  ch->rot = CH_OBJ(ch)->rotation;
+  ch->pos = d3_ToWorldVec(&CH_OBJ(ch)->pos);
+  ch->rot = d3_ToWorldVec(&CH_OBJ(ch)->rotation);
 }
 
 void ch_TakeMotion(void) {
@@ -1524,8 +1527,8 @@ void ch_TakeMotion(void) {
 
   for (i = 0; i < CH_MAX; i++)
     if (ch_List[i] && ch_PlaceShared(ch_List[i]) && CH_OBJ(ch_List[i])) {
-      ch_List[i]->pos = CH_OBJ(ch_List[i])->pos;
-      ch_List[i]->rot = CH_OBJ(ch_List[i])->rotation;
+      ch_List[i]->pos = d3_ToWorldVec(&CH_OBJ(ch_List[i])->pos);
+      ch_List[i]->rot = d3_ToWorldVec(&CH_OBJ(ch_List[i])->rotation);
     }
 }
 
@@ -1618,7 +1621,7 @@ static int ch_MovesBefore(CHARACTER *ch, CHACTION *before, int *scene) {
 /* a walk of the shared code inside a building: parked (CH_LIST_PARKED) where the scene is loaded and the walk could
    be shown, dropped else; never in the shared queue */
 static int ch_ParksWalk(const CHARACTER *ch, unsigned int type, int scene) {
-  return (type == 0x2d || type == 0x3a) && !ch->local && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(scene);
+  return (type == 0x2d || type == 0x3a) && !CH_LOCAL(ch) && !ch_Flag(ch, CH_FIGHT_BODY) && ch_IsInterior(scene);
 }
 
 static CHACTION *ch_Park(CHARACTER *ch, CHACTION *before, unsigned int type, const int *args) {
@@ -1662,7 +1665,7 @@ void ch_ActShow(const CHACTION *a, int show) {
 }
 
 CHACTION *ch_NewActionIn(CHARACTER *ch, int list) {
-  CHACTION *a = list != CH_LIST_SHARED || ch->local ? ch_GetFreePresEntry() : ch_GetFreeQueueEntry();
+  CHACTION *a = list != CH_LIST_SHARED || CH_LOCAL(ch) ? ch_GetFreePresEntry() : ch_GetFreeQueueEntry();
 
   if (!a) {
     err_Message("ch_InsertAction(): Could not ch_GetFreeQueueEntry()");
@@ -1681,7 +1684,7 @@ static void ch_StillNamed(const char *section, unsigned int offset) {
   netsum_Trace("ch: a body made local is still named at %s+0x%x", section, offset);
 }
 
-/* the body *ref becomes this machine's own (CHARACTER.local): its record moves to a slot after the shared ones
+/* the body *ref becomes this machine's own (CH_LOCAL): its record moves to a slot after the shared ones
    (ch_Alloc), *ref and the names of it that ch keeps follow, and its actions move into the presentation's pool, a
    walk's path kept. Without a free local slot it stays where it is. A debug build traces a name of its old record
    left in the exe's data (crash.h crash_FindWord) */
@@ -1692,13 +1695,13 @@ void ch_MakeLocal(CHARACTER **ref) {
   unsigned short g;
   int i, k;
 
-  if (old->local)
+  if (CH_LOCAL(old))
     return;
   for (i = CH_SHARED_MAX; i < CH_MAX && ch_List[i]; i++)
     ;
   if (i == CH_MAX)
     return;
-  ch = &ch_Bodies[i];
+  ch = ch_BodyAt(i);
   g = ch->generation;
   *ch = *old;
   ch->generation = g;
@@ -1706,10 +1709,9 @@ void ch_MakeLocal(CHARACTER **ref) {
   from = ch_BodyRef(old);
   ch_List[old->id] = 0;
   old->id = -1;
-  ch_NextGeneration(old);
+  ch_BodyRetire(old);
   ch_List[i] = ch;
   ch->id = i;
-  ch->local = 1;
   *ref = ch;
   to = ch_BodyRef(ch);
   for (i = 0; i < CH_MAX; i++)
@@ -2214,7 +2216,7 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out) {
   return 1;
 }
 /* the port's: ch_List's slots in the order of their objects' names ("sp_<netId>"), the animals' by their records,
-   other ties by their creation (CHARACTER.birth), rebuilt by ch_Update for its step. A machine gives a new character
+   other ties by their creation (CHPUPPET.birth), rebuilt by ch_Update for its step. A machine gives a new character
    the first free slot, and its own characters (a cutscene's) take slots too, so the slots of the shared ones come in
    another order on each machine; a character's step reads the steps of those before it (their walks, contacts and
    waits), and the neighbours (ch_FindNear) are taken up to 16 and in their order, so the step goes by this order on
@@ -2229,8 +2231,8 @@ static int ch_OrderCmp(const void *a, const void *b) {
 
   if (r == 0)
     r = anm_Index(ch_List[i]) - anm_Index(ch_List[j]);
-  if (r == 0 && ch_List[i]->birth != ch_List[j]->birth)
-    r = ch_List[i]->birth < ch_List[j]->birth ? -1 : 1;
+  if (r == 0 && ch_Birth(ch_List[i]) != ch_Birth(ch_List[j]))
+    r = ch_Birth(ch_List[i]) < ch_Birth(ch_List[j]) ? -1 : 1;
   return r != 0 ? r : i - j;
 }
 
@@ -2243,7 +2245,7 @@ static void ch_SortOrder(void) {
       ch_Order[ch_NOrder++] = i;
   qsort(ch_Order, ch_NOrder, sizeof(ch_Order[0]), ch_OrderCmp);
   for (i = 0; i < ch_NOrder; i++)
-    ch_OrderBirth[i] = ch_List[ch_Order[i]]->birth;
+    ch_OrderBirth[i] = ch_Birth(ch_List[ch_Order[i]]);
 }
 
 int ch_OrderCount(void) { return ch_NOrder; }
@@ -2251,7 +2253,7 @@ int ch_OrderCount(void) { return ch_NOrder; }
 CHARACTER *ch_OrderAt(int k) {
   CHARACTER *ch = ch_List[ch_Order[k]];
 
-  return ch != 0 && ch->birth == ch_OrderBirth[k] ? ch : 0;
+  return ch != 0 && ch_Birth(ch) == ch_OrderBirth[k] ? ch : 0;
 }
 
 /* one object's part of a DRAWLOG line: its kind (w a walker's body, c its cart, a an animal), its character's name
@@ -2324,7 +2326,7 @@ void ch_AnimTest(void) {
   d3anim_PurgeUnused();
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
-    if (ch && CH_OBJ(ch) && CH_OBJ(ch)->material && ch->body[0])
+    if (ch && CH_OBJ(ch) && CH_OBJ(ch)->material && ch->animSet[0])
       ch_PreloadAnims(ch, 4, "bewegung\\gehen", "bewegung\\karren_ziehen", "bewegung\\dreh_90_rechts",
                       "bewegung\\dreh_90_links");
   }
@@ -2336,7 +2338,7 @@ void ch_AnimTest(void) {
    the shared ones only and a machine's own around its own: a display script's figure in the town would otherwise
    turn a shared walk aside, make it wait or hold its fade (CH_NOFADE) on that machine alone */
 static int ch_Obstacle(const CHARACTER *ch, const CHARACTER *o) {
-  return !ch_HiddenToWalks(o) && o->local == ch->local;
+  return !ch_HiddenToWalks(o) && CH_LOCAL(o) == CH_LOCAL(ch);
 }
 
 /* 0x405260, up to 16 other characters of the same scene within dist of ch */
@@ -2362,7 +2364,7 @@ int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist) {
    runs in a slot of the mesh beside the shared ones, without root motion (the idles have none: their moves differ
    by float noise only), and goes before the body's own animations need a slot */
 static const char *ch_IdleName(CHARACTER *ch, int idle, char *buf) {
-  sprintf(buf, "%s_%s", idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->body);
+  sprintf(buf, "%s_%s", idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->animSet);
   vfs_ToSlashes(buf);
   return buf;
 }
@@ -2375,8 +2377,8 @@ static void ch_StartIdle(CHARACTER *ch) {
   D3ANIMSLOT *s;
 
   ch_IdleName(ch, idle, name);
-  sprintf(file, "character/%s/%s_%s.baf", ch->body,
-          idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->body);
+  sprintf(file, "character/%s/%s_%s.baf", ch->animSet,
+          idle == CH_IDLE_SIT ? "sitzend/sitz_newnoise" : "stehen/stehen_newnoise", ch->animSet);
   memset(&f, 0, sizeof(f));
   f.b8 = 1;
   if (!d3_FindAnim(name))
@@ -2543,12 +2545,12 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
     last = a;
   }
   g = 0;
-  if (!ch->local && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) && !ch_Puppet(ch)->unshown &&
-      CH_OBJ(ch)->info) {
+  if (!CH_LOCAL(ch) && ch_IsInterior(from) && !d3_Scenes_afa5[from].dirty && ch_ShownHere(ch) &&
+      !ch_Puppet(ch)->unshown && CH_OBJ(ch)->info) {
     cur = d3_CurrentScene;
     d3if_SelectScene(from, 1);
     ch_LocalBegin();
-    g = ch_Create(ch->name, ch_Pos(ch));
+    g = ch_Create(ch->model, ch_Pos(ch));
     ch_LocalEnd();
     d3if_SelectScene(cur, 1);
   }
@@ -2622,7 +2624,7 @@ int ch_Update(void) {
         ch_PresStop(ch_List[i]);
       if (!act && p->parked)
         ch_Unpark(ch_List[i]);
-      ch_PresRunning = p->presOn || ch_List[i]->local ? ch_List[i] : 0;
+      ch_PresRunning = p->presOn || CH_LOCAL(ch_List[i]) ? ch_List[i] : 0;
       pres = p->pres;
       if (p->idle > 0 && (act || pres || p->slot || p->next || p->morph))
         ch_EndIdle(ch_List[i]);
@@ -4187,7 +4189,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
     return 0;
   }
   if (a->walk.flags & CH_WALK_TARGET)
-    a->walk.target = ch_BodyRef(ch_FindNamed(a->walk.tname, ch_ActBody(a)->local || ch_Display()));
+    a->walk.target = ch_BodyRef(ch_FindNamed(a->walk.tname, CH_LOCAL(ch_ActBody(a)) || ch_Display()));
   if (!d3_GetHeightAt(h, ch_Pos(ch_ActBody(a)), &x, &z, &y)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);

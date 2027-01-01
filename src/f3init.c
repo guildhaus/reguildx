@@ -583,7 +583,7 @@ void init_LoadObjectScene(int n) {
       for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         o = *q;
         if (o != 0 && ch_Scene(o) == &d3_Scenes_afa5[uni]) {
-          if (d3_VecEqual(&o->loadPos, &d3_Origin.v, 0.5f) != 0) {
+          if (d3_VecEqual(d3_WorldVec(&o->loadPos), &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(o)) != 0 || (ch_Puppet(o)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
@@ -594,7 +594,7 @@ void init_LoadObjectScene(int n) {
               ch_SetPos(o, &tmp.vec, 1);
             }
           } else {
-            ch_SetPos(o, &o->loadPos, 1);
+            ch_SetPos(o, d3_WorldVec(&o->loadPos), 1);
             ch_PlaceOnGround(o, 1);
           }
         }
@@ -730,7 +730,7 @@ void init_LoadBuildingScene(int k) {
       for (q = ch_List; (int)q < (int)(ch_List + CH_MAX); q++) {
         co = *q;
         if (co != 0 && ch_Scene(co) == &d3_Scenes_afa5[cls]) {
-          if (d3_VecEqual(&co->loadPos, &d3_Origin.v, 0.5f) != 0) {
+          if (d3_VecEqual(d3_WorldVec(&co->loadPos), &d3_Origin.v, 0.5f) != 0) {
             if ((d = ch_SpotObject(co)) != 0 || (ch_Puppet(co)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
@@ -742,7 +742,7 @@ void init_LoadBuildingScene(int k) {
               ch_SetPos(co, &tmp.vec, 1);
             }
           } else {
-            ch_SetPos(co, &co->loadPos, 1);
+            ch_SetPos(co, d3_WorldVec(&co->loadPos), 1);
           }
         }
       }

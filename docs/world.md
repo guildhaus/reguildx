@@ -167,10 +167,14 @@ The rules:
   other cutscenes' and the windows' list. In cmfight.c; save: no; netsum: no.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
-  The bodies' records are a table by their `ch_List` slot (`ch_Bodies`, CHARACTER x 1024); a body made local moves
-  to a local slot's record (`ch_MakeLocal`). A body is named by a reference, its slot and the slot's generation, which
-  a delete retires (ch.c `ch_BodyRef`, `ch_BodyOf`; action.zig `Body`): an action's body and a walk's target, a body's
-  contacts. A body's queue starts at an action's slot (`CHARACTER.head`, `ch_Head`). The actions (CHACTION x 2000)
+  The bodies' records (CHARACTER, src/zig/world/body.zig) are two tables by their `ch_List` slot, whose slots run on
+  from one to the other (world.h `ch_BodyAt`, `ch_BodySlot`): `ch_Bodies` (x 768), the shared slots', World, in the
+  guarded section; `ch_LocalBodies` (x 256), this machine's own bodies' (`CH_LOCAL`), View. A body made local moves to
+  a local slot's record (`ch_MakeLocal`). A body is named by a reference, its slot and the slot's generation, which a
+  delete retires (world.h `ch_BodyRef`, `ch_BodyOf`, `ch_BodyRetire`): an action's body and a walk's target, a body's
+  contacts. The generations are World: a new game and a load start every free slot's at 0 (ch.c
+  `ch_ResetGenerations`), and the shared slots are deleted alike on every machine; netsum names a reference by its
+  body's slot. A body's queue starts at an action's slot (`CHARACTER.head`, `ch_Head`). The actions (CHACTION x 2000)
   in src/zig/world/action.zig: its queue's neighbours by their slots, its update by its type and its frame callback by
   index (`ch_ActionCallbacks`); a type's data and a callback's are named variants, and the save holds each type's
   fields (ls.c `LS_ACTION_FIELDS`). Beside them by the action's slot: a walk's path cells (`ch_WalkPaths`, Derived),
@@ -232,8 +236,9 @@ The rules:
 - CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
   the save (`ls_ClearLocalAction`); hashed local.
 - CHPUPPET, a body's drawing beside its record by the slot (ch.c `ch_Puppet`): the low-poly, idle and fade flags, the
-  texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, whether this machine
-  draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World), the script it runs (`scriptId`,
+  texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, its place in this
+  machine's order of creation (`birth`, which orders a shared script's figures of one name alike on every machine),
+  whether this machine draws the body (`unshown`, ch.c `ch_Show`; the visibility `CH_HIDDEN` is World), the script it runs (`scriptId`,
   set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`), the copies of the
   body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`), the engine's objects
   and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph, the next animation,

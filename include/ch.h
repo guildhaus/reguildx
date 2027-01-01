@@ -24,71 +24,15 @@ struct PATHOUT;
 
 struct CHACTION;
 
-/* what a body's walk and actions keep from tick to tick */
-typedef struct CHWALKSTATE {
-  signed char lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
-  /* 0x8e, path cells the contacts table stays valid for: ch_GetNewPath sets it to 4 after a path was built around
-     blockers, ch_NextWaypoint decrements it per cell and clears contacts when it reaches 0; > 0 suppresses a new path
-     search */
-  unsigned char contactSteps;
-  /* 0x1a4, walk animation speed scale 0.4 .. 1: a factor of the slot's speed, lowered by ch_GetNewPath the closer a
-     blocking character is (0.5 minimum) and raised again by 0.01 per walk update */
-  float speedScale;
-  struct CHCONTACT { /* 0x90, characters met on the way (worker ch4) */
-    unsigned int body; /* the body met (CH_BODY_*, ch_BodyRef), 0 ends the table */
-    int flags;         /* ch_GetNewPath result */
-  } contacts[16];
-} CHWALKSTATE;
-
-typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
-  int id;                  /* index in ch_List, -1 once deleted */
-  /* the slot's deletes since the game's start or load (ch_BodyRef): a reference to an earlier body names none */
-  unsigned short generation;
-  int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
-  char name[0x20];         /* 0x08, mesh name */
-  int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
-  int scriptGroup; /* 0x30, the group of the script that created / moved the character (chc.c) */
-  /* 0x38, the place a load gave the body (ls_ReadCharacter), 0 after a move; a walk to the body reads it
-     (ch_GetNewPath) */
-  D3VECTOR loadPos;
-  /* the body's place and angles: what the shared code set (ch_TakePlace) and, in the town and in a fight, where the
-     engine's root motion took it (ch_TakeMotion). Inside a building only its engine object moves further, each
-     machine's presentation */
-  D3VECTOR pos;
-  D3VECTOR rot;
-  int sceneKey; /* 0x88, the body's scene by its key (ch_SceneKey), alike on every machine: ch_Scene, ch_SetScene */
-  unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
-  CHWALKSTATE walk; /* the shared walk state; a presentation runs on the puppet's copy (ch_Walk) */
-  /* 0x128, the first action of the body's shared queue by its slot + 1 in the pool its actions come from (ch_Head),
-     0 none */
-  int head;
-  char body[0x40]; /* 0x130, the part of the name after the last but one '_' */
-  char fullname[0x30]; /* 0x170 */
-  float
-      walkSpeed; /* 0x1a0, a factor of the walk animation's playSpeed (ch.c); 1.0 at creation, a
-                    fighter's AIWEAPON.speed * 2/7 (cm_AddFighter) */
-  char handObject
-      [0x40]; /* 0x1a8, the model in the right hand (ch_SetHandObject hand 2 on load) */
-  unsigned char
-      pathType; /* 0x240, the path_Find unit type (selects the terrain cost table
-                   path_Terrain[type] for this character; all three readers pass it
-                   straight to path_Find's type argument) */
-  /* the port's: its place in this machine's order of creation, never repeated in the process: it ties ch_Order's
-     names (a shared script's figures share a name, "hausbau_char_1", are created in the same order on every machine
-     and take slots in another, evt.h evt_Share) and names its morph (ch_MorphName) */
-  unsigned int birth;
-  /* the port's: a building's interior as each machine's presentation (docs/simulation.md, interiors) */
-  int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
-  /* where in its building the shared code last sent the body (ch_SendToSpot), alike on every machine: the scene
-     object of that name, or for "" the scene's dummy that spotKey draws (ch_SpotObject); spotScene is the scene's key
-     (init_SceneKey), 0 for none (the town's). A machine that shows the building places the body there */
-  char spot[0x40];
-  unsigned int spotKey;
-  int spotScene;
-  /* the names of the objects in the left and right hand and on the head, "" none, as the shared code put them
-     (ch_SetHandObject); the puppet holds the objects, which a presentation changes for a while */
-  char hands[3][0x40];
-} CHARACTER;
+/* the bodies' records (CHARACTER, its CHWALKSTATE and CHCONTACT) are world.h's, src/zig/world/body.zig: ch_Bodies the
+   shared slots' (World), ch_LocalBodies this machine's own after them (View), a slot's record ch_BodyAt(slot) */
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(ch_Bodies) / sizeof(ch_Bodies[0]) == CH_SHARED_MAX, "ch_Bodies");
+_Static_assert(sizeof(ch_LocalBodies) / sizeof(ch_LocalBodies[0]) == CH_LOCAL_MAX, "ch_LocalBodies");
+#endif
+/* a body of this machine's own (ch_LocalBegin, ch_MakeLocal): its slot is after the shared ones. Its actions are its
+   own */
+#define CH_LOCAL(ch) (ch_BodySlot(ch) >= CH_SHARED_MAX)
 
 /* this machine's drawing of a body (ch_Puppet), by the body's slot: View */
 typedef struct CHPUPPET {
@@ -118,6 +62,10 @@ typedef struct CHPUPPET {
   int idle;    /* the idle animation this machine plays on the body (ch_Update): CH_IDLE_* */
   int unshown; /* the drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
   int ghost;   /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
+  /* its place in this machine's order of creation, never repeated in the process: it ties ch_Order's names (a shared
+     script's figures share a name, "hausbau_char_1", are created in the same order on every machine and take slots in
+     another, evt.h evt_Share) and names its morph (ch_MorphName) */
+  unsigned int birth;
   /* the event script the body runs, -1 none (evt_Stop clears it): the original's CHARACTER 0x28. The display's
      scripts set it, so it is each machine's; a shared handler only stops what it names */
   int scriptId;
@@ -390,11 +338,8 @@ CHACTION *ch_ActNext(const CHACTION *a);
 void ch_SetActBody(CHACTION *a, const CHARACTER *ch);
 void ch_SetActPrev(CHACTION *a, const CHACTION *prev);
 void ch_SetActNext(CHACTION *a, const CHACTION *next);
-/* a reference to a listed body (CH_BODY_NONE for 0), and the listed body a reference names (0 for none, freed, or a
-   slot deleted since) */
-unsigned int ch_BodyRef(const CHARACTER *ch);
-CHARACTER *ch_BodyOf(unsigned int ref);
-/* the free slots' generations to 0: a new game (ch_Reset) and a load (ch_DeleteAll) */
+/* a body's reference is world.h's CHARACTER_REF (ch_BodyRef, ch_BodyOf): a delete retires it (ch_BodyRetire). A new
+   game (ch_Reset) and a load (ch_DeleteAll) put the free slots' generations back to 0 */
 void ch_ResetGenerations(void);
 /* the first action of the body's shared queue, and the setting of it */
 CHACTION *ch_Head(const CHARACTER *ch);
@@ -448,7 +393,7 @@ int ch_ShownHere(const CHARACTER *ch);
 void ch_ShowFadeIn(CHARACTER *ch);
 /* a shared move takes the body from the scene from to the scene to (ch_ActMove2Universe) */
 void ch_LeaveScene(CHARACTER *ch, int from, int to);
-/* the bodies created until ch_LocalEnd are this machine's own (a cutscene's copies): CHARACTER.local, and a slot after
+/* the bodies created until ch_LocalEnd are this machine's own (a cutscene's copies): CH_LOCAL, a slot after
    the shared ones (ch_Alloc) */
 void ch_LocalBegin(void);
 void ch_LocalEnd(void);
@@ -507,7 +452,7 @@ int ch_RandomNear(CHARACTER *ch, D3VECTOR *out);             /* 0x405160 (the po
 extern unsigned int ch_TickKey; /* the port's: the tick's key of the characters' shared draws (sv_SimTick) */
 extern int ch_TickStep; /* the port's: nonzero while ch_Update runs as the tick's step (sv_SimTick) */
 unsigned int ch_Mix(unsigned int h); /* the port's: a 32-bit integer hash */
-unsigned int ch_Birth(const CHARACTER *ch); /* the port's: CHARACTER.birth */
+unsigned int ch_Birth(const CHARACTER *ch); /* the port's: CHPUPPET.birth */
 /* the port's: the characters in the order of the last step (ch_Update's): their count, and the k-th, 0 when it was
    deleted since or its slot holds another */
 int ch_OrderCount(void);
@@ -610,7 +555,6 @@ extern struct PATHOUT ch_Path;                             /* 0x14696e0 */
 extern unsigned char ch_achPathnameBuf[];                         /* 0x14686e0 */
 /* 0x406bc0 is ch3's ch_ThinPath; ch4 calls it with a PATHOUT / byte buffer / D3SM */
 int ch_PathToTarget(CHACTION *a); /* 0x408490 */
-typedef struct CHCONTACT CHCONTACT;
 extern D3VECTOR ch_PathOffset; /* 0x631068, added to the last path cell */
 int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others); /* 0x4079b0 */
 typedef struct

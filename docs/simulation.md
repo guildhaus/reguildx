@@ -70,8 +70,10 @@ The rules:
   `ch_LocalBegin`) take slots after them and are local (ch.c `ch_Alloc`), so they never take a slot a shared body would
   take nor fill the list on one machine alone. A shown fight's copies, which its machine keeps for the outro, become
   local at the run's end, their records moved to local slots and their actions into the presentation's pool
-  (`ch_MakeLocal`). A body found by its name is the first created of the name (`ch_FindByName`), not the first by
-  slot, and shared code finds no local body.
+  (`ch_MakeLocal`), which retires the shared slot as the other machines' delete of their copies does. The shared
+  slots' records are the World's (`ch_Bodies`), the local ones' each machine's (`ch_LocalBodies`, docs/world.md). A
+  body found by its name is the first created of the name (`ch_FindByName`), not the first by slot, and shared code
+  finds no local body.
 - A return to the town that one machine alone shows (a building or a room left, f3init.c `init_AfterTownShown`)
   leaves the town's hidden bodies hidden; the original showed them all. A move into the town shows the body whatever
   group this machine shows (ch.c `ch_ActMove2Universe`).
@@ -117,7 +119,7 @@ on a machine that never loaded the scene; the machine that shows the building sh
   stays. The shared code and the saves see the body without it (its `flags` and `walk`, `ch_SharedRightHand`: the
   names in `CHARACTER.hands`, where the puppet holds the objects); the display's scripts wait for both queues
   (`ch_Busy`).
-- The presentation's actions and those of the characters the display creates (`CHARACTER.local`) come from a pool of
+- The presentation's actions and those of the characters the display creates (`CH_LOCAL`) come from a pool of
   their own (`ch_PresQueue`), not the shared queue's.
 
 A fight's copies (flag 0x8000) and the scenes of no building (fights, cutscenes) keep their walks, and a fight's

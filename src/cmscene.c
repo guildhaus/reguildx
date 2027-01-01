@@ -4604,7 +4604,7 @@ void cm_RunAuction(CMPARTY *m) {
   auct = cm_CreateChar(model, &pos.v);
   if (auct != 0) {
     ch_PlaceAtObject(auct, o);
-    strcpy(auct->name, "Auktionator");
+    strcpy(auct->model, "Auktionator");
     strcpy(CH_OBJ(auct)->name, "Auktionator");
   }
   /* the bidders on their places */

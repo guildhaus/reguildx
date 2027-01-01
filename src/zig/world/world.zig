@@ -56,6 +56,8 @@ pub const character = @import("character.zig");
 pub const Character = character.Character;
 pub const Action = action.Action;
 pub const fight = @import("fight.zig");
+pub const body = @import("body.zig");
+pub const Body = body.Body;
 /// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
 
@@ -118,6 +120,7 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_Settings", .T = [setting.count]setting.ProductionSetting },
     .{ .c_name = "ai_Missions", .T = [mission.count]mission.Mission },
     .{ .c_name = "ai_MissionMode", .T = i8, .initial = &mission.unchosen },
+    .{ .c_name = "ch_Bodies", .T = [body.shared_count]Body },
     .{ .c_name = "ch_Queue", .T = [action.count]Action },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
@@ -125,6 +128,8 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_ObjPrices", .T = [proto.object_count]proto.ObjectPrice, .unguarded = true },
     // the events of each machine's own kinds (View), whose slots follow the shared kinds' (he_EventAt)
     .{ .c_name = "he_LocalEvts", .T = [event.local_count]Event, .unguarded = true, .continues = "he_Evts" },
+    // each machine's own bodies (View), whose slots follow the shared ones' (ch_BodyAt)
+    .{ .c_name = "ch_LocalBodies", .T = [body.local_count]Body, .unguarded = true, .continues = "ch_Bodies" },
 };
 
 pub const clock = get(global("ai_Clock"));
@@ -211,6 +216,7 @@ test {
     _ = simrng;
     _ = proto;
     _ = action;
+    _ = body;
     _ = character;
     _ = fight;
 }

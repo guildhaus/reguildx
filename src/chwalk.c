@@ -417,7 +417,7 @@ void ch_ActWalk(CHACTION *a) {
     return;
   }
   if (a->stop) {
-    sprintf(name, "%s_%s", "bewegung/gehen", ch->body);
+    sprintf(name, "%s_%s", "bewegung/gehen", ch->animSet);
     vfs_ToSlashes(name);
     if (ch_Puppet(ch)->slot)
       d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);
@@ -639,7 +639,7 @@ void ch_ActWalkCells(CHACTION *a) {
         }
     }
     if (a->stop) {
-        sprintf(name2, "%s_%s", "bewegung/gehen", ch_ActBody(a)->body);
+        sprintf(name2, "%s_%s", "bewegung/gehen", ch_ActBody(a)->animSet);
         vfs_ToSlashes(name2);
         if (ch_Puppet(ch)->slot)
             d3_ReleaseTexture(&CH_OBJ(ch_ActBody(a))->material->surf[0], (char *)ch_Puppet(ch)->slot->data);

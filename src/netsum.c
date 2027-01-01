@@ -583,7 +583,7 @@ static unsigned int ns_NameHash(const char *name);
 static unsigned int ns_BodyName(unsigned int ref) {
   const CHARACTER *c = ch_BodyOf(ref);
 
-  if (ref == CH_BODY_NONE)
+  if (ref == WORLD_REF_NONE)
     return 0;
   if (c == 0 || CH_OBJ(c) == 0)
     return NS_BAD_PTR;
@@ -1336,7 +1336,7 @@ void netsum_Tick(void) {
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
-    if (ch == 0 || CH_OBJ(ch) == 0 || ch->local || ch_Puppet(ch)->ghost ||
+    if (ch == 0 || CH_OBJ(ch) == 0 || CH_LOCAL(ch) || ch_Puppet(ch)->ghost ||
         (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
       continue;
     v[0] = ch_Pos(ch)->x;

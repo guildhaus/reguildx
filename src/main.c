@@ -4990,7 +4990,11 @@ void main_GameLoop(int ctl) {
         main_EndRound();
         worldguard_Close();
       } else {
+        /* the port's: a step of the game loop as main_EndRound's above: the town bodies' shared visibility it sets
+           (ch_SetVisible) is the World's, alike on every machine that loaded the game */
+        worldguard_Open();
         init_AfterTownLoad();
+        worldguard_Close();
         sv_RedrawScreen();
         if ((ai_GameFlags & GAME_NETWORK) != 0) {
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);

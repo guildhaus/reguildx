@@ -5381,7 +5381,7 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   t = d3_CreateObject(0, &pos.v, &rot, m->model.name);
   if (t != 0) {
     strcpy(t->name, CH_OBJ(AI_SCENE(c))->name);
-    strcpy(AI_SCENE(c)->name, m->model.name);
+    strcpy(AI_SCENE(c)->model, m->model.name);
     d3if_Delete(CH_OBJ(AI_SCENE(c)));
     CH_OBJ(AI_SCENE(c)) = t;
     CH_OBJ(AI_SCENE(c))->owner = owner;
@@ -5396,11 +5396,11 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
       q = strrchr(p, '_');
       if (q != 0)
         *q = 0;
-      strcpy(AI_SCENE(c)->body, p);
+      strcpy(AI_SCENE(c)->animSet, p);
       p[-1] = 0;
-      strcpy(AI_SCENE(c)->fullname, buf);
+      strcpy(AI_SCENE(c)->modelStem, buf);
     } else
-      strcpy(AI_SCENE(c)->body, "");
+      strcpy(AI_SCENE(c)->animSet, "");
     d3if_SelectScene(save, 1);
     if (s != 0) {
       s->state = CM_SLOT_REFUSED;
