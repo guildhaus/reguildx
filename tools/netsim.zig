@@ -1834,9 +1834,14 @@ fn checkRecords(
         });
         return 1;
     }
-    if (folders[0] == null or folders[1] == null) return 1;
+    // the tested player's record against another one's: the others' records agree with each other
+    const tested = for (o.desync_test, o.desync_state, 0..) |t, st, k| {
+        if (t != null or st != null) break k;
+    } else 0;
+    const other: usize = if (tested == 0) 1 else 0;
+    if (folders[tested] == null or folders[other] == null) return 1;
     const res = try std.process.run(arena, io, .{
-        .argv = &.{ diff_exe, folders[0].?, folders[1].? },
+        .argv = &.{ diff_exe, folders[other].?, folders[tested].? },
         .cwd = .{ .path = run_dir },
     });
     try out.print("netsim: netsum-diff of the records:\n", .{});
