@@ -183,8 +183,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   processes: the death asks again, the test player plays on, the party resolves alike, and the logs and the day's
   autosaves agree past the loaded game's first day end.
 - **A snapshot loaded in place** (`--snapshot-test K=N`, SNAPSHOTTEST=<n>, include/ls.h): at the end of every n-th
-  game minute's steps (where a network save is written; a minute with a fight waits for the next without) player k's
-  game writes its snapshot into memory and loads it over the running game (docs/saves.md, snapshots), and traces its
+  game minute's steps (where a network save is written; a minute with a fight or a view open waits for the next
+  without, docs/saves.md) player k's game writes its snapshot into memory and loads it over the running game
+  (docs/saves.md, snapshots), and traces its
   size, the times and the netsum parts but the view's (`loc`) in which the state after the load differs from the state
   before (`snapshot: year 0 07:00: 17000176 bytes, written in 18.1 ms, loaded in 2185.5 ms; the state after the load
   is the state before`, else `... differs from the state before in: total pos`); netsim prints each line, and fails

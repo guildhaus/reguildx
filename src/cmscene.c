@@ -150,10 +150,6 @@ CMPARTY *cm_RunningParty =
 int cm_DuelOver = 0; /* 0x6f0d94 */
 unsigned int cm_SceneInflateFlags = 0; /* 0x6f0d98 */
 int cm_SceneDepth = 0;                 /* 0x6f0d9c, the scene nesting depth */
-/* the port's: the slots of the event scenes entered, innermost last. A load over the running game selects the town
-   while a presentation runs on (ls.c ls_SnapshotLoad), so the scene selected at its end is not its own */
-static int cm_EventScenes[8];
-static int cm_EventSceneCount;
 D2FADE *cm_SceneFade = 0;              /* 0x6f0da0, the fade */
 unsigned int cm_FightStart = 0;        /* 0x6f0da4, fight start (d3_Time) */
 unsigned char cm_DuelScore[2] = {
@@ -5213,9 +5209,6 @@ void cm_LoadEventScene(char *name) {
   if (cm_SkipEvents != 0)
     return;
   idx = d3t_FindFreeScene();
-  if (cm_EventSceneCount < (int)(sizeof(cm_EventScenes) / sizeof(cm_EventScenes[0])))
-    cm_EventScenes[cm_EventSceneCount] = idx;
-  cm_EventSceneCount++;
   d3if_SelectScene(idx, 0);
   sprintf(path, "scenes/*%s", name);
   d3_LoadScene(path, 0, 0);
@@ -5271,7 +5264,6 @@ void cm_FadeToBlack(void) {
 
 void cm_LeaveEventScene(void) {
   EVTSCRIPT *e;
-  int cur, own;
 
   if (cm_SkipEvents != 0 || cm_SceneDepth <= 0)
     return;
@@ -5300,12 +5292,6 @@ void cm_LeaveEventScene(void) {
       e = evt_FindById(cm_SceneEnterScript);
     }
   }
-  cur = d3_CurrentScene;
-  own = cur;
-  if (cm_EventSceneCount > 0 && --cm_EventSceneCount < (int)(sizeof(cm_EventScenes) / sizeof(cm_EventScenes[0])))
-    own = cm_EventScenes[cm_EventSceneCount];
-  if (own != cur)
-    d3if_SelectScene(own, 1);
   if (d3_DefaultScene->hmap != 0) {
     d3sm_Destroy(d3_DefaultScene->hmap);
     d3_DefaultScene->hmap = 0;
@@ -5314,8 +5300,6 @@ void cm_LeaveEventScene(void) {
   d3t_CamMove = 0;
   d3t_CamMoving = 0;
   d3if_Reset();
-  if (own != cur)
-    d3if_SelectScene(cur, 1);
   cm_SceneDepth--;
 }
 /* 0x4e3210, the scene's tick counter 0x6f0d80: 0x6f0d88 tells whether it was past 0x6f0d84 */

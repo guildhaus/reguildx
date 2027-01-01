@@ -360,6 +360,11 @@ extern int sv_SavedMinY;                       /* 0x6f2298 */
 extern int sv_FrameDepth;                      /* 0x6f229c */
 /* the port's: the sv_RunFrame calls running, the inner ones in a frame's waits (a box's, cm_AwaitGroup's) */
 extern int sv_FrameNest;
+/* the port's: sv_FrameNest inside the town's game frame (lc.c ai_GameFrame) while it runs, else 0 */
+extern int sv_GameFrameNest;
+/* the port's, for a load over the running game (ls.c ls_SnapshotLoad): nothing is shown above the town's game frame
+   (no interior, cutscene, fight, dialog or wait) at a message point of its own frame */
+int sv_ViewsClosed(void);
 extern int sv_PopRequest;                      /* 0x6f22a0 */
 extern int sv_FrameBase;                       /* 0x6f22a4 */
 extern int sv_FocusDepth;                      /* 0x6f22a8 */

@@ -193,9 +193,13 @@ town's view and the load does not is freed (main.c `main_FreeTownView`: the queu
 the events' marks over the buildings (he.c `he_GraphicsInfos_arr`, whose objects go with the town's), the sounds on the
 scene's objects, the weather's objects, the sky and the sun rays), and the animals' records let go of their bodies
 (`anm_Alloc`), which the load gives back; after it the weather is set up again from the loaded clock. The load takes
-some 2.2 s, most of it the scenes and models it builds again. The town is the scene selected after it; a presentation
-shown then (a duel, a wedding: cmscene.c `cm_LoadEventScene`) runs on to its end over the town, its scripts and figures
-gone with the load, and its end empties its own scene, not the selected one (`cm_LeaveEventScene`).
+some 2.2 s, most of it the scenes and models it builds again.
+
+A snapshot loads only over the town's game frame with no view open (sv.c `sv_ViewsClosed`: a message point of the game
+frame's own frame, lc.c `ai_GameFrame`, with no interior, cutscene, fight, dialog or wait shown above it), as a load
+from the menu loads only after the game's frames have ended: a view's frames hold what they showed of the old game and
+would go on over the loaded one. Else it is not loaded (traced "snapshot: not loaded: a view is open above the town").
+The load closes the info panel and the selection and leaves the town shown.
 
 A snapshot loaded in place brings back the state saved, as a load from a file does: netsum's total is the one before
 the load. What differs is the machine's view (`loc`): an event's send slot and display (`exSlot`, `gfx`), which a load

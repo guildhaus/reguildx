@@ -2008,13 +2008,21 @@ unsigned char *ls_SnapshotWrite(unsigned int *size) {
 }
 
 /* loads as a game's start does, outside the running game (ai_GameState 0): a scene loaded then draws no frame, which
-   would run the turns' ticks inside the load */
+   would run the turns' ticks inside the load. Only over the town's game frame with no view open (sv_ViewsClosed), as a
+   load from the menu: a view's frames would go on over the loaded game with what they held of the old one */
 int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
   LSSAVE path = ls_stPathSave;
   LSHDR hd = ls_LoadedHeader;
   unsigned char state = ai_GameState;
   int ok;
 
+  if (!sv_ViewsClosed()) {
+    netsum_Trace("snapshot: not loaded: a view is open above the town");
+    return 0;
+  }
+  sv_ClosePanel();
+  sv_ResetSelection();
+  sv_SelectedChrPtr = 0;
   main_FreeTownView();
   anm_Alloc(); /* the animals' records name bodies the load deletes; the save holds them */
   ls_InSession = 1;
@@ -2067,6 +2075,9 @@ void ls_SnapshotMinute(void) {
   if (++ls_SnapshotMinutes % ls_SnapshotEvery == 0)
     ls_SnapshotDue = 1;
   if (!ls_SnapshotDue || cm_FightsRunning())
+    return;
+  /* a view open waits, as a fight does: closed, it would end a player's action early and change the game tested */
+  if (!sv_ViewsClosed())
     return;
   ls_SnapshotDue = 0;
   netsum_State(before, sizeof(before));

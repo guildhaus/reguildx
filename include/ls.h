@@ -50,11 +50,12 @@ int ls_ReadOwnSave(char *name, LSHDR *hd);
    malloc'd buffer of *size bytes, 0 when it cannot be written */
 unsigned char *ls_SnapshotWrite(unsigned int *size);
 /* the snapshot data (size bytes) loaded over the running game, whose session goes on: its message queues kept; 0
-   when it cannot be loaded */
+   when it cannot be loaded or a view is open (sv.h sv_ViewsClosed) */
 int ls_SnapshotLoad(unsigned char *data, unsigned int size);
 /* SNAPSHOTTEST=<n> on the command line: at the end of every n-th game minute's steps (cm.c cm_ExTime, where a
-   network save is written; a minute with a fight waits for the next without) the game writes its snapshot and loads
-   it in place, and traces whether the netsum state after the load is the state before ("snapshot: ...") */
+   network save is written; a minute with a fight or a view open, sv.h sv_ViewsClosed, waits for the next
+   without) the game writes its snapshot and loads it in place, and traces whether the netsum state after the load
+   is the state before ("snapshot: ...") */
 void ls_SnapshotConfigure(const char *cmd);
 void ls_SnapshotMinute(void);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */

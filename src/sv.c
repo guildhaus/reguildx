@@ -6899,6 +6899,15 @@ void sv_PopTo(SVSCREEN cb) {
     }
   }
 }
+
+int sv_GameFrameNest;
+
+int sv_ViewsClosed(void) {
+  return sv_GameFrameNest != 0 && sv_FrameNest == sv_GameFrameNest && sv_Frames[sv_FrameDepth].cb == ai_GameFrame &&
+         ai_PlayerBuilding == 0 && ai_FallbackBuilding == 0 && cm_SceneDepth == 0 && cm_RunningParty == 0 &&
+         d3_CurrentScene == D3_DEFAULT_SCENE;
+}
+
 /* 0x52fb80, pumps the game window's events (sdl3_PumpEvents); returns 1 */
 
 int sv_PumpMessages(void) { return sdl3_PumpEvents(); }

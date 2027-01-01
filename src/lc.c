@@ -2637,6 +2637,7 @@ void ai_GameFrame(void) {
   snd_StartMarketAmbience();
   mode = 0;
   sv_SetClockOff(0);
+  sv_GameFrameNest = sv_FrameNest + 1;
   while (sv_RunFrame(ai_GameFrame, 0x67fff) != 0) {
     sv_FrameBase = sv_FrameDepth;
     if (ai_Chars[ai_PlayerId].heldRounds > 0)
@@ -2724,6 +2725,7 @@ void ai_GameFrame(void) {
       }
     }
   }
+  sv_GameFrameNest = 0;
   snd_AmbientOn = 0;
   ai_GameState = 0;
   snd_StopMarketAmbience();
