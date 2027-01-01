@@ -232,17 +232,13 @@ extern char ai_NewsSecond
     [1176]; /* 0x6f2ac8, the second text buffer of the news messages that append a part */
 extern struct AICHAR *
     ai_InvChar; /* 0x6f2f60, the character whose inventory the inventory child window lists */
-/* 0x6f2f64: the transport and goods-reserve statics of the unit (one 0x1c-byte record; the fields were the
-   ai_TransportEscort / lc_ReserveTime / lc_ReserveCursor / ai_EquipRowCount views of the gap block) */
+/* 0x6f2f64: the transport and equip window statics of the unit. The original's record also held the goods
+   reserves' walk's clock, which nothing read, and its cursor (the World's lc_ReserveCursor) */
 typedef struct LCSETTINGS {
-  signed char
-      escort; /* +0x00, the escort kind of the last transport order (ai_TransportWindow clears it, the order sets it to the cart's AIOBJ.cart.escort) */
-  char pad01[3];
-  AITIME
-  reserveTime; /* +0x04, when lc_UpdateGoodsReserves ran last (set to ai_Clock at its end) */
-  char pad12[2];
-  int reserveCursor; /* +0x14, the first character lc_UpdateGoodsReserves checks next (32 per call) */
-  int equipRowCount; /* +0x18, the rows of the equip window in use (ai_UpdateEquipRows counts them each frame) */
+  /* the escort kind of the last transport order (ai_TransportWindow clears it, the order sets it to the cart's
+     AIOBJ.cart.escort) */
+  signed char escort;
+  int equipRowCount; /* the rows of the equip window in use (ai_UpdateEquipRows counts them each frame) */
 } LCSETTINGS;
 extern LCSETTINGS lc_Settings; /* 0x6f2f64 */
 extern int

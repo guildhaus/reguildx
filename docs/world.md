@@ -110,6 +110,9 @@ The rules:
   record's place): View, as `ai_CharScenes`. In anm.c; save: `RGXSTAT3`; netsum: `pos`.
 - the shared scripts' generators: World. In evt.c; save: no: a load restarts the scripts; netsum: `scriptRngs` in `pos`.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark: World. In aishared.c, amt.c, he.c; save: `RGXSTAT3`; netsum: `glob`.
+- `lc_ReserveCursor` (the first character the goods reserves' walk checks next, 32 a minute: lcdom.c
+  `lc_UpdateGoodsReserves`): World. In src/zig/world/world.zig; save: the walk, in `RGXSTAT3`; netsum:
+  `reserveCursor` in `glob`.
 - `sv_WinterWx_idx`, `sv_Weather` (SVWEATHER, the day's weather): World. In src/zig/world/weather.zig, world.zig;
   save: the walk; netsum: `winterWx`, `weather` in `glob`.
 - `ai_EffectState` (EFFECTSTATE, the wind): World. In src/zig/world/weather.zig; save: the walk; netsum: `wind`

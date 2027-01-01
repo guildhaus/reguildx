@@ -3022,8 +3022,8 @@ void main_StartGame(void) {
   sv_ResetTickKey();
   he_AgeCarryRecs();
   /* the port's: the goods reserves' walk (lcdom.c lc_UpdateGoodsReserves) begins at the first character on every
-     machine, also in a process that played a game before; it is in no save */
-  lc_Settings.reserveCursor = 0;
+     machine, also in a process that played a game before; a load gives the save's */
+  lc_ReserveCursor = 0;
   gv_ClearCrimes();
   ord_ResetStatistics();
   gm_ResetMarkets();

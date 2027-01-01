@@ -7320,11 +7320,11 @@ int ai_BuildingHasItem(AIBLD *bld, int id) {
   return 0;
 }
 /* 0x5ba750, the clock of the Domizil goods in use (cm's frame, while the player is a character): 32 characters
-   per call from lc_Settings.reserveCursor on; each Domizil good with a duration (G9DOMIZIL.minutes) that is active loses
+   per call from lc_ReserveCursor on; each Domizil good with a duration (G9DOMIZIL.minutes) that is active loses
    the minutes since its own stamp; when its time runs out it turns inactive, the character of kind 6 gets the
    news 0x1bc9 (_NACHRICHTEN_HS_37, the good's name text), the good 0x178 clears the flag 0x20 of its building's
    word 0x5a, and a character that can act (0x47e7f0) and is not of kind 7 sells it (one, cm_SendExSellObject);
-   a good without a duration is set inactive. Stamps lc_Settings.reserveTime and moves the cursor on. The port's: every
+   a good without a duration is set inactive. Moves the cursor on. The port's: every
    machine runs it (cm_ExTime) and told its own player; now every human player's news is a he_Notice, and every
    machine clears the flag 0x20 itself, where each sent it (docs/simulation.md, seam B). It runs in the characters'
    shared region, so every machine takes the used-up goods out of every character's inventory in place (aishared.h),
@@ -7354,8 +7354,7 @@ void lc_UpdateGoodsReserves(void) {
   if (ai_PlayerId >= 0x300)
     return;
   region = ai_SharedBegin(AI_PART_CHARS);
-  gm_MinutesBetween(&lc_Settings.reserveTime, &ai_Clock);
-  cursor = lc_Settings.reserveCursor;
+  cursor = lc_ReserveCursor;
   for (i = cursor; i < cursor + 0x20 && i < 0x300; i++) {
     if (ai_Chars[i].id == 0xffff)
       continue;
@@ -7397,10 +7396,9 @@ void lc_UpdateGoodsReserves(void) {
     }
     for (k = 0; k < n; k++)
       cm_SendExSellObject(-1, sold[k].owner, sold[k].good, 1, ai_TownSlot, 0);
-    cursor = lc_Settings.reserveCursor;
+    cursor = lc_ReserveCursor;
   }
-  lc_Settings.reserveTime = ai_Clock;
-  lc_Settings.reserveCursor = (i + 1) % 0x300;
+  lc_ReserveCursor = (i + 1) % 0x300;
   ai_SharedEnd(region);
 }
 /* 0x5ba980, asks whether the player uses the inventory good o (the inventory panel's click on a Domizil good):
@@ -8717,7 +8715,7 @@ int ai_DomizilCount =
 struct AICHAR *ai_InvChar =
     0; /* 0x6f2f60, the character whose inventory the inventory child window (ai_OpenInventoryWindow) lists: ai_OpenInventoryWindow points it at ai_Chars[id]; the transport window sends its goods by its netId */
 LCSETTINGS lc_Settings = {
-    0}; /* 0x6f2f64, the escort kind of the last transport order, the goods-reserve clock and cursor and the equip window's row count (see LCSETTINGS) */
+    0}; /* 0x6f2f64, the escort kind of the last transport order and the equip window's row count (see LCSETTINGS) */
 int ai_StatsBldCount =
     0; /* 0x6f2f80, the rows of the stats panel's building page ai_ShowBuildingRows filled (ai_OpenBuildingListPage stores it, ai_PlayerStatsPanel loops over it) */
 int ai_StatsPage =

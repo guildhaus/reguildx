@@ -95,6 +95,8 @@ pub const globals = [_]Global{
     .{ .c_name = "cm_FightOutcomes", .T = [party.count]fight.Outcome },
     // the slot a new fight looks for a free one from (cmfight.c cm_FightFreeSlot)
     .{ .c_name = "cm_FightNext", .T = i32 },
+    // the first character the goods reserves' walk checks next (lcdom.c lc_UpdateGoodsReserves)
+    .{ .c_name = "lc_ReserveCursor", .T = i32 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },
