@@ -26,11 +26,12 @@
 //!   expect unparsed          the line does not parse (another build's command, a typo): the game skips it at load
 //!
 //! The time is the game clock (ai_Clock, as the checksum log prints it): a command is issued at the first clock
-//! minute at or after it. The commands are semantic, the player's intent, never raw messages, and name things by what
-//! stays the same between runs and builds: a building as `<type>.<n>`, the player's own n-th building (from 0, in the
-//! order they were built, by their ids; the table's order puts a new building into a free slot) of the building type
-//! <type> (AIBLD.type), not by its id; where a command says "of any owner", the n-th of all buildings of the type, so
-//! that a script can try what the game offers its owner only.
+//! minute at or after it; one held past it (behind a step that waited) a minute after the step
+//! before it, as a player's next click, commands of one time together. The commands are semantic, the
+//! player's intent, never raw messages, and name things by what stays the same between runs and builds: a building as
+//! `<type>.<n>`, the player's own n-th building (from 0, in the order they were built, by their ids; the table's order
+//! puts a new building into a free slot) of the building type <type> (AIBLD.type), not by its id; where a command says
+//! "of any owner", the n-th of all buildings of the type, so that a script can try what the game offers its owner only.
 //! Names match in any case.
 //!
 //!   WAGE <type>.<n> <percent>      the wage of the building, AI_WAGE_RATE_MIN .. AI_WAGE_RATE_MAX (the personnel

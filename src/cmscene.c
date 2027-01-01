@@ -6019,6 +6019,11 @@ static void cm_RunOwedParties(void) {
   for (i = 0; i < CM_PARTY_RECORDS; i++) {
     if (cm_OwedParties[i].id == -1)
       continue;
+    /* a shown cutscene's length is this machine's presentation: run inside the test player's dialog or before its
+       step due at the game screen, it would decide when that step and every later one of the script are issued;
+       one that comes due while another plays waits for the next */
+    if (tp_WantsScreen())
+      return;
     sv_QuickJump.panelFlag = 0;
     if (cm_RunsShared(&cm_OwedParties[i])) {
       /* presentation only, on some machines: its draws leave the game's rand() alone (sv_RunFrame's ticks draw
@@ -6652,10 +6657,7 @@ int cm_UpdateParties(void) {
      question's dialog stands for the cutscene the original asked it in */
   if (cm_RunningParty != 0 || cm_AskingNow)
     return 0;
-  /* a shown cutscene's length is this machine's presentation: run inside the test player's dialog or before its
-     step due at the game screen, it would decide when that step and every later one of the script are issued */
-  if (!tp_WantsScreen())
-    cm_RunOwedParties();
+  cm_RunOwedParties();
   cm_AskOpenParties();
   return 0;
 }

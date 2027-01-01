@@ -58,6 +58,11 @@ static int tp_InDialog;
    state it makes; a held step would otherwise run in the frame its setup is sent in, when steps due at different
    minutes are run together after a screen or the quicksave held them */
 static int tp_SetupSlot = CM_SLOT_NONE;
+/* the clock minute the last step ran in and its script time: a step held past its time runs a minute after the
+   step before it, as a player's next click, so that what that one sent has arrived, as it had at the script's
+   times; steps of one script time still run together */
+static unsigned int tp_RanMinute = ~0u;
+static unsigned int tp_RanTime;
 /* ORDMSG.kind of the privileges panel's list query and an order's answer to it when listed (ai_PrivilegesPanel's
    first page) */
 #define TP_ORDER_LIST 1
@@ -3773,6 +3778,8 @@ static void tp_RunDue(int frame) {
     if (!tp_HasDue && !testplay_Next(now, &tp_Due))
       return;
     tp_HasDue = 1;
+    if (tp_RanMinute == now && tp_Due.time > tp_RanTime)
+      return;
     if (!frame && testplay_AtFrame(tp_Due.cmd)) {
       if (!tp_DueWaitTraced && now >= tp_Due.time + TP_SCREEN_WAIT) {
         tp_DueWaitTraced = 1;
@@ -3790,6 +3797,8 @@ static void tp_RunDue(int frame) {
       return;
     tp_HasDue = 0;
     tp_DueWaitTraced = 0;
+    tp_RanMinute = now;
+    tp_RanTime = tp_Due.time;
     st = tp_Due;
     /* the issuer of the player commands' outcome lines (pcmd: ... by <net id>), by which the netsim finds them
        (tools/testplay_check.zig) */
