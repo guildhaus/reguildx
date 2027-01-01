@@ -17,8 +17,8 @@ const Io = std.Io;
 const Allocator = std.mem.Allocator;
 
 /// The C units compiled with the World writable, by their file names, each with why: the simulation (the message
-/// points' shared code), or a unit that mixes it with presentation, or presentation that hands World records to
-/// functions taking them writable (the C API is not yet const-correct).
+/// points' shared code), or a unit that mixes it with presentation, or presentation and tests that keep World records
+/// in the view's writable pointers (the building entered, ai_PlayerBuilding; the pick, sv_PickedObject).
 pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "ahm.c", "simulation: the alchemists and their recipes" },
     .{ "ahm_net.c", "simulation: the alchemists' messages and values" },
@@ -33,18 +33,14 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "amt.c", "simulation: offices and guilds; defines amt_Flip" },
     .{ "amt_ai.c", "simulation: the AI's helpers (searches, prices, desires)" },
     .{ "anm.c", "simulation: the animals; defines anm_Animals" },
-    .{ "cabinet.c", "presentation: the cabinet's windows, World records to writable parameters" },
     .{ "ch.c", "simulation: the bodies' action queue and walks in the town" },
     .{ "chwalk.c", "simulation: the bodies' actions and walking" },
     .{ "cm.c", "simulation: the game messages' handlers" },
     .{ "cmfight.c", "mixed: the fights' rules and their windows" },
     .{ "cmscene.c", "mixed: the parties' shared runs and their cutscenes" },
-    .{ "contacts2.c", "presentation: the contacts' windows, World records to writable parameters" },
-    .{ "crimewin.c", "presentation: the crime windows, World records to writable parameters" },
     .{ "f3gm.c", "mixed: characters' creation, homes and statistics, and the income screen" },
     .{ "f3gmt.c", "simulation: the clock and the game's tables; defines ai_CharCount, ai_TownChar" },
     .{ "f3init.c", "simulation: the town's start; defines the judges" },
-    .{ "f3snd.c", "presentation: the sounds, World records to writable parameters" },
     .{ "grave.c", "simulation: the graveyards, graves and seances" },
     .{ "gs.c", "simulation: laws, crimes and evidence; defines gv_Decisions" },
     .{ "gv.c", "simulation: the graveyard module, avatars and cannon salvos; defines gv_Avatars" },
@@ -59,33 +55,25 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "he_secret.c", "simulation: the secret room and Domizil events" },
     .{ "hmt.c", "simulation: the historical events and the elections" },
     .{ "hst.c", "mixed: the history's rules and its texts and dialogs" },
-    .{ "lc.c", "presentation: the production and trade windows, World records to writable parameters" },
-    .{ "lcamt.c", "presentation: the amount lists and panels, World records to writable parameters" },
-    .{ "lcdom.c", "presentation: the Domizil's windows, World records to writable parameters" },
-    .{ "lcmap.c", "presentation: the town map and news, World records to writable parameters" },
+    .{ "lc.c", "presentation: the trade windows, which keep the building they enter writable (ai_PlayerBuilding)" },
+    .{ "lcdom.c", "mixed: the Domizil's windows and the goods' reserves (lc_UpdateGoodsReserves)" },
+    .{ "lcmap.c", "mixed: the town map and news, and the production settings' records (ai_ProdSetting)" },
     .{ "ls.c", "simulation: the save games' reading (a load writes the World)" },
     .{ "main.c", "mixed: the round loop and the main menu; defines gm_CarryRecords, he_ApEvents" },
     .{ "mission.c", "simulation: the missions" },
     .{ "netsum.c", "check: its desync test changes a player record on purpose" },
     .{ "ord.c", "simulation: the characters' order handlers" },
     .{ "ordgrid.c", "simulation: the crime grid's counts" },
-    .{ "pokerwin.c", "presentation: the poker windows, World records to writable parameters" },
     .{ "rd.c", "simulation: the vegetation map and roads" },
     .{ "rdroad.c", "simulation: the roads and building sites; defines ai_NSites, ai_Bauplaetze" },
     .{ "rmsg.c", "simulation: the AI's message callbacks" },
     .{ "rt.c", "mixed: the carts' routes and their dialogs" },
     .{ "shot.c", "simulation: the wind and the cannon balls" },
-    .{ "sndclick.c", "presentation: the click sounds, World records to writable parameters" },
     .{ "sv.c", "mixed: the screen's panels and the frame's write point" },
-    .{ "sv_t.c", "presentation: the tutorial and tooltips, World records to writable parameters" },
-    .{ "svcannon.c", "presentation: the cannon scene, World records to writable parameters" },
-    .{ "svgrave.c", "presentation: the graveyard windows, World records to writable parameters" },
-    .{ "svtip.c", "presentation: the tooltips and bookmarks, World records to writable parameters" },
     .{ "tb.c", "simulation: the game's ticks; defines tb_GameTicks" },
-    .{ "testplay.c", "test: the test player's setups and checks, World records to writable parameters" },
-    .{ "townwin.c", "presentation: the town windows, World records to writable parameters" },
+    .{ "testplay.c", "test: the test player, which visits buildings by the view's writable pick (sv_VisitBuilding)" },
     .{ "usegood.c", "mixed: the goods' use callbacks and the trial steps" },
-    .{ "viewchaos.c", "test: the view's changes, World records to writable parameters" },
+    .{ "viewchaos.c", "test: the view's changes, which set its writable picks (sv_PickedObject, sv_SelectedChrPtr)" },
     .{ "worldguard.c", "the World's storage (world.h WORLD_STORAGE) and its guard" },
 };
 

@@ -356,10 +356,11 @@ checks hold the line before a game runs; the World's guard (docs/testing.md) cat
   added to the module is fenced without a change to the test.
 - **C** (tools/worldfence.zig, part of `zig build`): every C unit of the game is compiled with WORLD_READONLY but
   the units of the tool's list `writers`, each with why (the simulation's units, the units that mix it with
-  presentation, and presentation that hands World records to functions taking them writable, since the C API is not
-  const-correct). world.h (include/world_ro.h) gives a read-only unit the World's globals const, its accessors
-  (`ai_BuildingOf`, ...) const records and no `Retire`, and names each global by its read-only symbol `<name>$ro`, an
-  alias of the storage in the World's section: a write through one fails the unit's compile. The World's globals that
+  presentation, and presentation and tests that keep World records in the view's writable pointers: the building
+  entered, `ai_PlayerBuilding`, and the pick, `sv_PickedObject`). world.h (include/world_ro.h) gives a read-only unit
+  the World's globals const, its accessors (`ai_BuildingOf`, ...) const records and no `Retire`, and names each global
+  by its read-only symbol `<name>$ro`, an alias of the storage in the World's section: a write through one fails the
+  unit's compile. The World's globals that
   C defines (between WORLD_BEGIN and WORLD_END) have the same face where a read-only unit reads them (`tb_GameTicks`,
   `ai_TownSlot`, `ai_TownChar`, the judges: their header's `WORLD_RO` and `WORLD_RO_SYMBOL`, the defining file's
   `WORLD_RO_ALIAS`). The tool reads the units' objects (a static library of the same sources and flags, built for the
