@@ -105,6 +105,10 @@ void ch_MarkClocks(int on);
    engine moved the object, and the engine's functions the shared code calls on the object (d3_YawTo,
    d3_PointToWorld) read its transform (cachecheck.c) */
 const CHARACTER *ch_ModelApart(void);
+/* a loaded body's engine slots from its record (CHARACTER.anim): each slot's animation started in its place with its
+   clock, the body's animation, its sitting and the one queued after it. A blend's (its morph was made of frames the
+   record does not hold) and a turn's path are not made again: the next animation and the turn start afresh */
+void ch_PutAnims(CHARACTER *ch);
 /* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
    a fight), else its engine object's */
 D3VECTOR *ch_Pos(const CHARACTER *ch);
@@ -140,11 +144,11 @@ unsigned short ch_Flags(const CHARACTER *ch);
 void ch_SetFlags(CHARACTER *ch, unsigned short f, int on);
 #define ch_Flag(ch, f) ((ch_Flags(ch) & (f)) != 0)
 #define ch_SetFlag(ch, f, on) ch_SetFlags(ch, f, on)
-/* CHPUPPET.flags, the drawing's: their bits are the ones the original kept in CHARACTER.flags, which a save holds */
+/* CHPUPPET.flags, the drawing's: their bits are the ones the original kept in CHARACTER.flags */
 #define CHP_LOW_POLY_ANIM_FAILED 0x0080 /* the low-poly animation could not be attached */
 #define CHP_LOW_POLY 0x0200             /* the low-poly body is shown (chc_SetLowPoly) */
 #define CHP_FADING 0x0040 /* the drawing fades (ch_ActFade, ch_ShowFadeIn): the selection's grey waits for its end */
-/* the body may play its idle animation: ch_CreateMesh sets it, the save loader clears it (the original's ch_Update
+/* the body may play its idle animation: ch_CreateMesh sets it (the original's ch_Update
    cleared it when the attach failed; the port's keeps that in CHPUPPET.idle) */
 #define CHP_IDLE_PENDING 0x1000
 #define CHP_FLAGS (CHP_LOW_POLY_ANIM_FAILED | CHP_LOW_POLY | CHP_IDLE_PENDING | CHP_FADING)
@@ -349,8 +353,8 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 #define CH_PRES_QUEUE 2000
 extern CHACTION ch_PresQueue[CH_PRES_QUEUE]; /* the presentation's actions and the local characters' */
 /* the port's: a walk's path cells (pathLen of them), beside the action by its slot (ch_ActionSlot: the shared pool's,
-   then the presentation's): Derived from the World at the path search, which a load makes again; the walk steps
-   along them and the other walkers' searches go round them */
+   then the presentation's): searched at the walk's start alone, so the save holds the shared pool's (ls.c
+   ls_WriteBodies); the walk steps along them and the other walkers' searches go round them */
 extern CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 int ch_ActionSlot(const CHACTION *a);
 #define CH_WALK_PATH(a) (ch_WalkPaths[ch_ActionSlot(a)])

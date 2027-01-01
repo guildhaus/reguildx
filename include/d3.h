@@ -154,7 +154,7 @@ struct D3OBJECT {
             pickId; /* 0x48, the game record the object stands for: 0x1000000 | an object
                        prototype (ai_ObjProtos), 0x2000000 | a building type (ai_BldProtos; f3init's
                        init_SceneNameToPrototype), a character's body its AICHAR id | 0x3000000
-                       (ls_ReadSceneRecords) */
+                       (ls.c ls_MakePuppet) */
         signed char pickBytes
             [4]; /* the same word by byte: [3] its kind (1 object, 2 building, 3 character) */
       };
@@ -969,6 +969,8 @@ void d3_UnwrapAngles(const struct D3VECTOR *a, const struct D3VECTOR *b,
 struct D3ANIMDATA *d3_FindAnim(char *name); /* 0x433f40, anim loaded? */
 struct D3ANIMSLOT *d3anim_StartAnim(struct D3SURF *ctl, char *name,
                                     D3ANIMFLAGS f); /* 0x435550 */
+/* d3anim_StartAnim in slot i, 0 when that slot plays one */
+struct D3ANIMSLOT *d3anim_StartAnimAt(struct D3SURF *ctl, int i, char *name, D3ANIMFLAGS f);
 struct D3PATH *d3_LoadObjectAnim(char *file, struct D3OBJECT *obj,
                                  char reload); /* 0x44e2e0 */
 extern struct VFSDIR *

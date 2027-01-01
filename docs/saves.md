@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10068: the original's 0x1005a with each action's fields written by its type (ls.c `LS_ACTION_FIELDS`), a character's
+0x10069: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -30,11 +30,25 @@ them after them (`ls_ObjectOrder`), the buildings with the forests' plant maps, 
 records and the id counters (`ai_Ids`), the characters, the player records, the markets and the towns (their yearly
 inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the
 laws' current values (`gv_Decisions`, written by hand), the opinions, the statistics, the party records, the
-history's lists, the weather and the wind, the cannons' effects, the missions, the production settings, the
-alchemist candidates' walk and the historical characters' state (`hmt_*`), the carts' routes, then the town's walk
-map as its last build made it, written by hand (ls.c `ls_WriteTownGround`: its cells a side, origin, cell size,
-heights and ground types), which the load puts over its own build (`ls_PutTownGround`). A city file
-(`ls_LoadCity`) is of an earlier version: its records are read field by field, as the original wrote them.
+history's lists, the weather and the wind, the cannons' effects, the bodies and their actions (below), the
+missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`),
+the carts' routes, then the town's walk map as its last build made it, written by hand (ls.c `ls_WriteTownGround`:
+its cells a side, origin, cell size, heights and ground types), which the load puts over its own build
+(`ls_PutTownGround`). A city file (`ls_LoadCity`) is of an earlier version: its records are read field by field, as
+the original wrote them.
+
+The bodies (`ch_Bodies`) and the actions (`ch_Queue`) are walked in their slots with their generations (ls.c
+`ls_WriteBodies`): the bodies of the characters and of the carts, the shared queues of those the engine object
+names an owner of; another body (a shared script's figure, a duel's or a kidnapping's copy) is written as a free
+slot whose generation the save retires, and another action free: what made them makes them again. A body of a
+building is written hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by
+hand: each body's owner (the record names none: a character by its place in `ai_Chars`, a cart by its object's), then
+the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are
+and makes each body's engine objects again (ls.c `ls_MakePuppet`): its model in its building's or room's scene at its
+place and angles, its owner's name and marks, the objects in its hands, a cart's cart where the record's
+`anim.cart` has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`); a blend's morph and a
+turn's path, made of what the record does not hold, are not made again, the next animation and the turn start
+afresh. An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
 
 ## The port's blocks
 
@@ -97,8 +111,8 @@ A save holds records as its machine had them, copy marks included; a load makes 
 - An older save's message queues may hold an AP event's message (`CMSYS_AP_EVENT`, received or still to send),
   which nothing takes on arrival: the load registers its AP event (ls.c `ls_TakeQueuedApEvents`).
 
-A load restarts every walk and action, the animals and the scripts; a body has no spot in its building
-(docs/simulation.md, interiors).
+A load restarts the animals and the scripts; the bodies and their shared actions go on where they were (the walk,
+above), a blend's next animation and a turn afresh.
 
 ## The shared part
 
@@ -115,17 +129,8 @@ are read as `AICHAR_HUMAN`. What else each machine has its own way is written al
 - the quick list: none;
 - the message queues, in a network game: as a new connection has them (cm.c `ai_ResetMessages`), the last made ids
   kept; a loaded network game starts a new session;
-- the bodies (`CHARACTER`): their ids are their places in the save's order (the characters' bodies, then the carts'),
-  not their `ch_List` slots, which each machine takes in its own order (ch.c `ch_Alloc`); a character's model refers
-  to them so;
-- a body's position, unless it is in the town's scene: zero, as for one whose building is not loaded (which buildings
-  are loaded is each machine's); its fourth position float: 0 (it is `D3OBJECT.flickerEnd`); a body of a building:
-  hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`);
-- the actions: in the order of their bodies and of each body's queue, their links and bodies as indices of that
-  order, the free records after them; what an action's start sets again is 0: a walk's path and target and its
-  retry's time (-1) for both walk kinds, every stamp of the machine's clock: a fade's start, a wait's start, and
-  every scene universe, an index of the machine's loaded scenes: a building change's (`'3'`) and its walk to a
-  dummy's (0x39), which the reader takes from the building again (ls.c `ls_ClearLocalAction`);
+- a body of a building: hidden, as on the machines that do not show the building (chwalk.c `ch_ActFade`); a parked
+  walk and a presentation's action: none;
 - the scene (d3_wr_io.c `d3_SaveShared`): the shown camera at the origin; the day's light and fog and every light as
   the first set and key set them (the blend follows each machine's frames, a lamp its random phase); an object on a
   path as one machine's presentation (a windmill's sails, which scripts that are not shared turn), now or before, at

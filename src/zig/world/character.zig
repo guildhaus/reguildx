@@ -81,7 +81,7 @@ pub const Character = extern struct {
     /// (GVENTRY.familyId, gv_BuryCharacter)
     family_id: u16 = 0,
     /// the dynasty's coat of arms, AI_CREST_PICTURE + 0 .. AI_CRESTS - 1 (the save keeps it less AI_CREST_PICTURE);
-    /// its low byte picks a cart's texture set ('g' + it, ls_ReadSceneRecords)
+    /// its low byte picks a cart's texture set ('g' + it, ls.c ls_MakePuppet)
     crest_picture: i32 = 0,
     /// 1 for a character created without parents, else the parent's + 1 (gm_CreateCharacter); 0 at creation by
     /// hmt_Create

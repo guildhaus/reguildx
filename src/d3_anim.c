@@ -1475,17 +1475,24 @@ void d3anim_PurgeUnused(void) {
    slot, the data is missing or the vertex counts differ. */
 
 D3ANIMSLOT *d3anim_StartAnim(D3SURF *ctl, char *name, D3ANIMFLAGS f) {
+  int i;
+
+  if (!ctl)
+    return 0;
+  for (i = 0; i < 3; i++)
+    if (!ctl->slots[i].data)
+      break;
+  return d3anim_StartAnimAt(ctl, i, name, f);
+}
+
+D3ANIMSLOT *d3anim_StartAnimAt(D3SURF *ctl, int i, char *name, D3ANIMFLAGS f) {
   D3ANIMDATA *data;
   D3ANIMSLOT *s;
   D3OBJECT *obj;
-  int i;
 
   if (ctl) {
     data = d3_FindAnim(name);
-    for (i = 0; i < 3; i++)
-      if (!ctl->slots[i].data)
-        break;
-    if (data && data->nverts == ctl->nkeys && i < 3) {
+    if (data && data->nverts == ctl->nkeys && i >= 0 && i < 3 && !ctl->slots[i].data) {
       d3_Busy++;
       s = &ctl->slots[i];
       obj = ctl->owner;

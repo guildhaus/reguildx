@@ -1714,6 +1714,55 @@ static void ch_PutClock(D3ANIMSLOT *s, const CHANIMCLOCK *c) {
   memcpy(&s->flags.b[8], &c->playFlags, sizeof(c->playFlags));
 }
 
+/* the animation named name of the body's set cached, loaded as the body's animations load: a walk's relative to its
+   frames (ch_WalkAnim, by the name before its set) */
+static int ch_CacheAnim(const CHARACTER *ch, const char *name) {
+  char anim[0x40];
+  char path[0x110];
+  size_t n = strlen(name), k = strlen(ch->animSet);
+
+  if (d3_FindAnim((char *)name))
+    return 1;
+  snprintf(anim, sizeof(anim), "%s", name);
+  if (n > k && n - k < sizeof(anim) && anim[n - k - 1] == '_' && strcmp(anim + n - k, ch->animSet) == 0)
+    anim[n - k - 1] = 0;
+  snprintf(path, sizeof(path), "character/%s/%s.baf", ch->animSet, name);
+  return d3_LoadAnimStream(path, (char *)name, ch_WalkAnim(anim)) != 0;
+}
+
+void ch_PutAnims(CHARACTER *ch) {
+  CHPUPPET *p = ch_Puppet(ch);
+  const CHANIMATION *a = &ch->anim;
+  D3SURF *surf;
+  D3ANIMSLOT *s;
+  D3ANIMFLAGS none;
+  const CHACTION *head;
+  int i;
+
+  if (!CH_OBJ(ch) || !CH_OBJ(ch)->material)
+    return;
+  surf = &CH_OBJ(ch)->material->surf[0];
+  memset(&none, 0, sizeof(none));
+  for (i = 0; i < CH_ANIM_SLOTS; i++) {
+    if (a->slots[i].name[0] == 0 || i + 1 == a->morph || !ch_CacheAnim(ch, a->slots[i].name))
+      continue;
+    if ((s = d3anim_StartAnimAt(surf, i, (char *)a->slots[i].name, none)) == 0)
+      continue;
+    ch_PutClock(s, &a->slots[i]);
+    s->timeout = d3t_SceneIndex(ch_Scene(ch)) ? ch_MotionTimeout : -1;
+    if (i + 1 == a->main)
+      p->slot = s;
+    if (i + 1 == a->sit)
+      p->sitSlot = s;
+  }
+  if (a->next[0] != 0 && ch_CacheAnim(ch, a->next) && (p->next = d3_FindAnim((char *)a->next)) != 0) {
+    p->next->refs++;
+    head = CH_ACTIONS(ch);
+    p->nextloops = head != 0 && (head->type == 0x17 || head->type == 0x2e) ? (signed char)max(1, head->play.times) : 1;
+  }
+  d3anim_PoseBones(CH_OBJ(ch));
+}
+
 /* the engine object of the body ctx follows its move or turn, to draw it */
 void ch_BodyMoved(void *ctx) {
   CHARACTER *ch = ctx;

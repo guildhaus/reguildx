@@ -62,6 +62,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
 #define LS_ROUTES "rt_Routes"
+#define LS_BODIES "ch_Bodies ch_Queue"
 #define LS_PARTIES "cm_Parties_arr"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
 #define LS_EFFECTS "gv_LastTime gv_Effects"
@@ -118,8 +119,9 @@ static int ls_WriteLocal(VFSFILE *f);
 static int ls_WriteObjects(VFSFILE *f);
 static int ls_ReadCityTowns(VFSFILE *f);
 static int ls_ReadCityPlayerRecords(VFSFILE *f);
-static void ls_NumberBodies(void);
 static int ls_WriteTownGround(VFSFILE *f);
+static int ls_WriteBodies(VFSFILE *f);
+static int ls_ReadBodies(VFSFILE *f);
 
 /* the port's (docs/saves.md, the shared part and the local trailer): a save's shared part is the same on every
    machine of a network game, written as the machine of the first human still playing (ai_FirstHomePlayer) has it:
@@ -198,7 +200,6 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   strcpy(ls_stPathSave.path, path);
   ls_SnapshotSave(path);
   ls_RefsToIds();
-  ls_NumberBodies();
   if (ls_WriteSaveHeader(f, flags) == 0) {
     ls_IdsToRefs();
     return 0;
@@ -242,7 +243,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
     LS_STEP(ls_WriteHistory)
     LS_STEP(ls_WriteMessageQueues)
     LS_STEP(ls_WriteEnvironment)
-    LS_STEP(ls_WriteSceneRecords)
+    LS_STEP(ls_WriteBodies)
     LS_TABLES(LS_MISSIONS)
     LS_TABLES(LS_SETTINGS)
     LS_TABLES(LS_WALK)
@@ -543,31 +544,6 @@ static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
    for none), then the walked table (LS_CHARS, each record as ls_FixSavedChar has it). Returns 1, 0 when a write
    fails. */
 
-/* the port's: the bodies saved (ls_WriteSceneRecords), in their order there, and their ids in the save: their places
-   in it. The ids, ch_List's slots, are each machine's (ch.c ch_Alloc) */
-static CHARACTER *ls_BodyList[CH_MAX];
-static int ls_BodyIds[CH_MAX];
-static int ls_Bodies;
-
-static void ls_NumberBodies(void) {
-  CHARACTER *c;
-  int i;
-
-  for (i = 0; i < CH_MAX; i++)
-    ls_BodyIds[i] = -1;
-  ls_Bodies = 0;
-  for (i = 0; i < 768 + 0x5008; i++) {
-    if (i < 768)
-      c = AI_SCENE(&ai_Chars[i]);
-    else
-      c = ai_ObjProtos[ai_Objects[i - 768].proto].type == 0x1d ? AI_OBJ_VIEW(&ai_Objects[i - 768])->sceneObj : 0;
-    if (c != 0 && ls_BodyIds[c->id] == -1 && ls_Bodies < CH_MAX) {
-      ls_BodyIds[c->id] = ls_Bodies;
-      ls_BodyList[ls_Bodies++] = c;
-    }
-  }
-}
-
 /* a character as the save holds it: his job as its record's id (-1 none; a job freed under him as the cleared slot's
    id 0, he.c he_DetachFreedJob), which may be of a kind each machine keeps in its own slots; the load finds the
    record by it (ls_FixupAfterLoad) */
@@ -615,279 +591,87 @@ int ls_WriteCharacters(VFSFILE *f) {
   }
   return world_SaveTableFixed(f, LS_CHARS, ls_FixSavedChar);
 }
-/* 0x51ad30, the index of the action queue entry p in ch_Queue, -1 for NULL (the unsigned byte distance divided by
-   sizeof(CHACTION): the original's mul by the reciprocal) */
+/* the bodies the save holds, by their slot: a character's (1 + its place in ai_Chars) or a cart's (-1 - its place
+   in ai_Objects), 0 none: their records name no owner. Another body (a shared script's figure, a duel's or a
+   kidnapping's copy) is made again by what made it */
+static int ls_BodyOwners[CH_SHARED_MAX];
+/* the actions the save holds: the shared queues of the bodies it holds; a parked walk and a presentation's action
+   are each machine's to show */
+static unsigned char ls_SavedActions[CH_QUEUE];
 
-unsigned ls_ActionIndex(CHACTION *p) {
-  return p ? ((unsigned)p - (unsigned)ch_Queue) / sizeof(CHACTION) : 0xffffffff;
+static void ls_FindBodies(void) {
+  CHARACTER *c;
+  CHACTION *a;
+  AIOBJ *o;
+  int i, k;
+
+  memset(ls_BodyOwners, 0, sizeof(ls_BodyOwners));
+  memset(ls_SavedActions, 0, sizeof(ls_SavedActions));
+  for (i = 0; i < AI_MAX_CHARS + AI_MAX_OBJECTS; i++) {
+    o = i < AI_MAX_CHARS ? 0 : &ai_Objects[i - AI_MAX_CHARS];
+    c = o == 0 ? AI_SCENE(&ai_Chars[i]) : ai_ObjProtos[o->proto].type == 0x1d ? AI_OBJ_VIEW(o)->sceneObj : 0;
+    if (c == 0 || CH_LOCAL(c) || ls_BodyOwners[c->id] != 0)
+      continue;
+    ls_BodyOwners[c->id] = o == 0 ? i + 1 : AI_MAX_CHARS - 1 - i;
+    if (CH_OBJ(c) == 0 || CH_OBJ(c)->owner == 0)
+      continue;
+    for (a = CH_ACTIONS(c), k = 0; a != 0 && k < CH_QUEUE && ch_ActionSlot(a) < CH_QUEUE; a = ch_ActNext(a), k++)
+      ls_SavedActions[ch_ActionSlot(a)] = 1;
+  }
 }
-/* 0x51ad60, the action queue entry n of ch_Queue, NULL for -1 */
 
-CHACTION *ls_ActionAt(int n) {
-  if (n == -1)
+/* a body as the save holds it: one it does not hold as a free slot, whose references a listed body's retire; one of
+   a building hidden, as on the machines that do not show the building (chwalk.c ch_ActFade) */
+static void ls_FixSavedBody(void *rec, int i) {
+  CHARACTER *c = (CHARACTER *)rec;
+  unsigned short g = c->generation;
+
+  if (ls_BodyOwners[i] == 0) {
+    memset(c, 0, sizeof(*c));
+    c->id = -1;
+    c->generation = g;
+    if (ch_List[i] != 0)
+      ch_BodyRetire(c);
+    return;
+  }
+  if (!ch_InTown(c) && c->group != -1)
+    c->flags |= CH_HIDDEN;
+}
+
+static void ls_FixSavedAction(void *rec, int i) {
+  if (!ls_SavedActions[i])
+    memset(rec, 0, sizeof(CHACTION));
+}
+
+/* the bodies in their slots with their generations and the actions in theirs (LS_BODIES), then the bodies' owners
+   (the slot and ls_BodyOwners' word) and the walks' paths (the action's slot, its cells' count and the cells), each
+   list ended by -1: a path is searched at its walk's start alone */
+static int ls_WriteBodies(VFSFILE *f) {
+  const CHACTION *a;
+  int end = -1;
+  int i;
+
+  ls_FindBodies();
+  if (world_SaveTableFixed(f, "ch_Bodies", ls_FixSavedBody) == 0 ||
+      world_SaveTableFixed(f, "ch_Queue", ls_FixSavedAction) == 0)
     return 0;
-  return &ch_Queue[n];
-}
-/* 0x51ad80, writes one scene character (ls_WriteSceneRecords, for the characters and the carts): its id, mesh name,
-   group, script group, flags, full and body name, the body's position and angles (zeros while its scene is not
-   loaded), the body's type byte, the owner's id, the name of the right hand object and of the sit animation
-   (empty for none); returns 1, 0 when a write fails */
-
-int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
-  float zero[7];
-  char blank[0x40];
-  CHPUPPET *p = ch_Puppet(c);
-  /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue); with the
-     drawing's bits, which the original kept in the same word */
-  unsigned short flags = c->flags | p->flags;
-  int id = ls_BodyIds[c->id];
-  /* the port's: a body of a building is shown only where its building is (chwalk.c ch_ActFade): written hidden, as
-     on the machines that do not show it */
-  int away = !ch_InTown(c) && c->group != -1;
-  unsigned char type = away ? 1 : CH_OBJ(c)->type;
-
-  if (away)
-    flags |= CH_HIDDEN;
-
-  LS_W(&id, 4)
-  LS_W(c->model, 0x20)
-  LS_W(&c->group, 4)
-  LS_W(&c->scriptGroup, 4)
-  LS_W(&flags, 2)
-  LS_W(c->modelStem, 0x30)
-  LS_W(c->animSet, 0x40)
-  /* the port's: a body in a building's or a room's scene as in one not loaded: which of them are loaded is each
-     machine's (f3init.c init_ObjectUniverse) */
-  if (ch_InTown(c) && ch_Scene(c)->dirty == 0) {
-    D3VECTOR4 pos;
-
-    /* the port's: the fourth float, D3OBJECT.flickerEnd, is not the character's and not alike on every machine */
-    pos.v = *ch_Pos(c);
-    pos.w = 0.0f;
-    LS_W(&pos, 0x10)
-    LS_W(ch_Rot(c), 0xc)
-  } else {
-    zero[0] = 0.0f;
-    zero[1] = 0.0f;
-    zero[2] = 0.0f;
-    zero[3] = 0.0f;
-    zero[4] = 0.0f;
-    zero[5] = 0.0f;
-    zero[6] = 0.0f;
-    LS_W(zero, 0x10)
-    LS_W(&zero[3], 0xc)
+  for (i = 0; i < CH_SHARED_MAX; i++) {
+    if (ls_BodyOwners[i] == 0)
+      continue;
+    LS_W(&i, 4)
+    LS_W(&ls_BodyOwners[i], 4)
   }
-  LS_W(&type, 1)
-  LS_W(&owner, 4)
-  /* the port's: without the object the presentation of a building put in the hand (ch.c ch_PresStop) */
-  memset(blank, 0, sizeof(blank));
-  strncpy(blank, ch_SharedRightHand(c), sizeof(blank) - 1);
-  LS_W(blank, 0x40)
-  if (p->sitSlot != 0 && p->sitSlot != p->slot && p->sitSlot->data != 0 && !p->presOn) {
-    if (vfs_fwrite(p->sitSlot->data->name, 1, 0x40, f) != 0x40)
-      return 0;
-  } else {
-    strcpy(blank, "");
-    memset(blank + 1, 0, 0x3f);
-    if (vfs_fwrite(blank, 1, 0x40, f) != 0x40)
-      return 0;
+  LS_W(&end, 4)
+  for (i = 0; i < CH_QUEUE; i++) {
+    a = &ch_Queue[i];
+    if (!ls_SavedActions[i] || (a->type != 0x2d && a->type != 0x3a) || CH_WALK_PATH(a) == 0 || a->walk.pathLen <= 0)
+      continue;
+    LS_W(&i, 4)
+    LS_W(&a->walk.pathLen, 4)
+    LS_W(CH_WALK_PATH(a), a->walk.pathLen * (int)sizeof(CHPATHPT))
   }
+  LS_W(&end, 4)
   return 1;
-}
-
-/* the byte of a walk's step sound frame, which a machine keeps beside the action (ch.c ch_StepFrames): written 0 */
-static unsigned char ls_StepFrame;
-
-/* the port's: the fields of an action's type that the save holds, each by itself (X: LS_W or LS_R); the frame
-   callback is not written: the reader drops it, as the original did its pointer */
-#define LS_ACTION_FIELDS(X, a)                                                                                         \
-  switch ((a)->type) {                                                                                                 \
-  case 0x00:                                                                                                           \
-    X(&(a)->animOnce.type, 4)                                                                                          \
-    break;                                                                                                             \
-  case 0x07:                                                                                                           \
-    X(&(a)->turn.degrees, 4)                                                                                           \
-    X(&(a)->turn.absolute, 4)                                                                                          \
-    X(&(a)->turn.rot, 0xc)                                                                                             \
-    X(&(a)->turn.started, 1)                                                                                           \
-    break;                                                                                                             \
-  case 0x17:                                                                                                           \
-  case 0x2e:                                                                                                           \
-    X(&(a)->play.times, 4)                                                                                             \
-    X(&(a)->play.speed, 4)                                                                                             \
-    break;                                                                                                             \
-  case 0x2d:                                                                                                           \
-  case 0x3a:                                                                                                           \
-    X(&(a)->walk.x, 4)                                                                                                 \
-    X(&(a)->walk.z, 4)                                                                                                 \
-    X(&(a)->walk.scene, 4)                                                                                             \
-    X(&(a)->walk.pathLen, 4)                                                                                           \
-    X(&(a)->walk.cur, 4)                                                                                               \
-    X(&ls_StepFrame, 1)                                                                                                \
-    X(&(a)->walk.retries, 1)                                                                                           \
-    X(&(a)->walk.started, 4)                                                                                           \
-    X(&(a)->walk.angle, 4)                                                                                             \
-    X(&(a)->walk.dist, 4)                                                                                              \
-    X(&(a)->walk.target, 4)                                                                                            \
-    X((a)->walk.tname, 0x10)                                                                                           \
-    X(&(a)->walk.rot, 0xc)                                                                                             \
-    X(&(a)->walk.end, 0xc)                                                                                             \
-    X(&(a)->walk.tpos, 0xc)                                                                                            \
-    X(&(a)->walk.dest, 0xc)                                                                                            \
-    X(&(a)->walk.retryAt, 4)                                                                                           \
-    X(&(a)->walk.flags, 4)                                                                                             \
-    break;                                                                                                             \
-  case 0x2f:                                                                                                           \
-    X(&(a)->sit.atOnce, 4)                                                                                             \
-    break;                                                                                                             \
-  case 0x31:                                                                                                           \
-  case 0x32:                                                                                                           \
-    X(&(a)->handObject.frame, 4)                                                                                       \
-    X(&(a)->handObject.hand, 4)                                                                                        \
-    X((a)->handObject.object, 0x40)                                                                                    \
-    break;                                                                                                             \
-  case 0x33:                                                                                                           \
-    X(&(a)->move.scene, 4)                                                                                             \
-    X(&(a)->move.group, 4)                                                                                             \
-    X(&(a)->move.scriptGroup, 4)                                                                                       \
-    X(&(a)->move.hasPos, 1)                                                                                            \
-    X(&(a)->move.pos, 0xc)                                                                                             \
-    X((a)->move.spot, 0x80)                                                                                            \
-    break;                                                                                                             \
-  case 0x34:                                                                                                           \
-    X((a)->gate.name, 0x40)                                                                                            \
-    X(&(a)->gate.scene, 4)                                                                                             \
-    X(&(a)->gate.group, 4)                                                                                             \
-    X(&(a)->gate.scriptGroup, 4)                                                                                       \
-    X((a)->gate.spot, 0x80)                                                                                            \
-    break;                                                                                                             \
-  case 0x37:                                                                                                           \
-    X(&(a)->visibility.shown, 4)                                                                                       \
-    break;                                                                                                             \
-  case 0x38:                                                                                                           \
-    X(&(a)->fade.fadeIn, 4)                                                                                            \
-    X(&(a)->fade.start, 4)                                                                                             \
-    break;                                                                                                             \
-  case 0x39:                                                                                                           \
-    X(&(a)->walkToDummy.scene, 4)                                                                                      \
-    break;                                                                                                             \
-  case 0x3b:                                                                                                           \
-    X(&(a)->wait.length, 4)                                                                                            \
-    X(&(a)->wait.start, 4)                                                                                             \
-    break;                                                                                                             \
-  }
-
-/* the port's: clears what a saved action holds that the reader or the action's next update sets again: a walk's path
-   and target (its allocations), and the game tick stamps of a walk's retry (both walk kinds), a fade's start and a
-   wait's start, which the original took of each machine's clock and a load starts afresh */
-static void ls_ClearLocalAction(CHACTION *rec) {
-  switch (rec->type) {
-  case 0x2d:
-  case 0x3a:
-    rec->walk.target = WORLD_REF_FREED; /* the original's -1 */
-    rec->walk.retryAt = -1;
-    break;
-  case 0x38:
-    rec->fade.start = 0.0f;
-    break;
-  case 0x3b:
-    rec->wait.start = 0;
-    break;
-  /* the reader takes the scene again from the move's building and room */
-  case '3':
-    rec->move.scene = 0;
-    break;
-  case 0x39:
-    rec->walkToDummy.scene = 0;
-    break;
-  case 0x34:
-    rec->gate.scene = 0;
-    break;
-  }
-}
-/* 0x51aff0, writes the scene records: the count and the scene characters of ai_Chars (ls_WriteSceneCharacter, owner
-   its netId), the count and the scene characters of the carts in ai_Objects (goods type 0x1d, owner the object id),
-   then the action queue ch_Queue: the used actions' character, prev and next pointers turned into indices (the free
-   ones cleared), per action whose character index is valid its type (0 when the character's body has no owner) and
-   the saved fields, and at the end the indices turned back into pointers. Returns 1, 0 when a write fails */
-int ls_WriteSceneRecords(VFSFILE *f) {
-  /* clang-format off */
-    static CHACTION *ls_Actions[CH_QUEUE];
-    static int ls_ActionOrder[CH_QUEUE];
-    int cnt = 0, i;
-    int n;
-    CHACTION *a;
-    CHARACTER *c;
-    CHACTION rec;
-    int bodyIdx, prevIdx, nextIdx;
-    char flag;
-
-    for (i = 0; i < 768; i++) {
-        if (AI_SCENE(&ai_Chars[i]) != 0)
-            cnt++;
-    }
-    LS_W(&cnt, 4)
-    for (i = 0; i < 768; i++) {
-        if (AI_SCENE(&ai_Chars[i]) != 0 && ls_WriteSceneCharacter(AI_SCENE(&ai_Chars[i]), ai_Chars[i].netId, f) == 0)
-            return 0;
-    }
-    cnt = 0;
-    {
-        AIOBJ *o = ai_Objects;
-
-        for (i = 0x5008; i != 0; i--) {
-            if (ai_ObjProtos[o->proto].type == 0x1d)
-                cnt++;
-            o++;
-        }
-    }
-    LS_W(&cnt, 4)
-    for (i = 0; i < 0x5008; i++) {
-        if (ai_ObjProtos[ai_Objects[i].proto].type == 0x1d) {
-            c = AI_OBJ_VIEW(&ai_Objects[i])->sceneObj;
-            if (ls_WriteSceneCharacter(c, ai_Objects[i].objId, f) == 0)
-                return 0;
-        }
-    }
-    /* the port's: the actions in the order of their bodies here and of each body's queue, their links and bodies as
-       indices of that order, and the free records after them: the slots are each machine's (ch.c ch_Alloc) */
-    n = 0;
-    for (i = 0; i < CH_QUEUE; i++)
-        ls_ActionOrder[i] = -1;
-    for (i = 0; i < ls_Bodies; i++)
-        for (a = CH_ACTIONS(ls_BodyList[i]); a != 0 && n < CH_QUEUE; a = ch_ActNext(a))
-            if (a >= ch_Queue && a < &ch_Queue[CH_QUEUE] && ls_ActionOrder[a - ch_Queue] == -1) {
-                ls_Actions[n] = a;
-                ls_ActionOrder[a - ch_Queue] = n++;
-            }
-    for (i = 0; i < CH_QUEUE; i++) {
-        flag = 0;
-        memset(&rec, 0, sizeof(rec));
-        bodyIdx = prevIdx = nextIdx = 0;
-        if (i < n && CH_OBJ(ch_ActBody(ls_Actions[i]))->owner != 0) {
-            a = ls_Actions[i];
-            flag = a->type;
-            rec = *a;
-            bodyIdx = ls_BodyIds[ch_ActBody(a)->id];
-            prevIdx = ch_ActPrev(a) != 0 ? ls_ActionOrder[ch_ActPrev(a) - ch_Queue] : -1;
-            nextIdx = ch_ActNext(a) != 0 ? ls_ActionOrder[ch_ActNext(a) - ch_Queue] : -1;
-            ls_ClearLocalAction(&rec);
-        }
-        LS_W(&flag, 1)
-        LS_W(&rec.count, 4)
-        LS_W(&bodyIdx, 4)
-        /* a free record, and one of type 0 (which the reader takes for free, as the original did), holds no more */
-        if (flag != 0) {
-          LS_W(rec.animName, sizeof(rec.animName))
-          ls_StepFrame = 0;
-          LS_ACTION_FIELDS(LS_W, &rec)
-        }
-        LS_W(&rec.stop, 1)
-        LS_W(&prevIdx, 4)
-        LS_W(&nextIdx, 4)
-    }
-    return 1;
-  /* clang-format on */
 }
 /* the bytes of a town's record in a city file that nothing reads: the history's years; 8 kept bytes, "Land",
    "Sprache"; the ten splendour pairs and 2 kept bytes; the freezing chance, the privileges, 12 kept bytes, the
@@ -1788,7 +1572,7 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   d3if_SelectScene(D3_DEFAULT_SCENE, 1);
   init_PrepareTownScene();
   init_RecreateQuadTree();
-  if (ls_ReadSceneRecords(h) == 0)
+  if (ls_ReadBodies(h) == 0)
     LS_LOADFAIL
   /* the judges hold the netIds ls_ReadCharacters read into them (4 bytes each; port-side: the low half of a
      64-bit pointer) until they are looked up here */
@@ -2220,7 +2004,7 @@ int ls_ReadCharacters(VFSFILE *f) {
   int i, k;
   unsigned short
       id;    /* the id word at the start of a record: it picks the record */
-  int model; /* the body's place in the save's order: not kept, the bodies name their owners (ls_ReadSceneRecords) */
+  int model; /* a city file's body's place in its order: not kept */
   AICHAR *c;
 
   LS_R(&ai_PlayerId, 2)
@@ -2353,298 +2137,148 @@ int ls_ReadCharacters(VFSFILE *f) {
   ai_LocalHuman = ai_PlayerId < AI_MAX_CHARS ? (int)ai_Chars[ai_PlayerId].netId : -1;
   return 1;
 }
-/* 0x51e750, reads one ch.c CHARACTER record from the save (allocated by ch_AllocAt from the id read first): its name
-   (+8, 0x20 bytes), the group / script group (+0x2c / +0x30), the flag word +0x8c (bit 5 set when the flag byte read is
-   1), the full name +0x170 (0x30) and the body name +0x130 (0x40), +0x38 (0x10), +0x48 (0xc), the texts +0x1a8 (from
-   0x10013) and +0x1e8 (from 0x1005a), the flags &= 0xdffb, then the reference index read last goes to +0x12c (0x51e900
-   turns it into a pointer). Returns the record */
-
-/* what a loaded body's record held for its load alone, by the body's slot: its angles, its sit animation's name and
-   its owner's id, then the owner (an AICHAR or an AIOBJ) */
-typedef struct LSBODYLOAD {
-  D3VECTOR rot;
-  char sitAnim[0x40];
-  void *owner;
-} LSBODYLOAD;
-
-static LSBODYLOAD ls_BodyLoads[CH_MAX];
-
-struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
-  int id;
-  CHARACTER *c;
-  LSBODYLOAD *l;
-  D3VECTOR4 pos;
-  char b;
-
-  LS_R(&id, 4)
-  c = ch_AllocAt(id);
-  l = &ls_BodyLoads[c->id];
-  memset(l, 0, sizeof(*l));
-  LS_R(c->model, 0x20)
-  LS_R(&c->group, 4)
-  LS_R(&c->scriptGroup, 4)
-  LS_R(&c->flags, 2)
-  LS_R(c->modelStem, 0x30)
-  LS_R(c->animSet, 0x40)
-  LS_R(&pos, 0x10)
-  c->loadPos = d3_ToWorldVec(&pos.v);
-  LS_R(&l->rot, 0xc)
-  LS_R(&b, 1)
-  if (b == 1)
-    ch_SetFlag(c, CH_HIDDEN, 1);
-  LS_R(&id, 4)
-  if (ls_Version >= 0x10013)
-    LS_R(c->handObject, 0x40)
-  if (ls_Version >= 0x1005a)
-    LS_R(l->sitAnim, 0x40)
-  l->owner = (void *)id;
-  ch_Puppet(c)->flags = c->flags & CHP_FLAGS;
-  c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED | CHP_FLAGS);
-  return c;
-}
-/* a move's scene universe by its building and room: the room's, the building's for its main room (or none) */
-static int ls_RoomUniverse(int bldId, int room) {
-  AIBLD *bld = gm_BuildQuery(1, 1, bldId);
-  AIOBJ *part;
-
-  if (bld == 0)
-    return 0;
-  part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, room);
-  return part != 0 && part->proto != ob_AUSSEN_RAUM ? init_ObjectSceneUniverse(part) : init_BuildingSceneUniverse(bld);
-}
-
-/* 0x51e900, reads what ls_WriteSceneRecords writes: two lists of scene characters (ls_ReadCharacter; the owner id of
-   the first turned back into its AICHAR with gm_FindChar, of the second into its AIOBJ with gm_Query), then for every
-   scene character of ch_List: the universe of its building / object (group / scriptGroup) is selected, its mesh name
-   "%s_%s" (fullname, body; "hozfaeller" is a misspelling in the data, made "holzfaeller_%s") is looked up as
-   "*%s.bgf" and, when missing, taken from the owner's name record (gm_CharNameRecord, cut at its last '_'), the mesh
-   is made (ch_CreateMesh), the ids go back into group / scriptGroup, the hand object and sit animation are set, and
-   the body is hooked up with its owner: a character (ai_Chars) gets "sp_<netId>", the owner and pick id on the body
-   and the hand object of its good (cm_UpdateHandObject); an object gets "sp_<objId>" and, for the carts 0x134 /
-   0x135 / 0x136, a cart model "ob_KARREN_klein / mittel / GROSS" with the texture set of its keeper; hidden
-   characters stay hidden. Then the action records of ch_Queue (0x300, from version 0x10044 0x500, from 0x10058 2000)
-   and their links:
-   the character, prev / next and the function of the action type; an action without prev becomes its character's
-   queue head ("invalid stockptr" without one), '3' actions get their scene universe (0x39 the one of its '3'; the
-   port's: a gate's 0x34 by its building and room too),
-   walks are reset; an action with a broken link ("invalid next or prev-action pointer") is unlinked and cleared.
-   Returns 1, 0 when a read fails. */
-
-int ls_ReadSceneRecords(VFSFILE *f) {
-  int n, i, j, saved, uni;
+/* the engine's objects of the body in slot i, whose record the load read, made again: its model in its scene (the
+   universe of its building and room) at its place and angles, its owner's name and marks, the objects in its hands,
+   its animations (ch.c ch_PutAnims) and a cart's cart. The record stays as the save holds it */
+static void ls_MakePuppet(int i) {
+  static CHARACTER rec;
   CHARACTER *ch;
   AIBLD *bld;
-  AIOBJ *part;
-  char *u;
-  AICHAR *c;
-  AIOBJ *o;
-  AICHAR *keeper;
+  AIOBJ *part, *o = 0;
+  AICHAR *c = 0, *keeper;
   D3OBJECT *cart;
   unsigned char colour;
-  unsigned char type;
-  unsigned char old[0x140]; /* an action's data in the earlier layout, past its body */
-  CHACTION *a, *w;
-  static int bodyIdx[CH_QUEUE], prevIdx[CH_QUEUE], nextIdx[CH_QUEUE];
-  int linked;
   char buf[0x80], file[0x104], path[0x104];
+  char *u;
+  int uni, k;
 
-  n = 0;
+  rec = ch_Bodies[i];
+  if ((ch = ch_AllocAt(i)) == 0)
+    return;
+  if (ls_BodyOwners[i] > 0)
+    c = &ai_Chars[ls_BodyOwners[i] - 1];
+  else if (ls_BodyOwners[i] < 0)
+    o = &ai_Objects[-ls_BodyOwners[i] - 1];
+  part = 0;
+  bld = gm_BuildQuery(1, 1, rec.group);
+  if (bld != 0) {
+    part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, rec.scriptGroup);
+    uni = part != 0 && part->proto != ob_AUSSEN_RAUM ? init_ObjectSceneUniverse(part) : init_BuildingSceneUniverse(bld);
+  } else {
+    uni = 0;
+  }
+  d3if_SelectScene(uni, 1);
+  sprintf(buf, "%s_%s", rec.modelStem, rec.animSet);
+  if (strstr(buf, "hozfaeller") != 0)
+    sprintf(buf, "holzfaeller_%s", rec.animSet);
+  sprintf(file, "*%s.bgf", buf);
+  strupr(file);
+  if (vfs_GetPath(file, vfs_Root, vfs_Root, path) == 0 && c != 0) {
+    c->ownName[0] = 0;
+    strcpy(rec.modelStem, gm_CharNameRecord(c->id)->name);
+    u = strrchr(rec.modelStem, '_');
+    if (u != 0) {
+      strcpy(rec.animSet, u + 1);
+      *u = 0;
+    }
+    sprintf(buf, "%s_%s", rec.modelStem, rec.animSet);
+  }
+  ch_CreateMesh(ch, buf, d3_WorldVec(&rec.pos));
+  *ch = rec;
+  if (CH_OBJ(ch) == 0)
+    return;
+  if (d3t_SceneIndex(ch_Scene(ch)) != uni)
+    netsum_Trace("load: body %d of scene key %d is made in scene %d", i, ch->sceneKey, uni);
+  ch_MoveBody(ch, d3_WorldVec(&ch->pos));
+  ch_TurnBody(ch, d3_WorldVec(&ch->rot));
+  if (c != 0) {
+    sprintf(CH_OBJ(ch)->name, "sp_%i", c->netId);
+    CH_OBJ(ch)->owner = c;
+    CH_OBJ(ch)->pickId = c->id | 0x3000000;
+    AI_SCENE(c) = ch;
+  } else if (o != 0) {
+    init_HookObject(CH_OBJ(ch), o, 1);
+    sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
+    AI_OBJ_VIEW(o)->sceneObj = ch;
+  }
+  for (k = 0; k < 3; k++)
+    if (rec.hands[k][0] != 0)
+      ch_SetHandObject(ch, k + 1, rec.hands[k]);
+  memcpy(ch->hands, rec.hands, sizeof(ch->hands));
+  ch_PutAnims(ch);
+  if (o != 0) {
+    if (o->proto == ob_KARREN)
+      cart = d3_CreateObject(0, d3_WorldVec(&ch->pos), d3_WorldVec(&ch->rot), "ob_KARREN_klein");
+    else if (o->proto == ob_KARREN_MITTEL)
+      cart = d3_CreateObject(0, d3_WorldVec(&ch->pos), d3_WorldVec(&ch->rot), "ob_KARREN_mittel");
+    else if (o->proto == ob_KARREN_GROSS)
+      cart = d3_CreateObject(0, d3_WorldVec(&ch->pos), d3_WorldVec(&ch->rot), "ob_KARREN_GROSS");
+    else
+      cart = 0;
+    if (cart != 0) {
+      keeper = gm_ObjectOwnerChar(o);
+      if (keeper != 0 && keeper->crestPicture != 0 && (keeper->kind == AICHAR_COMPUTER || ai_IsHuman(keeper)))
+        colour = (unsigned char)keeper->crestPicture + 'g';
+      else
+        colour = 0;
+      d3if_SelectTextureSet(cart, cart->info, colour, 1);
+      ch_AttachTransport(ch, cart);
+      cart->mask = 1;
+      init_HookObject(cart, o, 1);
+      if (ch->anim.carting) {
+        d3_SetObjectPos(cart, d3_WorldVec(&ch->anim.cart.pos));
+        d3_SetObjectRot(cart, d3_WorldVec(&ch->anim.cart.rot));
+        ch_Puppet(ch)->transport->pos = *d3_WorldVec(&ch->anim.cart.bodyPos);
+      }
+    }
+  }
+  if (ch_Flag(ch, CH_HIDDEN))
+    ch_SetVisible(ch, 0);
+}
+
+/* reads what ls_WriteBodies writes: the records are taken as they are, the walks' paths put beside their actions
+   and every held body's engine objects made (ls_MakePuppet); the actions' scene objects and step frames, each
+   machine's, start none */
+static int ls_ReadBodies(VFSFILE *f) {
+  int i, n, owner, saved;
+
+  for (i = 0; i < CH_SHARED_MAX; i++)
+    if (ch_List[i] != 0) {
+      netsum_Trace("load: body %d was made before the bodies were read", i);
+      return 0;
+    }
+  for (i = 0; i < CH_QUEUE; i++) {
+    ch_DropWalkPath(&ch_Queue[i]);
+    ch_ActionObjects[i] = 0;
+    ch_StepFrames[i] = 0;
+  }
+  if (world_LoadTables(f, LS_BODIES) == 0)
+    return 0;
+  memset(ls_BodyOwners, 0, sizeof(ls_BodyOwners));
+  for (;;) {
+    LS_R(&i, 4)
+    if (i == -1)
+      break;
+    LS_R(&owner, 4)
+    if (i < 0 || i >= CH_SHARED_MAX || owner < -AI_MAX_OBJECTS || owner > AI_MAX_CHARS)
+      return 0;
+    ls_BodyOwners[i] = owner;
+  }
+  for (;;) {
+    LS_R(&i, 4)
+    if (i == -1)
+      break;
+    LS_R(&n, 4)
+    if (i < 0 || i >= CH_QUEUE || n <= 0 || n > 0x10000)
+      return 0;
+    CH_WALK_PATH(&ch_Queue[i]) = mem_Alloc(n * (int)sizeof(CHPATHPT), "ls:ls_ReadBodies");
+    LS_R(CH_WALK_PATH(&ch_Queue[i]), n * (int)sizeof(CHPATHPT))
+  }
   saved = d3_CurrentScene;
-  LS_R(&n, 4)
-  for (i = 0; i < n; i++) {
-    ch = ls_ReadCharacter(f);
-    ls_BodyLoads[ch->id].owner = gm_FindChar((int)ls_BodyLoads[ch->id].owner);
-  }
-  LS_R(&n, 4)
-  for (i = 0; i < n; i++) {
-    ch = ls_ReadCharacter(f);
-    ls_BodyLoads[ch->id].owner = gm_Query(0, 2, 7, 1, (int)ls_BodyLoads[ch->id].owner);
-  }
-  for (i = 0; i < CH_MAX; i++) {
-    ch = ch_List[i];
-    if (ch != 0) {
-      part = 0;
-      bld = gm_BuildQuery(1, 1, ch->group);
-      if (bld != 0) {
-        part = gm_Query(AI_BLD_OBJECTS(bld), 2, 6, 1, ch->scriptGroup);
-        if (part != 0 && part->proto != ob_AUSSEN_RAUM)
-          uni = init_ObjectSceneUniverse(part);
-        else
-          uni = init_BuildingSceneUniverse(bld);
-      } else {
-        uni = 0;
-      }
-      d3if_SelectScene(uni, 1);
-      sprintf(buf, "%s_%s", ch->modelStem, ch->animSet);
-      if (strstr(buf, "hozfaeller") != 0)
-        sprintf(buf, "holzfaeller_%s", ch->animSet);
-      sprintf(file, "*%s.bgf", buf);
-      strupr(file);
-      if (vfs_GetPath(file, vfs_Root, vfs_Root, path) == 0) {
-        c = ls_BodyLoads[i].owner;
-        c->ownName[0] = 0;
-        strcpy(ch->modelStem, gm_CharNameRecord(c->id)->name);
-        u = strrchr(ch->modelStem, '_');
-        if (u != 0) {
-          strcpy(ch->animSet, u + 1);
-          *u = 0;
-        }
-        sprintf(buf, "%s_%s", ch->modelStem, ch->animSet);
-      }
-      ch_CreateMesh(ch, buf, d3_WorldVec(&ch->loadPos));
-      if (bld != 0)
-        ch->group = bld->id;
-      if (part != 0)
-        ch->scriptGroup = part->objId;
-      if (CH_OBJ(ch) == 0)
-        continue;
-      if (ch->handObject[0] != 0)
-        ch_SetHandObject(ch, 2, ch->handObject);
-      if (ls_BodyLoads[i].sitAnim[0] != 0) {
-        u = strrchr(ls_BodyLoads[i].sitAnim, '_');
-        if (u != 0)
-          *u = 0;
-        ch_SetSitAnim(ch, ls_BodyLoads[i].sitAnim);
-      }
-      c = ls_BodyLoads[i].owner;
-      if (c != 0 && c >= &ai_Chars[0] && c < &ai_Chars[768]) {
-        ch_TurnBody(ch, &ls_BodyLoads[i].rot);
-        sprintf(CH_OBJ(ch)->name, "sp_%i", c->netId);
-        CH_OBJ(ch)->owner = c;
-        CH_OBJ(ch)->pickId = c->id | 0x3000000;
-        AI_SCENE(c) = ch;
-        if (c->job != 0)
-          c->jobKind = he_JobKind(c->job);
-        cm_UpdateHandObject(c);
-      } else if (c != 0) {
-        o = (AIOBJ *)c;
-        init_HookObject(CH_OBJ(ch), o, 1);
-        sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
-        AI_OBJ_VIEW(o)->sceneObj = ch;
-        if (o->proto == ob_KARREN)
-          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_klein");
-        else if (o->proto == ob_KARREN_MITTEL)
-          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
-        else if (o->proto == ob_KARREN_GROSS)
-          cart = d3_CreateObject(0, d3_WorldVec(&ch->loadPos), &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
-        else
-          cart = 0;
-        if (cart != 0) {
-          keeper = gm_ObjectOwnerChar(o);
-          if (keeper != 0 && keeper->crestPicture != 0 &&
-              (keeper->kind == AICHAR_COMPUTER || ai_IsHuman(keeper)))
-            colour = (unsigned char)keeper->crestPicture + 'g';
-          else
-            colour = 0;
-          d3if_SelectTextureSet(cart, cart->info, colour, 1);
-          ch_AttachTransport(ch, cart);
-          cart->mask = 1;
-          init_HookObject(cart, o, 1);
-        }
-      }
-      if (ch_Flag(ch, CH_HIDDEN))
-        ch_SetVisible(ch, 0);
-    }
-  }
+  for (i = 0; i < CH_SHARED_MAX; i++)
+    if (ch_Bodies[i].id == i)
+      ls_MakePuppet(i);
   d3if_SelectScene(saved, 1);
-  i = 0;
-  ch_Queue[0].inUse = 0;
-  if (ls_Version < 0x10044)
-    n = 0x300;
-  else
-    n = ls_Version < 0x10058 ? 0x500 : CH_QUEUE;
-  for (j = 0; j < CH_QUEUE; j++)
-    ch_DropWalkPath(&ch_Queue[j]);
-  memset(bodyIdx, 0, sizeof bodyIdx);
-  memset(prevIdx, 0, sizeof prevIdx);
-  memset(nextIdx, 0, sizeof nextIdx);
-  do {
-    a = &ch_Queue[i];
-    memset(a, 0, sizeof(CHACTION));
-    LS_R(&type, 1)
-    a->type = type;
-    LS_R(&a->count, 4)
-    LS_R(&bodyIdx[i], 4)
-    if (ls_Version < 0x1005b) {
-      /* the earlier layout: a city's records, all free, load; a save's running actions are refused */
-      if (type != 0) {
-        netsum_Trace("load: a save of version 0x%x holds actions of the earlier layout", ls_Version);
-        return 0;
-      }
-      LS_R(&old, sizeof(old))
-    } else if (type != 0) {
-      LS_R(a->animName, sizeof(a->animName))
-      LS_ACTION_FIELDS(LS_R, a)
-    }
-    LS_R(&a->stop, 1)
-    LS_R(&prevIdx[i], 4)
-    LS_R(&nextIdx[i], 4)
-    i++;
-  } while (i < n);
-  i = 0;
-  do {
-    a = &ch_Queue[i];
-    linked = 0;
-    if (a->type != 0) {
-      ch_SetActBody(a, ch_List[bodyIdx[i]]);
-      if (ch_ActBody(a) == 0) {
-        memset(a, 0, sizeof(CHACTION));
-        i++;
-        continue;
-      }
-      ch_SetActPrev(a, ls_ActionAt(prevIdx[i]));
-      ch_SetActNext(a, ls_ActionAt(nextIdx[i]));
-      linked = 1;
-      a->inUse = 1;
-      a->count = 0;
-      if (ch_ActPrev(a) == 0) {
-        if (ch_ActBody(a) != 0) {
-          if (CH_ACTIONS(ch_ActBody(a)) != 0)
-            ch_ClearActions(ch_ActBody(a));
-          ch_SetHead(ch_ActBody(a), a);
-        } else {
-          sprintf(path,
-                  "ls_LoadCharacter(): invalid stockptr for action-type:%i "
-                  "(character perhaps created by script!)",
-                  a->type);
-          a->type = 0;
-        }
-      }
-      if (a->type == '3') {
-        a->move.scene = ch_SceneKey(ls_RoomUniverse(a->move.group, a->move.scriptGroup));
-      } else if (a->type == 0x34) {
-        /* the port's: ch_UseGate's callers (cm.c) give it the scene of its building and room */
-        a->gate.scene = ch_SceneKey(ls_RoomUniverse(a->gate.group, a->gate.scriptGroup));
-      } else if (a->type == 0x39) {
-        /* the port's: its scene is its '3''s before it (cm.c cm_ExChrGotoBuilding), else the one its body is in
-           (cm_ExChrWalkToDummy), whose universe the writer cleared */
-        for (w = ch_ActPrev(a); w != 0 && w->type != '3'; w = ch_ActPrev(w))
-          ;
-        a->walkToDummy.scene = w != 0 ? w->move.scene : ch_SceneKey(d3t_SceneIndex(ch_Scene(ch_ActBody(a))));
-      } else if (a->type == '-' || a->type == 0x3a) {
-        /* the port's: the walk on cells too, whose path the writer cleared as well */
-        a->walk.retryAt = -1;
-      }
-    }
-    /* the original tested the saved indices after the links took their place: only a record left unlinked still held
-       them */
-    if (!linked && (prevIdx[i] == -1 || nextIdx[i] == -1)) {
-      sprintf(file,
-              "ls_LoadCharacter(): invalid next or prev-action pointer for "
-              "action-type:%i",
-              a->type);
-      ch_SetActPrev(a, 0);
-      ch_SetActNext(a, 0);
-      for (j = 0; j < CH_QUEUE; j++) {
-        if (ch_ActNext(&ch_Queue[j]) == a)
-          ch_SetActNext(&ch_Queue[j], 0);
-        if (ch_ActPrev(&ch_Queue[j]) == a)
-          ch_SetActPrev(&ch_Queue[j], 0);
-      }
-      memset(a, 0, sizeof(CHACTION));
-    }
-    i++;
-  } while (i < CH_QUEUE);
   return 1;
 }
 /* 0x51f080, reads what ls_WritePlayerSlots writes: the markets and the towns (LS_TOWNS), then the towns' yearly

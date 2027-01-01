@@ -22,12 +22,6 @@ void ls_IdsToRefs(void);                                   /* 0x519aa0 */
 int ls_RelinkScene(struct VFSFILE *f);                     /* 0x519b50 */
 int ls_WriteBuildings(struct VFSFILE *f);                  /* 0x519d20 */
 int ls_WriteCharacters(struct VFSFILE *f);                 /* 0x51a4b0 */
-unsigned ls_ActionIndex(struct CHACTION *p);               /* 0x51ad30 */
-struct CHACTION *ls_ActionAt(int n);                       /* 0x51ad60 */
-int ls_WriteSceneCharacter(
-    struct CHARACTER *c, int owner,
-    struct VFSFILE *f); /* 0x51ad80, writes one scene character record */
-int ls_WriteSceneRecords(struct VFSFILE *f);                    /* 0x51aff0 */
 int ls_WritePlayerSlots(struct VFSFILE *f);                     /* 0x51b340 */
 int ls_WriteAvatars(void *f);                                   /* 0x51bdb0 */
 int ls_WriteEventTables(struct VFSFILE *f);                     /* 0x51bdc0 */
@@ -60,8 +54,6 @@ void ls_ClearObjectFlag(struct D3OBJECT *o);           /* 0x51d530 */
 int ls_ReadBuildings(struct VFSFILE *f);               /* 0x51d550 */
 int ls_ReadPlayerRecords(struct VFSFILE *f);           /* 0x51db00 */
 int ls_ReadCharacters(struct VFSFILE *f);              /* 0x51de70 */
-struct CHARACTER *ls_ReadCharacter(struct VFSFILE *f); /* 0x51e750 */
-int ls_ReadSceneRecords(struct VFSFILE *f);            /* 0x51e900 */
 int ls_ReadPlayerSlots(struct VFSFILE *f);             /* 0x51f080 */
 int ls_ReadAvatars(void *f);                           /* 0x51fb80 */
 int ls_ReadEventTables(struct VFSFILE *f);             /* 0x51fb90 */
@@ -84,7 +76,7 @@ extern int ls_Language;                     /* 0x62364c */
 extern int ls_Version;                      /* 0x623650 */
 /* the port's save version: the original's 0x1005a with each action's fields written by its type, the characters'
    flags in four words by kind and the characters' layout of the Zig record (docs/saves.md) */
-#define LS_VERSION 0x10068
+#define LS_VERSION 0x10069
 extern const char ls_LanguageNames[][0x40]; /* 0x5ee978 */
 extern struct D3FLMAP
     *d3_Terrain;           /* 0x633738, d3_fl.c: the current terrain map */

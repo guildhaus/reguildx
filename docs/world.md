@@ -165,7 +165,8 @@ The rules:
   store's fighters whose body is in its fight's scene, which the fight's code walks; the idle store's is View, the
   other cutscenes' and the windows' list. In cmfight.c; save: no; netsum: no.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
-  ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
+  ch.c; save: the walk, in their slots (ls.c `ls_WriteBodies`, docs/saves.md); netsum: `pos`; `scene`, `queue`,
+  `spot`, `hand` in `chars`.
   The bodies' records (CHARACTER, src/zig/world/body.zig) are two tables by their `ch_List` slot, whose slots run on
   from one to the other (world.h `ch_BodyAt`, `ch_BodySlot`): `ch_Bodies` (x 768), the shared slots', World, in the
   guarded section; `ch_LocalBodies` (x 256), this machine's own bodies' (`CH_LOCAL`), View. A body made local moves to
@@ -175,8 +176,8 @@ The rules:
   `ch_ResetGenerations`), and the shared slots are deleted alike on every machine; netsum names a reference by its
   body's slot. A body's queue starts at an action's slot (`CHARACTER.head`, `ch_Head`). The actions (CHACTION x 2000)
   in src/zig/world/action.zig: its queue's neighbours by their slots, its update by its type and its frame callback by
-  index (`ch_ActionCallbacks`); a type's data and a callback's are named variants, and the save holds each type's
-  fields (ls.c `LS_ACTION_FIELDS`). Beside them by the action's slot: a walk's path cells (`ch_WalkPaths`, Derived),
+  index (`ch_ActionCallbacks`); a type's data and a callback's are named variants. Beside them by the action's slot:
+  a walk's path cells (`ch_WalkPaths`, World: searched at the walk's start alone, saved by hand after the actions),
   the scene object a turn or a pick-up names (`ch_ActionObjects`, View) and a walk's frame of its last step sound
   (`ch_StepFrames`, View). `ch_PresQueue` (the same type x 2000): View, the presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
@@ -239,8 +240,8 @@ The rules:
 - the route editor's list (rt.c `rt_EditRoute`, RTPOINT): View; the message that sets a route carries its points.
 - a party's `cm_RunsHere`, the running cutscene's form `cm_RunForm` (cmscene.c) and its stage on this machine: View.
   Not written; hashed local.
-- CHARACTER the drawing's flags, an inflated model, a walk's path, the stamps of the machine's clock: View. Cleared in
-  the save (`ls_ClearLocalAction`); hashed local.
+- CHARACTER a body of a building's `CH_HIDDEN` (the fade of the machines that show the building, chwalk.c
+  `ch_ActFade`) and an inflated model: View. The save writes a body of a building hidden; hashed local.
 - CHPUPPET, a body's drawing beside its record by the slot (ch.c `ch_Puppet`): the low-poly, idle and fade flags, the
   texture set, the head shown, the idle animation, a stand-in's mark, the family screen's place, its place in this
   machine's order of creation (`birth`, which orders a shared script's figures of one name alike on every machine),
