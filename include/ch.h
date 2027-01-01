@@ -81,8 +81,10 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
     unsigned char contactSteps;
     float speedScale;
     struct CHCONTACT contacts[16];
-    char hands[3][0x40]; /* the names of the objects in the left and right hand and on the head, "" none */
   } presSaved;
+  /* the names of the objects in the left and right hand and on the head, "" none, as the shared code put them
+     (ch_SetHandObject); the puppet holds the objects, which a presentation changes for a while */
+  char hands[3][0x40];
 } CHARACTER;
 
 /* this machine's drawing of a body (ch_Puppet), by the body's slot: View */

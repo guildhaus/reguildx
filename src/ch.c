@@ -1459,9 +1459,7 @@ static D3OBJECT **ch_Hand(CHARACTER *ch, int i) {
 }
 
 const char *ch_SharedRightHand(const CHARACTER *ch) {
-  if (ch->presOn)
-    return ch->presSaved.hands[1];
-  return ch_Puppet(ch)->rightHand ? ch_Puppet(ch)->rightHand->name : "";
+  return ch->hands[1];
 }
 
 static CHACTION **ch_ListHead(CHARACTER *ch, int list) {
@@ -2366,8 +2364,8 @@ static void ch_PresStop(CHARACTER *ch) {
   /* the hand objects the presentation took or dropped (ch_ActTakingObject), which a shared drop reads */
   for (i = 0; i < 3; i++) {
     hand = *ch_Hand(ch, i);
-    if (strcmp(hand ? hand->name : "", ch->presSaved.hands[i]))
-      ch_SetHandObject(ch, i + 1, ch->presSaved.hands[i][0] ? ch->presSaved.hands[i] : 0);
+    if (strcmp(hand ? hand->name : "", ch->hands[i]))
+      ch_SetHandObject(ch, i + 1, ch->hands[i][0] ? ch->hands[i] : 0);
   }
   ch->lastActionFrame = ch->presSaved.lastActionFrame;
   ch->contactSteps = ch->presSaved.contactSteps;
@@ -2379,8 +2377,6 @@ static void ch_PresStop(CHARACTER *ch) {
 static void ch_UpdatePres(CHARACTER *ch) {
   CHACTION *a = ch_Puppet(ch)->pres;
   CHARACTER *prev;
-  D3OBJECT *hand;
-  int i;
 
   if (a->presScene != d3t_SceneIndex(ch_Scene(ch))) {
     ch_PresStop(ch);
@@ -2394,10 +2390,6 @@ static void ch_UpdatePres(CHARACTER *ch) {
     ch->presSaved.contactSteps = ch->contactSteps;
     ch->presSaved.speedScale = ch->speedScale;
     memcpy(ch->presSaved.contacts, ch->contacts, sizeof ch->contacts);
-    for (i = 0; i < 3; i++) {
-      hand = *ch_Hand(ch, i);
-      strncpy(ch->presSaved.hands[i], hand ? hand->name : "", sizeof ch->presSaved.hands[i] - 1);
-    }
     ch->presOn = 1;
   }
   prev = ch_PresRunning;
@@ -3395,9 +3387,10 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
   else if (hand == 3)
     slot = &ch_Puppet(ch)->headObject;
   /* a shared change while the presentation runs on the body is the hand its end restores and the shared code reads
-     (ch_SharedRightHand), as on a machine that does not show the body's building */
+     (ch_SharedRightHand), as on a machine that does not show the body's building; a body the presentation does not
+     run on holds what it is given, whoever gives it */
   if (slot && ch->presOn && ch_PresRunning != ch && !ch_Display())
-    strncpy(ch->presSaved.hands[hand - 1], name ? name : "", sizeof ch->presSaved.hands[hand - 1] - 1);
+    strncpy(ch->hands[hand - 1], name ? name : "", sizeof ch->hands[hand - 1] - 1);
   if (name) {
     cur = d3_CurrentScene;
     d3if_SelectScene(d3t_SceneIndex(ch_Scene(ch)), 1);
@@ -3408,7 +3401,7 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     *slot = d3_CreateObject(CH_OBJ(ch), &pos.v, &rot, name);
     if (!*slot) {
       d3if_SelectScene(cur, 1);
-      return;
+      goto held;
     }
     (*slot)->stateFlags |= D3OF_TRANSIENT;
     (*slot)->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
@@ -3431,6 +3424,9 @@ void ch_SetHandObject(CHARACTER *ch, int hand, char *name) {
     }
     d3if_SelectScene(cur, 1);
   }
+held:
+  if (slot && !ch->presOn)
+    strncpy(ch->hands[hand - 1], *slot ? (*slot)->name : "", sizeof ch->hands[hand - 1] - 1);
 }
 
 /* ---- 0x406e40..0x408690 (worker ch4) ---- */
