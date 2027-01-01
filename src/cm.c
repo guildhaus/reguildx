@@ -4407,6 +4407,7 @@ int cm_ExTime(G17MSG *m, G17STAT *s) {
     lc_UpdateGoodsReserves();
     sv_MarkMasterCarts();
     cm_ReleaseSave();
+    ls_SnapshotMinute(); /* the port's SNAPSHOTTEST= (ls.h), off unless given */
   }
   if (s != 0)
     s->state = CM_SLOT_DONE;

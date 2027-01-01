@@ -89,6 +89,8 @@ void ns_MinuteEnd(FILE *log, FILE *detail);
    minute's back */
 void ns_SnapshotBegin(int year, unsigned int hour, int min);
 void ns_SnapshotEnd(FILE *log, FILE *detail);
+/* ns_SnapshotEnd with the summary line into line (at most size bytes) and no detail lines */
+void ns_SnapshotEndLine(char *line, int size);
 /* the ring's minutes from its oldest key minute on: head and the summary lines to the file log, the detail lines to
    the file detail; the minutes written, 0 for none */
 int ns_RingDump(const char *head, const char *log, const char *detail);

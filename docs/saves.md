@@ -157,3 +157,19 @@ server sends it on to every game, the host's too (docs/network.md, the start), a
 the trailer of its own copy (ls.c `ls_LoadNetworkGame`): its player and view. The load keeps the session's message
 queues. A
 network game loaded from a save cannot be replayed (docs/testing.md).
+
+## Snapshots
+
+A snapshot is a save written into memory at a message point (ls.c `ls_SnapshotWrite`: this machine's save of its
+game's kind, plain, some 17 MB in a new two-player game, written in some 20 ms) and loaded over the running game
+(`ls_SnapshotLoad`): the load of a save (above) that keeps the session's message queues, as a network game's does,
+and draws no frame while it builds the scenes (`ai_GameState` off meanwhile). Before it, what a game's end frees of
+the town's view and the load does not is freed (main.c `main_FreeTownView`: the queued quads, the name plates, the
+scripts, the sounds on the scene's objects, the weather's objects, the sky and the sun rays), and the animals start
+anew (`anm_Alloc`); after it the weather is set up again from the loaded clock. The load takes some 2.2 s, most of it
+the scenes and models it builds again.
+
+A snapshot loaded in place brings back what a load from a file brings back: the animals, the scripts and their
+figures start anew (`pos`, `sevt` construction.script), and at some minutes a cart on its way, with its goods, is
+not brought back (`obj`, `pos`, its building's `bld` object count, the `chars` in its scene, `glob` objectsInUse).
+Every machine that loads the same snapshot at the same point goes on alike. SNAPSHOTTEST= tests it (docs/testing.md).

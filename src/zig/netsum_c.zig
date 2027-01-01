@@ -468,6 +468,18 @@ export fn ns_SnapshotBegin(year: c_int, hour: c_uint, min: c_int) callconv(.c) v
 export fn ns_SnapshotEnd(log: *FILE, detail: *FILE) callconv(.c) void {
     put(log, minute.summary.items);
     put(detail, minute.detail.items);
+    snapshotRestore();
+}
+
+/// the snapshot's summary line into line, at most size bytes with its 0, then the minute's sums and lines back
+export fn ns_SnapshotEndLine(line: [*]u8, size: c_int) callconv(.c) void {
+    const n = @min(minute.summary.items.len, @as(usize, @intCast(size)) - 1);
+    @memcpy(line[0..n], minute.summary.items[0..n]);
+    line[n] = 0;
+    snapshotRestore();
+}
+
+fn snapshotRestore() void {
     std.mem.swap(Lines, &kept_minute, &minute);
     sums = kept_sums;
     @memcpy(when_buf[0..kept_when_len], kept_when_buf[0..kept_when_len]);

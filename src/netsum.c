@@ -1432,6 +1432,16 @@ void netsum_Snapshot(const char *name) {
     fclose(detail);
 }
 
+void netsum_State(char *line, int size) {
+  int details = ns_Details;
+
+  ns_SnapshotBegin(ai_Clock.year, ai_Clock.hour, ai_Clock.min);
+  ns_Details = 0;
+  ns_HashState(0);
+  ns_Details = details;
+  ns_SnapshotEndLine(line, size);
+}
+
 unsigned long long netsum_Minute(void) {
   unsigned long long total;
   LARGE_INTEGER a, b;

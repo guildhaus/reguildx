@@ -46,6 +46,17 @@ int ls_LoadNetworkGame(unsigned char *data, unsigned int size, char *own);
 /* the port's: the header of this machine's save name with its own view (the local trailer) in hd; its player's
    character, -1 when the save has no trailer or cannot be read */
 int ls_ReadOwnSave(char *name, LSHDR *hd);
+/* the port's snapshot (docs/saves.md): the game saved into memory as this machine's save, at a message point; a
+   malloc'd buffer of *size bytes, 0 when it cannot be written */
+unsigned char *ls_SnapshotWrite(unsigned int *size);
+/* the snapshot data (size bytes) loaded over the running game, whose session goes on: its message queues kept; 0
+   when it cannot be loaded */
+int ls_SnapshotLoad(unsigned char *data, unsigned int size);
+/* SNAPSHOTTEST=<n> on the command line: at the end of every n-th game minute's steps (cm.c cm_ExTime, where a
+   network save is written; a minute with a fight waits for the next without) the game writes its snapshot and loads
+   it in place, and traces whether the netsum state after the load is the state before ("snapshot: ...") */
+void ls_SnapshotConfigure(const char *cmd);
+void ls_SnapshotMinute(void);
 int ls_ReadSaveHeader(struct VFSFILE *f, LSHDR *h);    /* 0x51cee0 */
 int ls_LoadScene(struct VFSFILE *f);                   /* 0x51d2d0 */
 int ls_ReadObjects(struct VFSFILE *f);                 /* 0x51d3d0 */

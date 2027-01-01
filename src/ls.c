@@ -1300,6 +1300,118 @@ int ls_LoadNetworkGame(unsigned char *data, unsigned int size, char *own) {
   return ok;
 }
 
+#define LS_SNAPSHOT_MAX 0x4000000
+
+/* the save's path and header stay the game's: the menus' and the next save's */
+unsigned char *ls_SnapshotWrite(unsigned int *size) {
+  LSSAVE path = ls_stPathSave;
+  unsigned char *buf, *fit;
+  VFSFILE *f;
+  int ok, n;
+
+  *size = 0;
+  buf = (unsigned char *)malloc(LS_SNAPSHOT_MAX);
+  f = buf != 0 ? vfs_MemOpen(buf, LS_SNAPSHOT_MAX, "wn") : 0;
+  if (f == 0) {
+    free(buf);
+    return 0;
+  }
+  ok = ls_SaveGameTo(f, "snapshot", GAME_SOLO() ? 1 : 5);
+  n = vfs_fclose(f);
+  ls_stPathSave = path;
+  if (!ok || n <= 0 || n >= LS_SNAPSHOT_MAX) {
+    free(buf);
+    return 0;
+  }
+  fit = (unsigned char *)realloc(buf, (size_t)n);
+  *size = (unsigned int)n;
+  return fit != 0 ? fit : buf;
+}
+
+/* loads as a game's start does, outside the running game (ai_GameState 0): a scene loaded then draws no frame, which
+   would run the turns' ticks inside the load */
+int ls_SnapshotLoad(unsigned char *data, unsigned int size) {
+  LSSAVE path = ls_stPathSave;
+  LSHDR hd = ls_LoadedHeader;
+  unsigned char state = ai_GameState;
+  int ok;
+
+  main_FreeTownView();
+  anm_Alloc(); /* the animals' records name bodies the load deletes: it starts without animals, as a game's start */
+  ls_InSession = 1;
+  ai_GameState = 0;
+  ok = ls_LoadGameMemory(data, size);
+  ai_GameState = state;
+  ls_InSession = 0;
+  sv_SetupWeather(&ai_Clock, 0);
+  ls_stPathSave = path;
+  ls_LoadedHeader = hd;
+  return ok;
+}
+
+static int ls_SnapshotEvery, ls_SnapshotMinutes, ls_SnapshotDue;
+
+void ls_SnapshotConfigure(const char *cmd) {
+  const char *p = strstr(cmd, "SNAPSHOTTEST=");
+
+  if (p != 0)
+    ls_SnapshotEvery = atoi(p + strlen("SNAPSHOTTEST="));
+}
+
+/* the names of the parts (name=value) whose values differ between the summary lines a and b, which have the same
+   parts in the same order, into out; a and b are cut up */
+static void ls_PartsApart(char *a, char *b, char *out, int size) {
+  char *x, *y, *ctxA, *ctxB, *eq;
+  int used = 0;
+
+  out[0] = 0;
+  x = strtok_s(a, " \r\n", &ctxA);
+  y = strtok_s(b, " \r\n", &ctxB);
+  for (; x != 0 && y != 0; x = strtok_s(0, " \r\n", &ctxA), y = strtok_s(0, " \r\n", &ctxB)) {
+    eq = strchr(x, '=');
+    if (strcmp(x, y) == 0 || eq == 0 || used + (int)(eq - x) + 2 >= size)
+      continue;
+    used += sprintf(out + used, "%s%.*s", used != 0 ? " " : "", (int)(eq - x), x);
+  }
+}
+
+void ls_SnapshotMinute(void) {
+  static char before[0x800], after[0x800], apart[0x200];
+  LARGE_INTEGER t0, t1, t2, freq;
+  unsigned char *data;
+  unsigned int size;
+  int ok;
+
+  if (ls_SnapshotEvery <= 0)
+    return;
+  if (++ls_SnapshotMinutes % ls_SnapshotEvery == 0)
+    ls_SnapshotDue = 1;
+  if (!ls_SnapshotDue || cm_FightsRunning())
+    return;
+  ls_SnapshotDue = 0;
+  netsum_State(before, sizeof(before));
+  QueryPerformanceFrequency(&freq);
+  QueryPerformanceCounter(&t0);
+  data = ls_SnapshotWrite(&size);
+  QueryPerformanceCounter(&t1);
+  ok = data != 0 && ls_SnapshotLoad(data, size);
+  QueryPerformanceCounter(&t2);
+  free(data);
+  if (!ok) {
+    netsum_Trace("snapshot: year %d %02u:%02d: %s", ai_Clock.year, ai_Clock.hour, ai_Clock.min,
+                 data == 0 ? "cannot be written" : "cannot be loaded");
+    return;
+  }
+  netsum_State(after, sizeof(after));
+  ls_PartsApart(before, after, apart, sizeof(apart));
+  netsum_Trace("snapshot: year %d %02u:%02d: %u bytes, written in %.1f ms, loaded in %.1f ms; the state after the "
+               "load %s%s",
+               ai_Clock.year, ai_Clock.hour, ai_Clock.min, size,
+               (double)(t1.QuadPart - t0.QuadPart) * 1000.0 / (double)freq.QuadPart,
+               (double)(t2.QuadPart - t1.QuadPart) * 1000.0 / (double)freq.QuadPart,
+               apart[0] != 0 ? "differs from the state before in: " : "is the state before", apart);
+}
+
 /* the trailer's player and his view over the header hd's (the shared part's, ls_View) */
 static void ls_ApplyLocalHeader(LSHDR *hd) {
   memcpy(hd->first, ls_Local.first, sizeof(hd->first));

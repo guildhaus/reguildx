@@ -3053,6 +3053,46 @@ void main_StartGame(void) {
   cm_InitScenes();
   cm_RequestedSaveName[0] = 0; /* the port's: a save request still held (cm.c cm_ReleaseSave) was the last game's */
 }
+void main_FreeWeather(void) {
+  int i;
+
+  if (d3t_SnowfallCurrent != 0) {
+    d3t_FreeSnow(d3t_SnowfallCurrent);
+    d3t_SnowfallCurrent = 0;
+  }
+  if (d3t_RainCur != 0) {
+    d3t_DeleteRain(d3t_RainCur);
+    d3t_RainCur = 0;
+  }
+  if (d3_Sky != 0) {
+    for (i = 0; i < 6; i++) {
+      if (d3_SkyLevelsTable[i] != 0) {
+        d3sky_DeleteLayer(d3_Sky, d3_SkyLevelsTable[i]);
+        d3_SkyLevelsTable[i] = 0;
+      }
+    }
+    d3sky_Destroy(d3_Sky);
+    d3_Sky = 0;
+  }
+  d3_FogByDistance = 0;
+  if (d3t_SunRays != 0) {
+    d3t_RemoveSunRays(d3t_SunRays);
+    d3t_SunRays = 0;
+  }
+  d3t_CamMove = 0;
+}
+
+void main_FreeTownView(void) {
+  d2_QuadCount = 0;
+  sv_ClearNamePlates();
+  evt_UnloadAll();
+  if (snd_SfxEnabled != 0) {
+    snd_ClearQueue();
+    d3snd_DetachAll();
+  }
+  main_FreeWeather();
+}
+
 /* 0x537f40, "end of a game": the reverse of 0x537de0: plates / hints cleared, the tick callback removed, the sound banks and the weather emitters (0x76061c / 0x760618 / the sky layers 0x760620 ..) freed, the
    modules shut down (0x4b1e40, 0x4b39f0, 0x53d590 / 0x53d9b0 / 0x53d5d0, sv's 0x5223c0, 0x503e80, 0x4fe7f0 / 0x4fe830, the objects 0x1468ae0 ..), and the selection state cleared */
 
@@ -3102,30 +3142,7 @@ void main_EndGame(void) {
     if (ch_List[i] != 0)
       ch_Delete(ch_List[i]);
   }
-  if (d3t_SnowfallCurrent != 0) {
-    d3t_FreeSnow(d3t_SnowfallCurrent);
-    d3t_SnowfallCurrent = 0;
-  }
-  if (d3t_RainCur != 0) {
-    d3t_DeleteRain(d3t_RainCur);
-    d3t_RainCur = 0;
-  }
-  if (d3_Sky != 0) {
-    for (i = 0; i < 6; i++) {
-      if (d3_SkyLevelsTable[i] != 0) {
-        d3sky_DeleteLayer(d3_Sky, d3_SkyLevelsTable[i]);
-        d3_SkyLevelsTable[i] = 0;
-      }
-    }
-    d3sky_Destroy(d3_Sky);
-    d3_Sky = 0;
-  }
-  d3_FogByDistance = 0;
-  if (d3t_SunRays != 0) {
-    d3t_RemoveSunRays(d3t_SunRays);
-    d3t_SunRays = 0;
-  }
-  d3t_CamMove = 0;
+  main_FreeWeather();
   init_FreeScenes();
   ai_FreePicture();
   anm_Free();
@@ -5490,6 +5507,7 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   main_NetStart = net;
   netsum_Configure(cmd); /* the port's: NETSUM / NETSUMDETAIL / NETSUM="prefix" (netsum.h) */
   worldguard_Configure(cmd);
+  ls_SnapshotConfigure(cmd);
   /* the port's test hooks: TESTPLAYER=<file>, the scripted test player (testplay.h; its setups' TESTSETUP is the
      host's word, which the session reads and hands to every machine: tp_SetupsOn); DIRECTSTART, the direct single
      player start (main_DirectStart, which nothing set), for a test of a single player game without the menus */

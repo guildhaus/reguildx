@@ -4,7 +4,7 @@
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
 //! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--view-chaos K=SEED] [--rejoin N]
-//! [game arguments...]`
+//! [--snapshot-test K=N] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -75,6 +75,12 @@
 //! World (docs/lockstep.md). Each player's changes are counted by kind (reportViewChaos); one that made none, or that
 //! sent a message while making one ("viewchaos: sent"), fails the run. A message a change causes later is not traced:
 //! the logs' check finds what it does. A script's line not as expected is only reported (checkScripts). Repeatable.
+//!
+//! --snapshot-test K=N makes player k's game write its snapshot into memory at the end of every N-th game minute's
+//! steps and load it in place (SNAPSHOTTEST=, include/ls.h); repeatable. Each player's snapshots are printed from its
+//! trace (reportSnapshots): the size, the times and the netsum parts the load did not bring back. One that could not
+//! be written or loaded, or a player that made none, fails the run. With every player's, the logs agree when the
+//! load acts alike on every machine; with one player's, when it brings back every part.
 //!
 //! --netstats K shows player k's network overview from the start (NETSTATS, include/netstats.h), which then writes
 //! its lines to the trace every 10 s; repeatable. The last of them is printed at the end (reportNetstats), and a
@@ -259,6 +265,8 @@ const Options = struct {
     crash_stack: [max_players]?u32 = @splat(null),
     /// --anim-test K=N: player k's ANIMTEST= (include/netrec.h)
     anim_test: [max_players]?u32 = @splat(null),
+    /// --snapshot-test K=N: player k's SNAPSHOTTEST= (include/ls.h)
+    snapshot_test: [max_players]?u32 = @splat(null),
     /// --view-chaos K=SEED: player k's VIEWCHAOS= (include/viewchaos.h)
     view_chaos: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
@@ -423,6 +431,11 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const v = playerNumber(args[i]) orelse return error.BadAnimTest;
             if (v.n == 0) return error.BadAnimTest;
             o.anim_test[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--snapshot-test") and has_value) {
+            i += 1;
+            const v = playerNumber(args[i]) orelse return error.BadSnapshotTest;
+            if (v.n == 0) return error.BadSnapshotTest;
+            o.snapshot_test[v.k] = v.n;
         } else if (std.mem.eql(u8, a, "--drop") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadDrop;
@@ -648,6 +661,7 @@ fn startGame(
     if (o.crash_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHTEST={d}", .{n}));
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
     if (o.anim_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "ANIMTEST={d}", .{n}));
+    if (o.snapshot_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "SNAPSHOTTEST={d}", .{n}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (o.view_chaos[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "VIEWCHAOS={d}", .{seed}));
     if (o.rejoin) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "REJOIN={d}", .{n}));
@@ -946,6 +960,7 @@ fn run(
     try reportFrames(io, arena, dir, games.items, out);
     const netstats_code = try reportNetstats(io, arena, dir, games.items, &o, out);
     const chaos_code = try reportViewChaos(io, arena, dir, games.items, &o, out);
+    const snapshot_code = try reportSnapshots(io, arena, dir, games.items, &o, out);
     const draw_code = try reportDrawLogs(io, gpa, dir, games.items, out);
     const region_code = try reportAi(io, arena, dir, games.items, out);
     const script_code = try checkScripts(io, arena, dir, games.items, &o, out);
@@ -961,7 +976,7 @@ fn run(
     const checks = @max(net_checks, unframed_code, netstats_code, chaos_code, draw_code, region_code, save_code);
     // a game the machine ended is to be run again, whatever else its end left
     if (end_code == environment_code) return end_code;
-    return @max(log_code, checks, load_code, script_code, end_code, crash_code);
+    return @max(log_code, checks, load_code, script_code, end_code, crash_code, snapshot_code);
 }
 
 /// the network saves' folder in the run directory (Gamedata\network, the vfs root Resources)
@@ -1585,6 +1600,31 @@ fn reportNetstats(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *c
     return code;
 }
 
+/// Each --snapshot-test player's snapshots, from its trace (src/ls.c ls_SnapshotMinute): 1 when one could not be
+/// written or loaded, or the player made none
+fn reportSnapshots(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    const marker = "snapshot: ";
+    var code: u8 = 0;
+    for (games, 0..) |g, k| {
+        if (o.snapshot_test[k] == null) continue;
+        const name = try std.fmt.allocPrint(arena, "nettrace-{d}.log", .{g.pid});
+        const text = readOptional(io, arena, dir, name) orelse "";
+        var n: usize = 0;
+        var at: usize = 0;
+        while (std.mem.indexOfPos(u8, text, at, marker)) |m| : (at = m + marker.len) {
+            const line = lineAt(text[m + marker.len ..]);
+            try out.print("netsim: player {d}'s snapshot {s}\n", .{ k, line });
+            if (std.mem.indexOf(u8, line, "cannot be") != null) code = 1;
+            n += 1;
+        }
+        if (n == 0) {
+            try out.print("netsim: player {d} made no snapshot\n", .{k});
+            code = 1;
+        }
+    }
+    return code;
+}
+
 /// Each --view-chaos player's changes by kind, from its trace: 1 when one made none or sent a message while making one
 fn reportViewChaos(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
     const kinds = [_][]const u8{ "scroll", "zoom", "turn", "camera to", "panel", "visit", "left", "window", "options" };
@@ -2079,6 +2119,15 @@ test "parseOptions takes a player's animation test" {
     try std.testing.expectEqual(@as(?u32, null), o.anim_test[0]);
     try std.testing.expectEqual(@as(?u32, 50), o.anim_test[1]);
     try std.testing.expectError(error.BadAnimTest, parseOptions(arena.allocator(), &.{ "--anim-test", "1=0" }));
+}
+
+test "parseOptions takes a player's snapshot test" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--snapshot-test", "1=60" });
+    try std.testing.expectEqual(@as(?u32, null), o.snapshot_test[0]);
+    try std.testing.expectEqual(@as(?u32, 60), o.snapshot_test[1]);
+    try std.testing.expectError(error.BadSnapshotTest, parseOptions(arena.allocator(), &.{ "--snapshot-test", "1=0" }));
 }
 
 test "parseOptions takes a player's crash tests" {

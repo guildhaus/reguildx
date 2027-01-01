@@ -56,6 +56,8 @@ unsigned long long netsum_Minute(void);
    <prefix>-p<player>.<name>.log and .detail, one minute's line named by the clock's minute with every field of every
    entry, which netsum-diff compares as a log's; the minutes' sums, lines and detail values are left as they were */
 void netsum_Snapshot(const char *name);
+/* the state hashed as at a minute, now, without any file: its summary line into line, at most size bytes */
+void netsum_State(char *line, int size);
 /* a sim step done (sv_SimTick): in a network game, the town bodies' places and angles into the tick ring
    (netsumfmt.h ns_TickBegin), which a desync record writes as netsum-p<k>.ticks */
 void netsum_Tick(void);
