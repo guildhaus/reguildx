@@ -2263,6 +2263,8 @@ static void ls_MakePuppet(int i) {
       cart->mask = 1;
       init_HookObject(cart, o, 1);
       if (ch->anim.carting) {
+        /* the attach put the cart behind the body anew */
+        ch->anim.cart = rec.anim.cart;
         d3_SetObjectPos(cart, d3_WorldVec(&ch->anim.cart.pos));
         d3_SetObjectRot(cart, d3_WorldVec(&ch->anim.cart.rot));
         ch_Puppet(ch)->transport->pos = *d3_WorldVec(&ch->anim.cart.bodyPos);
