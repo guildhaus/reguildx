@@ -388,7 +388,7 @@ void anm_UpdateCat(ANMREC *a) {
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
 
-  if (ANM_BODY(a)->anim != 0)
+  if (CH_ACTIONS(ANM_BODY(a)) != 0)
     return;
   if (util_Random(100) > 0x1e) {
     if (a->kind == 0) {
@@ -423,7 +423,7 @@ void anm_UpdateSheep(ANMREC *a) {
   D3VECTOR4 pts[8];
   D3VECTOR4 *p;
 
-  if (ANM_BODY(a)->anim != 0)
+  if (CH_ACTIONS(ANM_BODY(a)) != 0)
     return;
   if (util_Random(100) > 0x14) {
     if (util_Random(100) > 0x32)

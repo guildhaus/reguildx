@@ -2550,21 +2550,36 @@ int ls_ReadCharacters(VFSFILE *f) {
    0x10013) and +0x1e8 (from 0x1005a), the flags &= 0xdffb, then the reference index read last goes to +0x12c (0x51e900
    turns it into a pointer). Returns the record */
 
+/* what a loaded body's record held for its load alone, by the body's slot: its angles, its sit animation's name and
+   its owner's id, then the owner (an AICHAR or an AIOBJ) */
+typedef struct LSBODYLOAD {
+  D3VECTOR rot;
+  char sitAnim[0x40];
+  void *owner;
+} LSBODYLOAD;
+
+static LSBODYLOAD ls_BodyLoads[CH_MAX];
+
 struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   int id;
   CHARACTER *c;
+  LSBODYLOAD *l;
+  D3VECTOR4 pos;
   char b;
 
   LS_R(&id, 4)
   c = ch_AllocAt(id);
+  l = &ls_BodyLoads[c->id];
+  memset(l, 0, sizeof(*l));
   LS_R(c->name, 0x20)
   LS_R(&c->group, 4)
   LS_R(&c->scriptGroup, 4)
   LS_R(&c->flags, 2)
   LS_R(c->fullname, 0x30)
   LS_R(c->body, 0x40)
-  LS_R(&c->pos, 0x10)
-  LS_R(&c->rot, 0xc)
+  LS_R(&pos, 0x10)
+  c->pos = pos.v;
+  LS_R(&l->rot, 0xc)
   LS_R(&b, 1)
   if (b == 1)
     ch_SetFlag(c, CH_HIDDEN, 1);
@@ -2572,8 +2587,8 @@ struct CHARACTER *ls_ReadCharacter(VFSFILE *f) {
   if (ls_Version >= 0x10013)
     LS_R(c->handObject, 0x40)
   if (ls_Version >= 0x1005a)
-    LS_R(c->sitAnim, 0x40)
-  c->owner = (void *)id;
+    LS_R(l->sitAnim, 0x40)
+  l->owner = (void *)id;
   c->flags &= ~(CH_PAUSED | CH_IDLE_ATTACHED);
   return c;
 }
@@ -2628,12 +2643,12 @@ int ls_ReadSceneRecords(VFSFILE *f) {
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     ch = ls_ReadCharacter(f);
-    ch->owner = gm_FindChar((int)ch->owner);
+    ls_BodyLoads[ch->id].owner = gm_FindChar((int)ls_BodyLoads[ch->id].owner);
   }
   LS_R(&n, 4)
   for (i = 0; i < n; i++) {
     ch = ls_ReadCharacter(f);
-    ch->owner = gm_Query(0, 2, 7, 1, (int)ch->owner);
+    ls_BodyLoads[ch->id].owner = gm_Query(0, 2, 7, 1, (int)ls_BodyLoads[ch->id].owner);
   }
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
@@ -2656,7 +2671,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       sprintf(file, "*%s.bgf", buf);
       strupr(file);
       if (vfs_GetPath(file, vfs_Root, vfs_Root, path) == 0) {
-        c = ch->owner;
+        c = ls_BodyLoads[i].owner;
         c->ownName[0] = 0;
         strcpy(ch->fullname, gm_CharNameRecord(c->id)->name);
         u = strrchr(ch->fullname, '_');
@@ -2675,15 +2690,15 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         continue;
       if (ch->handObject[0] != 0)
         ch_SetHandObject(ch, 2, ch->handObject);
-      if (ch->sitAnim[0] != 0) {
-        u = strrchr(ch->sitAnim, '_');
+      if (ls_BodyLoads[i].sitAnim[0] != 0) {
+        u = strrchr(ls_BodyLoads[i].sitAnim, '_');
         if (u != 0)
           *u = 0;
-        ch_SetSitAnim(ch, ch->sitAnim);
+        ch_SetSitAnim(ch, ls_BodyLoads[i].sitAnim);
       }
-      c = ch->owner;
+      c = ls_BodyLoads[i].owner;
       if (c != 0 && c >= &ai_Chars[0] && c < &ai_Chars[768]) {
-        d3_SetObjectRot(ch->obj, &ch->rot);
+        d3_SetObjectRot(ch->obj, &ls_BodyLoads[i].rot);
         sprintf(ch->obj->name, "sp_%i", c->netId);
         ch->obj->owner = c;
         ch->obj->pickId = c->id | 0x3000000;
@@ -2691,17 +2706,17 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         if (c->job != 0)
           c->jobKind = he_JobKind(c->job);
         cm_UpdateHandObject(c);
-      } else if (ch->owner != 0) {
+      } else if (c != 0) {
         o = (AIOBJ *)c;
         init_HookObject(ch->obj, o, 1);
         sprintf(ch->obj->name, "sp_%i", o->objId);
         AI_OBJ_VIEW(o)->sceneObj = ch;
         if (o->proto == ob_KARREN)
-          cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_klein");
+          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_klein");
         else if (o->proto == ob_KARREN_MITTEL)
-          cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_mittel");
+          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_mittel");
         else if (o->proto == ob_KARREN_GROSS)
-          cart = d3_CreateObject(0, &ch->pos, &ch->rot, "ob_KARREN_GROSS");
+          cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_GROSS");
         else
           cart = 0;
         if (cart != 0) {

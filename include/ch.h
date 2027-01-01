@@ -22,11 +22,6 @@ struct PATHOUT;
 #define CH_LOCAL_MAX 256
 #define CH_MAX (CH_SHARED_MAX + CH_LOCAL_MAX)
 
-typedef struct CHANIM { /* what CHARACTER.anim points to */
-  char
-      name[0x10]; /* name[9] == '-': the animation moves the character itself */
-} CHANIM;
-
 struct CHACTION;
 
 typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
@@ -37,12 +32,9 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
   int scriptGroup; /* 0x30, the group of the script that created / moved the character (chc.c) */
   D3OBJECT *obj; /* 0x34, the body */
-  D3VECTOR
-  pos; /* 0x38, the place ch_CreateMesh puts the body at (saved, ls_ReadCharacter) */
-  char pad044[0x4];
-  D3VECTOR rot;    /* 0x48, its angles (d3_SetObjectRot, ls_ReadSceneRecords) */
-  D3VECTOR offset; /* 0x54, added to the body position */
-  char pad060[0x4];
+  /* 0x38, the place a load gave the body (ls_ReadCharacter), 0 after a move; a walk to the body reads it
+     (ch_GetNewPath) */
+  D3VECTOR pos;
   D3OBJECT *
       rightHand; /* 0x64, the object in the right hand (ch_SetHandObject hand 2, ch_SetVisible) */
   D3OBJECT *
@@ -60,7 +52,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   signed char nextloops;   /* 0x84 */
   signed char
       lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
-  char pad086[0x2];
   D3SCENE *scene; /* 0x88 */
   unsigned short flags; /* 0x8c, the CH_* bits below: ch_Flag, ch_SetFlag */
   unsigned char
@@ -68,24 +59,13 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
                        sets it to 4 after a path was built around blockers, ch_NextWaypoint
                        decrements it per cell and clears contacts when it reaches 0; > 0
                        suppresses a new path search */
-  char pad08f;
   struct CHCONTACT { /* 0x90, characters met on the way (worker ch4) */
     struct CHARACTER *ch;
     int flags; /* ch_GetNewPath result */
   } contacts[16];
-  unsigned char
-      pathState; /* 0x110, cleared when a walk action's path search fails (reasoned: the only
-                    access the image has, ch_InitWalk) */
-  char pad111[0x13];
   struct CHTRANSPORT *
       transport; /* 0x124, the transport object the character moves with (ch_AttachTransport) */
-  union {                     /* 0x128 */
-    CHANIM *anim;             /* the animation file in use */
-    struct CHACTION *actions; /* the action queue of the character */
-  };
-  void *
-      owner; /* 0x12c, the game record the character shows: an AICHAR of ai_Chars or an
-                AIOBJ (a cart); the save keeps its id (ls_ReadSceneRecords) */
+  struct CHACTION *actions; /* 0x128, the action queue of the character */
   char body[0x40]; /* 0x130, the part of the name after the last but one '_' */
   char fullname[0x30]; /* 0x170 */
   float
@@ -97,8 +77,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
                      character is (0.5 minimum) and raised again by 0.01 per walk update */
   char handObject
       [0x40]; /* 0x1a8, the model in the right hand (ch_SetHandObject hand 2 on load) */
-  char sitAnim
-      [0x40]; /* 0x1e8, the sit animation (ch_SetSitAnim on load, cut at its last '_') */
   void (*onDelete)(
       struct CHARACTER *
           ch); /* 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
@@ -107,14 +85,12 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   unsigned char
       texSet; /* 0x23a, the body's texture set (gm_SelectModelVariant: the owner's id modulo the
                  mesh's set count), selected again when the character changes scene */
-  char pad23b;
   int familySlot; /* 0x23c, the family-choose slot the character was placed at (0 .. 5,
                      main_ChooseFamily), -1: not placed */
   unsigned char
       pathType; /* 0x240, the path_Find unit type (selects the terrain cost table
                    path_Terrain[type] for this character; all three readers pass it
                    straight to path_Find's type argument) */
-  char pad241[0x3];
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
                    only: the original wrote it into the owner's AICHAR.picture */
   int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
@@ -137,7 +113,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   struct {
     unsigned short flags;
     signed char lastActionFrame;
-    unsigned char contactSteps, pathState;
+    unsigned char contactSteps;
     float speedScale;
     struct CHCONTACT contacts[16];
     char hands[3][0x40]; /* the names of the objects in the left and right hand and on the head, "" none */

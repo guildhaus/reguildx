@@ -309,7 +309,7 @@ void ch_SyncObjectOffsets(void) {
   for (i = 0; i < CH_MAX; i++) {
     ch = ch_List[i];
     if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY)))
-      d3_SetObject078(ch->obj, &ch->offset);
+      d3_SetObject078(ch->obj, &d3_Origin.v);
   }
 }
 /* 0x402800, moves every dirty character of the default scene to its object position plus its offset and clears
@@ -324,13 +324,13 @@ void ch_UpdatePositions(void) {
     ch = ch_List[i];
     /* the port's: a fight's body (flag 0x8000) on every machine, the original's fight being the shown scene */
     if (ch && ch_Flag(ch, CH_DIRTY) && (ch->scene == d3_DefaultScene || ch_Flag(ch, CH_FIGHT_BODY))) {
-      pos.x = ch->obj->pos.x + ch->offset.x;
-      pos.y = ch->obj->pos.y + ch->offset.y;
-      pos.z = ch->obj->pos.z + ch->offset.z;
-      if (ch->anim) {
-        if (ch->anim->name[9] != '-')
-          ch_SetPos(ch, &pos.v, 0);
-      } else
+      /* the original added the body's offset, which nothing set: + 0 makes a -0 0 */
+      pos.x = ch->obj->pos.x + 0.0f;
+      pos.y = ch->obj->pos.y + 0.0f;
+      pos.z = ch->obj->pos.z + 0.0f;
+      /* the original read the queue head through a union as an animation's name, its byte 9: the count's second
+         byte of the head action here */
+      if (!CH_ACTIONS(ch) || (char)(CH_ACTIONS(ch)->count >> 8) != '-')
         ch_SetPos(ch, &pos.v, 0);
       ch_SetFlag(ch, CH_DIRTY, 0);
     }
@@ -2309,7 +2309,6 @@ static void ch_PresStop(CHARACTER *ch) {
   }
   ch->lastActionFrame = ch->presSaved.lastActionFrame;
   ch->contactSteps = ch->presSaved.contactSteps;
-  ch->pathState = ch->presSaved.pathState;
   ch->speedScale = ch->presSaved.speedScale;
   memcpy(ch->contacts, ch->presSaved.contacts, sizeof ch->contacts);
 }
@@ -2331,7 +2330,6 @@ static void ch_UpdatePres(CHARACTER *ch) {
     ch->presSaved.flags = ch->flags;
     ch->presSaved.lastActionFrame = ch->lastActionFrame;
     ch->presSaved.contactSteps = ch->contactSteps;
-    ch->presSaved.pathState = ch->pathState;
     ch->presSaved.speedScale = ch->speedScale;
     memcpy(ch->presSaved.contacts, ch->contacts, sizeof ch->contacts);
     for (i = 0; i < 3; i++) {
@@ -4067,7 +4065,6 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   ch_Path.xy = ch_achPathnameBuf;
   ch_Path.max = 0x200;
   if (path_Find(&ch_Path, h, x, z, ox, oz, ch->pathType) == 0xffff) {
-    ch_ActBody(a)->pathState = 0;
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
     if (CH_WALK_PATH(a)) {
