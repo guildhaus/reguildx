@@ -582,7 +582,7 @@ void init_LoadObjectScene(int n) {
         o = *q;
         if (o != 0 && o->scene == &d3_Scenes_afa5[uni]) {
           if (d3_VecEqual(&o->pos, &d3_Origin.v, 0.5f) != 0) {
-            if ((d = ch_SpotObject(o)) != 0 || (o->transport != 0 &&
+            if ((d = ch_SpotObject(o)) != 0 || (ch_Puppet(o)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
                 ((d = d3_FindObject(0, 0x100, 0, "dummy_EINGANG")) != 0 ||
@@ -729,7 +729,7 @@ void init_LoadBuildingScene(int k) {
         co = *q;
         if (co != 0 && co->scene == &d3_Scenes_afa5[cls]) {
           if (d3_VecEqual(&co->pos, &d3_Origin.v, 0.5f) != 0) {
-            if ((d = ch_SpotObject(co)) != 0 || (co->transport != 0 &&
+            if ((d = ch_SpotObject(co)) != 0 || (ch_Puppet(co)->transport != 0 &&
                  (d = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER")) != 0) ||
                 (d = ch_FindDummy()) != 0 ||
                 ((d = d3_FindObject(0, 0x100, 0, "dummy_EINGANG")) != 0 ||
@@ -4255,8 +4255,8 @@ void init_AfterTownLoad(void) {
     do {
       if (AI_SCENE(c) != 0) {
         if (d3t_SceneIndex(AI_SCENE(c)->scene) == 0 && AI_SCENE(c)->group == -1) {
-          if (AI_SCENE(c)->obj->info == 0 ||
-              (AI_SCENE(c)->lowPolyBody != 0 && AI_SCENE(c)->lowPolyBody->info == 0)) {
+          if (CH_OBJ(AI_SCENE(c))->info == 0 ||
+              (ch_Puppet(AI_SCENE(c))->lowPolyBody != 0 && ch_Puppet(AI_SCENE(c))->lowPolyBody->info == 0)) {
             ch_InflateModel(AI_SCENE(c));
             inflated++;
           }

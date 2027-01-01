@@ -1611,18 +1611,18 @@ CHARACTER *main_PlaceFamilyModel(char *dummy, char *model, int k) {
     dir.z = 0;
     d3_DirToWorld(o, &d3_ZAxis.v, &loc);
     dir.y = d3_VecAngle(&d3_ZAxis.v, &loc);
-    d3_SetObjectRot(ch->obj, &dir);
+    d3_SetObjectRot(CH_OBJ(ch), &dir);
     ch_PlaceOnGround(ch, 0);
-    ch->obj->owner = ch;
-    d3_UpdateObject(ch->obj, 1);
+    CH_OBJ(ch)->owner = ch;
+    d3_UpdateObject(CH_OBJ(ch), 1);
     ch_PreloadAnims(ch, 1, "bewegung/gehen");
-    ch->obj->pickId = 0;
+    CH_OBJ(ch)->pickId = 0;
     ch->walkSpeed = 0.7f;
     ch_Puppet(ch)->familySlot = -1;
     ch->group = 1;
     ch->pathType = 4;
     sv_RegisterNamePlate(
-        (char *)ch->obj,
+        (char *)CH_OBJ(ch),
         txt_Ptrs[TXT_M0_PERSOENLICH_CHARAKTER_LISTE_BERUFSGRUPPEN + k], 0);
   }
   return ch;
@@ -1909,7 +1909,7 @@ int main_ChooseModel(int job) {
         obj = ch_Create(cur, &pos.v);
         ch_PlaceAtObject(obj, dummy);
         ch_SetVisible(obj, 0);
-        obj->obj->objectFlags &= ~D3OF_SHADOWCASTER;
+        CH_OBJ(obj)->objectFlags &= ~D3OF_SHADOWCASTER;
         ch_SetFlag(obj, CH_WALKING, 1);
         ch_AddAction(obj, 0x38, 1);
         shown = idx;

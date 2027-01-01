@@ -195,9 +195,9 @@ void ai_ApplyGfxOptions(void) {
   for (i = 0; i < 0x300; i++) {
     c = ch_List[i];
     if (c != 0 && c->scene == d3_Scenes_afa5)
-      c->obj->objectFlags =
-          ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ c->obj->objectFlags) & D3OF_SIMPLESHADOW) ^
-          c->obj->objectFlags;
+      CH_OBJ(c)->objectFlags =
+          ((ch_ShadowEnabled << D3OF_SIMPLESHADOW_SH ^ CH_OBJ(c)->objectFlags) & D3OF_SIMPLESHADOW) ^
+          CH_OBJ(c)->objectFlags;
   }
   ch_SetLowPoly(ai_GfxCharDetail);
   sv_CameraHeightNear = sv_CameraLimits[ai_GfxCameraLimits * 2];

@@ -1560,7 +1560,7 @@ void gm_SelectModelVariant(AICHAR *o) {
 
   v = 0;
   if (o != 0 && (m = AI_SCENE(o)) != 0) {
-    surf = &m->obj->material->surf[0];
+    surf = &CH_OBJ(m)->material->surf[0];
     ops = surf->mesh;
     if (m->scene != d3_Scenes_afa5) {
       if ((int)ops->nsets <= 4)
@@ -1570,7 +1570,7 @@ void gm_SelectModelVariant(AICHAR *o) {
       ch_Puppet(m)->texSet = (unsigned char)v;
     }
     if (ch_CurrentGroup == m->group)
-      d3if_SelectTextureSet(m->obj, surf, (unsigned char)v, 1);
+      d3if_SelectTextureSet(CH_OBJ(m), surf, (unsigned char)v, 1);
   }
 }
 /* 0x4fb620, fills the four head numbers (+0x34 .. +0x40) of a head table record whose first is still 0xff: from the name (+4) split at the last '_' into name and suffix, the icon "%s_HEAD%i_%s_ICON.bmp" (or "%s_HEAD%i_ICON.bmp") is looked up in the icon names 0x6f1b94 (0x30 bytes each, 0x6f1b90 of them) for head 0 .. 3 */
@@ -1723,7 +1723,7 @@ void gm_ShowHeadIcon(AICHAR *c) {
   m = AI_SCENE(c);
   if (m == 0 || gm_IconNames == 0 || m->scene == d3_Scenes_afa5)
     return;
-  surf = &m->obj->material->surf[0];
+  surf = &CH_OBJ(m)->material->surf[0];
   ops = surf->mesh;
   set = surf->texSet;
   for (i = 0; i < ops->ntex; i++) {
@@ -1801,11 +1801,11 @@ CHARACTER *gm_CreateCharModel(AICHAR *c, int scene, D3VECTOR *p, D3VECTOR *ori,
     m = ch_Create(name, &pos.v);
     AI_SCENE(c) = m;
     if (m != 0) {
-      sprintf(m->obj->name, "sp_%i", c->netId);
-      AI_SCENE(c)->obj->owner = c;
-      AI_SCENE(c)->obj->pickId = c->id | 0x3000000;
+      sprintf(CH_OBJ(m)->name, "sp_%i", c->netId);
+      CH_OBJ(AI_SCENE(c))->owner = c;
+      CH_OBJ(AI_SCENE(c))->pickId = c->id | 0x3000000;
       if (ori != 0)
-        d3_SetObjectRot(AI_SCENE(c)->obj, ori);
+        d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), ori);
       gm_SelectModelVariant(c);
       gm_ShowHeadIcon(c);
     }

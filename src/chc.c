@@ -63,14 +63,14 @@ int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy, char **name) {
   ch = ch_Create(*mesh, &pos.v);
   if (ch) {
     strcpy(ch->name, *name);
-    strcpy(ch->obj->name, *name);
+    strcpy(CH_OBJ(ch)->name, *name);
     rot.x = 0.0f;
     rot.y = 0.0f;
     rot.z = 0.0f;
     d3_DirToWorld(*dummy, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-    d3_SetObjectRot(ch->obj, &rot);
-    d3_SetObjectPos(ch->obj, &pos.v);
+    d3_SetObjectRot(CH_OBJ(ch), &rot);
+    d3_SetObjectPos(CH_OBJ(ch), &pos.v);
     ch->scriptGroup = evt_Cur->group;
     ch->local = ch_Display();
   } else
@@ -236,9 +236,9 @@ void chc_AniSoundCB(CHACTION *a) {
 
   if (snd) {
     if (d3_Terrain)
-      d3snd_PlayAt(snd, ch->obj, 0x7f, 3000.0f);
+      d3snd_PlayAt(snd, CH_OBJ(ch), 0x7f, 3000.0f);
     else
-      d3snd_PlayAt(snd, ch->obj, 0x7f, 1000.0f);
+      d3snd_PlayAt(snd, CH_OBJ(ch), 0x7f, 1000.0f);
   }
 }
 /* 0x40bfc0, PlayAnimationSound(ch, name, n, frame, sound): queues the animation name n times and plays
@@ -666,7 +666,7 @@ int chc_DummyBlocked(D3OBJECT **dummy, int *dist) {
   for (; i < CH_MAX; i++) {
     if (ch_List[i] && ch_List[i]->scene == d3_DefaultScene &&
         ch_List[i]->group == group) {
-      if (d3_VecEqual(&ch_List[i]->obj->pos, &pos.v, (float)*dist)) {
+      if (d3_VecEqual(&CH_OBJ(ch_List[i])->pos, &pos.v, (float)*dist)) {
         found = ch_List[i];
         break;
       }
@@ -701,14 +701,14 @@ int chc_LookAtCharacter(CHARACTER **ch, CHARACTER **target) {
   float angle;
 
   if (*ch && *target) {
-    angle = d3_YawTo((*ch)->obj, &(*target)->obj->pos);
+    angle = d3_YawTo(CH_OBJ((*ch)), &CH_OBJ((*target))->pos);
     rot.x = 0.0f;
     rot.y = angle;
     rot.z = 0.0f;
-    d3_UnwrapAngles(&rot, &(*ch)->obj->rotation, &a, &b);
-    rot.x += (*ch)->obj->rotation.x;
-    rot.y += (*ch)->obj->rotation.y;
-    rot.z += (*ch)->obj->rotation.z;
+    d3_UnwrapAngles(&rot, &CH_OBJ((*ch))->rotation, &a, &b);
+    rot.x += CH_OBJ((*ch))->rotation.x;
+    rot.y += CH_OBJ((*ch))->rotation.y;
+    rot.z += CH_OBJ((*ch))->rotation.z;
     ch_AddAction(*ch, 7, (int)(angle * 57.295776f), 0);
     return 0;
   }
@@ -724,7 +724,7 @@ int chc_LookAtObject(CHARACTER **ch, D3OBJECT **obj) {
 
   if (*ch && *obj) {
     d3_PointToWorld(*obj, &(*obj)->pos, &pos.v);
-    angle = d3_YawTo((*ch)->obj, &pos.v);
+    angle = d3_YawTo(CH_OBJ((*ch)), &pos.v);
     ch_AddAction(*ch, 7, (int)(angle * 57.295776f), 0);
     return 0;
   }
@@ -747,7 +747,7 @@ int chc_SetCharacterToDummy(CHARACTER **ch, D3OBJECT **dummy) {
     rot.z = 0.0f;
     d3_DirToWorld(*dummy, &d3_ZAxis.v, &dir);
     rot.y = d3_VecAngle(&d3_ZAxis.v, &dir);
-    d3_SetObjectRot((*ch)->obj, &rot);
+    d3_SetObjectRot(CH_OBJ((*ch)), &rot);
     return 0;
   }
   evt_Error(evt_Cur, evt_Cur->pc,
@@ -773,7 +773,7 @@ int chc_GetCharacterSubObjectHandle(CHARACTER **ch, char **name) {
               "GetCharacterSubObjectHandle(): invalid character");
     return 0;
   }
-  return (int)d3_FindObject((*ch)->obj, 0x140, 0, *name);
+  return (int)d3_FindObject(CH_OBJ((*ch)), 0x140, 0, *name);
 }
 /* 0x40d060, SetCharacterStepSample(name): sets the step sound sample name (ch_StepSample); always 1 */
 
@@ -825,9 +825,9 @@ int chc_SetCharacterTransperancy(CHARACTER **ch, int *alpha) {
   memset(&f, 0, sizeof(f));
   f.s.f0 = 0;
   f.s.alpha = *alpha;
-  d3_SetObjectAlpha((*ch)->obj, (*ch)->obj->info, f.f);
-  if ((*ch)->transport)
-    d3_SetObjectAlpha((*ch)->transport->obj, (*ch)->transport->obj->info, f.f);
+  d3_SetObjectAlpha(CH_OBJ((*ch)), CH_OBJ((*ch))->info, f.f);
+  if (ch_Puppet((*ch))->transport)
+    d3_SetObjectAlpha(ch_Puppet((*ch))->transport->obj, ch_Puppet((*ch))->transport->obj->info, f.f);
   return 0;
 }
 /* 0x40d1e0, CharacterSitsDown(ch): 1 when the character's sit flag (flags byte 0x10) is set, else 0 (also 0 after an error) */

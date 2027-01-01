@@ -1744,7 +1744,7 @@ int sv_IsAtDoor(AICHAR *g, AIBLD *o) {
     else
       d3_PointToWorld((D3OBJECT *)AI_BLD_VIEW((o))->object, &((D3OBJECT *)AI_BLD_VIEW((o))->object)->pos,
                       &pos.v);
-    if (ch_InTown(dst) && d3_VecEqual(&dst->obj->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
+    if (ch_InTown(dst) && d3_VecEqual(&CH_OBJ(dst)->pos, &pos.v, 750.0f) != 0 && dst->actions == 0)
       return 1;
   }
   if (dst != 0 && dst->group == o->id)
@@ -1777,7 +1777,7 @@ int sv_IsCartAtDoor(AIOBJ *g, AIBLD *o) {
                         &((D3OBJECT *)AI_BLD_VIEW((o))->object)->pos, &pos.v);
         r = 3250.0f;
       }
-      if (d3_VecEqual(&dst->obj->pos, &pos.v, r) != 0)
+      if (d3_VecEqual(&CH_OBJ(dst)->pos, &pos.v, r) != 0)
         return 1;
     }
   }
@@ -3477,7 +3477,7 @@ void sv_ColourBanners(int c) {
           (ch->kind == AICHAR_COMPUTER || ai_IsHuman(ch))) {
         set = ch->crestPicture - 0x599;
         if (set != 0)
-          d3if_SelectTextureSet(m->transport->obj, m->transport->obj->info, set,
+          d3if_SelectTextureSet(ch_Puppet(m)->transport->obj, ch_Puppet(m)->transport->obj->info, set,
                                 1);
       }
     }
@@ -5223,9 +5223,9 @@ void sv_HandleSelectionMouse(void) {
     if (AI_SCENE(c) != 0) {
       if (AI_SELECTED(c) != sv_SelectionFlagsTab[j] && ch_Flag(AI_SCENE(c), CH_FADING) == 0) {
         if (AI_SELECTED(c) != 0)
-          d3t_SetGrey(AI_SCENE(c)->obj, 1);
+          d3t_SetGrey(CH_OBJ(AI_SCENE(c)), 1);
         else
-          d3t_SetGrey(AI_SCENE(c)->obj, 0);
+          d3t_SetGrey(CH_OBJ(AI_SCENE(c)), 0);
       }
       if (AI_SELECTED(c) != 0) {
         if (ai_SelectedCount == 0)
@@ -5579,13 +5579,13 @@ void sv_DrawBubbles(void) {
   d2_SetFont(0x54);
   for (i = 0; i < 0x40; i++) {
     ch = sv_BubblesArray[i].ch;
-    if (ch == 0 || sv_BubblesArray[i].ch->obj->scene != d3_DefaultScene)
+    if (ch == 0 || CH_OBJ(sv_BubblesArray[i].ch)->scene != d3_DefaultScene)
       continue;
-    if (sv_BubblesArray[i].ch->obj->type != 1) {
-      if (d3if_ScreenBox(sv_BubblesArray[i].ch->obj, &box) == 0)
+    if (CH_OBJ(sv_BubblesArray[i].ch)->type != 1) {
+      if (d3if_ScreenBox(CH_OBJ(sv_BubblesArray[i].ch), &box) == 0)
         continue;
     } else {
-      low = ch->lowPolyBody;
+      low = ch_Puppet(ch)->lowPolyBody;
       if (low == 0 || low->type == 1 || d3if_ScreenBox(low, &box) == 0)
         continue;
     }
@@ -6519,7 +6519,7 @@ void sv_UpdateBand(void) {
     AI_SELECTED(c) = 0;
     if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
-    obj = AI_SCENE(c)->obj;
+    obj = CH_OBJ(AI_SCENE(c));
     if (obj->info == 0)
       continue;
     d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */
@@ -6580,7 +6580,7 @@ void sv_UpdateBandLed(void) {
     AI_SELECTED(c) = 0;
     if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
-    obj = AI_SCENE(c)->obj;
+    obj = CH_OBJ(AI_SCENE(c));
     if (obj->info == 0)
       continue;
     d3_DrawnMatrix(obj, d3_pCamera); /* the port's: the band takes the bodies where they are drawn */

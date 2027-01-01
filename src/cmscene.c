@@ -2773,7 +2773,7 @@ void cm_SinkDownAction(CHACTION *a) {
   rot.y = 0;
   rot.z = 0;
   rot.y = cm_CutRandom(0x168) * 3.14159274f * 0.005555555555555556;
-  b = d3_CreateObject(0, &ch_ActBody(a)->obj->pos, &rot, "ub_Blutlache");
+  b = d3_CreateObject(0, &CH_OBJ(ch_ActBody(a))->pos, &rot, "ub_Blutlache");
   d3t_PlayAnim(b, "sonstiges\\ub_Blutlache.baf", 0x12);
 }
 /* 0x4de530, a fighter whose life (0x4fc8e0) is under 0.2 sinks to the ground ("bewegung/zu_boden_sinken"): 1.
@@ -2786,11 +2786,11 @@ int cm_DuelSinkDown(AICHAR *c, int dmg) {
   CHACTION *o;
 
   if (dmg >= CM_DUEL_SANK) {
-    d3t_CreateBlood(AI_SCENE(ch)->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
+    d3t_CreateBlood(CH_OBJ(AI_SCENE(ch)), 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
     ch_StopActions(AI_SCENE(ch));
     o = ch_AddActionCB(AI_SCENE(ch), CH_CB_SINK_DOWN, 0x12, 0x36, 1);
     strcpy(o->animName, "bewegung/zu_boden_sinken");
-    AI_SCENE(ch)->obj->kind = 0;
+    CH_OBJ(AI_SCENE(ch))->kind = 0;
     cm_DuelOver = 1;
     return 1;
   }
@@ -2842,7 +2842,7 @@ void cm_DuelShotAction(CHACTION *a) {
   sb_PlaySample(0, "Schuss", 1, 0x3f, 0x7f, 0, 0);
   if (cm_DuelSinkDown(tg, shot) == 0) {
     if (hit != 0) {
-      d3t_CreateBlood(AI_SCENE(tg)->obj, 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
+      d3t_CreateBlood(CH_OBJ(AI_SCENE(tg)), 0x40, 0.25f, 0.1f, 0.14f, 55.0f);
       if (AI_SCENE(tg)->actions == 0)
         ch_QueueAnim(AI_SCENE(tg), "kampf/taumeln", 1);
       d2_SetForm(cm_TextBox, 0);
@@ -3027,8 +3027,8 @@ void cm_RunDuel(CMPARTY *m) {
   /* the port's: the copies' bodies get names of their own, as a fight's (cmfight.c cm_AddFighter). Named
      "sp_<netId>" as the duellists' bodies in the world, they were found for the messages that move those
      (ch_FindByName, the first of the name) on the duel's machines alone */
-  sprintf(AI_SCENE(&ca)->obj->name, "cmb_%i", ca.netId);
-  sprintf(AI_SCENE(&cb)->obj->name, "cmb_%i", cb.netId);
+  sprintf(CH_OBJ(AI_SCENE(&ca))->name, "cmb_%i", ca.netId);
+  sprintf(CH_OBJ(AI_SCENE(&cb))->name, "cmb_%i", cb.netId);
   ch_SetHandObject(AI_SCENE(&ca), 2, "ob_PISTOLE");
   AI_SCENE(&ca)->pathType = 4;
   ch_SetHandObject(AI_SCENE(&cb), 2, "ob_PISTOLE");
@@ -3063,7 +3063,7 @@ void cm_RunDuel(CMPARTY *m) {
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_A");
   ch_WalkToObject(AI_SCENE(&ca), mark);
-  ch_TurnToObject(AI_SCENE(&ca), AI_SCENE(&cb)->obj);
+  ch_TurnToObject(AI_SCENE(&ca), CH_OBJ(AI_SCENE(&cb)));
   if (cm_DuelShown->d.cheat[0]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
@@ -3081,7 +3081,7 @@ void cm_RunDuel(CMPARTY *m) {
   else
     mark = d3_FindObject(0, 0x100, 0, "dummy_DUELL_SCHUSS_B");
   ch_WalkToObject(AI_SCENE(&cb), mark);
-  ch_TurnToObject(AI_SCENE(&cb), AI_SCENE(&ca)->obj);
+  ch_TurnToObject(AI_SCENE(&cb), CH_OBJ(AI_SCENE(&ca)));
   if (cm_DuelShown->d.cheat[1]) {
     n = cm_DuelVariant(6);
     d2_SetForm(cm_TextBox, 0);
@@ -4605,7 +4605,7 @@ void cm_RunAuction(CMPARTY *m) {
   if (auct != 0) {
     ch_PlaceAtObject(auct, o);
     strcpy(auct->name, "Auktionator");
-    strcpy(auct->obj->name, "Auktionator");
+    strcpy(CH_OBJ(auct)->name, "Auktionator");
   }
   /* the bidders on their places */
   for (i = 0; i < m->used; i++) {

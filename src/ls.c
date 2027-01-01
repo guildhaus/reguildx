@@ -763,14 +763,15 @@ CHACTION *ls_ActionAt(int n) {
 int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   float zero[7];
   char blank[0x40];
+  CHPUPPET *p = ch_Puppet(c);
   /* the port's: without what this machine's presentation of a building did to the body (ch.c ch_PresQueue); with the
      drawing's bits, which the original kept in the same word */
-  unsigned short flags = ch_SharedFlags(c) | ch_Puppet(c)->flags;
+  unsigned short flags = ch_SharedFlags(c) | p->flags;
   int id = ls_BodyIds[c->id];
   /* the port's: a body of a building is shown only where its building is (chwalk.c ch_ActFade): written hidden, as
      on the machines that do not show it */
   int away = !ch_InTown(c) && c->group != -1;
-  unsigned char type = away ? 1 : c->obj->type;
+  unsigned char type = away ? 1 : CH_OBJ(c)->type;
 
   if (away)
     flags |= CH_HIDDEN;
@@ -788,10 +789,10 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
     D3VECTOR4 pos;
 
     /* the port's: the fourth float, D3OBJECT.flickerEnd, is not the character's and not alike on every machine */
-    pos.v = c->obj->pos;
+    pos.v = CH_OBJ(c)->pos;
     pos.w = 0.0f;
     LS_W(&pos, 0x10)
-    LS_W(&c->obj->rotation, 0xc)
+    LS_W(&CH_OBJ(c)->rotation, 0xc)
   } else {
     zero[0] = 0.0f;
     zero[1] = 0.0f;
@@ -809,8 +810,8 @@ int ls_WriteSceneCharacter(CHARACTER *c, int owner, VFSFILE *f) {
   memset(blank, 0, sizeof(blank));
   strncpy(blank, ch_SharedRightHand(c), sizeof(blank) - 1);
   LS_W(blank, 0x40)
-  if (c->sitSlot != 0 && c->sitSlot != c->slot && c->sitSlot->data != 0 && !c->presOn) {
-    if (vfs_fwrite(c->sitSlot->data->name, 1, 0x40, f) != 0x40)
+  if (p->sitSlot != 0 && p->sitSlot != p->slot && p->sitSlot->data != 0 && !c->presOn) {
+    if (vfs_fwrite(p->sitSlot->data->name, 1, 0x40, f) != 0x40)
       return 0;
   } else {
     strcpy(blank, "");
@@ -990,7 +991,7 @@ int ls_WriteSceneRecords(VFSFILE *f) {
         flag = 0;
         memset(&rec, 0, sizeof(rec));
         bodyIdx = prevIdx = nextIdx = 0;
-        if (i < n && ch_ActBody(ls_Actions[i])->obj->owner != 0) {
+        if (i < n && CH_OBJ(ch_ActBody(ls_Actions[i]))->owner != 0) {
             a = ls_Actions[i];
             flag = a->type;
             rec = *a;
@@ -2702,7 +2703,7 @@ int ls_ReadSceneRecords(VFSFILE *f) {
         ch->group = bld->id;
       if (part != 0)
         ch->scriptGroup = part->objId;
-      if (ch->obj == 0)
+      if (CH_OBJ(ch) == 0)
         continue;
       if (ch->handObject[0] != 0)
         ch_SetHandObject(ch, 2, ch->handObject);
@@ -2714,18 +2715,18 @@ int ls_ReadSceneRecords(VFSFILE *f) {
       }
       c = ls_BodyLoads[i].owner;
       if (c != 0 && c >= &ai_Chars[0] && c < &ai_Chars[768]) {
-        d3_SetObjectRot(ch->obj, &ls_BodyLoads[i].rot);
-        sprintf(ch->obj->name, "sp_%i", c->netId);
-        ch->obj->owner = c;
-        ch->obj->pickId = c->id | 0x3000000;
+        d3_SetObjectRot(CH_OBJ(ch), &ls_BodyLoads[i].rot);
+        sprintf(CH_OBJ(ch)->name, "sp_%i", c->netId);
+        CH_OBJ(ch)->owner = c;
+        CH_OBJ(ch)->pickId = c->id | 0x3000000;
         AI_SCENE(c) = ch;
         if (c->job != 0)
           c->jobKind = he_JobKind(c->job);
         cm_UpdateHandObject(c);
       } else if (c != 0) {
         o = (AIOBJ *)c;
-        init_HookObject(ch->obj, o, 1);
-        sprintf(ch->obj->name, "sp_%i", o->objId);
+        init_HookObject(CH_OBJ(ch), o, 1);
+        sprintf(CH_OBJ(ch)->name, "sp_%i", o->objId);
         AI_OBJ_VIEW(o)->sceneObj = ch;
         if (o->proto == ob_KARREN)
           cart = d3_CreateObject(0, &ch->pos, &ls_BodyLoads[i].rot, "ob_KARREN_klein");

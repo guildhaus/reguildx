@@ -1355,8 +1355,8 @@ AIOBJ *gm_CreateObject(int id, int proto, int n) {
       model = ch_Create("pferd_PFERD", &pos.v);
     AI_OBJ_VIEW(r)->sceneObj = model;
     ch_PreloadAnims(model, 1, "bewegung/karren_ziehen");
-    init_HookObject(model->obj, r, 1);
-    sprintf(model->obj->name, "sp_%i", r->objId);
+    init_HookObject(CH_OBJ(model), r, 1);
+    sprintf(CH_OBJ(model)->name, "sp_%i", r->objId);
     if (proto == ob_KARREN)
       cart = d3_CreateObject(0, &pos.v, &rot, "ob_KARREN_klein");
     else if (proto == ob_KARREN_MITTEL)
@@ -2512,9 +2512,9 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
         else
           owid = ai_Chars[own].crestPicture - 0x599;
         d3if_SelectScene(d3t_SceneIndex(ob->scene), 1);
-        if (ob->obj->info == 0)
+        if (CH_OBJ(ob)->info == 0)
           ch_InflateModel(ob);
-        d3if_SelectTextureSet(ob->transport->obj, ob->transport->obj->info,
+        d3if_SelectTextureSet(ch_Puppet(ob)->transport->obj, ch_Puppet(ob)->transport->obj->info,
                               owid, 1);
         d3if_SelectScene(scn, 1);
       }

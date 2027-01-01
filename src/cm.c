@@ -2172,7 +2172,7 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMFIGHTORDER *f) {
   m.fight.cmd = (unsigned char)cmd;
   m.fight.slot = *f;
   if (c != 0 && AI_SCENE(c) != 0) {
-    b = AI_SCENE(c)->obj;
+    b = CH_OBJ(AI_SCENE(c));
     m.fight.pos.x = b->pos.x;
     m.fight.pos.y = b->pos.y;
     m.fight.pos.z = b->pos.z;
@@ -4793,7 +4793,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
     if (m->go.text[0] != 0)
       o = d3_FindObject(0, 0x100, 0, m->go.text);
     else if (AI_BLD_VIEW(to)->object != 0) {
-      if (p->transport != 0)
+      if (ch_Puppet(p)->transport != 0)
         o = he_SharedTransporter(AI_BLD_VIEW(to)->object);
       else {
         o = d3_FindObject(AI_BLD_VIEW(to)->object, 0x100, 0, "dummy_TUER");
@@ -4867,7 +4867,7 @@ int cm_ExChrGotoBuilding(G17MSG *m, G17STAT *s) {
           }
           ch_AddAction(p, 0x38, 1);
           d3if_SelectScene(k, 1);
-          if (p->transport != 0)
+          if (ch_Puppet(p)->transport != 0)
             o = d3_FindObject(0, 0x100, 0, "dummy_TRANSPORTER");
           else
             o = d3_FindObject(0, 0x100, 0, "dummy_EINGANG");
@@ -5310,24 +5310,24 @@ int cm_ExCharModel(G17MSG *m, G17STAT *s) {
   save = d3_CurrentScene;
   d3if_SelectScene(d3t_SceneIndex(AI_SCENE(c)->scene), 1);
   ch = AI_SCENE(c);
-  pos.x = ch->obj->pos.x;
-  pos.y = ch->obj->pos.y;
-  pos.z = ch->obj->pos.z;
-  rot.x = ch->obj->rotation.x;
-  rot.y = ch->obj->rotation.y;
-  rot.z = ch->obj->rotation.z;
-  owner = ch->obj->owner;
+  pos.x = CH_OBJ(ch)->pos.x;
+  pos.y = CH_OBJ(ch)->pos.y;
+  pos.z = CH_OBJ(ch)->pos.z;
+  rot.x = CH_OBJ(ch)->rotation.x;
+  rot.y = CH_OBJ(ch)->rotation.y;
+  rot.z = CH_OBJ(ch)->rotation.z;
+  owner = CH_OBJ(ch)->owner;
   t = d3_CreateObject(0, &pos.v, &rot, m->model.name);
   if (t != 0) {
-    strcpy(t->name, AI_SCENE(c)->obj->name);
+    strcpy(t->name, CH_OBJ(AI_SCENE(c))->name);
     strcpy(AI_SCENE(c)->name, m->model.name);
-    d3if_Delete(AI_SCENE(c)->obj);
-    AI_SCENE(c)->obj = t;
-    AI_SCENE(c)->obj->owner = owner;
-    AI_SCENE(c)->obj->pickId = 0x3000000;
+    d3if_Delete(CH_OBJ(AI_SCENE(c)));
+    CH_OBJ(AI_SCENE(c)) = t;
+    CH_OBJ(AI_SCENE(c))->owner = owner;
+    CH_OBJ(AI_SCENE(c))->pickId = 0x3000000;
     d3_RelightObject(c->scene->obj);
-    AI_SCENE(c)->obj->stateFlags = (AI_SCENE(c)->obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-    AI_SCENE(c)->obj->kind = 2;
+    CH_OBJ(AI_SCENE(c))->stateFlags = (CH_OBJ(AI_SCENE(c))->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+    CH_OBJ(AI_SCENE(c))->kind = 2;
     strcpy(buf, m->model.name);
     p = strrchr(buf, '_');
     if (p != 0) {
@@ -5995,10 +5995,10 @@ int cm_ExTableRequest(G17MSG *m, G17STAT *s) {
 
 void cm_PlaceFighter(AICHAR *c, D3VECTOR *pos, D3VECTOR *rot, int v) {
   if (c != 0 && AI_SCENE(c) != 0) {
-    if (d3_VecEqual(&AI_SCENE(c)->obj->pos, pos, 8.0f) == 0)
-      d3_SetObjectPos(AI_SCENE(c)->obj, pos);
-    if (d3_VecEqual(&AI_SCENE(c)->obj->rotation, rot, 8.0f) == 0)
-      d3_SetObjectRot(AI_SCENE(c)->obj, rot);
+    if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, pos, 8.0f) == 0)
+      d3_SetObjectPos(CH_OBJ(AI_SCENE(c)), pos);
+    if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->rotation, rot, 8.0f) == 0)
+      d3_SetObjectRot(CH_OBJ(AI_SCENE(c)), rot);
     c->healthOffset = v;
   }
 }

@@ -149,7 +149,7 @@ void ai_FavourComment(CHARACTER *a) {
 
   x = 0;
   r = rng_PresRandom(3);
-  c = (AICHAR *)a->obj->owner;
+  c = (AICHAR *)CH_OBJ(a)->owner;
   if (c == 0)
     return;
   g = ai_BuildingOf(c->workplace);

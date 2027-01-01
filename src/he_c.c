@@ -298,7 +298,7 @@ static AICHAR *he_GuardSeeing(HEDETECT *d, HEEVENT *w) {
     if (seen == 0 || (ai_InShared() && (AI_SCENE(seen) == 0 || !ch_InTown(AI_SCENE(seen)))))
       continue;
     a = AI_BLD_VIEW(d->bld)->object;
-    b = AI_SCENE(seen)->obj;
+    b = CH_OBJ(AI_SCENE(seen));
     dx = a->pos.x - b->pos.x;
     dy = a->pos.y - b->pos.y;
     dz = a->pos.z - b->pos.z;
@@ -1062,7 +1062,7 @@ static int he_CartAtLastPos(const CHARACTER *ch, const HEEVENT *t, float eps) {
   last.x = t->transport.lastPos[0];
   last.y = t->transport.lastPos[1];
   last.z = t->transport.lastPos[2];
-  return d3_VecEqual(&ch->obj->pos, &last, eps);
+  return d3_VecEqual(&CH_OBJ(ch)->pos, &last, eps);
 }
 
 /* 0x555350, the leg of the transport event 15 (HEEVENT.transport) of mode 2 (only the start a home), called by its run
@@ -4795,12 +4795,12 @@ void he_RunPromotion(HEEVENT *e) {
 
       d3if_SelectScene(scene, 1);
       ch = AI_SCENE(c);
-      pos.x = ch->obj->pos.x;
-      pos.y = ch->obj->pos.y;
-      pos.z = ch->obj->pos.z;
-      rot.x = ch->obj->rotation.x;
-      rot.y = ch->obj->rotation.y;
-      rot.z = ch->obj->rotation.z;
+      pos.x = CH_OBJ(ch)->pos.x;
+      pos.y = CH_OBJ(ch)->pos.y;
+      pos.z = CH_OBJ(ch)->pos.z;
+      rot.x = CH_OBJ(ch)->rotation.x;
+      rot.y = CH_OBJ(ch)->rotation.y;
+      rot.z = CH_OBJ(ch)->rotation.z;
       group = ch->group;
       scriptGroup = ch->scriptGroup;
       s = ch->handObject;
@@ -6877,7 +6877,8 @@ void he_RunAmbush(HEEVENT *ev) {
        (the original read his scene character unchecked, 0x5632cd) */
     for (k = 0; k < 8; k++) {
       if (ev->ids[k] != -1 && (c = gm_FindChar(ev->ids[k])) != 0 &&
-          (AI_SCENE(c) == 0 || !ch_InTown(AI_SCENE(c)) || d3_VecEqual(&AI_SCENE(c)->obj->pos, &pos.v, 25000.0f) == 0)) {
+          (AI_SCENE(c) == 0 || !ch_InTown(AI_SCENE(c)) ||
+           d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, &pos.v, 25000.0f) == 0)) {
         all = 0;
         break;
       }
@@ -6901,7 +6902,7 @@ void he_RunAmbush(HEEVENT *ev) {
       if (cart == 0)
         continue;
       task = AI_OBJ_VIEW(cart)->sceneObj;
-      if (d3_VecEqual(&task->obj->pos, &pos.v, 1500.0f) != 0)
+      if (d3_VecEqual(&CH_OBJ(task)->pos, &pos.v, 1500.0f) != 0)
         nearby = 1;
       gm_CartGoodsList(cart, &goods);
       value = goods.value;
@@ -7573,7 +7574,7 @@ void he_RunBurn(HEEVENT *ev) {
             o = d3_FindObject(AI_BLD_VIEW(b)->object, 0x100, 0, "dummy_TUER");
             if (o != 0) {
               d3_PointToWorld(o, &o->pos, &p.v);
-              if (d3_VecEqual(&AI_SCENE(c)->obj->pos, &p.v, 80.0f) == 0)
+              if (d3_VecEqual(&CH_OBJ(AI_SCENE(c))->pos, &p.v, 80.0f) == 0)
                 cm_SendChrGotoBuilding(x->burning.helpers[k], b->id, -1, 0, 1,
                                        "Brand");
               else if (n != 0)

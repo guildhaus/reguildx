@@ -30,25 +30,9 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   char name[0x20];         /* 0x08, mesh name */
   int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
   int scriptGroup; /* 0x30, the group of the script that created / moved the character (chc.c) */
-  D3OBJECT *obj; /* 0x34, the body */
   /* 0x38, the place a load gave the body (ls_ReadCharacter), 0 after a move; a walk to the body reads it
      (ch_GetNewPath) */
   D3VECTOR pos;
-  D3OBJECT *
-      rightHand; /* 0x64, the object in the right hand (ch_SetHandObject hand 2, ch_SetVisible) */
-  D3OBJECT *
-      leftHand; /* 0x68, the object in the left hand (ch_SetHandObject hand 1) */
-  D3OBJECT
-  *headObject; /* 0x6c, the object on the head (ch_SetHandObject hand 3) */
-  struct D3ANIMSLOT *slot; /* 0x70, current animation */
-  struct D3ANIMSLOT
-      *sitSlot; /* 0x74, the sitting animation (ch_SetSitAnim), 0: none */
-  D3PATH *
-      turnAnim; /* 0x78, the path animation a turn action created (CH_ANIM078) */
-  struct D3ANIMSLOT
-      *morph;              /* 0x7c, blend between two animations (ch_MorphName) */
-  struct D3ANIMDATA *next; /* 0x80, animation to start next */
-  signed char nextloops;   /* 0x84 */
   signed char
       lastActionFrame; /* 0x85, the slot flags.b[0] value the action callback last ran for, -1: not yet */
   D3SCENE *scene; /* 0x88 */
@@ -62,8 +46,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
     struct CHARACTER *ch;
     int flags; /* ch_GetNewPath result */
   } contacts[16];
-  struct CHTRANSPORT *
-      transport; /* 0x124, the transport object the character moves with (ch_AttachTransport) */
   struct CHACTION *actions; /* 0x128, the action queue of the character */
   char body[0x40]; /* 0x130, the part of the name after the last but one '_' */
   char fullname[0x30]; /* 0x170 */
@@ -76,7 +58,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
                      character is (0.5 minimum) and raised again by 0.01 per walk update */
   char handObject
       [0x40]; /* 0x1a8, the model in the right hand (ch_SetHandObject hand 2 on load) */
-  D3OBJECT *lowPolyBody; /* 0x22c, low-poly body */
   unsigned char
       pathType; /* 0x240, the path_Find unit type (selects the terrain cost table
                    path_Terrain[type] for this character; all three readers pass it
@@ -107,6 +88,19 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
 /* this machine's drawing of a body (ch_Puppet), by the body's slot: View */
 typedef struct CHPUPPET {
   unsigned short flags; /* the CHP_* bits below: ch_PFlag, ch_SetPFlag */
+  /* the engine's objects and animations of the body, at the original's CHARACTER offsets */
+  D3OBJECT *obj;                /* 0x34, the body: CH_OBJ */
+  D3OBJECT *rightHand;          /* 0x64, the object in the right hand (ch_SetHandObject hand 2, ch_SetVisible) */
+  D3OBJECT *leftHand;           /* 0x68, the object in the left hand (ch_SetHandObject hand 1) */
+  D3OBJECT *headObject;         /* 0x6c, the object on the head (ch_SetHandObject hand 3) */
+  struct D3ANIMSLOT *slot;      /* 0x70, current animation */
+  struct D3ANIMSLOT *sitSlot;   /* 0x74, the sitting animation (ch_SetSitAnim), 0: none */
+  D3PATH *turnAnim;             /* 0x78, the path animation a turn action created (CH_ANIM078) */
+  struct D3ANIMSLOT *morph;     /* 0x7c, blend between two animations (ch_MorphName) */
+  struct D3ANIMDATA *next;      /* 0x80, animation to start next */
+  signed char nextloops;        /* 0x84 */
+  struct CHTRANSPORT *transport; /* 0x124, the transport object the body moves with (ch_AttachTransport) */
+  D3OBJECT *lowPolyBody;        /* 0x22c, low-poly body */
   /* the original's CHARACTER 0x228, called by ch_Delete (sv_ShowBubble sets sv_ReleaseBubble) */
   void (*onDelete)(struct CHARACTER *ch);
   char lowname[0xa]; /* the original's CHARACTER 0x230 */
@@ -128,6 +122,7 @@ typedef struct CHPUPPET {
   struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
+#define CH_OBJ(ch) (ch_Puppet(ch)->obj)
 /* CHARACTER.flags */
 #define CH_DIRTY 0x0001     /* its position changed */
 /* an action holds the current animation (ch_ActPlay looping until stopped, ch_ActSitDown, ch_ActPlayOnce):
@@ -164,7 +159,7 @@ CHPUPPET *ch_Puppet(const CHARACTER *ch);
 #define CH_IDLE_NEVER -1 /* the body has no idle animation: not tried again */
 
 typedef struct
-    CHTRANSPORT { /* 0x18 bytes, what CHARACTER.transport points to */
+    CHTRANSPORT { /* 0x18 bytes, what CHPUPPET.transport points to */
   D3OBJECT *obj;
   D3VECTOR pos; /* 0x04, character position at the last update */
   int unk10;

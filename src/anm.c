@@ -279,7 +279,7 @@ void anm_CreateCat(ANMREC *a) {
   a->pos.z = pos.z;
   a->kind = 1;
   ANM_BODY(a)->kind = 2;
-  ANM_BODY(a)->obj->mask = 0;
+  CH_OBJ(ANM_BODY(a))->mask = 0;
   ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbd60, creates a dog (kind 0) at a free place (0x4bc2e0) */
@@ -298,7 +298,7 @@ void anm_CreateDog(ANMREC *a) {
   a->pos.z = pos.z;
   a->kind = 0;
   ANM_BODY(a)->kind = 2;
-  ANM_BODY(a)->obj->mask = 0;
+  CH_OBJ(ANM_BODY(a))->mask = 0;
   ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbde0, creates a sheep (kind 4) at the dummy "dummy_SHEEP" */
@@ -320,7 +320,7 @@ void anm_CreateSheep(ANMREC *a) {
   a->pos.z = pos.z;
   a->kind = 4;
   ANM_BODY(a)->kind = 2;
-  ANM_BODY(a)->obj->mask = 0;
+  CH_OBJ(ANM_BODY(a))->mask = 0;
   ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbe70, creates a cow (kind 3) at the dummy "dummy_COW" */
@@ -342,7 +342,7 @@ void anm_CreateCow(ANMREC *a) {
   a->pos.z = pos.z;
   a->kind = 3;
   ANM_BODY(a)->kind = 2;
-  ANM_BODY(a)->obj->mask = 0;
+  CH_OBJ(ANM_BODY(a))->mask = 0;
   ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bbf00, creates an animal of kind k at the dummy "dummy_<name of k>" (cows, pigs and horses with their own
@@ -373,7 +373,7 @@ void anm_CreateAnimal(ANMREC *a, int k) {
   a->pos.z = pos.z;
   a->kind = k;
   ANM_BODY(a)->kind = 2;
-  ANM_BODY(a)->obj->mask = 0;
+  CH_OBJ(ANM_BODY(a))->mask = 0;
   ch_AddAction(ANM_BODY(a), 0x38, 1);
 }
 /* 0x4bc030, dogs and cats (kinds 0 / 1; name from the string it puts into its actions): mostly stand (dogs also

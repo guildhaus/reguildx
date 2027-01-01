@@ -604,9 +604,9 @@ static unsigned int ns_NameHash(const char *name);
 static unsigned int ns_BodyName(const CHARACTER *c) {
   if (c == 0)
     return 0;
-  if (bsearch(&c, ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder) == 0 || c->obj == 0)
+  if (bsearch(&c, ns_Bodies, ns_NBodies, sizeof(ns_Bodies[0]), ns_AddrOrder) == 0 || CH_OBJ(c) == 0)
     return NS_BAD_PTR;
-  return ns_NameHash(c->obj->name);
+  return ns_NameHash(CH_OBJ(c)->name);
 }
 
 static int ns_Step(float v);
@@ -618,9 +618,9 @@ static int ns_Step(float v);
    machine alike, so all of it is shared but the flags word, whose fade bits are each machine's drawing
    (the shared bits: hidden), whether the model is inflated, and the action's fields its type names local */
 static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
-  const D3OBJECT *o = ch->obj;
+  const D3OBJECT *o = CH_OBJ(ch);
   const CHACTION *a = CH_ACTIONS(ch);
-  const D3ANIMSLOT *s = ch->slot;
+  const D3ANIMSLOT *s = ch_Puppet(ch)->slot;
   const D3PATH *p = o->path;
   const CHPATHPT *path;
   int ids[16], flags[16], k;
@@ -665,13 +665,13 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
     ns_Hex(r, "animFlags", s->flagWord);
     ns_Hex(r, "rootFlags", s->rootFlags);
   }
-  ns_Int(r, "morph", ch->morph != 0);
-  if (ch->morph != 0) {
-    ns_Int(r, "morphFrame", ch->morph->frame);
-    ns_Int(r, "morphSub", ch->morph->subFrame);
+  ns_Int(r, "morph", ch_Puppet(ch)->morph != 0);
+  if (ch_Puppet(ch)->morph != 0) {
+    ns_Int(r, "morphFrame", ch_Puppet(ch)->morph->frame);
+    ns_Int(r, "morphSub", ch_Puppet(ch)->morph->subFrame);
   }
-  if (ch->next != 0)
-    ns_Str(r, "next", ch->next->name, 0x40);
+  if (ch_Puppet(ch)->next != 0)
+    ns_Str(r, "next", ch_Puppet(ch)->next->name, 0x40);
   if (p != 0) {
     ns_Int(r, "turn.key", p->key);
     ns_Int(r, "turn.next", p->next);
@@ -680,23 +680,23 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   }
   /* a cart's place outside the town is each machine's, as its body's (ns_PosRow); it is placed anew when the body
      is back (ch_PlaceTransport) */
-  if (ch->transport != 0 && ch->transport->obj != 0 && ch_InTown(ch)) {
-    o = ch->transport->obj;
+  if (ch_Puppet(ch)->transport != 0 && ch_Puppet(ch)->transport->obj != 0 && ch_InTown(ch)) {
+    o = ch_Puppet(ch)->transport->obj;
     ns_Int(r, "cartX", ns_Step(o->pos.x));
     ns_Int(r, "cartY", ns_Step(o->pos.y));
     ns_Int(r, "cartZ", ns_Step(o->pos.z));
     ns_Int(r, "cartRx", ns_Step(o->rotation.x));
     ns_Int(r, "cartRy", ns_Step(o->rotation.y));
     ns_Int(r, "cartRz", ns_Step(o->rotation.z));
-    ns_Float(r, "cartLastX", -1, ch->transport->pos.x);
-    ns_Float(r, "cartLastY", -1, ch->transport->pos.y);
-    ns_Float(r, "cartLastZ", -1, ch->transport->pos.z);
+    ns_Float(r, "cartLastX", -1, ch_Puppet(ch)->transport->pos.x);
+    ns_Float(r, "cartLastY", -1, ch_Puppet(ch)->transport->pos.y);
+    ns_Float(r, "cartLastZ", -1, ch_Puppet(ch)->transport->pos.z);
   }
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch_SharedFlags(ch));
   /* a model inflated (ch_InflateModel): the machine's drawing and its interiors' leave inflate bodies, while a
      morph (ch_StopAnim, ch_CheckAniMorph) is made only for an inflated one */
-  ns_Int(r, "inflated", ch->obj->info != 0);
+  ns_Int(r, "inflated", CH_OBJ(ch)->info != 0);
   ns_Local(r, 0);
 }
 
@@ -705,7 +705,7 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
 static int ns_PosRow(NSROW *r, const CHARACTER *ch) {
   const D3OBJECT *o;
 
-  if (ch == 0 || (o = ch->obj) == 0 || !ch_InTown(ch))
+  if (ch == 0 || (o = CH_OBJ(ch)) == 0 || !ch_InTown(ch))
     return 0;
   ns_Int(r, "x", ns_Step(o->pos.x));
   ns_Int(r, "y", ns_Step(o->pos.y));
@@ -732,7 +732,7 @@ static unsigned int ns_NameHash(const char *name) {
 
 static int ns_FigureOrder(const void *a, const void *b) {
   const CHARACTER *x = *(CHARACTER *const *)a, *y = *(CHARACTER *const *)b;
-  int r = strcmp(x->obj->name, y->obj->name);
+  int r = strcmp(CH_OBJ(x)->name, CH_OBJ(y)->name);
 
   if (r != 0)
     return r;
@@ -755,7 +755,7 @@ static void ns_CollectFigures(void) {
       listed[anm_Body(i)->id] = 1;
   ns_NFigures = 0;
   for (i = 0; i < CH_MAX && ns_NFigures < NS_MAX_FIGURES; i++)
-    if (ch_List[i] != 0 && ch_List[i]->obj != 0 && !listed[i] && ch_InTown(ch_List[i]))
+    if (ch_List[i] != 0 && CH_OBJ(ch_List[i]) != 0 && !listed[i] && ch_InTown(ch_List[i]))
       ns_Figures[ns_NFigures++] = ch_List[i];
   qsort(ns_Figures, ns_NFigures, sizeof(ns_Figures[0]), ns_FigureOrder);
 }
@@ -803,7 +803,7 @@ static int ns_FillPos(NSROW *r, int i) {
   if (i < NS_MAX_FIGURES) {
     if (i >= ns_NFigures)
       return 0;
-    ns_Hex(r, "name", ns_NameHash(ns_Figures[i]->obj->name));
+    ns_Hex(r, "name", ns_NameHash(CH_OBJ(ns_Figures[i])->name));
     return ns_PosRow(r, ns_Figures[i]);
   }
   return ns_AnimalsRow(r);
@@ -897,7 +897,7 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
 static int ns_FighterRow(NSROW *r, const AICHAR *c) {
   const D3OBJECT *o;
 
-  if (c->id == 0xffff || AI_SCENE(c) == 0 || (o = AI_SCENE(c)->obj) == 0)
+  if (c->id == 0xffff || AI_SCENE(c) == 0 || (o = CH_OBJ(AI_SCENE(c))) == 0)
     return 0;
   ns_Int(r, "netId", c->netId);
   ns_Uint(r, "lifeState", c->lifeState);
@@ -1360,16 +1360,17 @@ void netsum_Tick(void) {
   n = ch_OrderCount();
   for (k = 0; k < n; k++) {
     ch = ch_OrderAt(k);
-    if (ch == 0 || ch->obj == 0 || ch->local || ch_Puppet(ch)->ghost || (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
+    if (ch == 0 || CH_OBJ(ch) == 0 || ch->local || ch_Puppet(ch)->ghost ||
+        (!ch_InTown(ch) && !ch_Flag(ch, CH_FIGHT_BODY)))
       continue;
-    v[0] = ch->obj->pos.x;
-    v[1] = ch->obj->pos.y;
-    v[2] = ch->obj->pos.z;
-    v[3] = ch->obj->rotation.x;
-    v[4] = ch->obj->rotation.y;
-    v[5] = ch->obj->rotation.z;
-    c = ch->obj->owner;
-    ns_TickBody(ch->obj->name, c >= ai_Chars && c < ai_Chars + AI_MAX_CHARS ? (int)(c - ai_Chars) : -1, v);
+    v[0] = CH_OBJ(ch)->pos.x;
+    v[1] = CH_OBJ(ch)->pos.y;
+    v[2] = CH_OBJ(ch)->pos.z;
+    v[3] = CH_OBJ(ch)->rotation.x;
+    v[4] = CH_OBJ(ch)->rotation.y;
+    v[5] = CH_OBJ(ch)->rotation.z;
+    c = CH_OBJ(ch)->owner;
+    ns_TickBody(CH_OBJ(ch)->name, c >= ai_Chars && c < ai_Chars + AI_MAX_CHARS ? (int)(c - ai_Chars) : -1, v);
   }
   ns_TickEnd();
   QueryPerformanceCounter(&b);

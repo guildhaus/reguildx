@@ -639,7 +639,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
     if (ch == 0)
       continue;
     if (ch->scene == &d3_Scenes_afa5[0]) {
-      d3_PointToWorld(ch->obj, &ch->obj->pos, &pos.v);
+      d3_PointToWorld(CH_OBJ(ch), &CH_OBJ(ch)->pos, &pos.v);
       half = (d3_Scenes_afa5[0].hmap)->size * 0.5;
       x = ((pos.x - hm->origin.x) / hm->cell.x - half) * ai_MapCellScale;
       /* clang-format off */
@@ -658,12 +658,12 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
       px = (int)((float)(ai_MapSz / 2) + originX + edgeX);
       py = (int)((float)(ai_HMap / 2) + originY + edgeY);
       if (m->controls[i] == -1) {
-        if (ch->obj->type != 1 || ch->transport != 0) {
+        if (CH_OBJ(ch)->type != 1 || ch_Puppet(ch)->transport != 0) {
           /* the TL creates the mark in each branch (tl:0x595f31 / 0x596050), no shared pic. The second branch's
              picture goes through pic (tl:0x59603a: the scratch rover one step on, so its first clip store loads
              d2_LastWindowPtr ahead of the index, tl:0x596065) and the two tails stay apart; with the picture
              inline in both our compile cross-jumped the tails (219 bytes short). */
-          if ((owner = ch->obj->owner) != 0 && ch->transport == 0) {
+          if ((owner = CH_OBJ(ch)->owner) != 0 && ch_Puppet(ch)->transport == 0) {
             bld = ai_BuildingOf(owner->workplace);
             if (bld == 0 || bld->owner == 0xffff)
               goto removed;
@@ -679,8 +679,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
             d2_Objs_ptr[m->controls[i]].clipy0 = d2_LastWindowPtr->y;
             d2_Objs_ptr[m->controls[i]].clipy1 = d2_LastWindowPtr->h + d2_LastWindowPtr->y;
             d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
-          } else if (ch->obj->owner != 0 && ch->transport != 0) {
-            rec = gm_ObjectBuildingOwner(ch->obj->owner);
+          } else if (CH_OBJ(ch)->owner != 0 && ch_Puppet(ch)->transport != 0) {
+            rec = gm_ObjectBuildingOwner(CH_OBJ(ch)->owner);
             if (rec == 0)
               goto removed;
             kind = rec->kind;
@@ -697,7 +697,7 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
             d2_Objs_ptr[m->controls[i]].buf = &d2_Views_jzo5[m->view];
           }
         }
-      } else if (ch->obj->type != 1 || ch->transport != 0) {
+      } else if (CH_OBJ(ch)->type != 1 || ch_Puppet(ch)->transport != 0) {
         /* the scroll offsets as dwords (tl:0x596140 sub ecx, dword [edx+0x258]) */
         d2_MoveObj(d2_LastWindowPtr->x - d2_LastWindowPtr->scrollX + px,
                    d2_LastWindowPtr->y - win->scrollY + py, m->controls[i]);
@@ -711,8 +711,8 @@ void ai_UpdateTownMap(LCMAPWIN *m) {
     }
   removed:
     if (m->controls[i] != -1 &&
-        (ch->obj->type == 1 || ch->scene != &d3_Scenes_afa5[0]) &&
-        ch->transport == 0) {
+        (CH_OBJ(ch)->type == 1 || ch->scene != &d3_Scenes_afa5[0]) &&
+        ch_Puppet(ch)->transport == 0) {
       d2_RemoveObj(m->controls[i]);
       m->controls[i] = -1;
     }

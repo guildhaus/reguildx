@@ -166,7 +166,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         break;
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 30.0f))
+      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 30.0f))
         break;
       m.charId = c->netId;
       m.state = 0;
@@ -207,7 +207,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       if (k->id != ob_BOMBE) {
         if (k->id == ob_TOPFGRANATE) {
           if (x != 0) {
-            D3OBJECT *xo = AI_SCENE(x)->obj;
+            D3OBJECT *xo = CH_OBJ(AI_SCENE(x));
             if (cm_CharObjDistXZ(c, xo) > k->range)
               b = 0;
             if (p->stepSent == 0 &&
@@ -221,7 +221,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
               b = 0;
           }
         } else if (x != 0) {
-          if (cm_CharObjDistXZ(c, AI_SCENE(x)->obj) > k->range)
+          if (cm_CharObjDistXZ(c, CH_OBJ(AI_SCENE(x))) > k->range)
             b = 0;
         } else if (cm_CharCellDistXZ(c, p->x, p->z) > k->range)
           b = 0;
@@ -231,12 +231,12 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           if (cm_FindNearCell(p->x, p->z, &ix, &iz) != 0) {
             p->x = ix;
             p->z = iz;
-            cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+            cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
           }
           p->stepSent = 1;
         } else if (AI_SCENE(c)->actions == 0 && p->stepSent != 0) {
           d3sm_GetVertex(h, p->x, p->z, &q.v);
-          if (d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 120.0f) != 0)
+          if (d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 120.0f) != 0)
             b = 1;
           else
             b = 0;
@@ -298,25 +298,25 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         if (p->turn != 0)
           goto strike;
         if (AI_SCENE(c)->actions == 0 && p->held == 0) {
-          if (!d3_GetHeightAt(h, &AI_SCENE(x)->obj->pos, &ix, &iz, &py))
+          if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(x))->pos, &ix, &iz, &py))
             break;
           p->x = ix;
           p->z = iz;
           sprintf(name2, "cmb_%i", c->netId);
-          p->orderSlot = cm_SendObjCell(name2, ix, iz, AI_SCENE(x)->obj->name);
+          p->orderSlot = cm_SendObjCell(name2, ix, iz, CH_OBJ(AI_SCENE(x))->name);
         }
       } else if (k->kind == AI_WEAPON_KIND_SHOTS || k->id == ob_TOPFGRANATE) {
         if (p->turn != 0)
           goto strike;
         if (AI_SCENE(c)->actions == 0 && p->held == 0) {
-          if (!d3_GetHeightAt(h, &AI_SCENE(c)->obj->pos, &cx, &cz, &py))
+          if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &cx, &cz, &py))
             break;
           if (x != 0 &&
-              !d3_GetHeightAt(h, &AI_SCENE(x)->obj->pos, &p->x, &p->z, &py))
+              !d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(x))->pos, &p->x, &p->z, &py))
             break;
           if (cm_BestCellNear(c, p->x, p->z, (int)(k->range / h->cell.x * 0.9),
                               &ix, &iz) != 0)
-            p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+            p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
         }
       }
       if (p->turn != 0) {
@@ -327,12 +327,12 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             cm_SendFightCommand(c, 2, p);
             m.charId = c->netId;
             m.state = 0;
-            if (!d3_GetHeightAt(h, &AI_SCENE(c)->obj->pos, &d2_HelpX,
+            if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &d2_HelpX,
                                 &d2_HelpY, &py))
               break;
             if (cm_BestCellNear(c, d2_HelpX, d2_HelpY, 0xc, &ix, &iz) !=
                 0)
-              p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+              p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
             p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
           } else {
             cm_FightMarkFought(c);
@@ -341,11 +341,11 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         }
       }
       if ((k->id == ob_GIFTDOLCH || k->id == ob_SCHATTENDOLCH) && p->hit != 0) {
-        if (!d3_GetHeightAt(h, &AI_SCENE(c)->obj->pos, &d2_HelpX,
+        if (!d3_GetHeightAt(h, &CH_OBJ(AI_SCENE(c))->pos, &d2_HelpX,
                             &d2_HelpY, &py))
           break;
         if (cm_BestCellNear(c, d2_HelpX, d2_HelpY, 0xc, &ix, &iz) != 0)
-          p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+          p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
         m.charId = c->netId;
         m.state = 0;
         p->orderSlot = cm_SendFightOrder(rec->memberId, &m);
@@ -354,7 +354,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       break;
     case 3:
       p->orderSlot = -1;
-      if (p->stepSent == 0 && !d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 50.0f) &&
+      if (p->stepSent == 0 && !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f) &&
           cm_FindNearCell(p->stateArg, p->x, &ix, &iz) != 0) {
         sprintf(name3, "cmb_%i", c->netId);
         p->stepSent = 1;
@@ -362,7 +362,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         p->orderSlot = cm_SendObjCell(name3, ix, iz, 0);
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 50.0f))
+      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
         break;
       cm_SendFightCommand(c, 1, &m);
       m.charId = c->netId;
@@ -385,11 +385,11 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           cm_SendFightCommand(c, 6, &m);
           if (cm_FindNearCell(p->storeX, p->storeZ, &ix, &iz) == 0)
             break;
-          p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+          p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
           break;
         }
         d3sm_GetVertex(h, p->storeX, p->storeZ, &q.v);
-        if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 50.0f))
+        if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
           break;
         cm_SendFightCommand(c, 4, &m);
         m.storeStep = 1;
@@ -411,11 +411,11 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         m.storeZ = iz;
         m.storeStep = 2;
         cm_SendFightOrderUpdate(rec->memberId, &m);
-        p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+        p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
         break;
       } else if (p->storeStep == 2) {
         d3sm_GetVertex(h, p->storeX, p->storeZ, &q.v);
-        if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 50.0f))
+        if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 50.0f))
           break;
         cm_SendFightCommand(c, 5, &m);
         m.charId = c->netId;
@@ -433,22 +433,22 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         d3_PointToWorld(o, &o->pos, &q.v);
         if (tgt == 0 || (cm_OtherSide(c, tgt) != 0 &&
                          (tgt->lifeState == 0 ||
-                          !d3_VecEqual(&q.v, &AI_SCENE(tgt)->obj->pos, 49.5f)))) {
-          if (p->stepSent == 0 && !d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 49.5f) &&
+                          !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(tgt))->pos, 49.5f)))) {
+          if (p->stepSent == 0 && !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f) &&
               cm_FindNearCell(p->cellX, p->cellZ, &ix, &iz) != 0) {
             p->stepSent = 1;
             p->cellX = ix;
             p->cellZ = iz;
             cm_SendFightCommand(c, 6, &m);
-            p->orderSlot = cm_SendObjCell(AI_SCENE(c)->obj->name, ix, iz, 0);
+            p->orderSlot = cm_SendObjCell(CH_OBJ(AI_SCENE(c))->name, ix, iz, 0);
             break;
           }
           if (p->stepSent == 1 && AI_SCENE(c)->actions == 0 &&
-              !d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 49.5f)) {
+              !d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f)) {
             p->stepSent = 0;
             break;
           }
-          if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 49.5f))
+          if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 49.5f))
             break;
           cm_SendFightCommand(c, 3, &m);
           m.charId = c->netId;
@@ -459,7 +459,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       }
       d3_PointToWorld(o, &o->pos, &q.v);
       if (cm_OtherSide(c, o->owner) != 0 && tgt->lifeState > 0 &&
-          d3_VecEqual(&q.v, &AI_SCENE(tgt)->obj->pos, 49.5f)) {
+          d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(tgt))->pos, 49.5f)) {
         p->orderSlot = cm_Attack(rec, c, o->owner);
         break;
       }
@@ -481,7 +481,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
         break;
       }
       d3sm_GetVertex(h, p->stateArg, p->x, &q.v);
-      if (!d3_VecEqual(&q.v, &AI_SCENE(c)->obj->pos, 30.0f))
+      if (!d3_VecEqual(&q.v, &CH_OBJ(AI_SCENE(c))->pos, 30.0f))
         break;
       m.charId = c->netId;
       m.state = 0;
