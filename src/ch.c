@@ -368,6 +368,7 @@ int ch_Delete(CHARACTER *ch) {
       ch_ClearActions(ch);
       ch_List[i] = 0;
       ch_DropContacts(ch);
+      chc_ForgetCharacter(ch);
       ch->id = -1;
       for (i = 0; i < 16; i++)
         if (ch_Fades[i].ch == ch)

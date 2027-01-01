@@ -2739,6 +2739,8 @@ void gm_FreeObject(AIOBJ *obj) {
   if (model != 0) {
     d3if_SelectScene(d3t_SceneIndex(model->scene), 1);
     ch_Delete(model);
+    /* the port's: the original left the view naming the deleted body */
+    AI_OBJ_VIEW(obj)->sceneObj = 0;
     d3if_SelectScene(saved, 1);
   }
   bld = gm_ObjectBuilding(obj);

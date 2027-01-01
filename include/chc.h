@@ -24,6 +24,8 @@ int chc_CreateCharacter(char **name, float *x, float *y,
                         float *z); /* 0x40ba10 */
 int chc_CreateCharacterAtDummy(char **mesh, D3OBJECT **dummy,
                                char **name);                 /* 0x40ba90 */
+/* the scripts forget the body ch, which ch_Delete deletes */
+void chc_ForgetCharacter(const CHARACTER *ch);
 int chc_KillCharacter(CHARACTER **ch);                       /* 0x40bbb0 */
 int chc_WalkToDummy(CHARACTER **ch, D3OBJECT **dummy);       /* 0x40bbc0 */
 int chc_WalkToDummyRotate(CHARACTER **ch, D3OBJECT **dummy); /* 0x40bc80 */
