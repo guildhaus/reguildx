@@ -2820,8 +2820,8 @@ void ai_EndCharExtra(AICHAR *ch, int f) {
   AICHAR *c = ch;
   EVTSCRIPT *script;
 
-  if (AI_SCENE(c)->scriptId != -1) {
-    script = evt_FindById(AI_SCENE(c)->scriptId);
+  if (ch_Puppet(AI_SCENE(c))->scriptId != -1) {
+    script = evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId);
     if (script != 0)
       evt_Stop(script);
   }

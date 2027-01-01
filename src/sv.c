@@ -1563,8 +1563,8 @@ static int sv_RoomScene(AIBLD *o, AIOBJ *it, AICHAR *ch) {
 static void sv_StopModelScript(AICHAR *ch) {
   EVTSCRIPT *ev;
 
-  if (AI_SCENE(ch)->scriptId != -1) {
-    ev = evt_FindById(AI_SCENE(ch)->scriptId);
+  if (ch_Puppet(AI_SCENE(ch))->scriptId != -1) {
+    ev = evt_FindById(ch_Puppet(AI_SCENE(ch))->scriptId);
     if (ev != 0)
       evt_Stop(ev);
   }
@@ -1633,8 +1633,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
       sv_CountGroupMembers(old);
       break;
     case HE_ERNTEN:
-      if (AI_SCENE(ch) != 0 && AI_SCENE(ch)->scriptId != -1)
-        evt_Stop(evt_FindById(AI_SCENE(ch)->scriptId));
+      if (AI_SCENE(ch) != 0 && ch_Puppet(AI_SCENE(ch))->scriptId != -1)
+        evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(ch))->scriptId));
       if (old->stage < 3) {
         old->end = ai_Clock;
         old->stage = -1;
@@ -1691,8 +1691,8 @@ static void sv_MoveMember(AIBLD *o, AIOBJ *it, int c, HEEVENT *g, int kindWay) {
     case HE_FRIEDHOF_TRAINIEREN:
       he_FreeEvent(old);
     }
-  } else if (ch->job == WORLD_REF_NONE && AI_SCENE(ch) != 0 && AI_SCENE(ch)->scriptId != -1) {
-    ev = evt_FindById(AI_SCENE(ch)->scriptId);
+  } else if (ch->job == WORLD_REF_NONE && AI_SCENE(ch) != 0 && ch_Puppet(AI_SCENE(ch))->scriptId != -1) {
+    ev = evt_FindById(ch_Puppet(AI_SCENE(ch))->scriptId);
     if (ev != 0 &&
         (strstr((char *)ev, "pause") != 0 || strstr((char *)ev, "Pause") != 0))
       evt_Stop(ev);
@@ -4808,7 +4808,7 @@ EVTSCRIPT *sv_StartPoseScript(AICHAR *a, char *name) {
   if (script != 0) {
     evt_RunScriptArgs(script, 1, buf);
     script->character = AI_SCENE(c);
-    AI_SCENE(c)->scriptId = script->id;
+    ch_Puppet(AI_SCENE(c))->scriptId = script->id;
   }
   return script;
 }
@@ -4888,7 +4888,7 @@ void sv_RunLocationScripts(AIBLD *a) {
                (c->roundDeeds & AI_DEED_SENT_TO_WORK) == 0) {
       strcpy(name, "bewohner");
       ok = 1;
-    } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && AI_SCENE(c)->scriptId == -1) {
+    } else if (c->jobKind == 0 && ai_BuildingOf(c->workplace) == a && ch_Puppet(AI_SCENE(c))->scriptId == -1) {
       if (c->professionTitle != 0)
         strcpy(name, "meister");
       else if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0)
@@ -4898,22 +4898,22 @@ void sv_RunLocationScripts(AIBLD *a) {
       ok = 1;
     }
   lstart:
-    if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0 && AI_SCENE(c)->scriptId == -1)
+    if (c->staffKind == 0x1c && (c->workSet.flags & 1) != 0 && ch_Puppet(AI_SCENE(c))->scriptId == -1)
       strcpy(name, "faulenzen");
     else if (!ok)
       goto lstop;
     if (name[0] != 0) {
       m = AI_SCENE(c);
-      if (m->scriptId != -1 && evt_FindById(m->scriptId) != 0)
+      if (ch_Puppet(m)->scriptId != -1 && evt_FindById(ch_Puppet(m)->scriptId) != 0)
         continue;
-      if (m->scriptId != -1)
+      if (ch_Puppet(m)->scriptId != -1)
         continue;
       for (n = 0; n < 8; n++)
         used[n] = 1;
       for (j = 0; j < 0x20; j++) {
         e = ai_SceneCharsEntries[j];
-        if (e != 0 && AI_SCENE(e) != 0 && AI_SCENE(e)->scriptId != -1 &&
-            (s = evt_FindById(AI_SCENE(e)->scriptId)) != 0 &&
+        if (e != 0 && AI_SCENE(e) != 0 && ch_Puppet(AI_SCENE(e))->scriptId != -1 &&
+            (s = evt_FindById(ch_Puppet(AI_SCENE(e))->scriptId)) != 0 &&
             (r = strstr(s->name, name)) != 0) {
           d = r[strlen(name)] - '0';
           if (d < 0 || d > 9)
@@ -4939,20 +4939,20 @@ void sv_RunLocationScripts(AIBLD *a) {
         if (s != 0) {
           evt_RunScriptArgs(s, 1, sp);
           s->character = m;
-          m->scriptId = s->id;
+          ch_Puppet(m)->scriptId = s->id;
         }
       }
       continue;
     }
   lstop:
     ok = 0;
-    if (ai_BuildingOf(c->workplace) != a || AI_SCENE(c) == 0 || AI_SCENE(c)->scriptId == -1)
+    if (ai_BuildingOf(c->workplace) != a || AI_SCENE(c) == 0 || ch_Puppet(AI_SCENE(c))->scriptId == -1)
       continue;
     if (c->jobKind == 0 || (float)ai_Clock.hour > gm_DayEndHours[season])
       ok = 1;
     if ((he_JobKind(c->job) == HE_PRODUKTION && he_EventOf(c->job)->production.lacking != 0) || ok) {
       ok = 0;
-      s = evt_FindById(AI_SCENE(c)->scriptId);
+      s = evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId);
       if (s != 0) {
         for (j = 0; j < 0x30; j++) {
           if (ok)
@@ -5168,8 +5168,8 @@ void sv_HandleSelectionMouse(void) {
                      cell == 0 || cell == 0xd);
             if (ai_BuildingOf(c->workplace) != 0)
               sv_LeaveJob(c);
-            if (AI_SCENE(c)->scriptId != -1 &&
-                (sc = evt_FindById(AI_SCENE(c)->scriptId)) != 0)
+            if (ch_Puppet(AI_SCENE(c))->scriptId != -1 &&
+                (sc = evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId)) != 0)
               evt_Stop(sc);
             cm_SendChrWalkTo(c->netId, ix, iy, d3_CurrentScene);
           }

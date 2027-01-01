@@ -4583,7 +4583,7 @@ void he_RunHarvest(HEEVENT *e) {
         sprintf(spot, "sp_%i", e->harvest.worker);
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
-        ch->scriptId = sc->id;
+        ch_Puppet(ch)->scriptId = sc->id;
         he_View(e)->harvestScript = sc->id;
       }
     }
@@ -4611,7 +4611,7 @@ void he_RunHarvest(HEEVENT *e) {
         sprintf(spot, "sp_%i", e->harvest.worker);
         evt_RunScriptArgs(sc, 3, spot, *veg_Model(pl), pl->growth / t->states);
         sc->character = ch;
-        ch->scriptId = sc->id;
+        ch_Puppet(ch)->scriptId = sc->id;
         he_View(e)->harvestScript = sc->id;
       }
     }
@@ -4781,13 +4781,13 @@ void he_RunPromotion(HEEVENT *e) {
       he_FreeEvent(e);
       return;
     }
-    if (AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     e->stage++;
     return;
   case 3:
-    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (AI_SCENE(c) != 0 && ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     if (AI_SCENE(c) != 0) {
       int saved = d3_CurrentScene;
       int scene = d3t_SceneIndex(AI_SCENE(c)->scene);
@@ -7906,7 +7906,7 @@ void he_RunDiePlayer(HEEVENT *ev) {
   case 0:
     p = gm_FindChar(ev->playerDeath.character);
     if (p != 0) {
-      if (AI_SCENE(p) != 0 && (o = AI_SCENE(p)->scriptId) != -1)
+      if (AI_SCENE(p) != 0 && (o = ch_Puppet(AI_SCENE(p))->scriptId) != -1)
         evt_Stop(evt_FindById(o));
       sv_MoveToGroup(0, 0, p->id, 0);
       ev->stage++;
@@ -8028,8 +8028,8 @@ void he_RunKillPlayer(HEEVENT *ev) {
       ev->stage = 3;
       return;
     }
-    if (AI_SCENE(p)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(p)->scriptId));
+    if (ch_Puppet(AI_SCENE(p))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(p))->scriptId));
     sv_MoveToGroup(0, 0, p->id, 0);
     if ((q = ai_BuildingOf(p->workplace)) != 0 && ai_IsHuman(&ai_Chars[q->owner])) {
       txt_Format(text, TXT_NEV_EMPLOYEE_DIES, p->id, q);

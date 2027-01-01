@@ -94,7 +94,7 @@ idle animation of a body in the shown interior plays in a slot of its own beside
 
 What a shared body does inside a building (a building's or a room's scene, `ch_IsInterior`) takes no shared time, as
 on a machine that never loaded the scene; the machine that shows the building shows it (ch.c ch_PresQueue):
-- A walk the shared code queues there is parked (`CHARACTER.parked`), never stepped by the shared queue. A parked walk
+- A walk the shared code queues there is parked (`CHPUPPET.parked`), never stepped by the shared queue. A parked walk
   in the body's scene becomes its presentation once the shared queue is done. One queued before a move out of the
   shown building is walked by a stand-in (`CHPUPPET.ghost`, a local copy of the body) that fades out, while the body
   is already where the move took it.
@@ -108,7 +108,7 @@ on a machine that never loaded the scene; the machine that shows the building sh
   (f3init.c `init_LoadBuildingScene`, `init_LoadObjectScene`; `ch_SpotObject`), where the original drew a dummy of
   its own.
 - The display's actions on the body (scripts that are not shared, `ch_Display`) go to its presentation queue
-  (`CHARACTER.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
+  (`CHPUPPET.pres`). It runs while the shared queue is empty and the body rests, and gives way to a shared action:
   its actions are dropped and the body's animation, sitting, hand objects, flags and walk state are as they were
   before it began, but for a hand object the shared code changed meanwhile (a weapon lost in a fight, ch.c
   `ch_SetHandObject`): that one stays. The shared code and the saves see the body without it (`ch_SharedFlags`,

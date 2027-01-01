@@ -1143,7 +1143,7 @@ int evt_Stop(EVTSCRIPT *sc) {
   sc->id = 0;
   sc->flags = 0;
   if (sc->character)
-    sc->character->scriptId = -1;
+    ch_Puppet(sc->character)->scriptId = -1;
   evt_Error(sc, 0, "Script done...");
   evt_Unload(sc);
   return 1;

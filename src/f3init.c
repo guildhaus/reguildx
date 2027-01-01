@@ -3625,12 +3625,12 @@ void init_LoadShopScript(AIBLD *b, AIOBJ *o) {
       sprintf(s2, "sp_%i", c->netId);
       h = evt_LoadScript(buf);
       if (h != 0) {
-        id = AI_SCENE(c)->scriptId;
+        id = ch_Puppet(AI_SCENE(c))->scriptId;
         if (id != -1 && (old = evt_FindById(id)) != 0)
           evt_Stop(old);
         evt_RunScriptArgs(h, 2, AI_SCENE(c), ai_FavourComment);
         h->character = AI_SCENE(c);
-        AI_SCENE(c)->scriptId = h->id;
+        ch_Puppet(AI_SCENE(c))->scriptId = h->id;
         init_ShopScript = h->id;
         return;
       }

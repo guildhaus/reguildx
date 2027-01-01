@@ -647,7 +647,7 @@ int ch_CreateMesh(CHARACTER *ch, char *name, D3VECTOR *pos) {
   if (!ch)
     return 0;
   ch->obj = d3_CreateObject(0, pos, &rot.v, name);
-  ch->scriptId = -1;
+  ch_Puppet(ch)->scriptId = -1;
   if (!ch->obj) {
     sprintf(msg, "ch_CreateMesh(): Could not load 3D-Character: %s", name);
     return 0;
@@ -1330,8 +1330,8 @@ CHACTION *ch_GetFreeQueueEntry(void) {
 /* the port's (docs/simulation.md, interiors): a building's interior is each machine's presentation. Its scene is
    loaded only where it was shown, and there alone its walks took time, its display scripts queued actions on the
    shared bodies and its fades lasted. The shared queue steps none of them: a walk the shared code queues inside a
-   building is parked (CHARACTER.parked) and shown where the building is, the display's actions go to the body's
-   presentation queue (CHARACTER.pres), which runs while the shared one is empty and gives way to it, and the
+   building is parked (CHPUPPET.parked) and shown where the building is, the display's actions go to the body's
+   presentation queue (CHPUPPET.pres), which runs while the shared one is empty and gives way to it, and the
    characters this machine's display creates take their actions from a pool of their own */
 CHACTION ch_PresQueue[CH_PRES_QUEUE];
 static int ch_PresDepth;
@@ -1436,9 +1436,9 @@ static int ch_HiddenToWalks(const CHARACTER *ch) {
   return ch->local || ch_SharedInterior(ch) ? ch_Puppet(ch)->unshown : ch_Flag(ch, CH_HIDDEN);
 }
 
-int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch->pres && ch_Display()); }
+int ch_Busy(const CHARACTER *ch) { return CH_ACTIONS(ch) || (ch_Puppet(ch)->pres && ch_Display()); }
 
-CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch->pres : CH_ACTIONS(ch); }
+CHACTION *ch_ViewHead(CHARACTER *ch) { return ch_Routed(ch) ? ch_Puppet(ch)->pres : CH_ACTIONS(ch); }
 
 /* the flag bits a presentation action sets and the shared code reads */
 #define CH_PRES_FLAGS (CH_HOLD_ANIM | CH_WALKING | CH_SITTING | CH_FADING | CH_NOFADE)
@@ -1461,14 +1461,14 @@ const char *ch_SharedRightHand(const CHARACTER *ch) {
 
 static CHACTION **ch_ListHead(CHARACTER *ch, int list) {
   if (list == CH_LIST_PRES)
-    return &ch->pres;
+    return &ch_Puppet(ch)->pres;
   if (list == CH_LIST_PARKED)
-    return &ch->parked;
+    return &ch_Puppet(ch)->parked;
   return &CH_ACTIONS(ch);
 }
 
 /* the action ch_Update runs on the body: the shared one, else its presentation's */
-static CHACTION *ch_Running(CHARACTER *ch) { return CH_ACTIONS(ch) ? CH_ACTIONS(ch) : ch->pres; }
+static CHACTION *ch_Running(CHARACTER *ch) { return CH_ACTIONS(ch) ? CH_ACTIONS(ch) : ch_Puppet(ch)->pres; }
 
 static void ch_Unlink(CHACTION *a) {
   CHACTION **head = ch_ListHead(ch_ActBody(a), a->queue);
@@ -1631,9 +1631,9 @@ void ch_MakeLocal(CHARACTER **ref) {
   for (k = 0; k < 16; k++)
     if (ch_Fades[k].ch == old)
       ch_Fades[k].ch = ch;
-  for (a = ch->pres; a; a = ch_ActNext(a))
+  for (a = ch_Puppet(ch)->pres; a; a = ch_ActNext(a))
     ch_SetActBody(a, ch);
-  for (a = ch->parked; a; a = ch_ActNext(a))
+  for (a = ch_Puppet(ch)->parked; a; a = ch_ActNext(a))
     ch_SetActBody(a, ch);
   a = CH_ACTIONS(ch);
   CH_ACTIONS(ch) = 0;
@@ -2372,7 +2372,7 @@ static void ch_PresStop(CHARACTER *ch) {
 
 /* the presentation's next action, once the body rests from its shared ones; dropped when the body left its scene */
 static void ch_UpdatePres(CHARACTER *ch) {
-  CHACTION *a = ch->pres;
+  CHACTION *a = ch_Puppet(ch)->pres;
   CHARACTER *prev;
   D3OBJECT *hand;
   int i;
@@ -2406,7 +2406,7 @@ static void ch_Unpark(CHARACTER *ch) {
   CHACTION *a;
   int scene = d3t_SceneIndex(ch->scene);
 
-  while ((a = ch->parked)) {
+  while ((a = ch_Puppet(ch)->parked)) {
     if (a->movesAhead || a->walk.scene != scene || d3_Scenes_afa5[scene].dirty) {
       ch_RemoveAction(a);
       continue;
@@ -2425,7 +2425,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
   int cur, i;
 
   if (from == to) {
-    for (a = ch->parked; a; a = ch_ActNext(a))
+    for (a = ch_Puppet(ch)->parked; a; a = ch_ActNext(a))
       if (a->movesAhead)
         a->movesAhead--;
     return;
@@ -2440,7 +2440,7 @@ void ch_LeaveScene(CHARACTER *ch, int from, int to) {
       d3_SetObjectAlpha(ch->obj, ch->obj->info, f);
       ch_SetFlag(ch, CH_FADING, 0);
     }
-  for (a = ch->parked; a; a = next) {
+  for (a = ch_Puppet(ch)->parked; a; a = next) {
     next = ch_ActNext(a);
     if (a->movesAhead) {
       a->movesAhead--;
@@ -2534,9 +2534,9 @@ int ch_Update(void) {
       /* the presentation gives way to the shared actions, and shows the parked walks once they are done */
       if (act && ch_List[i]->presOn)
         ch_PresStop(ch_List[i]);
-      if (!act && ch_List[i]->parked)
+      if (!act && ch_Puppet(ch_List[i])->parked)
         ch_Unpark(ch_List[i]);
-      pres = ch_List[i]->pres;
+      pres = ch_Puppet(ch_List[i])->pres;
       if (ch_Puppet(ch_List[i])->idle > 0 && (act || pres || ch_List[i]->slot || ch_List[i]->next || ch_List[i]->morph))
         ch_EndIdle(ch_List[i]);
       ch_CheckAniMorph(ch_List[i]);

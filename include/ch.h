@@ -28,7 +28,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
   int id;                  /* index in ch_List, -1 once deleted */
   int kind;                /* 0x04, 1 person, 2 animal (| 8 horse) */
   char name[0x20];         /* 0x08, mesh name */
-  int scriptId; /* 0x28, id of the event script the character runs; -1 = none (evt_Stop clears it) */
   int group; /* 0x2c, a group id, compared with evt_NoGroup and with a script's group */
   int scriptGroup; /* 0x30, the group of the script that created / moved the character (chc.c) */
   D3OBJECT *obj; /* 0x34, the body */
@@ -87,8 +86,6 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
      and take slots in another, evt.h evt_Share) and names its morph (ch_MorphName) */
   unsigned int birth;
   /* the port's: a building's interior as each machine's presentation (docs/simulation.md, interiors) */
-  struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
-  struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
   int local; /* created by this machine's display (a script that is not shared, a stand-in): its actions are its own */
   int presOn; /* a presentation action runs or ran on the body since it rested; presSaved holds what it changed */
   /* where in its building the shared code last sent the body (ch_SendToSpot), alike on every machine: the scene
@@ -123,6 +120,12 @@ typedef struct CHPUPPET {
   int idle;    /* the idle animation this machine plays on the body (ch_Update): CH_IDLE_* */
   int unshown; /* the drawing hides the body (ch_Show), where CH_HIDDEN is its shared visibility */
   int ghost;   /* a stand-in that shows a body's walk out of the shown building, deleted when its actions are done */
+  /* the event script the body runs, -1 none (evt_Stop clears it): the original's CHARACTER 0x28. The display's
+     scripts set it, so it is each machine's; a shared handler only stops what it names */
+  int scriptId;
+  /* a building's interior as each machine's presentation (docs/simulation.md, interiors) */
+  struct CHACTION *pres;   /* this machine's own actions of a body in a building, run while it has no shared one */
+  struct CHACTION *parked; /* the shared code's walks in a building, which the shared queue does not step */
 } CHPUPPET;
 CHPUPPET *ch_Puppet(const CHARACTER *ch);
 /* CHARACTER.flags */
@@ -347,8 +350,8 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 #define CH_QUEUE 2000
 /* the port's (docs/simulation.md, interiors): the queues of a character, CHACTION.list */
 #define CH_LIST_SHARED 0 /* CHARACTER.actions */
-#define CH_LIST_PRES 1   /* CHARACTER.pres */
-#define CH_LIST_PARKED 2 /* CHARACTER.parked */
+#define CH_LIST_PRES 1   /* CHPUPPET.pres */
+#define CH_LIST_PARKED 2 /* CHPUPPET.parked */
 #define CH_PRES_QUEUE 2000
 extern CHACTION ch_PresQueue[CH_PRES_QUEUE]; /* the presentation's actions and the local characters' */
 /* the port's: a walk's path cells (pathLen of them), beside the action by its slot (ch_ActionSlot: the shared pool's,

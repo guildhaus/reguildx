@@ -3711,8 +3711,8 @@ void main_EndRound(void) {
         he_FindFigurePlace(&ai_Chars[k], &x, &y, &place) != 0) {
       fig = AI_SCENE(&ai_Chars[k]);
       if (x != fig->group || y != fig->scriptGroup) {
-        if (fig->scriptId != -1)
-          evt_Stop(evt_FindById(fig->scriptId));
+        if (ch_Puppet(fig)->scriptId != -1)
+          evt_Stop(evt_FindById(ch_Puppet(fig)->scriptId));
         ch_StopActions(AI_SCENE(&ai_Chars[k]));
         if (y != -1)
           ch_AddAction(AI_SCENE(&ai_Chars[k]), 0x33, place, x, y);

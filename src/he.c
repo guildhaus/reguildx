@@ -3813,8 +3813,8 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
 
   if (value <= 0.0f) {
     he_LeaveJob(c);
-    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (AI_SCENE(c) != 0 && ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     he_SendDie(ev, c, boss);
     if (!ai_IsHuman(boss))
       return;
@@ -3833,8 +3833,8 @@ void he_CharAccident(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld,
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
       AI_SCENE(c) != 0) {
     he_LeaveJob(c);
-    if (AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     cm_SendSetField(c->netId, AI_FIELD(AICHAR, roundDeeds), 4, AI_DEED_SENT_HOME, 0);
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
@@ -3880,8 +3880,8 @@ void he_CharIllness(HEEVENT *ev, AICHAR *c, AICHAR *boss, AIBLD *bld, int diseas
   if (value < half && he_FindFigurePlace(c, &place, &obj, 0) != 0 &&
       AI_SCENE(c) != 0) {
     he_LeaveJob(c);
-    if (AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     if (obj == -1)
       cm_SendChrGotoBuilding(c->netId, place, obj, 0, 1, "Unfall");
     else

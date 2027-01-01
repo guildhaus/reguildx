@@ -4092,8 +4092,8 @@ int cm_ExKillCharacter(G17MSG *m, G17STAT *s) {
   if (c != 0) {
     ok = 1;
     sv_SetJobHere(c->id, 0);
-    if (AI_SCENE(c) != 0 && AI_SCENE(c)->scriptId != -1)
-      evt_Stop(evt_FindById(AI_SCENE(c)->scriptId));
+    if (AI_SCENE(c) != 0 && ch_Puppet(AI_SCENE(c))->scriptId != -1)
+      evt_Stop(evt_FindById(ch_Puppet(AI_SCENE(c))->scriptId));
     gm_KillSpieler(c->id, m->kill.mode);
   }
   if (s != 0 && ok)
@@ -5712,8 +5712,8 @@ int cm_ExCharHalt(G17MSG *m, G17STAT *s) {
   if (c == 0)
     return 1;
   g = AI_SCENE(c);
-  if (g != 0 && g->scriptId != -1)
-    evt_Stop(evt_FindById(g->scriptId));
+  if (g != 0 && ch_Puppet(g)->scriptId != -1)
+    evt_Stop(evt_FindById(ch_Puppet(g)->scriptId));
   if (s != 0) {
     s->state = CM_SLOT_DONE;
     s->kind = 0;
