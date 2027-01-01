@@ -805,7 +805,6 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   const D3SCENE *sc;
   const D3SM *h;
   D3OBJECT *o;
-  const AICHAR *c;
   unsigned int sum;
   int i, n, x, y;
 
@@ -829,19 +828,15 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   ns_Int(r, "defender", cm_FightDefender() != 0 ? cm_FightDefender()->netId : -1);
   ns_Float(r, "defense", -1, cm_Fight->defenseFactor);
   ns_Int(r, "orderTicks", cm_Fight->orderTicks);
-  for (i = 0; i < cm_Fight->nFlags; i++) {
-    o = cm_Fight->flags[i];
-    if (o == 0 || strstr(o->name, "sp_CONQUER") == 0)
-      continue;
-    c = o->owner;
-    ns_Int(r, "field", c != 0 ? c->netId : -1);
-  }
+  for (i = 0; i < cm_Fight->nFlags; i++)
+    if (cm_FightField(i, &x))
+      ns_Int(r, "field", x);
   for (i = 0; i < 32; i++) {
-    if ((o = cm_Fight->bombs[i].obj) == 0)
+    if (!cm_Fight->bombs[i].laid)
       continue;
     ns_Int(r, "bomb", (int)cm_Fight->bombs[i].time);
-    ns_Int(r, "bombX", ns_Step(o->pos.x));
-    ns_Int(r, "bombZ", ns_Step(o->pos.z));
+    ns_Int(r, "bombX", ns_Step(cm_Fight->bombs[i].x));
+    ns_Int(r, "bombZ", ns_Step(cm_Fight->bombs[i].z));
   }
   for (i = 0; i < 32; i++) {
     if (!cm_FightGrenade(i, &o, &x, &y))

@@ -1060,9 +1060,11 @@ typedef struct CMFIGHTEND {
 } CMFIGHTEND;
 /* a fight's walk map's cells at most: the original's bound of a scene's saved ground (ch.c ch_arGround1) */
 #define CM_FIGHT_GROUND 65536
+/* a bomb laid in a fight (cm_LayBomb); its object "ob_BOMBE" is the fight's View's */
 typedef struct CMBOMB {
-  struct D3OBJECT *obj; /* the bomb object "ob_BOMBE", 0 = a free slot */
-  unsigned long time;   /* d3_Time when it was laid */
+  int laid;          /* 0: a free slot */
+  unsigned int time; /* the fight's clock when it was laid */
+  float x, y, z;     /* where it lies */
 } CMBOMB;
 #ifndef WORLD_OPAQUE /* the sim's translation takes no record with a character by value */
 /* the port's: a fight's state (docs/simulation.md, the fight between machines), the original's globals of its one
@@ -1075,8 +1077,8 @@ typedef struct CMFIGHT {
   unsigned int attacker, defender; /* the sides' leaders by their sideId (cm_SideId) */
   unsigned int winner;
   unsigned int rng;                   /* cm_CutRandom's generator while the fight's code runs */
-  struct D3OBJECT *flags[32];         /* the conquest flag objects of the fight scene */
-  int nFlags;
+  int nFlags; /* the flags the scene's dummies got (cm_PlaceFlagObjects), their objects the fight's View's */
+  int holders[32]; /* by flag: the fighter who took it, his place in fighters plus 1, 0 none */
   CMBOMB bombs[32];
   float cellScale, defenseFactor;
   int paused, orderTicks, attackerRole, defenderRole;
@@ -1132,6 +1134,8 @@ void cm_FightLeaveParty(int was, int scene);
 int cm_FightSelectSlot(int k, unsigned int *rng); /* netsum: the fight slot k is selected; 1 when built */
 /* netsum: the thrown bomb i of the fight selected, its flight's object and target cell: 1, else 0 */
 int cm_FightGrenade(int i, struct D3OBJECT **obj, int *x, int *y);
+/* netsum: the flag i of the fight selected is a field ("sp_CONQUER"): 1 and its holder's netId, -1 none; else 0 */
+int cm_FightField(int i, int *holder);
 int *cm_FightGround(const struct D3SM *hmap); /* a fight's walk map's ground as built (ch_RestoreGround), else 0 */
 void cm_FightActionCB(struct CHACTION *a);   /* a fight body's action callback, with its fight's state */
 /* the fight's countdown in cm_SceneTick's periods (the original's cm_SceneDuration for it) */

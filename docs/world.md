@@ -154,7 +154,8 @@ The rules:
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
 - `cm_FightViews` (CMFIGHTVIEW x 10, by the fight store): View: the fight's scene slot on this machine and whether
   it shows the fight, by fighter copy the scene object it carries, its body and its selection mark, the thrown bombs
-  in flight (their object, path and the cell they fall on) and the boots' model. In cmfight.c; save: no; netsum:
+  in flight (their object, path and the cell they fall on), the laid bombs' objects, the flags' objects (their
+  holders are the store's, `CMFIGHT.holders`) and the boots' model. In cmfight.c; save: no; netsum:
   `ware` in the fighter's row, whether it carries one; the body's place and action; the thrown bombs' cells and
   objects' places, the scene's ground and walk map in the fight's row.
 - `cm_SceneLists` (AICHAR * x 32 x 10, by the fight store, `ai_SceneCharsEntries` while it is selected): Derived: the

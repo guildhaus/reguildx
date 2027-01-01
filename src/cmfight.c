@@ -300,6 +300,8 @@ typedef struct CMFIGHTVIEW {
   CHARACTER *bodies[32];
   unsigned char selected[32];
   CMGRENADE grenades[32]; /* the thrown bombs in flight */
+  D3OBJECT *bombs[32];    /* by CMFIGHT.bombs: a laid bomb's object */
+  D3OBJECT *flags[32];    /* by CMFIGHT.holders: the flag objects, "sp_ESCAPE" and the fields "sp_CONQUER_<n>" */
   struct D3BGF *boots;
 } CMFIGHTVIEW;
 static CMFIGHTVIEW cm_FightViews[CM_FIGHTS + 2];
@@ -342,6 +344,25 @@ unsigned char *cm_FighterSelected(const AICHAR *c) {
 }
 int cm_FighterCarries(const AICHAR *c) { return *cm_FightWare(c) != 0; }
 static CMGRENADE *cm_Grenades(void) { return cm_ViewOf(cm_Fight)->grenades; }
+static D3OBJECT **cm_Flags(void) { return cm_ViewOf(cm_Fight)->flags; }
+/* the fighter holding the flag object o: the fight's record for its flags, the object's owner for another */
+static AICHAR *cm_FlagHolder(const D3OBJECT *o) {
+  int i;
+
+  for (i = 0; i < cm_Fight->nFlags; i++)
+    if (cm_Flags()[i] == o)
+      return cm_Fight->holders[i] != 0 ? &cm_Fight->fighters[cm_Fight->holders[i] - 1] : 0;
+  return o->owner;
+}
+int cm_FightField(int i, int *holder) {
+  const AICHAR *c;
+
+  if (i >= cm_Fight->nFlags || cm_Flags()[i] == 0 || strstr(cm_Flags()[i]->name, "sp_CONQUER") == 0)
+    return 0;
+  c = cm_FlagHolder(cm_Flags()[i]);
+  *holder = c != 0 ? (int)c->netId : -1;
+  return 1;
+}
 
 /* the fight k's store is selected */
 static void cm_FightSwitch(int k) {
@@ -709,10 +730,14 @@ CMBOMB *cm_LayBomb(D3VECTOR *p) {
   rot.y = 0;
   rot.z = 0;
   for (i = 0; i < 32; i++) {
-    if (cm_Fight->bombs[i].obj == 0) {
+    if (!cm_Fight->bombs[i].laid) {
       b = &cm_Fight->bombs[i];
-      b->obj = d3_CreateObject(0, p, &rot, "ob_BOMBE");
-      cm_Fight->bombs[i].time = cm_Fight->sim.clock;
+      cm_ViewOf(cm_Fight)->bombs[i] = d3_CreateObject(0, p, &rot, "ob_BOMBE");
+      b->laid = cm_ViewOf(cm_Fight)->bombs[i] != 0;
+      b->time = cm_Fight->sim.clock;
+      b->x = p->x;
+      b->y = p->y;
+      b->z = p->z;
       return b;
     }
   }
@@ -728,7 +753,6 @@ int cm_UpdateBombs(void) {
   CMBOMB *rec;
   AICHAR *c;
   CHARACTER *ch;
-  D3OBJECT *bo;
   /* clang-format off */
   struct { union { struct { float x, y, z; }; D3VECTOR v; }; int w; } a, b;   /* @original the pad word is an int: its 0 stores use the cached zero register */
   /* clang-format on */
@@ -740,7 +764,7 @@ int cm_UpdateBombs(void) {
   w = ai_FindWeaponRecord(ob_BOMBE);
   for (i = 0; i < 32; i++) {
     rec = &cm_Fight->bombs[i];
-    if (rec->obj == 0)
+    if (!rec->laid)
       continue;
     cnt++;
     if (cm_Fight->sim.clock <= rec->time + 0x15e)
@@ -758,9 +782,9 @@ int cm_UpdateBombs(void) {
     col.g = 0xc0;
     col.b = 0xc0;
     col.a = 0x3f;
-    a.x = rec->obj->pos.x;
-    a.y = rec->obj->pos.y;
-    a.z = rec->obj->pos.z;
+    a.x = rec->x;
+    a.y = rec->y;
+    a.z = rec->z;
     d3t_CreateSmoke(0, &a.v, 0x1e, 15.0f, 50.0f, 100.0f, 150.0f, 140.0f, 35.0f,
                     &b.v, 0x190, 6, col);
     d3t_CreateEarth(0, &a.v, 0x1e, 5.0f, 2.5f, 1.0f, 3.0f, -3.0f, 4.0f, 7.0f,
@@ -773,10 +797,9 @@ int cm_UpdateBombs(void) {
       c = ai_SceneCharsEntries[j];
       if (c->lifeState == 0)
         continue;
-      bo = rec->obj;
-      a.x = bo->pos.x - ch_Pos(ch)->x;
-      a.y = bo->pos.y - ch_Pos(ch)->y;
-      a.z = bo->pos.z - ch_Pos(ch)->z;
+      a.x = rec->x - ch_Pos(ch)->x;
+      a.y = rec->y - ch_Pos(ch)->y;
+      a.z = rec->z - ch_Pos(ch)->z;
       dist = (float)sqrt(a.z * a.z + a.y * a.y + a.x * a.x);
       if (dist < 170.0f) {
         t = (int)((cm_CutRandom(w->dmgMax - w->dmgMin) + w->dmgMin) *
@@ -791,8 +814,9 @@ int cm_UpdateBombs(void) {
           ch_QueueAnim(ch, "kampf/bauch_greifen", 1);
       }
     }
-    d3if_Delete(rec->obj);
-    rec->obj = 0;
+    d3if_Delete(cm_ViewOf(cm_Fight)->bombs[i]);
+    cm_ViewOf(cm_Fight)->bombs[i] = 0;
+    rec->laid = 0;
   }
   return cnt;
 }
@@ -2010,14 +2034,14 @@ char cm_CreateDummyFlag(D3OBJECT *obj, void *ctx) {
     rot.z = 0;
     d3_PointToWorld(obj, &obj->pos, &pos.v);
     r = d3_CreateObject(0, &pos.v, &rot, "ub_FLUCHTFLAGGE");
-    cm_Fight->flags[cm_Fight->nFlags] = r;
+    cm_Flags()[cm_Fight->nFlags] = r;
     strcpy(r->name, "sp_ESCAPE");
-    cm_Fight->flags[cm_Fight->nFlags]->kind = 4;
-    cm_Fight->flags[cm_Fight->nFlags]->mask = 1;
-    cm_Fight->flags[cm_Fight->nFlags]->stateFlags =
-        (cm_Fight->flags[cm_Fight->nFlags]->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
-    cm_Fight->flags[cm_Fight->nFlags]->stateFlags |= D3OF_S6;
-    d3t_PlayAnim(cm_Fight->flags[cm_Fight->nFlags],
+    cm_Flags()[cm_Fight->nFlags]->kind = 4;
+    cm_Flags()[cm_Fight->nFlags]->mask = 1;
+    cm_Flags()[cm_Fight->nFlags]->stateFlags =
+        (cm_Flags()[cm_Fight->nFlags]->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+    cm_Flags()[cm_Fight->nFlags]->stateFlags |= D3OF_S6;
+    d3t_PlayAnim(cm_Flags()[cm_Fight->nFlags],
                  "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
     cm_Fight->nFlags++;
     return 1;
@@ -2028,15 +2052,15 @@ char cm_CreateDummyFlag(D3OBJECT *obj, void *ctx) {
     rot.z = 0;
     d3_PointToWorld(obj, &obj->pos, &pos.v);
     r = d3_CreateObject(0, &pos.v, &rot, "ub_CONQUER");
-    cm_Fight->flags[cm_Fight->nFlags] = r;
+    cm_Flags()[cm_Fight->nFlags] = r;
     d3if_SelectTextureSet(r, r->info, 1, 1);
-    sprintf(cm_Fight->flags[cm_Fight->nFlags]->name, "sp_CONQUER_%i",
+    sprintf(cm_Flags()[cm_Fight->nFlags]->name, "sp_CONQUER_%i",
             cm_Fight->nFlags);
-    cm_Fight->flags[cm_Fight->nFlags]->owner = 0;
-    cm_Fight->flags[cm_Fight->nFlags]->kind = 4;
-    cm_Fight->flags[cm_Fight->nFlags]->mask = 1;
-    cm_Fight->flags[cm_Fight->nFlags]->stateFlags =
-        (cm_Fight->flags[cm_Fight->nFlags]->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
+    cm_Flags()[cm_Fight->nFlags]->owner = 0;
+    cm_Flags()[cm_Fight->nFlags]->kind = 4;
+    cm_Flags()[cm_Fight->nFlags]->mask = 1;
+    cm_Flags()[cm_Fight->nFlags]->stateFlags =
+        (cm_Flags()[cm_Fight->nFlags]->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
     cm_Fight->nFlags++;
   }
   return 1;
@@ -2045,6 +2069,7 @@ char cm_CreateDummyFlag(D3OBJECT *obj, void *ctx) {
 
 void cm_PlaceFlagObjects(void) {
   cm_Fight->nFlags = 0;
+  memset(cm_Fight->holders, 0, sizeof(cm_Fight->holders));
   d3_ForEachObject(d3_DefaultScene, 0, 0x100, cm_CreateDummyFlag, 0);
 }
 /* 0x4d0cd0, the first free (-1) netId slot of the 16 of a fight party's defenders (CMPARTY.fight), else -1 */
@@ -2200,6 +2225,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   cm_ApplySeason();
   memset(cm_ScratchFight, 0, sizeof(cm_ScratchFight));
   memset(cm_Fight->bombs, 0, sizeof(cm_Fight->bombs));
+  memset(cm_ViewOf(cm_Fight)->bombs, 0, sizeof(cm_FightViews[0].bombs));
   memset(cm_Grenades(), 0, sizeof(cm_FightViews[0].grenades));
   memset(cm_Fight->fighters, 0, 32 * sizeof(AICHAR));
   memset(cm_FightWare(cm_Fight->fighters), 0, 32 * sizeof(D3OBJECT *));
@@ -2686,6 +2712,7 @@ D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
   float best;
   D3OBJECT *res;
   D3OBJECT *body, *o;
+  AICHAR *h;
   float d, dx, dy, dz;
   int i;
 
@@ -2701,19 +2728,19 @@ D3OBJECT *cm_NearestConquerPoint(AICHAR *c) {
     dy = v.y - o->pos.y;
     dz = v.z - o->pos.z;
     d = (float)sqrt(dx * dx + dy * dy + dz * dz);
-    if (o->owner != 0 && cm_OtherSide(c, o->owner) != 0)
+    h = cm_FlagHolder(o);
+    if (h != 0 && cm_OtherSide(c, h) != 0)
       d = (float)(d * 10.0);
-    else if (o->owner != 0 && cm_OtherSide(c, o->owner) == 0 &&
-             o->owner != c)
+    else if (h != 0 && cm_OtherSide(c, h) == 0 && h != c)
       d = (float)(d * 15.0);
-    else if (o->owner != 0)
+    else if (h != 0)
       d = (float)(d * 25.0);
     if (d < best) {
       best = d;
       res = o;
     }
   }
-  if (res->owner == c)
+  if (cm_FlagHolder(res) == c)
     res = 0;
   return res;
 }
@@ -2911,9 +2938,9 @@ float *cm_OrderChancesFor(AICHAR *side) {
   }
   cnt = 0;
   for (i = 0; i < cm_Fight->nFlags; i++) {
-    if (strstr(cm_Fight->flags[i]->name, "sp_CONQUER") != 0) {
-      d3_PointToWorld(cm_Fight->flags[i], &cm_Fight->flags[i]->pos, &v.v);
-      o = cm_Fight->flags[i]->owner;
+    if (strstr(cm_Flags()[i]->name, "sp_CONQUER") != 0) {
+      d3_PointToWorld(cm_Flags()[i], &cm_Flags()[i]->pos, &v.v);
+      o = cm_FlagHolder(cm_Flags()[i]);
       if (o != 0 && cm_SideOf(o) == cm_FightAttacker())
         cnt++;
     }
@@ -3366,10 +3393,10 @@ AICHAR *cm_CheckFightWinner(CMPARTY *rec) {
   else if (nDef <= 0)
     winner = cm_FightDefender();
   for (i = 0; i < cm_Fight->nFlags; i++) {
-    if (strstr(cm_Fight->flags[i]->name, "sp_CONQUER") != 0) {
-      d3_PointToWorld(cm_Fight->flags[i], &cm_Fight->flags[i]->pos, &v.v);
+    if (strstr(cm_Flags()[i]->name, "sp_CONQUER") != 0) {
+      d3_PointToWorld(cm_Flags()[i], &cm_Flags()[i]->pos, &v.v);
       flags++;
-      c = cm_Fight->flags[i]->owner;
+      c = cm_FlagHolder(cm_Flags()[i]);
       if (c != 0 && cm_SideOf(c) == cm_FightAttacker())
         owned++;
     }
@@ -5353,6 +5380,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
   D3VECTOR4 pos;
   D3VECTOR rot;
   char k;
+  int i;
 
   if (f->state != 0) {
     o = d3_FindObject(0, 0x40, 0, f->dummy);
@@ -5362,7 +5390,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
       txt_Format(buf, TXT_K_WEITERE_MELDUNGEN_EROBERT_FELD, c->id);
       cm_FightStatus(buf);
     }
-    if (o->owner != c) {
+    if (cm_FlagHolder(o) != c) {
       if (o->flagObj != 0) {
         d3if_Delete(o->flagObj);
         o->flagObj = 0;
@@ -5373,7 +5401,7 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
         rot.z = 0;
         d3_PointToWorld(o, &o->pos, &pos.v);
         r = d3_CreateObject(0, &pos.v, &rot, "ub_FLUCHTFLAGGE");
-        cm_Fight->flags[cm_Fight->nFlags] =
+        cm_Flags()[cm_Fight->nFlags] =
             d3_CreateObject(0, &pos.v, &rot, "");
         d3t_PlayAnim(r, "sonstiges/anim_FLUCHTFLAGGE.baf", 1);
         side = cm_SideOf(c); /* in a fight: the leader of the fighter's side */
@@ -5394,6 +5422,9 @@ void cm_PlantEscapeFlag(CMFIGHTORDER *f) {
         o->flagObj = 0;
     }
     o->owner = c;
+    for (i = 0; i < cm_Fight->nFlags; i++)
+      if (cm_Flags()[i] == o)
+        cm_Fight->holders[i] = c != 0 ? (int)(c - cm_Fight->fighters) + 1 : 0;
   }
 }
 /* 0x4d7360, the attack of the fighter c on the fighter g (rec: c's member state): -1 when c cannot attack (a used-up
