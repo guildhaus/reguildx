@@ -37,11 +37,11 @@ The rules:
 - `ai_CharScenes` (CHARACTER * x 768, a character's body by its place in `ai_Chars`, `AI_SCENE`): View pointers to
   World bodies. In f3gmt.c; save: the body's place in the save's order; netsum: `pos`; `scene`, `queue`, `spot`,
   `hand` in `chars`. A copy of a character finds its body in its own table: a fighter's in cmfight.c's
-  `cm_FightScenes`, a duellist's and the shown hostage's in f3gmt.c's `ai_SceneCopies` (`ai_SceneCopy`); another
+  `cm_FightViews`, a duellist's and the shown hostage's in f3gmt.c's `ai_SceneCopies` (`ai_SceneCopy`); another
   copy's is its character's.
 - `ai_CharSelected` (x 768, by the place in `ai_Chars`, `AI_SELECTED`): View: whether the machine's player has the
   character selected, which the windows and the fight's clicks set. In f3gmt.c; save: no; netsum: no. A fighter copy's
-  is in cmfight.c's `cm_FightSelected`; another copy has none.
+  is in cmfight.c's `cm_FightViews`; another copy has none.
 - `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
   `ls_WriteBuildings`, by fields; netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the
@@ -152,11 +152,11 @@ The rules:
   `ls_WriteBuildings`; netsum: no.
 - `cm_FightStores` (CMFIGHT x 10: the fights, their fighter copies, orders and bombs) and their outcomes: World. In
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
-- `cm_FightWares`, `cm_FightScenes` (D3OBJECT *, CHARACTER * x 32 per fight store, by the store and the fighter
-  copy's slot): View: the scene object a fighter carries and its body. In cmfight.c; save: no; netsum: `ware` in the
-  fighter's row, whether it carries one; the body's place and action.
-- `cm_FightGrenades` (CMGRENADE x 32 per fight store, by the store): the thrown bombs in flight: their object and
-  path, and the cell they fall on. In cmfight.c; save: no; netsum: the object's place and the cell in the fight's rows.
+- `cm_FightViews` (CMFIGHTVIEW x 10, by the fight store): View: the fight's scene slot on this machine and whether
+  it shows the fight, by fighter copy the scene object it carries, its body and its selection mark, the thrown bombs
+  in flight (their object, path and the cell they fall on) and the boots' model. In cmfight.c; save: no; netsum:
+  `ware` in the fighter's row, whether it carries one; the body's place and action; the thrown bombs' cells and
+  objects' places, the scene's ground and walk map in the fight's row.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The bodies' records are a table by their `ch_List` slot (`ch_Bodies`, CHARACTER x 1024); a body made local moves

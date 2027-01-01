@@ -383,7 +383,7 @@ shows the cutscenes it owes.
   start's loot, the health carried back, the weapons lost, the end's choice and value.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the
   start dialog's phase), the dialog as its answer, the fight loop, the end dialog and the outro. Its sounds and texts
-  play only there (`CMFIGHTSIM.shown`).
+  play only there (`CMFIGHTVIEW.shown`, cmfight.c).
 - The holder of a cart's goods the fighters pick up is the fight's own (`cm_WareHolder`); the loot reaches every
   machine by the end's sales.
 - No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is

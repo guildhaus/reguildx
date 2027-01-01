@@ -1023,8 +1023,6 @@ typedef struct CMFIGHTSIM {
   unsigned int ordersAt; /* the clock of the computers' next orders (cm_GiveFightOrders) */
   int settled;           /* the start dialog settled it: no fight */
   int loot;              /* the start dialog's loot (cm_FightLootValue): -1 a refused offer */
-  int scene;             /* this machine's scene slot of the fight, -1 none */
-  int shown;             /* this machine shows the fight: its scene and bodies stay until its presentation ends */
   int nWares;
   CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
@@ -1081,13 +1079,13 @@ typedef struct CMFIGHT {
   int paused, orderTicks, attackerRole, defenderRole;
   unsigned int autoAt[32];
   CMOUTCOME outcome;
-  struct D3BGF *boots;
   int groundSize; /* its walk map's size as built, 0 none */
   int ground[CM_FIGHT_GROUND]; /* its walk map's ground types as built (cm_FightGround) */
   CMFIGHTEND end;
 } CMFIGHT;
 /* the store selected: the fight whose code runs, else the one this machine shows, else the idle store */
 extern CMFIGHT *cm_Fight;
+int cm_FightSceneOf(const CMFIGHT *f); /* this machine's scene slot of the fight, -1 none (cmfight.c CMFIGHTVIEW) */
 #endif
 /* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_MemberStates */
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its

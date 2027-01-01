@@ -86,7 +86,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cm_FightGrenades) */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (CMFIGHTVIEW.grenades) */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
@@ -147,17 +147,18 @@ struct MSXTRACK *cm_FightAmbient = 0;       /* 0x6f0d4c */
 int cm_PointCount = 0;                      /* 0x6f0d60 */
 int cm_FightForm = 0;                       /* 0x6f0d64 */
 
-/* the port's: the fight's sounds and texts are its display, played where it is shown alone (cm_Fight->sim.shown) */
+static int cm_Shown(void);
+/* the port's: the fight's sounds and texts are its display, played where it is shown alone (CMFIGHTVIEW.shown) */
 static void cm_FightSample(struct SBBANK *bank, char *name, int a, int b, int c, int d, int e) {
-  if (cm_Fight->sim.shown)
+  if (cm_Shown())
     sb_PlaySample(bank, name, a, b, c, d, e);
 }
 static void cm_FightVoice(int id, struct SBBANK *bank, char *name, int a, unsigned int b) {
-  if (cm_Fight->sim.shown)
+  if (cm_Shown())
     snd_QueueVoice(id, bank, name, a, b);
 }
 static void cm_FightStatus(char *text) {
-  if (cm_Fight->sim.shown)
+  if (cm_Shown())
     sv_SetStatusText(text);
 }
 /* the port's: a fighter's character fought (AI_STANDING_FOUGHT), set in place on every machine, where the original's
@@ -281,14 +282,23 @@ static CMFIGHT *cm_Fights[CM_FIGHTS + 2] = {
     &cm_FightStores[5], &cm_FightStores[6], &cm_FightStores[7], &cm_FightStores[8], &cm_FightStores[9]};
 CMFIGHT *cm_Fight = &cm_FightStores[CM_FIGHT_IDLE];
 AICHAR *(*ai_SceneChars)[32] = &cm_FightStores[CM_FIGHT_IDLE].sceneChars;
-/* View, beside the stores by store and fighter slot: the ware a fighter copy carries (cm_PickUpAction), a scene
-   object of each machine's, the original's AICHAR +0x1ac; the copy's body (AI_SCENE); whether the player has it
-   selected (AI_SELECTED) */
-static D3OBJECT *cm_FightWares[CM_FIGHTS + 2][32];
-static CHARACTER *cm_FightScenes[CM_FIGHTS + 2][32];
-static unsigned char cm_FightSelected[CM_FIGHTS + 2][32];
-/* the thrown bombs' flights by store */
-static CMGRENADE cm_FightGrenades[CM_FIGHTS + 2][32];
+/* a fight's View beside its store, by the store: what each machine makes of it and its player picks */
+typedef struct CMFIGHTVIEW {
+  int scene; /* the fight's scene slot, D3_FIGHT_SCENE0 + the store's index while built, -1 none */
+  int shown; /* this machine shows the fight: its scene and bodies stay until its presentation ends */
+  /* by fighter slot: the ware a fighter copy carries (cm_PickUpAction), the original's AICHAR +0x1ac; the copy's
+     body (AI_SCENE); whether the player has it selected (AI_SELECTED) */
+  D3OBJECT *wares[32];
+  CHARACTER *bodies[32];
+  unsigned char selected[32];
+  CMGRENADE grenades[32]; /* the thrown bombs in flight */
+  struct D3BGF *boots;
+} CMFIGHTVIEW;
+static CMFIGHTVIEW cm_FightViews[CM_FIGHTS + 2];
+static CMFIGHTVIEW *cm_ViewOf(const CMFIGHT *f) { return &cm_FightViews[f - cm_FightStores]; }
+int cm_FightSceneOf(const CMFIGHT *f) { return cm_ViewOf(f)->scene; }
+/* this machine shows the fight selected */
+static int cm_Shown(void) { return cm_ViewOf(cm_Fight)->shown; }
 static int cm_FightCur = CM_FIGHT_IDLE; /* the fight selected (cm_Fight) */
 static int cm_FightDepth;               /* cm_FightEnter's nesting */
 static int cm_FightNext;                /* the slot the next fight looks for a free one from */
@@ -310,20 +320,20 @@ static int cm_FighterAt(const AICHAR *c, int *k, int *i) {
 static D3OBJECT **cm_FightWare(const AICHAR *c) {
   int k, i;
 
-  return cm_FighterAt(c, &k, &i) ? &cm_FightWares[k][i] : 0;
+  return cm_FighterAt(c, &k, &i) ? &cm_FightViews[k].wares[i] : 0;
 }
 CHARACTER **cm_FighterScene(const AICHAR *c) {
   int k, i;
 
-  return cm_FighterAt(c, &k, &i) ? &cm_FightScenes[k][i] : 0;
+  return cm_FighterAt(c, &k, &i) ? &cm_FightViews[k].bodies[i] : 0;
 }
 unsigned char *cm_FighterSelected(const AICHAR *c) {
   int k, i;
 
-  return cm_FighterAt(c, &k, &i) ? &cm_FightSelected[k][i] : 0;
+  return cm_FighterAt(c, &k, &i) ? &cm_FightViews[k].selected[i] : 0;
 }
 int cm_FighterCarries(const AICHAR *c) { return *cm_FightWare(c) != 0; }
-static CMGRENADE *cm_Grenades(void) { return cm_FightGrenades[cm_Fight - cm_FightStores]; }
+static CMGRENADE *cm_Grenades(void) { return cm_ViewOf(cm_Fight)->grenades; }
 
 /* the fight k's store is selected */
 static void cm_FightSwitch(int k) {
@@ -778,8 +788,9 @@ int cm_UpdateBombs(void) {
   }
   return cnt;
 }
-/* 0x4ce5d0, throws a bomb: the first free slot of cm_Grenades() gets the object "ob_BOMBE" at p (60.0 higher) and a
-   4-key path animation (up to half way + 50.0, then down) to the vertex of the cell (x, y); 0 when all 32 are used */
+/* 0x4ce5d0, throws a bomb: the first free slot of the fight's thrown bombs gets the object "ob_BOMBE" at p (60.0
+   higher) and a 4-key path animation (up to half way + 50.0, then down) to the vertex of the cell (x, y); 0 when all 32
+   are used */
 
 CMGRENADE *cm_ThrowGrenade(D3VECTOR *p, int x, int y) {
   D3ANIMKEY keys[4];
@@ -845,7 +856,7 @@ CMGRENADE *cm_ThrowGrenade(D3VECTOR *p, int x, int y) {
   }
   return 0;
 }
-/* 0x4ce830, updates the thrown bombs of cm_Grenades(): one whose path has ended (flag 0x20 of D3PATH.flags.b[1])
+/* 0x4ce830, updates the fight's thrown bombs: one whose path has ended (flag 0x20 of D3PATH.flags.b[1])
    explodes (smoke, earth and explosion effects at its position), lowers the terrain at its cell by 5 and clears the
    cell's type there (the map rebuilt), sounds "Explosion_s" and hurts every scene character within 100.0 of the cell's
    vertex by a random weapon damage (0x176) scaled by its life value and the distance; returns the number of used
@@ -1053,7 +1064,7 @@ void cm_UpdateCharInfoWins(CMMEMBERSTATE *a) {
 void cm_ShowDamage(AICHAR *c, int v, int kind) {
   int i;
 
-  if (!cm_Fight->sim.shown)
+  if (!cm_ViewOf(cm_Fight)->shown)
     return;
   for (i = 0; i < 16; i++) {
     if (cm_DamagePops_arr[i].v != 0)
@@ -1739,7 +1750,7 @@ int cm_OrderConquer(CMMEMBERSTATE *rec, AICHAR *c, D3OBJECT *tgt) {
 /* 0x4d0380, an order kind 6 (walk to the goods store) for the character c: its entry (cm_FightOrderSlot, stepSent
    cleared there) is copied with state 6, the name of the object tgt (dummy), the ground cell of tgt's point
    (d3_GetHeightAt's x / z) as storeX / storeZ, and sent as message 0x50 (cm_SendFightOrder, whose result it returns).
-   -1 when the point is not on the ground or the character c carries a ware already (cm_FightWares). */
+   -1 when the point is not on the ground or the character c carries a ware already (CMFIGHTVIEW.wares). */
 
 int cm_OrderWare(CMMEMBERSTATE *rec, AICHAR *c, D3OBJECT *tgt) {
   D3SM *hmap = d3_DefaultScene->hmap;
@@ -1923,7 +1934,7 @@ void cm_ClearMarks(void) {
   cm_CloseFightView();
 }
 /* 0x4d0920, the fight copy of the character with the netId id: the first free record of cm_Fight->fighters (id 0xffff;
-   0 when all 32 are taken) gets a copy of the AICHAR, without a ware (cm_FightWares) and scene character, and a new
+   0 when all 32 are taken) gets a copy of the AICHAR, without a ware (CMFIGHTVIEW.wares) and scene character, and a new
    scene character (gm_CreateCharModel at the dummy object, path type 4, flag 0x8000) with its hand object, the speed of
    its weapon (AIWEAPON.speed * 2/7) and "cmb_<netId>" as its body's name; the weapon item's uses are reset to
    AI_WEAPON_THROWS (kind 2) or AI_WEAPON_SHOTS */
@@ -2097,14 +2108,14 @@ void cm_ClearKind3MaskCB(D3OBJECT *o) {
    the scripts, which would draw and run the scene ahead of them */
 
 /* the port's: the fight's scene on every machine, whatever it shows: loaded into its fight slot's own scene
-   (cm_Fight->sim.scene, D3_FIGHT_SCENE0), which is selected while the fight's code runs, its floor at the highest
+   (CMFIGHTVIEW.scene, D3_FIGHT_SCENE0), which is selected while the fight's code runs, its floor at the highest
    detail whatever the graphics options. cm_LoadEventScene's display (the fade, the scene's scripts, the textures'
    precache) is the showing machine's (cm_FightShowScene) */
 static void cm_FightLoadScene(char *name) {
   char path[0x80];
 
-  cm_Fight->sim.scene = D3_FIGHT_SCENE0 + (int)(cm_Fight - cm_FightStores);
-  d3if_SelectScene(cm_Fight->sim.scene, 1);
+  cm_ViewOf(cm_Fight)->scene = D3_FIGHT_SCENE0 + (int)(cm_Fight - cm_FightStores);
+  d3if_SelectScene(cm_ViewOf(cm_Fight)->scene, 1);
   sprintf(path, "scenes/*%s", name);
   d3_LoadScene(path, 0, 0);
   if (d3_Terrain != 0) {
@@ -2179,14 +2190,14 @@ void cm_SetupFightScene(CMPARTY *rec) {
   cm_ApplySeason();
   memset(cm_ScratchFight, 0, sizeof(cm_ScratchFight));
   memset(cm_Fight->bombs, 0, sizeof(cm_Fight->bombs));
-  memset(cm_Grenades(), 0, sizeof(cm_FightGrenades[0]));
+  memset(cm_Grenades(), 0, sizeof(cm_FightViews[0].grenades));
   memset(cm_Fight->fighters, 0, 32 * sizeof(AICHAR));
   memset(cm_FightWare(cm_Fight->fighters), 0, 32 * sizeof(D3OBJECT *));
   memset(cm_FighterScene(cm_Fight->fighters), 0, 32 * sizeof(CHARACTER *));
   memset(cm_FighterSelected(cm_Fight->fighters), 0, 32);
   for (i = 0; i < 32; i++)
     cm_Fight->fighters[i].id = 0xffff;
-  cm_Fight->boots = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");
+  cm_ViewOf(cm_Fight)->boots = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");
   if (sc == 0) {
     d3_DefaultScene->hmap =
         d3sm_Create(d3_Terrain, d3_DefaultScene->mapSize, 2);
@@ -3125,8 +3136,8 @@ void cm_FallDownAction(CHACTION *a) {
 /* 0x4d3390, the death of the fighter c once its health ratio (gm_HealthRatio) is below 0.05: blood spray at the body
    (d3t_CreateBlood), its actions stopped and the fall queued (cm_FallDownAction with the sound "kampf/todumfallen"),
    lifeState 0, the body's kind cleared, the cry "Schmerzschrei", healthOffset set below zero (-life - 20 with a chance
-   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (cm_FightWares) is put at
-   the body, shown and handed to the defender. Returns 1, 0 while it lives */
+   of a half, text 0x1181, else 10 - life, text 0x1182) and the text shown; a ware it carried (CMFIGHTVIEW.wares) is put
+   at the body, shown and handed to the defender. Returns 1, 0 while it lives */
 
 int cm_CheckDeath(AICHAR *c) {
   char buf[0x100];
@@ -3286,7 +3297,7 @@ void cm_CheerAction(CHACTION *ev) {
 }
 /* 0x4d3ae0, the end of a pick-up (fight command 4, cm_FightSlotPickUp): the object picked up gets the fight's
    attacker side as its holder (cm_SetWareHolder, the original's AIOBJ.belongsTo), is carried by the fighter
-   (cm_FightWares) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
+   (CMFIGHTVIEW.wares) and hidden on the ground. The port's: it writes only the fight's own state, which steps by the
    tick on every machine (sv_SimTick) */
 
 void cm_PickUpAction(CHACTION *ev) {
@@ -4476,7 +4487,7 @@ static int cm_FightShown(void) {
   int k;
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++)
-    if (cm_Fights[k]->sim.shown != 0)
+    if (cm_ViewOf(cm_Fights[k])->shown != 0)
       return k;
   return CM_FIGHT_IDLE;
 }
@@ -4488,7 +4499,7 @@ int *cm_FightGround(const struct D3SM *hmap) {
   int k, idx;
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++) {
-    idx = cm_Fights[k]->sim.scene;
+    idx = cm_ViewOf(cm_Fights[k])->scene;
     if (idx >= 0 && cm_Fights[k]->groundSize != 0 && d3_Scenes_afa5[idx].hmap == hmap)
       return cm_Fights[k]->ground;
   }
@@ -4504,18 +4515,18 @@ static void cm_FightDropScene(CMFIGHT *f) {
       AI_SCENE(&cm_Fight->fighters[i]) = 0;
     }
   }
-  if (cm_Fight->boots != 0) {
-    d3io_ReleaseObject(cm_Fight->boots);
-    cm_Fight->boots = 0;
+  if (cm_ViewOf(cm_Fight)->boots != 0) {
+    d3io_ReleaseObject(cm_ViewOf(cm_Fight)->boots);
+    cm_ViewOf(cm_Fight)->boots = 0;
   }
   f->groundSize = 0;
-  if (cm_Fight->sim.scene >= 0) {
-    if (ch_Saved1 == &d3_Scenes_afa5[cm_Fight->sim.scene])
+  if (cm_ViewOf(cm_Fight)->scene >= 0) {
+    if (ch_Saved1 == &d3_Scenes_afa5[cm_ViewOf(cm_Fight)->scene])
       ch_Saved1 = 0;
     /* its slot free again, as the original's cutscene left it (d3if_Reset): each fight took one for good, and once
        d3t_FindFreeScene found none the next fight's scene was record -1 */
-    d3if_FreeScene(cm_Fight->sim.scene);
-    cm_Fight->sim.scene = -1;
+    d3if_FreeScene(cm_ViewOf(cm_Fight)->scene);
+    cm_ViewOf(cm_Fight)->scene = -1;
   }
   cm_Fight->nFlags = 0;
   memset(cm_Fight->sceneChars, 0, sizeof(cm_Fight->sceneChars));
@@ -4527,7 +4538,8 @@ static void cm_FightBuild(CMFIGHT *f, const CMPARTY *a) {
   memset(&cm_Fight->sim, 0, sizeof(cm_Fight->sim));
   cm_Fight->sim.phase = CM_FIGHT_SETUP;
   cm_Fight->sim.partyId = a->id;
-  cm_Fight->sim.scene = -1;
+  cm_ViewOf(cm_Fight)->scene = -1;
+  cm_ViewOf(cm_Fight)->shown = 0;
   f->rec = *a;
   cm_Fight->winner = 0;
   cm_Fight->paused = 0;
@@ -4565,7 +4577,7 @@ int cm_FightOpen(CMPARTY *a) {
   cm_Fights[k]->rng = a->seed;
   was = cm_FightEnter(k);
   cm_FightBuild(cm_Fights[k], a);
-  netsum_Trace("fight: party %d built in slot %d, scene %d", a->id, k, cm_Fight->sim.scene);
+  netsum_Trace("fight: party %d built in slot %d, scene %d", a->id, k, cm_ViewOf(cm_Fight)->scene);
   cm_FightLeave(was);
   cm_FightRest();
   return 1;
@@ -4670,8 +4682,8 @@ void cm_FightClose(CMPARTY *a) {
   }
   cm_Fight->outcome.winner = cm_Fight->winner != 0 ? cm_Fight->winner->netId : -1;
   cm_OutcomeDone();
-  netsum_Trace("fight: party %d ends%s", a->id, cm_Fight->sim.shown ? ", shown here" : "");
-  if (!cm_Fight->sim.shown)
+  netsum_Trace("fight: party %d ends%s", a->id, cm_ViewOf(cm_Fight)->shown ? ", shown here" : "");
+  if (!cm_ViewOf(cm_Fight)->shown)
     cm_FightDropScene(cm_Fights[f]);
   else {
     /* the copies kept for the outro are this machine's alone: the shared bodies made meanwhile take the same slots
@@ -4681,7 +4693,7 @@ void cm_FightClose(CMPARTY *a) {
         ch_MakeLocal(&AI_SCENE(&cm_Fight->fighters[i]));
   }
   cm_Fight->sim.phase = CM_FIGHT_NONE;
-  if (cm_Fight->sim.shown)
+  if (cm_Shown())
     cm_FightKeep(f);
   cm_FightRest();
 }
@@ -4691,18 +4703,18 @@ void cm_FightResetAll(void) {
 
   cm_FightSwitch(CM_FIGHT_IDLE);
   for (k = 0; k <= CM_FIGHT_KEPT; k++) {
-    if (cm_Fights[k]->sim.scene > 0)
-      d3if_FreeScene(cm_Fights[k]->sim.scene);
+    if (cm_ViewOf(cm_Fights[k])->scene > 0)
+      d3if_FreeScene(cm_ViewOf(cm_Fights[k])->scene);
     cm_Fights[k]->groundSize = 0;
     cm_Fights[k]->sim.phase = CM_FIGHT_NONE;
     cm_Fights[k]->sim.partyId = -1;
-    cm_Fights[k]->sim.scene = -1;
-    cm_Fights[k]->sim.shown = 0;
+    cm_ViewOf(cm_Fights[k])->scene = -1;
+    cm_ViewOf(cm_Fights[k])->shown = 0;
   }
   cm_Fight->sim.phase = CM_FIGHT_NONE;
   cm_Fight->sim.partyId = -1;
-  cm_Fight->sim.scene = -1;
-  cm_Fight->sim.shown = 0;
+  cm_ViewOf(cm_Fight)->scene = -1;
+  cm_ViewOf(cm_Fight)->shown = 0;
   for (k = 0; k <= CM_FIGHT_IDLE; k++)
     memset(&cm_Fights[k]->end, 0, sizeof(cm_Fights[k]->end));
   cm_FightNext = 0;
@@ -4719,7 +4731,7 @@ static void cm_FightShowScene(CMPARTY *rec) {
   AIBLD *b;
   int i;
 
-  d3if_SelectScene(cm_Fight->sim.scene, 0);
+  d3if_SelectScene(cm_ViewOf(cm_Fight)->scene, 0);
   if (d3_Terrain != 0) {
     d3_Scenes_afa5[d3_CurrentScene].sky = d3_Scenes_afa5[0].sky;
     d3_Sky = d3_Scenes_afa5[0].sky;
@@ -4827,7 +4839,7 @@ static void cm_FightHideScene(void) {
   d3if_SelectScene(cm_StoredScene, 1);
   k = cm_FightShown();
   cm_FightSwitch(k);
-  cm_Fight->sim.shown = 0;
+  cm_ViewOf(cm_Fight)->shown = 0;
   if (cm_Fight->sim.phase == CM_FIGHT_NONE)
     cm_FightDropScene(cm_Fights[k]);
   snd_EndSpecialTrack();
@@ -4856,7 +4868,7 @@ void cm_RunFight(CMPARTY *a) {
   if (k == -1 || me == -1)
     return;
   cm_FightSwitch(k);
-  cm_Fight->sim.shown = 1;
+  cm_ViewOf(cm_Fight)->shown = 1;
   cm_SceneDuration = CM_FIGHT_TIME;
   cm_FightOwner = a->host;
   cm_FightShowScene(&cm_Fight->rec);
@@ -4946,7 +4958,7 @@ void cm_FightTick(void) {
     was = cm_FightEnter(k);
     if (!cm_Fight->paused) {
       cur = d3_CurrentScene;
-      d3if_SelectScene(cm_Fight->sim.scene, 1);
+      d3if_SelectScene(cm_ViewOf(cm_Fight)->scene, 1);
       cm_FightLocal = 1;
       if (cm_Fight->winner == 0)
         cm_FightStep();
@@ -4969,7 +4981,7 @@ void cm_FightActionCB(CHACTION *a) {
   int k, idx = d3t_SceneIndex(ch_ActBody(a)->scene), was, cur;
 
   for (k = 0; k <= CM_FIGHT_KEPT; k++)
-    if (idx >= 0 && cm_Fights[k]->sim.scene == idx)
+    if (idx >= 0 && cm_ViewOf(cm_Fights[k])->scene == idx)
       break;
   if (k > CM_FIGHT_KEPT) {
     ch_ActionCallbacks[a->callback](a);
@@ -5000,7 +5012,7 @@ int cm_FightEnterParty(int id, int *scene) {
     return -1;
   *scene = d3_CurrentScene;
   was = cm_FightEnter(k);
-  d3if_SelectScene(cm_Fight->sim.scene, 1);
+  d3if_SelectScene(cm_ViewOf(cm_Fight)->scene, 1);
   return was;
 }
 void cm_FightLeaveParty(int was, int scene) {
@@ -5283,7 +5295,7 @@ void cm_FightSlotPickUp(CMFIGHTORDER *f) {
     }
   }
 }
-/* 0x4d70a0, the fighter slot f puts down the object it carries (cm_FightWares) at its place */
+/* 0x4d70a0, the fighter slot f puts down the object it carries (CMFIGHTVIEW.wares) at its place */
 
 void cm_FightSlotPutDown(CMFIGHTORDER *f) {
   AICHAR *c;

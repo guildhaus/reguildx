@@ -875,8 +875,8 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
       ns_Int(r, "throw.time", o->path->time);
     }
   }
-  if (cm_Fight->sim.scene >= 0) {
-    sc = &d3_Scenes_afa5[cm_Fight->sim.scene];
+  if (cm_FightSceneOf(cm_Fight) >= 0) {
+    sc = &d3_Scenes_afa5[cm_FightSceneOf(cm_Fight)];
     if (sc->map != 0) {
       n = sc->map->size * sc->map->size;
       ns_Hex(r, "ground", ns_Fnv32(sc->map->height, n));

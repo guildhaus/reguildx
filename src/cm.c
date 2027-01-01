@@ -90,7 +90,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cmfight.c cm_FightGrenades) */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cmfight.c CMFIGHTVIEW.grenades) */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
