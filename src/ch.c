@@ -356,9 +356,10 @@ void ch_UpdatePositions(void) {
     }
   }
 }
-/* the port's: every free slot's generation back to its start: a new game's and a load's references count the deletes
-   of that game alone, alike on every machine, and not what the family screen and an earlier game deleted on this one.
-   A reference a listed body still holds to a free slot is freed first, so that the slot's next body is none of its */
+/* the port's: every free slot's generation (a body's, a walk path's) back to its start: a new game's and a load's
+   references count the deletes of that game alone, alike on every machine, and not what the family screen and an
+   earlier game deleted on this one. A reference a listed body still holds to a free slot is freed first, so that the
+   slot's next body is none of its */
 static void ch_FreeGone(CHARACTER_REF *ref) {
   if (*ref != WORLD_REF_NONE && ch_BodyOf(*ref) == 0)
     *ref = WORLD_REF_FREED;
@@ -383,6 +384,9 @@ void ch_ResetGenerations(void) {
   for (i = 0; i < CH_MAX; i++)
     if (ch_Listed(i) == 0)
       ch_BodyAt(i)->generation = 0;
+  for (i = 0; i < CH_WALK_PATHS + CH_LOCAL_WALK_PATHS; i++)
+    if (ch_WalkPathAt(i)->action == 0)
+      ch_WalkPathAt(i)->generation = 0;
 }
 
 /* 0x4028a0, deletes a character: takes it out of the list and releases its objects; its record keeps what it held
@@ -1470,7 +1474,6 @@ const CHACTCB ch_ActionCallbacks[CH_CB_COUNT] = {
     cm_DuelShotAction,
 };
 
-CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
 D3OBJECT *ch_ActionObjects[CH_QUEUE + CH_PRES_QUEUE];
 unsigned char ch_StepFrames[CH_QUEUE + CH_PRES_QUEUE];
 unsigned char ch_SoundsMuted[CH_QUEUE + CH_PRES_QUEUE];
@@ -1503,11 +1506,47 @@ void ch_SetActNext(CHACTION *a, const CHACTION *next) {
   a->nextSlot = next != 0 ? (int)(next - ch_PoolOf(next)) + 1 : 0;
 }
 
-void ch_DropWalkPath(const CHACTION *a) {
-  if (CH_WALK_PATH(a) != 0) {
-    mem_Free(CH_WALK_PATH(a));
-    CH_WALK_PATH(a) = 0;
+/* a walk's: the other types' data hold other words where a walk's holds its path */
+static int ch_HoldsPath(const CHACTION *a) { return a->type == 0x2d || a->type == 0x3a; }
+
+CHPATHPT *ch_PathCells(const CHACTION *a) {
+  CHWALKPATH *p = ch_HoldsPath(a) ? ch_WalkPathOf(a->walk.path) : 0;
+
+  return p != 0 ? p->cells : 0;
+}
+
+void ch_DropWalkPath(CHACTION *a) {
+  CHWALKPATH *p;
+
+  if (!ch_HoldsPath(a))
+    return;
+  p = ch_WalkPathOf(a->walk.path);
+  if (p != 0) {
+    memset(p->cells, 0, sizeof(p->cells));
+    p->action = 0;
+    ch_WalkPathRetire(p);
   }
+  a->walk.path = WORLD_REF_NONE;
+}
+
+/* the original's heap block of the path (mem_Alloc), which its walk took as a search that failed when there was none */
+CHPATHPT *ch_TakeWalkPath(CHACTION *a) {
+  int pres = ch_InPresPool(a);
+  unsigned int i = pres ? CH_WALK_PATHS : 0;
+  unsigned int end = pres ? CH_WALK_PATHS + CH_LOCAL_WALK_PATHS : CH_WALK_PATHS;
+  CHWALKPATH *p;
+
+  ch_DropWalkPath(a);
+  for (; i < end && ch_WalkPathAt(i)->action != 0; i++)
+    ;
+  if (i == end) {
+    netsum_Trace("walk: path pool full (%s)", pres ? "presentation" : "shared");
+    return 0;
+  }
+  p = ch_WalkPathAt(i);
+  p->action = (pres ? (int)(a - ch_PresQueue) : (int)(a - ch_Queue)) + 1;
+  a->walk.path = ch_WalkPathRef(p);
+  return p->cells;
 }
 
 int ch_IsInterior(int slot) { return slot > 0 && init_SceneKey(slot) >= INIT_SCENE_KEY_BUILDING; }
@@ -2379,10 +2418,8 @@ static void ch_FreeList(CHARACTER *ch, int list) {
   CHACTION *a;
 
   while ((a = ch_ListHead(ch, list))) {
-    if ((a->type == '-' || a->type == 0x3a) && CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    if ((a->type == '-' || a->type == 0x3a) && CH_WALK_PATH(a))
+      ch_DropWalkPath(a);
     ch_RemoveAction(a);
   }
 }
@@ -2522,8 +2559,11 @@ void ch_MakeLocal(CHARACTER **ref) {
     next = ch_ActNext(a);
     if ((b = ch_GetFreePresEntry()) != 0) {
       *b = *a;
-      CH_WALK_PATH(b) = CH_WALK_PATH(a);
-      CH_WALK_PATH(a) = 0;
+      if (ch_HoldsPath(b))
+        b->walk.path = WORLD_REF_NONE;
+      if (CH_WALK_PATH(a) != 0 && ch_TakeWalkPath(b) != 0)
+        memcpy(CH_WALK_PATH(b), CH_WALK_PATH(a), CH_PATH_CELLS * sizeof(CHPATHPT));
+      ch_DropWalkPath(a);
       CH_ACTION_OBJECT(b) = CH_ACTION_OBJECT(a);
       CH_STEP_FRAME(b) = CH_STEP_FRAME(a);
       CH_SOUND_MUTED(b) = CH_SOUND_MUTED(a);
@@ -2571,10 +2611,8 @@ int ch_ClearActions(CHARACTER *ch) {
   CHACTION *a;
 
   while ((a = CH_ACTIONS(ch))) {
-    if (a->type == '-' && CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    if (a->type == '-' && CH_WALK_PATH(a))
+      ch_DropWalkPath(a);
     ch_RemoveAction(a);
   }
   ch_FreeList(ch, CH_LIST_PRES);
@@ -4851,12 +4889,8 @@ int ch_GetNewPath(CHARACTER *ch, int n, CHARACTER **others) {
           ch_RestoreGround(h);
           return -1;
         }
-        k = ch_Path.count;
-        if (CH_WALK_PATH(a)) {
-          mem_Free(CH_WALK_PATH(a));
-          CH_WALK_PATH(a) = 0;
-        }
-        CH_WALK_PATH(a) = mem_Alloc((k + nrest) * 2, "ch:GetNewPath");
+        /* the port's: into the walk's own path, whose rest is kept in rest, where the original took a new block */
+        memset(CH_WALK_PATH(a), 0, CH_PATH_CELLS * sizeof(CHPATHPT));
         len = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
         for (k = 0; k < nrest; k++) {
           CH_WALK_PATH(a)[len + k].x = rest[k].x;
@@ -4922,13 +4956,8 @@ int ch_PathToTarget(CHACTION *a) {
     ch_Path.max = 0x200;
     if (path_Find(&ch_Path, h, cx, cz, gx, gz, ch->pathType) == 0xffff)
         return 0;
-    if (CH_WALK_PATH(a)) {
-        mem_Free(CH_WALK_PATH(a));
-        CH_WALK_PATH(a) = 0;
-    }
-    CH_WALK_PATH(a) = mem_Alloc(ch_Path.count * 2, "ch_t:waypoints");
-    if (!CH_WALK_PATH(a))
-        __debugbreak();
+    if (!ch_TakeWalkPath(a))
+        return 0;
     a->walk.pathLen = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
     t = ch_BodyOf(a->walk.target);
     a->walk.cur = 0;
@@ -4963,7 +4992,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   ch_Puppet(ch)->slot = 0;
   ch_Walk(ch)->speedScale = 1.0f;
   ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
-  CH_WALK_PATH(a) = 0;
+  ch_DropWalkPath(a);
   a->walk.started = 0;
   a->walk.retryAt = -1;
   memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
@@ -4978,10 +5007,7 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   if (!d3_GetHeightAt(h, ch_Pos(ch_ActBody(a)), &x, &z, &y)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-    if (CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    ch_DropWalkPath(a);
     ch_RemoveAction(a);
     return 0;
   }
@@ -5006,14 +5032,16 @@ int ch_InitWalk(CHACTION *a, D3SM *h) {
   if (path_Find(&ch_Path, h, x, z, ox, oz, ch->pathType) == 0xffff) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-    if (CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    ch_DropWalkPath(a);
     ch_RemoveAction(a);
     return 0;
   }
-  CH_WALK_PATH(a) = mem_Alloc(ch_Path.count * 2, "ch_t:waypoints");
+  if (!ch_TakeWalkPath(a)) {
+    if (ch_MarkWalkErrors)
+      ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
+    ch_RemoveAction(a);
+    return 0;
+  }
   a->walk.pathLen = ch_ThinPath(ch, &ch_Path, CH_WALK_PATH(a), h);
   a->walk.cur = 0;
   d3sm_GetVertex(h, CH_WALK_PATH(a)[0].x, CH_WALK_PATH(a)[0].z, d3_WorldVec(&a->walk.end));

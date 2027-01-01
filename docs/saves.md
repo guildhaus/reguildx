@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10074: the original's 0x1005a with a character's
+0x10075: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -38,26 +38,26 @@ its cells a side, origin, cell size, heights and ground types), which the load p
 (`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its records read field by field, as the original
 wrote them.
 
-The bodies (`ch_Bodies`) and the actions (`ch_Queue`) are walked in their slots with their generations (ls.c
-`ls_WriteBodies`): the bodies of the characters, of the carts, of the animals and the shared scripts' figures (the
-bodies the running shared scripts name, below), the shared queues of the animals, of the figures and of those the engine
-object names an owner of; another body (a duel's or a kidnapping's copy) is written as a free slot whose generation the
-save retires, and another action free: what made them makes them again. A body of a building is written hidden, as on
-the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by hand: each body's owner (the record
-names none: a character by its place in `ai_Chars`, a cart by its object's, an animal by its record's in `anm_Animals`;
-the figures last, in the order they were made, which orders the figures of one name in the step, ch.c `ch_Order`), then
-the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load reserves the scenes the saved
-moves, gate walks and dummy walks go to, as play reserved them when it queued them (ls.c `ls_ReserveActionScenes`: a
-move to a key of no scene fails), takes the records as they are, but a body paused by single player's cutscene
-(`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each body's engine objects again (ls.c
-`ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may be another than its building's or
-room's: a country site's workers stand in its outdoor scene, their room a hut; the scene is reserved as play reserved
-it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the objects in its hands, a cart's cart
-where the record's `anim.cart` has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`). A
-blend's morph is made again of what `anim.blend` keeps of it (`ch_PutBlend`: the animation and key frame it starts at,
-the one it ends at, its length) and goes on at its clock; so does a turn's path, of what `anim.turnPath` keeps of it
-(`ch_PutPath`: its keys' time, the angles it turns by, the body's place and angles at its start). An action's scene
-object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
+The bodies (`ch_Bodies`), the actions (`ch_Queue`) and the walks' paths (`ch_WalkPaths`, which a walk searched at its
+start alone) are walked in their slots with their generations (ls.c `ls_WriteBodies`): the bodies of the characters, of
+the carts, of the animals and the shared scripts' figures (the bodies the running shared scripts name, below), the
+shared queues of the animals, of the figures and of those the engine object names an owner of; another body (a duel's or
+a kidnapping's copy) is written as a free slot whose generation the save retires, another action free, as is the path of
+an action not written: what made them makes them again. A body of a building is written hidden, as on the machines that
+do not show the building (chwalk.c `ch_ActFade`). After them, by hand: each body's owner (the record names none: a
+character by its place in `ai_Chars`, a cart by its object's, an animal by its record's in `anm_Animals`; the figures
+last, in the order they were made, which orders the figures of one name in the step, ch.c `ch_Order`). The load reserves
+the scenes the saved moves, gate walks and dummy walks go to, as play reserved them when it queued them (ls.c
+`ls_ReserveActionScenes`: a move to a key of no scene fails), takes the records as they are, but a body paused by single
+player's cutscene (`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each body's engine objects
+again (ls.c `ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may be another than its
+building's or room's: a country site's workers stand in its outdoor scene, their room a hut; the scene is reserved as
+play reserved it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the objects in its hands, a
+cart's cart where the record's `anim.cart` has it, and its animations in their slots with their clocks (ch.c
+`ch_PutAnims`). A blend's morph is made again of what `anim.blend` keeps of it (`ch_PutBlend`: the animation and key
+frame it starts at, the one it ends at, its length) and goes on at its clock; so does a turn's path, of what
+`anim.turnPath` keeps of it (`ch_PutPath`: its keys' time, the angles it turns by, the body's place and angles at its
+start). An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
 
 ## The port's blocks
 

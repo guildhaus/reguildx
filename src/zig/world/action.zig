@@ -202,6 +202,8 @@ pub const Walk = extern struct {
     x: i32,
     z: i32,
     scene: i32,
+    /// its path, path_len cells of it: searched at its start alone, it is not made again
+    path: Ref(WalkPath),
     path_len: i32,
     /// the next path cell
     cur: i32,
@@ -225,6 +227,41 @@ pub const Walk = extern struct {
     retry_at: i32,
     /// CH_WALK_*
     flags: i32,
+};
+
+/// a walk path's cells at most: a search's thinned path (path_Find's 0x200 cells at most) and, when a walk searches
+/// anew round the bodies in its way, the rest of its path after it (ch.c ch_GetNewPath, at most 0x400 cells)
+pub const path_cells = 0x600;
+/// the pool's paths: one a walking body; 5 times the most a long game held at once
+pub const path_count = 256;
+/// the presentation's pool's
+pub const local_path_count = 64;
+
+/// A cell of a walk path on its scene's walk map.
+pub const PathCell = extern struct {
+    pub const c_name = "CHPATHPT";
+    pub const c_by_value = true;
+
+    x: u8,
+    z: u8,
+};
+
+/// A walk's path cells, a record of the pool ch_WalkPaths, or of the presentation's after it (ch_LocalWalkPaths), by
+/// the walk's reference (Walk.path). A free one's cells are zero.
+pub const WalkPath = extern struct {
+    pub const c_name = "CHWALKPATH";
+    /// what netsum names a reference to it by (reflect.zig)
+    pub const stable_id = "action";
+    pub const netsum_hashed = .{"cells"};
+
+    cells: [path_cells]PathCell,
+    /// the slot of the action whose walk holds it, plus 1; 0 free
+    action: i32,
+    generation: u16,
+
+    pub fn netsumUsed(r: *const WalkPath) bool {
+        return r.action != 0;
+    }
 };
 
 /// The frame callback's own data (CH_CB_*). The fighters are named by netId (cm_FindFighter).
@@ -302,7 +339,10 @@ const TestRow = struct {
     }
 };
 
-const test_globals = [_]@import("c_header.zig").Global{.{ .c_name = "action_test_Bodies", .T = [2]Body }};
+const test_globals = [_]@import("c_header.zig").Global{
+    .{ .c_name = "action_test_Bodies", .T = [2]Body },
+    .{ .c_name = "action_test_WalkPaths", .T = [1]WalkPath },
+};
 
 comptime {
     if (@import("builtin").is_test) @import("storage.zig").exportAll(&test_globals);
@@ -368,4 +408,22 @@ test "an action's body is its record's slot (the body's id), one deleted since n
     try std.testing.expectEqual(@as(?u32, 1), testRow(&a).value("act.body"));
     bodies[1].generation = @import("ref.zig").nextGeneration(bodies[1].generation);
     try std.testing.expectEqual(@as(?u32, @import("reflect.zig").ref_dead), testRow(&a).value("act.body"));
+}
+
+test "a walk's path is named by its action's slot, a free one by none" {
+    const paths = @import("storage.zig").get(test_globals[1]);
+    paths[0] = std.mem.zeroes(WalkPath);
+    paths[0].action = 8;
+    paths[0].generation = 2;
+    var a = std.mem.zeroes(Action);
+    a.in_use = 1;
+    a.type = types.walk;
+    a.kind_data = .{ .walk = std.mem.zeroes(Walk) };
+    a.kind_data.walk.path = .of(paths, &paths[0]);
+    var r = testRow(&a);
+    try std.testing.expectEqual(@as(?u32, 8), r.value("act.walk.path"));
+
+    a.kind_data.walk.path = .none;
+    r = testRow(&a);
+    try std.testing.expectEqual(@as(?u32, 0xffff_ffff), r.value("act.walk.path"));
 }

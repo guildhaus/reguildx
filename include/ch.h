@@ -359,9 +359,6 @@ typedef void (*CHACTCB)(
 
 /* the cells of a walk along cells (0x3a, chwalk.c ch_ActWalkCells), which its messages fill (cm.c cm_ExWalkPath) */
 #define CH_WALK_CELLS 0x100
-typedef struct CHPATHPT {
-  unsigned char x, z;
-} CHPATHPT;       /* a cell of a walk path (CHACTION.walk.path) */
 /* CHACTION.callback: the frame callbacks (ch_AddActionCB), ch_ActionCallbacks */
 enum {
   CH_CB_NONE,
@@ -403,12 +400,24 @@ typedef struct CHACTDEF { /* 0x4c bytes, 64 of them in ch_ActDefinitionsTbl */
 #define CH_LIST_PARKED 2 /* CHPUPPET.parked */
 #define CH_PRES_QUEUE 2000
 extern CHACTION ch_PresQueue[CH_PRES_QUEUE]; /* the presentation's actions and the local characters' */
-/* the port's: a walk's path cells (pathLen of them), beside the action by its slot (ch_ActionSlot: the shared pool's,
-   then the presentation's): searched at the walk's start alone, so the save holds the shared pool's (ls.c
-   ls_WriteBodies); the walk steps along them and the other walkers' searches go round them */
-extern CHPATHPT *ch_WalkPaths[CH_QUEUE + CH_PRES_QUEUE];
+/* the port's: a walk's path cells (walk.pathLen of them, CH_PATH_CELLS at most), a record of world.h's pool
+   ch_WalkPaths for an action of ch_Queue, of ch_LocalWalkPaths for the presentation's, which the walk names
+   (walk.path): searched at the walk's start alone; the walk steps along them and the other walkers' searches go round
+   them. 0 none */
+#define CH_PATH_CELLS 0x600
+#define CH_WALK_PATHS 256
+#define CH_LOCAL_WALK_PATHS 64
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(((CHWALKPATH *)0)->cells) == CH_PATH_CELLS * sizeof(CHPATHPT), "CHWALKPATH.cells");
+_Static_assert(sizeof(ch_WalkPaths) / sizeof(ch_WalkPaths[0]) == CH_WALK_PATHS, "ch_WalkPaths");
+_Static_assert(sizeof(ch_LocalWalkPaths) / sizeof(ch_LocalWalkPaths[0]) == CH_LOCAL_WALK_PATHS, "ch_LocalWalkPaths");
+#endif
+CHPATHPT *ch_PathCells(const CHACTION *a);
+#define CH_WALK_PATH(a) ch_PathCells(a)
+/* a free path of the action's pool for its walk, its cells zero, in place of the one it held; 0 when the pool is full
+   (traced), which the walk takes as a failed search */
+CHPATHPT *ch_TakeWalkPath(CHACTION *a);
 int ch_ActionSlot(const CHACTION *a);
-#define CH_WALK_PATH(a) (ch_WalkPaths[ch_ActionSlot(a)])
 /* the action's character, and its neighbours in the character's queue */
 CHARACTER *ch_ActBody(const CHACTION *a);
 CHACTION *ch_ActPrev(const CHACTION *a);
@@ -437,7 +446,7 @@ extern unsigned char ch_SoundsMuted[CH_QUEUE + CH_PRES_QUEUE];
 /* queues the turn of ch to the object obj (0x35) */
 CHACTION *ch_TurnToObject(CHARACTER *ch, struct D3OBJECT *obj);
 /* frees the action's walk path */
-void ch_DropWalkPath(const CHACTION *a);
+void ch_DropWalkPath(CHACTION *a);
 /* the scene slot is a building's or a room's (init_SceneKey), whose walks take no shared time */
 int ch_IsInterior(int slot);
 /* a move's (0x33), a gate's (0x34) and a walk-to-dummy's (0x39) scene is a key every machine gives alike

@@ -11,6 +11,7 @@
 //! - an extern union holds only the variant the record's `netsumVariant(rec, "field")` names (null: none of them),
 //!   as its other bytes are no state;
 //! - the fields a record, or a struct in it, names in `netsum_local` go to the machine's own hash, not the total;
+//! - a field it names in `netsum_hashed` is one value, the hash of its bytes (FNV-1a): a table too long for a row;
 //! - a field named `pad…` is no state: the bytes a layout kept for C keeps between two fields.
 
 const std = @import("std");
@@ -62,7 +63,7 @@ pub fn valueCount(comptime T: type) comptime_int {
             else => blk: {
                 var n = 0;
                 for (s.field_names, s.field_types) |name, F| {
-                    if (!isPad(name)) n += valueCount(F);
+                    if (isHashed(T, name)) n += 1 else if (!isPad(name)) n += valueCount(F);
                 }
                 break :blk n;
             },
@@ -98,6 +99,12 @@ fn isLocal(comptime T: type, comptime field: []const u8) bool {
     return false;
 }
 
+fn isHashed(comptime T: type, comptime field: []const u8) bool {
+    if (!@hasDecl(T, "netsum_hashed")) return false;
+    for (T.netsum_hashed) |l| if (std.mem.eql(u8, l, field)) return true;
+    return false;
+}
+
 fn anonymous(comptime T: type, comptime field: []const u8) bool {
     if (!@hasDecl(T, "c_anonymous")) return false;
     for (T.c_anonymous) |a| if (std.mem.eql(u8, a, field)) return true;
@@ -121,7 +128,10 @@ fn putFields(
         const path = comptime if (anonymous(T, name)) prefix else prefix ++ c_header.camel(name);
         const was = row.local;
         if (comptime isLocal(T, name)) row.local = true;
-        putValue(row, globals, R, rec, name, F, &@field(v, name), path, in_array, index);
+        if (comptime isHashed(T, name))
+            row.put(label(path), index, .hex, std.hash.Fnv1a_32.hash(std.mem.asBytes(&@field(v, name))))
+        else
+            putValue(row, globals, R, rec, name, F, &@field(v, name), path, in_array, index);
         row.local = was;
     }
 }
@@ -308,6 +318,21 @@ test "putRecord: an array in an array's records by one index" {
     try std.testing.expectEqual(valueCount(Outer), r.n);
     try r.expect(3, "stops.good", 3, 11);
     try r.expect(4, "stops.good", 4, 20);
+}
+
+test "putRecord: a hashed field is one value, the hash of its bytes" {
+    const Cells = extern struct {
+        pub const netsum_hashed = .{"cells"};
+        cells: [300]u8,
+        used: bool,
+    };
+    var c: Cells = .{ .cells = @splat(7), .used = true };
+    var r: TestRow = .{};
+    putRecord(&r, &test_globals, Cells, &c);
+    try std.testing.expectEqual(2, valueCount(Cells));
+    try std.testing.expectEqual(valueCount(Cells), r.n);
+    try r.expect(0, "cells", -1, std.hash.Fnv1a_32.hash(&c.cells));
+    try r.expect(1, "used", -1, 1);
 }
 
 test "putRecord: a Ref none, one to a reused slot; a union without its variant" {

@@ -130,10 +130,7 @@ int ch_StartWalkAnim(CHACTION *a, D3SM *h) {
   if (!(ch_Puppet(ch)->slot = s)) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-    if (CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    ch_DropWalkPath(a);
     ch_RemoveAction(a);
     return 0;
   }
@@ -202,10 +199,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
         ch_StopAnim(ch);
         if (ch_MarkWalkErrors)
           ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-        if (CH_WALK_PATH(a)) {
-          mem_Free(CH_WALK_PATH(a));
-          CH_WALK_PATH(a) = 0;
-        }
+        ch_DropWalkPath(a);
         ch_RemoveAction(a);
         return 0;
       }
@@ -220,10 +214,7 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
     if (ch_Walk(ch)->contactSteps > 0 && !--ch_Walk(ch)->contactSteps)
       memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
     if (a->walk.cur >= a->walk.pathLen) {
-      if (CH_WALK_PATH(a)) {
-        mem_Free(CH_WALK_PATH(a));
-        CH_WALK_PATH(a) = 0;
-      }
+      ch_DropWalkPath(a);
       if (a->walk.flags & CH_WALK_DEST) {
         if (ch_Scene(ch) == d3_Scenes_afa5 && a->walk.retries > 4)
           a->walk.flags &= ~CH_WALK_DEST;
@@ -412,10 +403,7 @@ void ch_ActWalk(CHACTION *a) {
     ch_FollowGround(a);
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-    if (CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    ch_DropWalkPath(a);
     ch_RemoveAction(a);
     return;
   }
@@ -461,10 +449,7 @@ void ch_ActWalk(CHACTION *a) {
   if (!a->walk.started && !ch_Puppet(ch)->slot) {
     if (ch_MarkWalkErrors)
       ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-    if (CH_WALK_PATH(a)) {
-      mem_Free(CH_WALK_PATH(a));
-      CH_WALK_PATH(a) = 0;
-    }
+    ch_DropWalkPath(a);
     ch_RemoveAction(a);
     return;
   }
@@ -547,7 +532,7 @@ void ch_ActWalkCells(CHACTION *a) {
         ch_Puppet(ch)->morph = 0;
         ch_Puppet(ch)->slot = 0;
         ch_SetFlag(ch_ActBody(a), CH_WALKING, 0);
-        CH_WALK_PATH(a) = 0;
+        ch_DropWalkPath(a);
         memset(ch_Walk(ch)->contacts, 0, sizeof ch_Walk(ch)->contacts);
         x = a->walk.x;
         z = a->walk.z;
@@ -555,9 +540,10 @@ void ch_ActWalkCells(CHACTION *a) {
             ch_RemoveAction(a);
             return;
         }
-        CH_WALK_PATH(a) = mem_Alloc(CH_WALK_CELLS * sizeof(CHPATHPT), "ch_t:waypoints");
-        if (!CH_WALK_PATH(a))
-            __debugbreak();
+        if (!ch_TakeWalkPath(a)) {
+            ch_RemoveAction(a);
+            return;
+        }
         a->walk.pathLen = CH_WALK_CELLS;
         a->walk.cur = 0;
         for (i = 0; i < CH_WALK_CELLS; i++) {
@@ -596,10 +582,7 @@ void ch_ActWalkCells(CHACTION *a) {
             if (!(ch_Puppet(ch)->slot = s)) {
                 if (ch_MarkWalkErrors)
                     ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-                if (CH_WALK_PATH(a)) {
-                    mem_Free(CH_WALK_PATH(a));
-                    CH_WALK_PATH(a) = 0;
-                }
+                ch_DropWalkPath(a);
                 ch_RemoveAction(a);
                 return;
             }
@@ -629,20 +612,14 @@ void ch_ActWalkCells(CHACTION *a) {
         ch_FollowGround(a);
         if (ch_MarkWalkErrors)
             ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-        if (CH_WALK_PATH(a)) {
-            mem_Free(CH_WALK_PATH(a));
-            CH_WALK_PATH(a) = 0;
-        }
+        ch_DropWalkPath(a);
         ch_RemoveAction(a);
         return;
     }
     if (!a->walk.started && !ch_Puppet(ch)->slot) {
         if (ch_MarkWalkErrors)
             ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-        if (CH_WALK_PATH(a)) {
-            mem_Free(CH_WALK_PATH(a));
-            CH_WALK_PATH(a) = 0;
-        }
+        ch_DropWalkPath(a);
         ch_RemoveAction(a);
         return;
     }
@@ -703,10 +680,7 @@ next:
             ch_StopAnim(ch);
             if (ch_MarkWalkErrors)
                 ch_SetFlag(ch_ActBody(a), CH_WALKING, 1);
-            if (CH_WALK_PATH(a)) {
-                mem_Free(CH_WALK_PATH(a));
-                CH_WALK_PATH(a) = 0;
-            }
+            ch_DropWalkPath(a);
             ch_RemoveAction(a);
             return;
         }
@@ -1077,19 +1051,11 @@ void ch_Close(void) {
 
   if (ch_PathMap)
     ch_MapFree(ch_PathMap);
-  for (i = 0; i < CH_QUEUE; i++) {
-    if (ch_Queue[i].type == '-' && CH_WALK_PATH(&ch_Queue[i])) {
-      CHPATHPT **p = &CH_WALK_PATH(&ch_Queue[i]);
-
-      mem_Free(*p);
-      *p = 0;
-    }
-  }
+  /* the port's: every walk's path, where the original freed the town's walks' (0x2d) and the presentation's */
+  for (i = 0; i < CH_QUEUE; i++)
+    ch_DropWalkPath(&ch_Queue[i]);
   for (i = 0; i < CH_PRES_QUEUE; i++)
-    if ((ch_PresQueue[i].type == '-' || ch_PresQueue[i].type == 0x3a) && CH_WALK_PATH(&ch_PresQueue[i])) {
-      mem_Free(CH_WALK_PATH(&ch_PresQueue[i]));
-      CH_WALK_PATH(&ch_PresQueue[i]) = 0;
-    }
+    ch_DropWalkPath(&ch_PresQueue[i]);
   for (i = 0; i < CH_MAX; i++)
     if (ch_Listed(i))
       ch_Delete(ch_Listed(i));

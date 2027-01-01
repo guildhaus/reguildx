@@ -62,7 +62,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
 #define LS_ROUTES "rt_Routes"
-#define LS_BODIES "ch_Bodies ch_Queue"
+#define LS_BODIES "ch_Bodies ch_Queue ch_WalkPaths"
 #define LS_PARTIES "cm_Parties"
 #define LS_HISTORY "hst_TextsOn hst_Lists"
 #define LS_EFFECTS "gv_CannonClock gv_CannonSlots"
@@ -1318,9 +1318,32 @@ static void ls_FixSavedBody(void *rec, int i) {
     c->flags |= CH_HIDDEN;
 }
 
+/* whether the save holds the walk's path of the action in slot i of ch_Queue: a walk's the save holds, with cells */
+static int ls_SavedPath(int i) {
+  const CHACTION *a = &ch_Queue[i];
+
+  return ls_SavedActions[i] && (a->type == 0x2d || a->type == 0x3a) && CH_WALK_PATH(a) != 0 && a->walk.pathLen > 0;
+}
+
 static void ls_FixSavedAction(void *rec, int i) {
+  CHACTION *a = (CHACTION *)rec;
+
   if (!ls_SavedActions[i])
     memset(rec, 0, sizeof(CHACTION));
+  else if ((a->type == 0x2d || a->type == 0x3a) && !ls_SavedPath(i))
+    a->walk.path = WORLD_REF_NONE;
+}
+
+/* a path the save does not hold as a free one, which no saved walk names */
+static void ls_FixSavedPath(void *rec, int i) {
+  CHWALKPATH *p = (CHWALKPATH *)rec;
+
+  (void)i;
+  if (p->action != 0 && !ls_SavedPath(p->action - 1)) {
+    memset(p->cells, 0, sizeof(p->cells));
+    p->action = 0;
+    ch_WalkPathRetire(p);
+  }
 }
 
 static int ls_BirthCmp(const void *a, const void *b) {
@@ -1329,19 +1352,18 @@ static int ls_BirthCmp(const void *a, const void *b) {
   return x < y ? -1 : x > y;
 }
 
-/* the bodies in their slots with their generations and the actions in theirs (LS_BODIES), then the bodies' owners
-   (the slot and ls_BodyOwners' word; the figures last, in the order they were made, which orders the figures of one
-   name in the step, ch.c ch_Order) and the walks' paths (the action's slot, its cells' count and the cells), each
-   list ended by -1: a path is searched at its walk's start alone */
+/* the bodies in their slots with their generations, the actions and the walks' paths in theirs (LS_BODIES: a path is
+   searched at its walk's start alone), then the bodies' owners (the slot and ls_BodyOwners' word; the figures last,
+   in the order they were made, which orders the figures of one name in the step, ch.c ch_Order), ended by -1 */
 static int ls_WriteBodies(VFSFILE *f) {
   static int figures[CH_SHARED_MAX];
-  const CHACTION *a;
   int end = -1;
   int i, n = 0;
 
   ls_FindBodies();
   if (world_SaveTableFixed(f, "ch_Bodies", ls_FixSavedBody) == 0 ||
-      world_SaveTableFixed(f, "ch_Queue", ls_FixSavedAction) == 0)
+      world_SaveTableFixed(f, "ch_Queue", ls_FixSavedAction) == 0 ||
+      world_SaveTableFixed(f, "ch_WalkPaths", ls_FixSavedPath) == 0)
     return 0;
   for (i = 0; i < CH_SHARED_MAX; i++) {
     if (ls_BodyOwners[i] == LS_OWNER_FIGURE)
@@ -1355,15 +1377,6 @@ static int ls_WriteBodies(VFSFILE *f) {
   for (i = 0; i < n; i++) {
     LS_W(&figures[i], 4)
     LS_W(&ls_BodyOwners[figures[i]], 4)
-  }
-  LS_W(&end, 4)
-  for (i = 0; i < CH_QUEUE; i++) {
-    a = &ch_Queue[i];
-    if (!ls_SavedActions[i] || (a->type != 0x2d && a->type != 0x3a) || CH_WALK_PATH(a) == 0 || a->walk.pathLen <= 0)
-      continue;
-    LS_W(&i, 4)
-    LS_W(&a->walk.pathLen, 4)
-    LS_W(CH_WALK_PATH(a), a->walk.pathLen * (int)sizeof(CHPATHPT))
   }
   LS_W(&end, 4)
   return 1;
@@ -3010,13 +3023,12 @@ static void ls_ReserveActionScenes(void) {
   }
 }
 
-/* reads what ls_WriteBodies writes: the records are taken as they are, the walks' paths put beside their actions
-   and every held body's engine objects made (ls_MakePuppet); the actions' scene objects and step frames, each
-   machine's, start none */
+/* reads what ls_WriteBodies writes: the records and the walks' paths are taken as they are and every held body's
+   engine objects made (ls_MakePuppet); the actions' scene objects and step frames, each machine's, start none */
 static int ls_ReadBodies(VFSFILE *f) {
   static int figures[CH_SHARED_MAX];
   static unsigned char held[CH_SHARED_MAX];
-  int i, n, owner, saved, nFigures = 0;
+  int i, owner, saved, nFigures = 0;
 
   for (i = 0; i < CH_SHARED_MAX; i++)
     if (ch_Listed(i) != 0) {
@@ -3048,16 +3060,6 @@ static int ls_ReadBodies(VFSFILE *f) {
     ls_BodyOwners[i] = owner;
     if (owner == LS_OWNER_FIGURE)
       figures[nFigures++] = i;
-  }
-  for (;;) {
-    LS_R(&i, 4)
-    if (i == -1)
-      break;
-    LS_R(&n, 4)
-    if (i < 0 || i >= CH_QUEUE || n <= 0 || n > 0x10000)
-      return 0;
-    CH_WALK_PATH(&ch_Queue[i]) = mem_Alloc(n * (int)sizeof(CHPATHPT), "ls:ls_ReadBodies");
-    LS_R(CH_WALK_PATH(&ch_Queue[i]), n * (int)sizeof(CHPATHPT))
   }
   saved = d3_CurrentScene;
   ls_ReserveActionScenes();

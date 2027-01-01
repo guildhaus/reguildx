@@ -139,6 +139,7 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_MissionMode", .T = i8, .initial = &mission.unchosen },
     .{ .c_name = "ch_Bodies", .T = [body.shared_count]Body },
     .{ .c_name = "ch_Queue", .T = [action.count]Action },
+    .{ .c_name = "ch_WalkPaths", .T = [action.path_count]action.WalkPath },
     // the Assets the records name by index and the prices Derived from them: beside the World, not of it
     .{ .c_name = "ai_ObjProtos", .T = [proto.object_count]proto.ObjectProto, .c_const = true },
     .{ .c_name = "ai_BldProtos", .T = [proto.building_count]proto.BuildingProto, .c_const = true },
@@ -147,6 +148,13 @@ pub const globals = [_]Global{
     .{ .c_name = "he_LocalEvts", .T = [event.local_count]Event, .unguarded = true, .continues = "he_Evts" },
     // each machine's own bodies (View), whose slots follow the shared ones' (ch_BodyAt)
     .{ .c_name = "ch_LocalBodies", .T = [body.local_count]Body, .unguarded = true, .continues = "ch_Bodies" },
+    // the presentation's actions' walk paths (View), whose slots follow the shared ones' (ch_WalkPathAt)
+    .{
+        .c_name = "ch_LocalWalkPaths",
+        .T = [action.local_path_count]action.WalkPath,
+        .unguarded = true,
+        .continues = "ch_WalkPaths",
+    },
 };
 
 pub const clock = get(global("ai_Clock"));

@@ -173,6 +173,8 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("cm_FightNext"), .prefix = "fightNext" },
     // the first character the goods reserves' walk checks next (lcdom.c lc_UpdateGoodsReserves)
     .{ .global = world.global("lc_ReserveCursor"), .prefix = "reserveCursor" },
+    // the walks' paths, which a walk searched at its start; the walking body's row in pos hashes its own (w.path)
+    .{ .global = world.global("ch_WalkPaths"), .prefix = "walkPaths", .hashed = true },
     .{ .global = world.global("ai_nSeedMission"), .prefix = "missionSeed" },
     .{ .global = world.global("ai_HomeChars"), .prefix = "homeChars" },
 };

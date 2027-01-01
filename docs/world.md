@@ -191,11 +191,16 @@ The rules:
   `ch_ResetGenerations`), and the shared slots are deleted alike on every machine; netsum names a reference by its
   body's slot. A body's queue starts at an action's slot (`CHARACTER.head`, `ch_Head`). The actions (CHACTION x 2000)
   in src/zig/world/action.zig: its queue's neighbours by their slots, its update by its type and its frame callback by
-  index (`ch_ActionCallbacks`); a type's data and a callback's are named variants. Beside them by the action's slot:
-  a walk's path cells (`ch_WalkPaths`, World: searched at the walk's start alone, saved by hand after the actions),
-  the scene object a turn or a pick-up names (`ch_ActionObjects`, View), a walk's frame of its last step sound
-  (`ch_StepFrames`, View) and whether this machine's display muted its sound callback when it left the action's scene
-  (`ch_SoundsMuted`, View; chwalk.c `ch_ClearSceneCallbacks`). `ch_PresQueue` (the same type x 2000): View, the
+  index (`ch_ActionCallbacks`); a type's data and a callback's are named variants. A walk names its path by a
+  reference (`walk.path`): a walk path (CHWALKPATH, 0x600 cells: a search's path and, searched anew round the bodies
+  in its way, the rest of the old one) of the pool `ch_WalkPaths` (x 256), World: searched at the walk's start alone,
+  taken first free alike on every machine (ch.c `ch_TakeWalkPath`; a full pool fails the search, traced "walk: path
+  pool full"), zeroed and retired when the walk lets it go (`ch_DropWalkPath`), named in netsum by its action's slot;
+  save: the walk, after the actions; netsum: `walkPaths` in `glob`, a hash, and `w.path` of the walking body in `pos`.
+  The presentation's walks take theirs from `ch_LocalWalkPaths` (x 64, View), whose slots follow. Beside the actions by
+  their slot: the scene object a turn or a pick-up names (`ch_ActionObjects`, View), a walk's frame of its last step
+  sound (`ch_StepFrames`, View) and whether this machine's display muted its sound callback when it left the action's
+  scene (`ch_SoundsMuted`, View; chwalk.c `ch_ClearSceneCallbacks`). `ch_PresQueue` (the same type x 2000): View, the
   presentation's actions.
 - the scene (`d3_Terrain`, the town's objects): Assets with the World's buildings hooked in; View: the camera, the
   lights' blend, the paths. In d3_fl.c, d3_wr_io.c; save: `d3_SaveScene`, the shared form; netsum: a fight's `ground`,
