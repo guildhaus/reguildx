@@ -46,15 +46,17 @@ save retires, and another action free: what made them makes them again. A body o
 the machines that do not show the building (chwalk.c `ch_ActFade`). After them, by hand: each body's owner (the record
 names none: a character by its place in `ai_Chars`, a cart by its object's, an animal by its record's in `anm_Animals`;
 the figures last, in the order they were made, which orders the figures of one name in the step, ch.c `ch_Order`), then
-the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load takes the records as they are, but
-a body paused by single player's cutscene (`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each
-body's engine objects again (ls.c `ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may
-be another than its building's or room's: a country site's workers stand in its outdoor scene, their room a hut; the
-scene is reserved as play reserved it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the
-objects in its hands, a cart's cart where the record's `anim.cart` has it, and its animations in their slots with their
-clocks (ch.c `ch_PutAnims`). A blend's morph and a turn's path are made of what the record does not hold and are not
-made again: the next animation starts at once, and a turn ends at its angles when its animation ends (at once without
-one). An action's scene object (`ch_ActionObjects`) and step sound frame, each machine's, start none.
+the walks' paths (`ch_WalkPaths`), which a walk searched at its start alone. The load reserves the scenes the saved
+moves, gate walks and dummy walks go to, as play reserved them when it queued them (ls.c `ls_ReserveActionScenes`: a
+move to a key of no scene fails), takes the records as they are, but a body paused by single player's cutscene
+(`CH_PAUSED`, which no cutscene of the load resumes) goes on, and makes each body's engine objects again (ls.c
+`ls_MakePuppet`): its model in the scene its record's key names (`sceneKey`, which may be another than its building's or
+room's: a country site's workers stand in its outdoor scene, their room a hut; the scene is reserved as play reserved
+it, `ls_BodyUniverse`) at its place and angles, its owner's name and marks, the objects in its hands, a cart's cart
+where the record's `anim.cart` has it, and its animations in their slots with their clocks (ch.c `ch_PutAnims`). A
+blend's morph and a turn's path are made of what the record does not hold and are not made again: the next animation
+starts at once, and a turn ends at its angles when its animation ends (at once without one). An action's scene object
+(`ch_ActionObjects`) and step sound frame, each machine's, start none.
 
 ## The port's blocks
 

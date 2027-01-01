@@ -2897,6 +2897,23 @@ static void ls_MakePuppet(int i) {
     ch_SetVisible(ch, 0);
 }
 
+/* the scenes the saved actions go to, reserved as play reserved them when it queued the actions: a move to a scene
+   whose key names no universe fails (ch.c ch_ActMove2Universe) */
+static void ls_ReserveActionScenes(void) {
+  const CHACTION *a;
+  int i;
+
+  for (i = 0; i < CH_QUEUE; i++) {
+    a = &ch_Queue[i];
+    if (a->type == 0x33)
+      ls_BodyUniverse(a->move.scene, 0, 0);
+    else if (a->type == 0x34)
+      ls_BodyUniverse(a->gate.scene, 0, 0);
+    else if (a->type == 0x39)
+      ls_BodyUniverse(a->walkToDummy.scene, 0, 0);
+  }
+}
+
 /* reads what ls_WriteBodies writes: the records are taken as they are, the walks' paths put beside their actions
    and every held body's engine objects made (ls_MakePuppet); the actions' scene objects and step frames, each
    machine's, start none */
@@ -2940,6 +2957,7 @@ static int ls_ReadBodies(VFSFILE *f) {
     LS_R(CH_WALK_PATH(&ch_Queue[i]), n * (int)sizeof(CHPATHPT))
   }
   saved = d3_CurrentScene;
+  ls_ReserveActionScenes();
   for (i = 0; i < CH_SHARED_MAX; i++)
     if (ch_Bodies[i].id == i && ls_BodyOwners[i] != LS_OWNER_FIGURE)
       ls_MakePuppet(i);
