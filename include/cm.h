@@ -1068,7 +1068,6 @@ typedef struct CMFIGHT {
   CMPARTY rec; /* the party record as the fight opened, its gone characters dropped */
   struct AICHAR fighters[32];
   CMMEMBERSTATE cuts[CM_FIGHT_MEMBERS]; /* the members' orders: the fight's own, apart from cm_MemberStates */
-  struct AICHAR *sceneChars[32]; /* ai_SceneCharsEntries while the store is selected */
   struct AICHAR *attacker, *defender; /* the sides' leaders */
   struct AICHAR *winner;
   unsigned int rng;                   /* cm_CutRandom's generator while the fight's code runs */

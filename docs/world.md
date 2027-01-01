@@ -157,6 +157,9 @@ The rules:
   in flight (their object, path and the cell they fall on) and the boots' model. In cmfight.c; save: no; netsum:
   `ware` in the fighter's row, whether it carries one; the body's place and action; the thrown bombs' cells and
   objects' places, the scene's ground and walk map in the fight's row.
+- `cm_SceneLists` (AICHAR * x 32 x 10, by the fight store, `ai_SceneCharsEntries` while it is selected): Derived: the
+  store's fighters whose body is in its fight's scene, which the fight's code walks; the idle store's is View, the
+  other cutscenes' and the windows' list. In cmfight.c; save: no; netsum: no.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The bodies' records are a table by their `ch_List` slot (`ch_Bodies`, CHARACTER x 1024); a body made local moves
