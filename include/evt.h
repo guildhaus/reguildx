@@ -377,5 +377,6 @@ unsigned int evt_SharedStartsValue(void);
 void evt_SetSharedStarts(unsigned int n);
 unsigned int evt_SharedRngOf(const EVTSCRIPT *sc);
 void evt_ShareLoaded(EVTSCRIPT *sc, int id, unsigned int rng);
+void evt_ForgetObject(const void *obj);
 
 #endif

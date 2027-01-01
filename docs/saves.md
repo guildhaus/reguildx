@@ -131,11 +131,12 @@ and its words that name something (`ls_ScriptWords`: the body it was started for
 int variables' elements, the running frames' locals on the stack), each by where it is and what it names: a body by its
 slot, a shared kind's event by its slot, a place on its stack, a callback, an object of the town's scene by its path of
 names from the top, or from a building's model by the building's slot (each with the count of its siblings of that name
-before it); the town is selected meanwhile, whatever scene is shown. A script whose source includes another, or that
-holds a place outside its own source or stack, is not written, traced ("save: the shared script ..."). The load compiles
-each script from its source in a free slot, puts the bytes and the frames back and the named words as the loaded game
-has them (`ls_ReadScripts`): the script goes on at its statement, in its wait, with its generator and id, and the
-construction's and the bard's records keep the script's id.
+before it); the town is selected meanwhile, whatever scene is shown. An object freed leaves the shared scripts' words
+that held it 0 (evt.c `evt_ForgetObject`, as a deleted body does by `chc_ForgetCharacter`), so none holds an address the
+save cannot name. A script whose source includes another, or that holds a place outside its own source or stack, is not
+written, traced ("save: the shared script ..."). The load compiles each script from its source in a free slot, puts the
+bytes and the frames back and the named words as the loaded game has them (`ls_ReadScripts`): the script goes on at its
+statement, in its wait, with its generator and id, and the construction's and the bard's records keep the script's id.
 
 ## The shared part
 

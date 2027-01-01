@@ -1708,6 +1708,35 @@ void evt_ShareLoaded(EVTSCRIPT *sc, int id, unsigned int rng) {
   evt_SharedRng[sc - evt_Scripts] = rng;
 }
 
+/* the port's: the shared scripts' words that hold obj cleared as obj is freed, as chc_ForgetCharacter clears a
+   deleted body. The original kept the address, which a save wrote as this machine's and a load put back into another
+   game: the tree fellers' script (Hausbau.esc) keeps the tree it felled on its stack after the tree is gone */
+void evt_ForgetObject(const void *obj) {
+  EVTSCRIPT *sc;
+  EVTVAR *v;
+  int *w;
+  int i, k;
+
+  for (sc = evt_Scripts; evt_Scripts && sc < evt_Scripts + 128; sc++) {
+    if (!evt_IsShared(sc))
+      continue;
+    for (k = 0; k < 8; k++)
+      if (sc->args[k] == (int)obj)
+        sc->args[k] = 0;
+    for (i = 0; i < sc->nvars; i++) {
+      v = &sc->vars[i];
+      if (v->type == 1 && v->data.i)
+        for (k = 0; k < v->count; k++)
+          if (v->data.i[k] == (int)obj)
+            v->data.i[k] = 0;
+    }
+    if (sc->stack)
+      for (w = (int *)sc->stack; w < (int *)(sc->stack + 0x400); w++)
+        if (*w == (int)obj)
+          *w = 0;
+  }
+}
+
 /* 0x42af30 */
 
 void evt_Shutdown(void) {

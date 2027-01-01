@@ -49,6 +49,7 @@ extern unsigned char
 #include "d3_snd.h"
 #include "d3_tools.h"
 #include "d3s.h"
+#include "evt.h"
 #include "f3gm.h"
 #include "f3init.h"
 #include "mem.h"
@@ -1148,6 +1149,7 @@ void d3_DisposeObject(D3OBJECT *obj) {
       d3_DisposeObject(obj->next);
     d3snd_Free(obj->sound);
     d3_FreeMesh(obj);
+    evt_ForgetObject(obj);
     mem_Free(obj);
     if (idx != -1)
       d3if_SelectScene(cur, 1);
