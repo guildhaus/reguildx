@@ -613,8 +613,21 @@ static int cm_ApplyFieldDeltas(void *fields);
 static int cm_ApplySetField(void *msg);
 static int cm_ApplyFloatDelta(void *msg);
 static int cm_ApplyRelations(void *msg);
+static int cm_ApplyDesireDeltas(G17FIELDS *f);
+static int cm_ApplyApDelta(const G17APDELTAMSG *a);
+static int cm_ApplyAddSkill(const G17SKILLMSG *sk);
 
 int cm_InPlace(void) { return ai_InShared() && cm_SharedGroupLen == CM_NO_GROUP && net_Conn_rec.closed == 0; }
+
+/* 1 where a send of type is applied by its sender's call without a slot, which none of its callers reads (cm_InPlace):
+   the pending long message consumed, the apply counted as in place */
+static int cm_HereWithoutSlot(int type) {
+  if (!cm_InPlace())
+    return 0;
+  cm_TakeLongText(0);
+  ai_CountApplied(type);
+  return 1;
+}
 
 /* m and its split message's parts into the receive list as the server sends them back to their sender: its bytes,
    zero after them, by the sender's player index */
@@ -1531,6 +1544,10 @@ void ai_SendDesireBlock(void) {
 
   m.type = CMMSG_DESIRE_DELTAS;
   memcpy(m.data, &ai_DesireBlock, sizeof(G17FIELDS));
+  if (cm_HereWithoutSlot(CMMSG_DESIRE_DELTAS)) {
+    cm_ApplyDesireDeltas(&m.fields);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c4a60, message 0x19 */
@@ -2289,6 +2306,10 @@ void cm_SendApDelta(int charId, int delta) {
   m.type = CMMSG_AP_DELTA;
   m.apDelta.charId = charId;
   m.apDelta.delta = delta;
+  if (cm_HereWithoutSlot(CMMSG_AP_DELTA)) {
+    cm_ApplyApDelta(&m.apDelta);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* the port's: adds v to b's round takings on every machine. An event that books its takings runs on one machine
@@ -2338,6 +2359,10 @@ void cm_SendAddSkill(int charId, int skill, int delta) {
   m.type = CMMSG_ADD_SKILL;
   m.skill.skill = skill;
   m.skill.delta = delta;
+  if (cm_HereWithoutSlot(CMMSG_ADD_SKILL)) {
+    cm_ApplyAddSkill(&m.skill);
+    return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c6060, sends message 0x5e: the spy report p of building o (its handler 0x4ccce0 sets the job record 0xca of
@@ -3523,6 +3548,16 @@ static int cm_ApplyFieldValues(void *fields) {
    character m->fields.id's desires[k].value, each kept in 0..1000 */
 
 int cm_ExDesireDeltas(G17MSG *m, G17STAT *s) {
+  int r = cm_ApplyDesireDeltas(&m->fields);
+
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* the (k, value) pairs of the field block f added to its character's desires, its id resolved in it; 1: no such
+   character */
+static int cm_ApplyDesireDeltas(G17FIELDS *f) {
   AICHAR *chr;
   union {
     unsigned char *b;
@@ -3530,17 +3565,15 @@ int cm_ExDesireDeltas(G17MSG *m, G17STAT *s) {
   } p;
   unsigned int i, k;
 
-  m->fields.id = cm_ResolveId(m->fields.id);
-  if (gm_FindById(0, 0, &chr, m->fields.id) == 0)
+  f->id = cm_ResolveId(f->id);
+  if (gm_FindById(0, 0, &chr, f->id) == 0)
     return 1;
-  p.b = m->fields.buf;
-  for (i = 0; i < m->fields.n; i++) {
+  p.b = f->buf;
+  for (i = 0; i < f->n; i++) {
     k = *p.b++;
     chr->desires[k].value = *p.f++ + chr->desires[k].value;
     chr->desires[k].value = min(max(0.0, chr->desires[k].value), 1000.0);
   }
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4c8110, handler of type 0x19: clears the bits clear of the field at offset (size bytes: 1, 2 or 4) of the object
@@ -6302,24 +6335,32 @@ int cm_ExCutsceneReady(G17MSG *m, G17STAT *s) {
    is missing */
 
 int cm_ExApDelta(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
-  int v;
+  int r;
 
-  c = gm_FindChar(m->apDelta.charId);
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
+  r = cm_ApplyApDelta(&m->apDelta);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* a's delta added to its character's action points, kept in 0 .. AI_ACTION_POINTS_MAX; 1: no such character */
+static int cm_ApplyApDelta(const G17APDELTAMSG *a) {
+  AICHAR *c;
+  int v;
+
+  c = gm_FindChar(a->charId);
   if (c == 0)
     return 1;
-  v = m->apDelta.delta + c->actionPoints;
+  v = a->delta + c->actionPoints;
   v = v < 0 ? 0 : v;
   if (v >= AI_ACTION_POINTS_MAX)
     v = AI_ACTION_POINTS_MAX;
   c->actionPoints = v;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
   return 0;
 }
 /* 0x4ccb10, handler of message 0x5b (cm_SendHeldRounds): adds m->heldRounds.delta to the AICHAR.heldRounds of the
@@ -6372,28 +6413,36 @@ int cm_ExOfficeSwap(G17MSG *m, G17STAT *s) {
    data[0], clamped to 0 .. 252. s->state is 2 (refused) for an unknown character or skill (returns 1), else 1 */
 
 int cm_ExAddSkill(G17MSG *m, G17STAT *s) {
-  AICHAR *c;
-  int k;
-  float f;
+  int r;
 
   if (s != 0) {
     s->state = CM_SLOT_REFUSED;
     s->kind = 0;
     s->ref = 0;
   }
-  c = gm_FindChar(m->skill.charId);
+  r = cm_ApplyAddSkill(&m->skill);
+  if (r == 0 && s != 0)
+    s->state = CM_SLOT_DONE;
+  return r;
+}
+
+/* sk's delta added to its character's skill, clamped to 0 .. 252; 1: no such character or skill */
+static int cm_ApplyAddSkill(const G17SKILLMSG *sk) {
+  AICHAR *c;
+  int k;
+  float f;
+
+  c = gm_FindChar(sk->charId);
   if (c == 0)
     return 1;
-  k = m->skill.skill;
+  k = sk->skill;
   if (k < 0 || k > 4)
     return 1;
-  k = c->skills[k] + m->skill.delta;
+  k = c->skills[k] + sk->delta;
   f = (float)k;
   /* MAX(MIN(f, 252), 0) as macros expand it: the MIN is evaluated again for the result */
   f = (f < 252.0f ? f : 252.0f) > 0.0f ? (f < 252.0f ? f : 252.0f) : 0.0f;
-  c->skills[m->skill.skill] = (unsigned char)f;
-  if (s != 0)
-    s->state = CM_SLOT_DONE;
+  c->skills[sk->skill] = (unsigned char)f;
   return 0;
 }
 
