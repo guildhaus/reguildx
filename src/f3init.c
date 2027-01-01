@@ -2891,20 +2891,24 @@ int init_StartNetworkGame(char *name) {
    it and the local data. The original's host sent its .SRV and every machine loaded its own .SAV, and nothing made
    them alike; the port's host uploads its .SAV, which the server sends on to every game, the host's too, and every
    machine loads it (ls_LoadNetworkGame) with its own save's player and view (the local trailer). Returns 1 when
-   the own save has no player of this machine's (no local trailer, docs/saves.md) or the host's cannot be read, 2
-   when the own save is of an earlier version (LS_VERSION), else 0 */
+   the own save has no player of this machine's (no local trailer, docs/saves.md), the host's cannot be sent or
+   loaded, 2 when the own save is of another version (LS_VERSION), else 0 */
 int init_JoinNetworkGame(int saveName) {
   char a[0x104];
   LSHDR own;
-  int player;
+  int player, loaded;
 
   main_NetSavePath(a, (char *)saveName, "SAV");
   player = ls_ReadOwnSave(a, &own);
-  if (player < 0)
+  if (player < 0) {
+    netsum_Trace("start: the own save %s holds no player of this machine's", a);
     return 1;
-  /* the port's: a save of an earlier version holds its actions in the earlier layout */
-  if (own.version < LS_VERSION)
+  }
+  /* the port's: a save of another version holds its records in another layout */
+  if (own.version != LS_VERSION) {
+    netsum_Trace("start: the own save's version 0x%x, this build's 0x%x", own.version, LS_VERSION);
     return 2;
+  }
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_WAIT]);
   /* the port's: as init_StartNetworkGame (a saved game sends no seed: the generator keeps this one) */
   simrng_Seed(0);
@@ -2936,10 +2940,12 @@ int init_JoinNetworkGame(int saveName) {
   }
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_LADETEXT + 2]); /* "Szenario wird geladen." */
   netsum_Trace("start: loads the host's game for the character %d of %s", player, a);
-  ls_LoadNetworkGame((unsigned char *)cm_LoadBuf, cm_dwLoadSize, a);
+  loaded = ls_LoadNetworkGame((unsigned char *)cm_LoadBuf, cm_dwLoadSize, a);
   if (cm_LoadBuf != 0)
     mem_Free(cm_LoadBuf);
   cm_LoadBuf = 0;
+  if (!loaded)
+    return 1;
   netsum_Trace("start: loaded, sync wait");
   sv_NetworkSyncWait(0x24087);
   init_ShowStatus((intptr_t)txt_Ptrs[TXT_OPTIONEN_NETZWERK_STATUS_INIT_LOCAL]);

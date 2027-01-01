@@ -4648,6 +4648,7 @@ static void main_FindDirectGame(const char *host, int port) {
 
 /* a save that cannot be loaded, an earlier version's among them: the box, and the game ends */
 static void main_RefuseSave(void) {
+  netsum_Trace("load: the save is refused, its box shown");
   sv_FrameMask = 0x46086;
   sv_MessageBox((intptr_t)txt_Ptrs[TXT_OPTIONEN_LOAD_GAME_FALSCHE_VERSION], 0);
   ai_GameOver = 1;
@@ -4837,7 +4838,7 @@ void main_GameLoop(int ctl) {
         init_GiveFirstPlayerBuildings();
     } else if (NET_ONLINE()) {
       if ((ai_GameFlags & GAME_NETSAVED) != 0) {
-        if (init_JoinNetworkGame((int)ls_stPathSave.net.save) == 2) {
+        if (init_JoinNetworkGame((int)ls_stPathSave.net.save) != 0) {
           main_RefuseSave();
           return;
         }
@@ -4856,7 +4857,7 @@ void main_GameLoop(int ctl) {
   } else if ((ai_GameFlags & GAME_NETSAVED) != 0) {
     ai_Difficulty = 2;
     if (NET_ONLINE()) {
-      if (init_JoinNetworkGame((int)main_NetSaveName_str) == 2) {
+      if (init_JoinNetworkGame((int)main_NetSaveName_str) != 0) {
         main_RefuseSave();
         return;
       }

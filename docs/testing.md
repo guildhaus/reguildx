@@ -160,7 +160,9 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   What the walk of the World holds only a load reads: a `--load` network run fails so too when a game wrote no
   snapshot of the state it loaded (`netsum-p<k>.load.log`, below): `netsim: player 1 did not load the save
   QUICKSAVE: no netsum-p1.load.log`; a run whose games loaded it prints `netsim: every game loaded the save
-  QUICKSAVE`.
+  QUICKSAVE`. A game that refuses the save (docs/saves.md), `--solo` too, ends the run at once with exit code 6, its
+  box unanswered: `netsim: player 1 refused the save QUICKSAVE: start: the own save's version 0x10066, this build's
+  0x10067`.
 - **What a save keeps**: with the detail on (netsim's runs), a save writes the state it saves as a netsum minute of
   every field (netsum.h `netsum_Snapshot`: `netsum-p<k>.save-<title>.log` and `.detail`) and a load the state it
   loaded (`netsum-p<k>.load.log`), before any tick; `zig build netsum-diff -- <save log> <load log>` names what the

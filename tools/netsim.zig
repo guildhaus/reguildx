@@ -109,7 +109,10 @@
 //! writes the saves again. Each copy must be a whole save of this build, else the run fails with exit code 6 and a
 //! line naming it: not empty, a gzip stream that inflates, the build's version (include/ls.h LS_VERSION) first, more
 //! than the header, and the local trailer last. A --load network game fails it so too when a game did not load the
-//! save: it wrote no snapshot of the state it loaded, netsum-p<k>.load.log (checkLoads).
+//! save: it wrote no snapshot of the state it loaded, netsum-p<k>.load.log (checkLoads). A game that refuses the save
+//! (--solo too: another version's, one that cannot be read) traces so before its box, which waits for a click: the
+//! games are stopped then, and the run fails with exit code 6 and a line for each game that refused, with its reason
+//! (checkRefused).
 //!
 //! The crash records (include/crash.h): a game that crashes writes one into crash\ of the run directory, a
 //! minidump and crash.txt; its box is not shown (MINIMIZED). The run names each record this run left
@@ -855,6 +858,7 @@ fn run(
     var longest_pause_s: i64 = 0;
     var stalled = false;
     var timed_out = false;
+    var refused = false;
     while (true) {
         var alive: usize = 0;
         var ended_early: usize = 0;
@@ -887,6 +891,10 @@ fn run(
             try out.print("netsim: all games closed\n", .{});
             break;
         }
+        for (games.items, 0..) |*g, k| {
+            if (minutes[k] == 0 and hasRefused(io, gpa, dir, g.pid)) refused = true;
+        }
+        if (refused) break;
         if (ended_early > 0 and o.minutes != 0) {
             try out.print("netsim: a game quit early\n", .{});
             break;
@@ -913,6 +921,7 @@ fn run(
         sleepMs(io, 1000);
     }
     for (games.items) |*g| g.stop(io);
+    if (refused) return checkRefused(io, arena, dir, games.items, &o, out);
     try out.print("netsim: the logs' longest pause: {d} s\n", .{longest_pause_s});
     const end_code = try checkEnds(io, arena, dir, games.items, &o, timed_out, out);
     const crash_code = try crashReport(io, arena, dir, run_dir, old_crashes, games.items, &o, out);
@@ -1122,6 +1131,47 @@ fn checkLoads(io: Io, arena: Allocator, dir: Dir, o: *const Options, out: *Io.Wr
     }
     if (code == 0) try out.print("netsim: every game loaded the save {s}\n", .{o.load.?});
     return code;
+}
+
+/// main.c main_RefuseSave's line, before its box
+const refused_sign = "load: the save is refused";
+/// the refusal's reasons: ls.c ls_LoadGameFrom's failed load, f3init.c init_JoinNetworkGame's own save
+const refused_reasons = [_][]const u8{ "this build's", "no player of this machine's" };
+
+/// the game pid's network trace, null while it has none
+fn traceOf(io: Io, gpa: Allocator, dir: Dir, pid: u32) ?[]u8 {
+    var name: [64]u8 = undefined;
+    const trace = std.fmt.bufPrint(&name, "nettrace-{d}.log", .{pid}) catch return null;
+    return readOptional(io, gpa, dir, trace);
+}
+
+fn hasRefused(io: Io, gpa: Allocator, dir: Dir, pid: u32) bool {
+    const text = traceOf(io, gpa, dir, pid) orelse return false;
+    defer gpa.free(text);
+    return std.mem.indexOf(u8, text, refused_sign) != null;
+}
+
+/// The games that refused the save, each with its reason's line (the module comment): bad_save_code.
+fn checkRefused(io: Io, arena: Allocator, dir: Dir, games: []const Game, o: *const Options, out: *Io.Writer) !u8 {
+    for (games, 0..) |g, k| {
+        const text = traceOf(io, arena, dir, g.pid) orelse continue;
+        const before = text[0 .. std.mem.indexOf(u8, text, refused_sign) orelse continue];
+        var at: ?usize = null;
+        for (refused_reasons) |r| if (std.mem.lastIndexOf(u8, before, r)) |i| {
+            at = @max(at orelse 0, i);
+        };
+        const reason = if (at) |i| lineAround(before, i) else "no reason traced";
+        try out.print("netsim: player {d} refused the save {s}: {s}\n", .{ k, o.load orelse "-", reason });
+    }
+    return bad_save_code;
+}
+
+/// the line of text that holds its index i, without the trace's time stamp
+fn lineAround(text: []const u8, i: usize) []const u8 {
+    const from = if (std.mem.lastIndexOfScalar(u8, text[0..i], '\n')) |n| n + 1 else 0;
+    const line = lineAt(text[from..]);
+    const stamp_end = std.mem.indexOfNone(u8, line, " 0123456789") orelse 0;
+    return line[stamp_end..];
 }
 
 /// the differing saves' copies, kept for a look (savediff_dir; the next run writes the saves again)
@@ -2162,4 +2212,14 @@ test "inspectSave passes a whole save and names an empty, cut, foreign or headle
         },
         .fault => |f| try std.testing.expectEqualStrings(c.fault, f),
     };
+}
+
+test "lineAround gives the refusal's reason without its time stamp" {
+    const trace = "     496 recv type=0x03\n    1204 start: the own save's version 0x10066, this build's 0x10067\n" ++
+        "    1204 load: the save is refused, its box shown\n";
+    const before = trace[0..std.mem.indexOf(u8, trace, refused_sign).?];
+    try std.testing.expectEqualStrings(
+        "start: the own save's version 0x10066, this build's 0x10067",
+        lineAround(before, std.mem.lastIndexOf(u8, before, refused_reasons[0]).?),
+    );
 }

@@ -1520,6 +1520,9 @@ static int ls_LoadGameFile(VFSFILE *f) {
   h = data != 0 && size != 0 ? vfs_MemOpen(data, size, "rn") : 0;
   if (h != 0)
     ok = ls_LoadGameFrom(h);
+  if (!ok)
+    netsum_Trace("load: the save of %u bytes cannot be loaded (its version 0x%x, this build's 0x%x)", size,
+                 h != 0 ? ls_LoadedHeader.version : 0, LS_VERSION);
   ls_HasLocal = 0;
   free(data);
   return ok;

@@ -7,11 +7,12 @@ characters' fields one by one (`ls_WriteCharacters`), the World's walked globals
 appended to a full save (`LS_VERSION`). A
 single player save's message queues may hold a message that sets a character's field by its offset in the record (cm.c
 `cm_AddFieldValues`), the offset of the record's layout (src/zig/world/character.zig): a save of an earlier version
-holds another layout's offsets. A network game of an earlier version is refused at its start
-(f3init.c `init_JoinNetworkGame`), and so is any other save of an earlier version (ls.c `ls_LoadGameFrom`). A city
+holds another layout's offsets. A network game of another version is refused at its start
+(f3init.c `init_JoinNetworkGame`), and so is any other save of another version (ls.c `ls_LoadGameFrom`). A city
 file of a new game (`ls_LoadCity`, a network game's city by `ls_ReceiveGame`) may be of an earlier version: its
-actions are all free and its characters start without flags. A refused save shows the box of a wrong version and the
-game ends.
+actions are all free and its characters start without flags. A refused save, and one that cannot be read, shows the
+box of a wrong version and the game ends (main.c `main_RefuseSave`, traced "load: the save is refused" after the
+reason); a network game's host save that a machine cannot load is refused so too.
 
 ## The walk of the World
 
