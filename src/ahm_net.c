@@ -83,6 +83,7 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c = &ai_Chars[n];
   memset(c, 0, sizeof(AICHAR));
   AI_SCENE(c) = 0;
+  AI_SELECTED(c) = 0;
   ai_CharObjects[n] = 0;
   ai_Chars[n].netId = -1;
   ai_Chars[n].id = 0xffff;
@@ -111,14 +112,14 @@ int ahm_CreateAlchemist(AHMCREATEMSG *m) {
   c->apPerRoundShown = 4;
   c->actionPoints = 0;
   c->titleLevel = 1;
-  c->picture = -1;
+  c->portrait = -1;
   c->partyId = -1;
   c->familyId = 0x7fff;
   for (i = 0; i < 5; i++)
     c->skills[i] = (unsigned char)(util_Random(0x40) + 0x54);
   c->sex = 0;
-  strcpy(c->first, txt_Ptrs[TXT_AHM_VN_BEGIN + m->firstName]);
-  strcpy(c->family, txt_Ptrs[TXT_AHM_NN_BEGIN + m->familyName]);
+  strcpy(c->firstName, txt_Ptrs[TXT_AHM_VN_BEGIN + m->firstName]);
+  strcpy(c->familyName, txt_Ptrs[TXT_AHM_NN_BEGIN + m->familyName]);
   c->vitality = 1000.0f;
   v = util_RandomSq();
   c->adultAge = 12.0f;

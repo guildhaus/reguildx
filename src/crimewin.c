@@ -192,7 +192,7 @@ int ai_PickNothing(AICHAR *c, int n);
    (he_NoProtectionEvent) gives the text 0x1a92 (the owner, bld), one beyond the rank the player's guild building
    allows (gm_BuildingRankGate) the text 0x19e5. Else the text 0x19e4 (the
    owner, bld) and the buttons: the first sends the burglary message 0x3f (to the player, arg: bld's id, the guild
-   building's id; ids: the selected characters, AICHAR.selected) with snd_PlayFavourComment, or shows the text
+   building's id; ids: the selected characters, AI_SELECTED) with snd_PlayFavourComment, or shows the text
    0x19e3 when none is selected, and clears the selection. Returns 1 when the first button was clicked */
 int ai_BurglaryWindow(AIBLD *place, AIBLD *bld) {
   int done;
@@ -242,7 +242,7 @@ int ai_BurglaryWindow(AIBLD *place, AIBLD *bld) {
         msg.arg[1] = ai_PlayerBuilding->id;
         memset(msg.ids, -1, sizeof(msg.ids));
         for (i = 0; i < 768; i++) {
-          if (ai_Chars[i].selected != 0)
+          if (AI_SELECTED(&ai_Chars[i]) != 0)
             msg.ids[n++] = ai_Chars[i].netId;
         }
         if (n != 0) {
@@ -379,7 +379,7 @@ int ai_GuildSpyWindow(AIBLD *place, AIBLD *target) {
       msg.arg[1] = ai_PlayerBuilding->id;
       n = 0;
       for (i = 0; i < 0x300 && n < 8; i++)
-        if (ai_Chars[i].selected != 0)
+        if (AI_SELECTED(&ai_Chars[i]) != 0)
           msg.ids[n++] = ai_Chars[i].netId;
       if (n != 0) {
         cm_SendLongMessage(&msg);
@@ -581,7 +581,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
              (intptr_t)pp < (intptr_t)&ai_SceneCharsEntries[32] && n < 8;
              pp++) { /* signed compares (jl) */
           ch = *pp;
-          if (ch != 0 && ch->selected != 0)
+          if (ch != 0 && AI_SELECTED(ch) != 0)
             msg.ids[n++] = ch->netId;
         }
         if (n == 0)
@@ -599,7 +599,7 @@ int ai_AttackWindow(AIBLD *place, AIBLD *target) {
         for (pp = ai_SceneCharsEntries; (intptr_t)pp < (intptr_t)&ai_SceneCharsEntries[32];
              pp++) {
           ch = *pp;
-          if (ch != 0 && ch->selected != 0)
+          if (ch != 0 && AI_SELECTED(ch) != 0)
             pcmd_JobMove(ch, ev);
         }
       }
@@ -666,7 +666,7 @@ void ai_PickpocketGangWindow(AIBLD *bld) {
            (intptr_t)pp < (intptr_t)&ai_SceneCharsEntries[32] && n < 6;
            pp++) { /* signed compares (jl) */
         ch = *pp;
-        if (ch != 0 && ch->selected != 0)
+        if (ch != 0 && AI_SELECTED(ch) != 0)
           msg.ids[n++] = ch->netId;
       }
       if (n != 0) {
@@ -925,7 +925,7 @@ int ai_KidnapWindow(AICHAR *victim, int unused) {
           msg.arg[2] = ai_PlayerBuilding->id;
           memset(msg.ids, 0xff, sizeof(msg.ids));
           for (i = 0; i < 0x300; i++)
-            if (ai_Chars[i].selected != 0)
+            if (AI_SELECTED(&ai_Chars[i]) != 0)
               msg.ids[n++] = ai_Chars[i].netId;
           if (n == 0) {
             sv_MessageBox(
@@ -1262,7 +1262,7 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
   if (target == 0)
     return 0;
   for (i = 0; i < 0x300; i++)
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       break;
   if (i >= 0x300) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_STADTWACHE_NIEMAND_SELEKTIERT], 0);
@@ -1291,7 +1291,7 @@ int ai_CityWatchWindow(AIBLD *place, AIBLD *target) {
         msg.arg[6 + i] = -1;
       }
       for (i = 0; i < 0x300 && n < 4; i++)
-        if (ai_Chars[i].selected != 0)
+        if (AI_SELECTED(&ai_Chars[i]) != 0)
           msg.arg[6 + n++] = ai_Chars[i].netId;
       if (n != 0) {
         msg.type = HE_STREIFE;
@@ -1361,7 +1361,7 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
   if (target == 0)
     return 0;
   for (i = 0; i < 0x300; i++)
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       break;
   if (i >= 0x300) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_STADTWACHE_NIEMAND_SELEKTIERT], 0);
@@ -1385,7 +1385,7 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
       memset(&msg, 0, sizeof(msg));
       memset(msg.ids, 0xff, sizeof(msg.ids));
       for (i = 0; i < 0x300 && n < 6; i++)
-        if (ai_Chars[i].selected != 0)
+        if (AI_SELECTED(&ai_Chars[i]) != 0)
           msg.ids[n++] = ai_Chars[i].netId;
       if (n != 0) {
         selected = 0;
@@ -1398,7 +1398,7 @@ int ai_CityWatchCrewWindow(AIBLD *place, AIBLD *target) {
         snd_PlayFavourComment();
         done = 1;
         for (i = 0; i < 0x300; i++)
-          if (ai_Chars[i].selected != 0)
+          if (AI_SELECTED(&ai_Chars[i]) != 0)
             selected++;
         if (selected > 6) {
           txt_Format(text, TXT_MN_DIEBESGILDE_ANGRIFF_ZU_VIELE, 6);
@@ -1458,7 +1458,7 @@ int ai_WatchPlanWindow(char *spot, char *place) {
   if (place == 0)
     return 0;
   for (i = 0; i < 0x300; i++)
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       break;
   if (i >= 0x300) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_STADTWACHE_NIEMAND_SELEKTIERT], 0);
@@ -1494,7 +1494,7 @@ int ai_WatchPlanWindow(char *spot, char *place) {
            (intptr_t)pp < (intptr_t)&ai_SceneCharsEntries[32] && n < 6;
            pp++) { /* signed compares (jl) */
         ch = *pp;
-        if (ch != 0 && ch->selected != 0)
+        if (ch != 0 && AI_SELECTED(ch) != 0)
           msg.ids[n++] = ch->netId;
       }
       if (n != 0) {
@@ -1542,7 +1542,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
   if (bld == 0)
     return 0;
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       break;
   }
   if (i >= 0x300) {
@@ -1576,7 +1576,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
         msg.arg[2] = ai_PlayerBuilding->id;
         msg.arg[3] = sv_PanelShown->objId;
         for (i = 0; i < 0x20; i++) {
-          if (ai_SceneCharsEntries[i] != 0 && ai_SceneCharsEntries[i]->selected != 0) {
+          if (ai_SceneCharsEntries[i] != 0 && AI_SELECTED(ai_SceneCharsEntries[i]) != 0) {
             msg.arg[0] = ai_SceneCharsEntries[i]->netId;
             cm_SendLongMessage(&msg);
             snd_PlayFavourComment();
@@ -1586,7 +1586,7 @@ int ai_ArrestWindow(AIBLD *place, AIBLD *bld) {
         n = 0;
         for (p = ai_SceneCharsEntries; (intptr_t)p < (intptr_t)&ai_SceneCharsEntries[32];
              p++) { /* a signed compare (jl) */
-          if (*p != 0 && (*p)->selected != 0)
+          if (*p != 0 && AI_SELECTED(*p) != 0)
             n++;
         }
         if (n > 1)

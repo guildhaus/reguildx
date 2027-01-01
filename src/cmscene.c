@@ -246,7 +246,7 @@ _Static_assert(CM_PARTY_ANSWERS <= 32, "CMPARTYRUN.asked's bits");
 _Static_assert(sizeof(cm_PartyRuns[0].answers) == CM_PARTY_ANSWERS * sizeof(int), "CMPARTYRUN.answers");
 _Static_assert(sizeof(cm_PartyRuns[0].state) == CM_RUN_STATE_WORDS * sizeof(int), "CMPARTYRUN.state");
 _Static_assert(sizeof(cm_Parties_arr) == CM_PARTY_RECORDS * sizeof(CMPARTY), "cm_Parties_arr");
-/* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.first */
+/* a child's name: the answer slots 0 .. 3, the 16 bytes of AICHAR.firstName */
 #define CM_BIRTH_NAME_SLOTS 4
 /* the port's: a council session's outcome, which every machine settles in place when the party's run ends
    (cm_ResolveCouncil) and which its cutscene shows (cm_RunCouncilSession): per column the offices and voters it
@@ -3985,7 +3985,7 @@ void cm_RunBirth(CMPARTY *m) {
   else
     io_PrintText(TXT_CUT_GEBURT + 1);
   d2_SetForm(view, 2);
-  box = d2_GetWinObj(view, 2, io_PrintText((intptr_t)"$L%t", b->first));
+  box = d2_GetWinObj(view, 2, io_PrintText((intptr_t)"$L%t", b->firstName));
   d2_SetObjMax(box, 0xf);
   d2_FocusInput(box);
   do {
@@ -4025,7 +4025,7 @@ static void cm_OpenBirth(CMPARTY *m) {
   cm_AddFieldDelta(1, 1, AI_FIELD(AICHAR, kind), &kind);
   cm_SendFieldDeltas();
 }
-/* and takes the name its player gave (the answer slots 0 .. 3, the 16 bytes of AICHAR.first) at the end */
+/* and takes the name its player gave (the answer slots 0 .. 3, the 16 bytes of AICHAR.firstName) at the end */
 static void cm_ResolveBirth(CMPARTY *m) {
   AICHAR *b = gm_FindChar(m->members[1]);
   int name[CM_BIRTH_NAME_SLOTS];
@@ -4037,7 +4037,7 @@ static void cm_ResolveBirth(CMPARTY *m) {
     name[k] = cm_PartyAnswer(m, k);
   ((char *)name)[sizeof(name) - 1] = 0;
   cm_BeginFieldBlock(b, b->netId);
-  cm_AddFieldDelta(1, 0x10, AI_FIELD(AICHAR, first), name);
+  cm_AddFieldDelta(1, 0x10, AI_FIELD(AICHAR, firstName), name);
   cm_SendFieldDeltas();
 }
 /* the death's answer slots */

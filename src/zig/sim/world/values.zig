@@ -426,7 +426,6 @@ pub const message_args = c.CMSYS_ARGS;
 comptime {
     // the game's layouts (the C half asserts the same sizes); the tests compare more against the C compiler
     if (builtin.cpu.arch == .x86) {
-        std.debug.assert(@sizeOf(c.AICHAR) == 0x21c);
         std.debug.assert(@sizeOf(c.G17SYSMSG) == 0x81);
     }
 }

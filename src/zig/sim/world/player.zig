@@ -76,53 +76,53 @@ pub const RoundFigures = struct {
 };
 
 pub const Player = struct {
-    raw: *c.AICHAR,
+    raw: *the_world.Character,
 
     pub fn id(p: Player) CharId {
         return @fromBackingInt(@intCast(p.raw.id));
     }
 
     pub fn netId(p: Player) NetId {
-        return @fromBackingInt(@intCast(p.raw.netId));
+        return @fromBackingInt(@intCast(p.raw.net_id));
     }
 
     pub fn crest(p: Player) i32 {
-        return p.raw.crestPicture;
+        return p.raw.crest_picture;
     }
 
     /// the player's own building (AICHAR.residence), the residence; null: none, or a free record
     pub fn home(p: Player, w: World) ?Building {
-        const b = BuildingRef.get(@fromBackingInt(p.raw.residence), w.buildings) orelse return null;
+        const b = BuildingRef.get(p.raw.residence, w.buildings) orelse return null;
         return if (b.type != 0) .{ .raw = b } else null;
     }
 
     pub fn setCrest(p: Player, v: Crest) void {
-        p.raw.crestPicture = v.picture();
+        p.raw.crest_picture = v.picture();
     }
 
     pub fn job(p: Player) Title {
-        return @fromBackingInt(p.raw.professionTitle);
+        return @fromBackingInt(p.raw.profession_title);
     }
 
     /// the days served in the job (World.setJob clears them for a new one)
     pub fn jobDays(p: Player) i32 {
-        return p.raw.jobDays;
+        return p.raw.job_days;
     }
 
     pub fn actionPoints(p: Player) i32 {
-        return p.raw.actionPoints;
+        return p.raw.action_points;
     }
 
     pub fn setActionPoints(p: Player, v: ActionPoints) void {
-        p.raw.actionPoints = v.points;
+        p.raw.action_points = v.points;
     }
 
     pub fn level(p: Player) u8 {
-        return p.raw.titleLevel;
+        return p.raw.title_level;
     }
 
     pub fn setLevel(p: Player, v: TitleLevel) void {
-        p.raw.titleLevel = v.level;
+        p.raw.title_level = v.level;
     }
 
     pub fn person(p: Player) Person {
@@ -145,7 +145,7 @@ pub const Player = struct {
     }
 
     pub fn officeKind(p: Player) u8 {
-        return p.raw.officeKind;
+        return p.raw.office_kind;
     }
 };
 
@@ -179,14 +179,14 @@ pub const no_relative: i32 = -1;
 
 /// Any character, as f3gmt.c gm_FindChar finds one by its netId (World.person).
 pub const Person = struct {
-    raw: *c.AICHAR,
+    raw: *the_world.Character,
 
     pub fn id(q: Person) CharId {
         return @fromBackingInt(@intCast(q.raw.id));
     }
 
     pub fn netId(q: Person) NetId {
-        return @fromBackingInt(@intCast(q.raw.netId));
+        return @fromBackingInt(@intCast(q.raw.net_id));
     }
 
     pub fn isHuman(q: Person) bool {
@@ -196,7 +196,7 @@ pub const Person = struct {
 
     /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): a lifeState and not AICHAR_DEAD
     pub fn isAlive(q: Person) bool {
-        return q.raw.lifeState != 0 and q.raw.kind != c.AICHAR_DEAD;
+        return q.raw.life_state != 0 and q.raw.kind != c.AICHAR_DEAD;
     }
 
     pub fn sex(q: Person) u8 {
@@ -204,7 +204,7 @@ pub const Person = struct {
     }
 
     pub fn level(q: Person) u8 {
-        return q.raw.titleLevel;
+        return q.raw.title_level;
     }
 
     /// the husband or wife (AICHAR.relatives[0]); null: none
@@ -215,19 +215,19 @@ pub const Person = struct {
 
     /// the family word (AICHAR.familyId), the player record's slot of a dynasty head
     pub fn family(q: Person) u16 {
-        return q.raw.familyId;
+        return q.raw.family_id;
     }
 
     /// the building the character works for (AICHAR.workplace); null: none. Its owner leads him (f3gmt.c
     /// gm_PermissionBits' 0x800, which lets a player select him)
     pub fn workplace(q: Person, w: World) ?Building {
-        const r: BuildingRef = @fromBackingInt(cField(q.raw, "workplace").*);
+        const r = q.raw.workplace;
         return .{ .raw = r.get(w.buildings) orelse return null };
     }
 
     /// the kind of his job (AICHAR.jobKind), 0: none
     pub fn jobKind(q: Person) u8 {
-        return q.raw.jobKind;
+        return q.raw.job_kind;
     }
 };
 
@@ -261,11 +261,11 @@ pub const Office = struct {
 };
 
 test "player: the first used human with the network id" {
-    var chars = [_]c.AICHAR{ .{}, .{}, .{}, .{} };
-    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_HUMAN, .netId = 3 }; // free slot
-    chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .netId = 3 }; // not human
-    chars[2] = .{ .id = 2, .kind = c.AICHAR_HUMAN, .netId = 3 };
-    chars[3] = .{ .id = 3, .kind = c.AICHAR_HUMAN, .netId = 4 };
+    var chars = [_]the_world.Character{ .{}, .{}, .{}, .{} };
+    chars[0] = .{ .id = @backingInt(CharId.none), .kind = c.AICHAR_HUMAN, .net_id = 3 }; // free slot
+    chars[1] = .{ .id = 1, .kind = c.AICHAR_CHILD, .net_id = 3 }; // not human
+    chars[2] = .{ .id = 2, .kind = c.AICHAR_HUMAN, .net_id = 3 };
+    chars[3] = .{ .id = 3, .kind = c.AICHAR_HUMAN, .net_id = 4 };
     const w: World = .{ .buildings = &.{}, .building_objects = &.{}, .chars = &chars };
     try std.testing.expectEqual(&chars[2], w.player(@fromBackingInt(@intCast(3))).?.raw);
     try std.testing.expectEqual(&chars[3], w.player(@fromBackingInt(@intCast(4))).?.raw);
@@ -278,7 +278,7 @@ test "player handle: crest; crestBearer: another player character" {
     const p = t.addPlayer(0, 77);
     const q = t.addPlayer(1, 78);
     t.addComputer(2, crests[1]);
-    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .crestPicture = crests[2].picture() };
+    t.chars[3] = .{ .id = 3, .kind = c.AICHAR_CHILD, .crest_picture = crests[2].picture() };
     const w = t.world();
     try std.testing.expectEqual(@as(i32, 0), p.crest());
     p.setCrest(crests[0]);
@@ -367,7 +367,7 @@ test "setJob: gm_SetJob's days and player record" {
     w.setJob(p, @fromBackingInt(job_a));
     try std.testing.expectEqual(job_a2, t.recordJob(slot, group_a));
     // a character without a record: the job only
-    p.raw.familyId = 0;
+    p.raw.family_id = 0;
     const before = t.player_records;
     w.setJob(p, @fromBackingInt(job_b));
     try std.testing.expectEqual(@as(Title, @fromBackingInt(job_b)), p.job());

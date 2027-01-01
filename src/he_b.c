@@ -1147,7 +1147,7 @@ void he_RunTrade(HEEVENT *ev) {
             sprintf(buf,
                     "Meister %s (%s) kauft f\xfcr %i Credits (hat %i) %i "
                     "Einheiten %s",
-                    chr->first, ai_BuildingOf(chr->workplace)->name, price * n, left, n,
+                    chr->firstName, ai_BuildingOf(chr->workplace)->name, price * n, left, n,
                     (&ai_ObjProtos[g->proto])->name);
           left -= price * n;
           if (chr != 0)

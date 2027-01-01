@@ -27,13 +27,6 @@
 #define AI_DESIRE_FORTPFLANZUNG 12
 #define AI_DESIRE_TRAEGHEIT 13 /* the inertia: it holds the current desire against a stronger one (ai_GrowDesires) */
 #define AI_DESIRES 14
-/* a desire of a character: each step value = value + growth - decay * value, kept in 0 .. 1000 (ai_GrowDesires);
-   growth also stands for the character's bent (the laws' callbacks weigh growth - 2) */
-typedef struct AIDESIRE {
-  float growth;
-  float decay; /* growth * 0.001 for an avatar's (gv_AllocAvatar) */
-  float value;
-} AIDESIRE;
 /* the object prototypes (the goods, rooms, carts, devices ..: an AIOBJ.proto / ai_ObjProtos index), one define per
    record of Data/A_Obj.dat (0x2dc records of 0x41 bytes, gm_LoadTables; the record's index is the id). The names are
    the game's own: "ob_" and the record's name (+0x01) upper-cased, as its scene objects ("ob_BOMBE", f3init.c), the

@@ -1089,7 +1089,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
           break;
         }
       }
-      if (found || (c->familyId == me->familyId && c->generation == me->generation))
+      if (found || (c->familyId == me->familyId && c->familyGeneration == me->familyGeneration))
         cnt++;
     }
     for (ev = he_FindEvent(1, 0, HE_WERBUNG); ev != 0; ev = he_NextEvent()) {
@@ -1132,7 +1132,7 @@ unsigned int ai_FillFamilyTab(AICHAR *me, unsigned int max, LCAMOUNTROW *rows,
         break;
       }
       n++;
-    } else if (c->familyId == me->familyId && c->generation == me->generation) {
+    } else if (c->familyId == me->familyId && c->familyGeneration == me->familyGeneration) {
       rows[n].rec = c;
       rows[n].x2c = (c->sex != 0) + 2;
       n++;

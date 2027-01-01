@@ -54,7 +54,7 @@ pub const World = struct {
     buildings: []the_world.Building,
     /// the head of each building's object list, by the building's place in buildings (ai_BuildingObjects)
     building_objects: []?*c.AIOBJ,
-    chars: []c.AICHAR,
+    chars: []the_world.Character,
     /// the head of each character's inventory, by the character's place in chars (ai_CharObjects)
     char_objects: []?*c.AIOBJ = &.{},
     building_types: []const the_world.proto.BuildingProto = &.{},
@@ -104,7 +104,7 @@ pub const World = struct {
             .buildings = the_world.buildings,
             .building_objects = &c.ai_BuildingObjects,
             .char_objects = &c.ai_CharObjects,
-            .chars = &c.ai_Chars,
+            .chars = the_world.chars,
             .building_types = the_world.bld_protos,
             .objects = the_world.objects,
             .object_links = &c.ai_ObjectLinks,
@@ -120,7 +120,10 @@ pub const World = struct {
             else
                 0,
             .object_counters = .{ .next_id = &the_world.ids.next_object_id, .in_use = &c.f3gm_ObjectCount },
-            .town_char = if (@as(?*c.AICHAR, c.ai_TownChar)) |t| CharId.of(t.id) else null,
+            .town_char = if (@as(?*the_world.Character, @ptrCast(@alignCast(c.ai_TownChar)))) |t|
+                CharId.of(t.id)
+            else
+                null,
             .events = the_world.events[0..the_world.event.shared_count],
             .clock = the_world.clock,
             .assign_building = gameAssignBuilding,
@@ -183,15 +186,15 @@ pub const World = struct {
     }
 
     fn gameGiveOffice(o: Office, p: Player) void {
-        _ = c.amt_GiveOffice(o.raw.number, p.raw);
+        _ = c.amt_GiveOffice(o.raw.number, @ptrCast(p.raw));
     }
 
     /// of what amt_GiveOffice does, the record's owner and state and the holder's office kind: for the tests, which
     /// have no C game
     fn giveOfficeFields(o: Office, p: Player) void {
-        o.raw.holder = @bitCast(p.raw.netId);
+        o.raw.holder = @bitCast(p.raw.net_id);
         o.raw.state = .held;
-        p.raw.officeKind = o.raw.kind;
+        p.raw.office_kind = o.raw.kind;
     }
 
     pub fn testSetups(w: World) bool {
@@ -213,7 +216,7 @@ pub const World = struct {
     /// The character of the netId, of any kind, as f3gmt.c gm_FindChar.
     pub fn person(w: World, net_id: NetId) ?Person {
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) != null and ch.netId == @backingInt(net_id)) return .{ .raw = ch };
+            if (CharId.of(ch.id) != null and ch.net_id == @backingInt(net_id)) return .{ .raw = ch };
         }
         return null;
     }
@@ -227,9 +230,9 @@ pub const World = struct {
     /// p and partner married as he_person.c he_RunCourtship's stage 1 links them: each other's relatives[0], the
     /// partner takes p's family word (familyId). The wedding party, its relations and the courting flags are left out.
     pub fn marry(_: World, p: Player, partner: Person) void {
-        p.raw.relatives[0] = @bitCast(partner.raw.netId);
-        partner.raw.relatives[0] = @bitCast(p.raw.netId);
-        partner.raw.familyId = p.raw.familyId;
+        p.raw.relatives[0] = @bitCast(partner.raw.net_id);
+        partner.raw.relatives[0] = @bitCast(p.raw.net_id);
+        partner.raw.family_id = p.raw.family_id;
     }
 
     fn gameAssignBuilding(b: Building, master: CharId, owner: CharId) void {
@@ -253,7 +256,7 @@ pub const World = struct {
         var buf: [c.HE_NEWS_TEXT_MAX]u8 = undefined;
         @memcpy(buf[0..text.bytes.len], text.bytes);
         buf[text.bytes.len] = 0;
-        _ = c.he_Notice(@bitCast(p.raw.netId), no_sender, &buf, plain_box, @backingInt(picture), null);
+        _ = c.he_Notice(@bitCast(p.raw.net_id), no_sender, &buf, plain_box, @backingInt(picture), null);
     }
 
     /// he_ShowNews' sender of a news nobody sent, as the C callers pass it
@@ -296,8 +299,8 @@ pub const World = struct {
 
     /// of what sv_SetJobHere does, the job and its kind: for the tests, which have no C game
     fn jobFields(w: World, q: Person, e: ?Event) void {
-        q.raw.job = @backingInt(if (e) |x| EventRef.of(w.events, x.raw) else .none);
-        q.raw.jobKind = if (e) |x| x.raw.kind else 0;
+        q.raw.job = if (e) |x| EventRef.of(w.events, x.raw) else .none;
+        q.raw.job_kind = if (e) |x| x.raw.kind else 0;
     }
 
     /// The worker hire of b (the event HE_ARBEITER_EINSTELLEN from it) of the lowest id; null: none.
@@ -344,7 +347,7 @@ pub const World = struct {
     fn gameStartWorkerHire(_: World, h: WorkerHire) void {
         c.he_StartWorkerHire(
             toC(h.building.raw),
-            @bitCast(h.player.raw.netId),
+            @bitCast(h.player.raw.net_id),
             h.row.index,
             hireTarget(h.target),
             h.staff.flag(),
@@ -364,7 +367,7 @@ pub const World = struct {
         for (w.events) |*e| {
             if (e.kind != 0) continue;
             e.* = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from_id = h.building.raw.id });
-            e.char_net_id = @bitCast(h.player.raw.netId);
+            e.char_net_id = @bitCast(h.player.raw.net_id);
             e.kind_data.worker_hire.title = h.title;
             e.kind_data.worker_hire.target = hireTarget(h.target);
             (Event{ .raw = e }).askHire(h.row);
@@ -459,7 +462,7 @@ pub const World = struct {
     }
 
     pub fn inventoryOf(w: World, p: Player) *?*c.AIOBJ {
-        return &w.char_objects[(@intFromPtr(p.raw) - @intFromPtr(w.chars.ptr)) / @sizeOf(c.AICHAR)];
+        return &w.char_objects[(@intFromPtr(p.raw) - @intFromPtr(w.chars.ptr)) / @sizeOf(the_world.Character)];
     }
 
     pub fn objectsOf(w: World, b: Building) *?*c.AIOBJ {
@@ -600,8 +603,8 @@ pub const World = struct {
         // as f3gmt.c gm_FindCharacterByMaster, the first in the table; that also takes a free record, which netsum.c
         // leaves out, so its stale fields may differ between machines
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) == null or ch.professionTitle == 0) continue;
-            if (BuildingRef.get(@fromBackingInt(cField(ch, "workplace").*), w.buildings) != b.raw) continue;
+            if (CharId.of(ch.id) == null or ch.profession_title == 0) continue;
+            if (BuildingRef.get(ch.workplace, w.buildings) != b.raw) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.mastersBuildings()) return .{ .raw = ch };
         }
@@ -675,9 +678,9 @@ pub const World = struct {
         return b.owner();
     }
 
-    fn charWithNetId(w: World, net_id: i32) ?*const c.AICHAR {
+    fn charWithNetId(w: World, net_id: i32) ?*const the_world.Character {
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) != null and ch.netId == @as(u32, @bitCast(net_id))) return ch;
+            if (CharId.of(ch.id) != null and ch.net_id == @as(u32, @bitCast(net_id))) return ch;
         }
         return null;
     }
@@ -765,7 +768,7 @@ pub const World = struct {
 
     fn titleJob(w: World, p: Player, group: u8) u8 {
         // as f3gmt.c gm_TitleJob: the current job when it is of the group, else the player record's of the group
-        const job = p.raw.professionTitle;
+        const job = p.raw.profession_title;
         if (w.titleGroup(job) == group) return job;
         const rec = w.playerRecord(p) orelse return 0;
         return if (group < rec.job_by_group.len) rec.job_by_group[group] else 0;
@@ -792,8 +795,8 @@ pub const World = struct {
     /// job it leaves in that job's group and takes t in t's group when the group's slot is empty or t is lower.
     pub fn setJob(w: World, p: Player, t: Title) void {
         const n = @backingInt(t);
-        const old = p.raw.professionTitle;
-        if (n != old) p.raw.jobDays = 0;
+        const old = p.raw.profession_title;
+        if (n != old) p.raw.job_days = 0;
         if (w.playerRecord(p)) |rec| {
             const slots = &rec.job_by_group;
             const left = w.titleGroup(old);
@@ -801,7 +804,7 @@ pub const World = struct {
             const k = w.titleGroup(n);
             if (k < slots.len and (n < slots[k] or slots[k] == 0)) slots[k] = n;
         }
-        p.raw.professionTitle = n;
+        p.raw.profession_title = n;
     }
 
     /// null: p has no player record
@@ -812,14 +815,14 @@ pub const World = struct {
     fn playerRecord(w: World, p: Player) ?*the_world.PlayerRecord {
         // as f3gmt.c gm_PlayerRecord
         const kind = std.enums.fromInt(CharKind, p.raw.kind) orelse return null;
-        if (!kind.isPlayerCharacter() or p.raw.familyId & c.AI_PLAYER_RECORD == 0) return null;
-        const slot = p.raw.familyId & @as(u16, c.AI_PLAYER_RECORD_SLOT);
+        if (!kind.isPlayerCharacter() or p.raw.family_id & c.AI_PLAYER_RECORD == 0) return null;
+        const slot = p.raw.family_id & @as(u16, c.AI_PLAYER_RECORD_SLOT);
         return if (slot < w.player_records.len) &w.player_records[slot] else null;
     }
 
     pub fn player(w: World, net_id: NetId) ?Player {
         for (w.chars) |*ch| {
-            if (CharId.of(ch.id) == null or ch.netId != @backingInt(net_id)) continue;
+            if (CharId.of(ch.id) == null or ch.net_id != @backingInt(net_id)) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.isHuman()) return .{ .raw = ch };
         }
@@ -830,7 +833,7 @@ pub const World = struct {
         // as lcdom.c ai_ChooseCoatOfArms disables a crest
         for (w.chars) |*ch| {
             const id = CharId.of(ch.id) orelse continue;
-            if (id == p.id() or ch.crestPicture != v.picture()) continue;
+            if (id == p.id() or ch.crest_picture != v.picture()) continue;
             const kind = std.enums.fromInt(CharKind, ch.kind) orelse continue;
             if (kind.isPlayerCharacter()) return id;
         }
@@ -842,7 +845,7 @@ test "game: ai_Chars, ai_Buildings and ai_Objects" {
     const w = World.game();
     try std.testing.expectEqual(@as([*]the_world.Building, the_world.buildings), w.buildings.ptr);
     try std.testing.expectEqual(@as(usize, max_buildings), w.buildings.len);
-    try std.testing.expectEqual(@as([*]c.AICHAR, &c.ai_Chars), w.chars.ptr);
+    try std.testing.expectEqual(@as([*]the_world.Character, the_world.chars), w.chars.ptr);
     try std.testing.expectEqual(@as(usize, max_chars), w.chars.len);
     try std.testing.expectEqual(@as(usize, building_types), w.building_types.len);
     try std.testing.expectEqual(@as([*]the_world.Object, the_world.objects), w.objects.ptr);

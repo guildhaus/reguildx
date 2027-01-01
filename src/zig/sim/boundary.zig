@@ -11,14 +11,14 @@ const command = @import("command.zig");
 pub const CBuilding = @import("world").Building;
 pub const CObject = @import("world").Object;
 pub const CEvent = @import("world").Event;
-pub const CChar = c.AICHAR;
+pub const CChar = @import("world").Character;
 pub const CSysMessage = c.G17SYSMSG;
 pub const CSetting = @import("world").setting.ProductionSetting;
 
 /// This machine's player, null before a game. Local: never read by a command's effect.
 pub fn localPlayer() ?world.Player {
     if (c.ai_PlayerId == @backingInt(world.CharId.none)) return null;
-    return .{ .raw = &c.ai_Chars[c.ai_PlayerId] };
+    return .{ .raw = &@import("world").chars[c.ai_PlayerId] };
 }
 
 /// A line of the network trace (printf format).

@@ -30,8 +30,8 @@ The rules:
 
 ## The globals
 
-- `ai_Chars` (AICHAR x 768): World, but the fields below. In f3gmt.c; save: `ls_WriteCharacters`, by fields; netsum:
-  table `chars`.
+- `ai_Chars` (AICHAR x 768): World, but the fields below. In src/zig/world/character.zig; save:
+  `ls_WriteCharacters`, by fields; netsum: table `chars`.
 - `ai_CharObjects` (AIOBJ * x 768, a character's inventory by its place in `ai_Chars`): Derived from the objects'
   holders, rebuilt from `ownerId` on load. In f3gmt.c; save: no; netsum: `inv*` in the character's row.
 - `ai_CharScenes` (CHARACTER * x 768, a character's body by its place in `ai_Chars`, `AI_SCENE`): View pointers to
@@ -39,6 +39,9 @@ The rules:
   `hand` in `chars`. A copy of a character finds its body in its own table: a fighter's in cmfight.c's
   `cm_FightScenes`, a duellist's and the shown hostage's in f3gmt.c's `ai_SceneCopies` (`ai_SceneCopy`); another
   copy's is its character's.
+- `ai_CharSelected` (x 768, by the place in `ai_Chars`, `AI_SELECTED`): View: whether the machine's player has the
+  character selected, which the windows and the fight's clicks set. In f3gmt.c; save: no; netsum: no. A fighter copy's
+  is in cmfight.c's `cm_FightSelected`; another copy has none.
 - `ai_Buildings` (AIBLD x 256): World, but the fields below. In src/zig/world/building.zig; save:
   `ls_WriteBuildings`, by fields; netsum: table `bld`.
 - `ai_BuildingObjects` (AIOBJ * x 256, a building's object list by its place in `ai_Buildings`): Derived from the

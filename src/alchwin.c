@@ -596,7 +596,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
   w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32, 0,
                               100, 0x75, 0x42, d2_LastWindow);
   d2_SetObjValue(w.slider, 0, 100, (int)(rec->contentment * 100.0f));
-  txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
+  txt_Format(line, (intptr_t)"%s %s", owner->firstName, owner->familyName);
   u = d2_CreateWinText(0, 0, line, w.win2);
   n = w.win2;
   d2_Objs_ptr[u].w = d2_WinsTbl[n].w;
@@ -679,7 +679,7 @@ void ai_AlchemistWindow(AIBLD *obj) {
       w.slider = d2_WinOpenSlider((d2_LastWindowPtr->w - 0x32) / 2, 0x55, 0x32,
                                   0, 100, 0x75, 0x42, d2_LastWindow);
       d2_SetObjValue(w.slider, 0, 100, (int)(rec->contentment * 100.0f));
-      txt_Format(line, (intptr_t)"%s %s", owner->first, owner->family);
+      txt_Format(line, (intptr_t)"%s %s", owner->firstName, owner->familyName);
       r = d2_CreateWinText(0, 0, line, k);
       d2_Objs_ptr[r].w = d2_WinsTbl[k].w;
       d2_Objs_ptr[r].centred = 1;

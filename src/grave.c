@@ -607,13 +607,13 @@ int gv_BuryCharacter(int *p) {
       best = &lst[i];
   }
   best->id = c->netId;
-  s = c->first;
+  s = c->firstName;
   d = best->firstName;
   do {
     ch = *s++;
     *d++ = ch;
   } while (ch != 0);
-  s = c->family;
+  s = c->familyName;
   d = best->familyName;
   do {
     ch = *s++;
@@ -625,7 +625,7 @@ int gv_BuryCharacter(int *p) {
   best->nameId = c->professionTitle;
   best->sex = c->sex;
   best->burialYear = ai_Clock.year;
-  best->icon = c->picture;
+  best->icon = c->portrait;
   return 0;
 }
 /* 0x4f0430, sends graveyard order type 1 (GVORDER, cm_SendGraveOrder): reserve a grave of the size `size` of the graveyard
@@ -1140,6 +1140,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c = &ai_Chars[slot];
       memset(c, 0, sizeof(AICHAR));
       AI_SCENE(c) = 0;
+      AI_SELECTED(c) = 0;
       ai_CharObjects[slot] = 0;
       ai_Chars[slot].netId = -1;
       ai_Chars[slot].id = 0xffff;
@@ -1165,7 +1166,7 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       c->officeKind = 0;
       c->staffKind = (char)m->kind;
       c->ownName[0] = 0;
-      c->picture = -1;
+      c->portrait = -1;
       c->partyId = -1;
       c->apPerRoundShown = 4;
       c->actionPoints = 0;
@@ -1174,8 +1175,8 @@ unsigned gv_RaiseDead(GVRAISE *m) {
       for (j = 0; j < 5; j++)
         c->skills[j] = q->traits[j] >> 1;
       c->sex = (unsigned char)q->sex;
-      strcpy(c->first, q->firstName);
-      strcpy(c->family, q->familyName);
+      strcpy(c->firstName, q->firstName);
+      strcpy(c->familyName, q->familyName);
       c->birthVitality = 0;
       r = util_RandomF();
       c->adultVitality = 0;

@@ -358,7 +358,7 @@ void ai_MasterUpdate(AICHAR *c) {
             sprintf(buf,
                     "%i:%02i - %s stellt Meister f\xfc"
                     "r '%s' ein",
-                    ai_Clock.hour, ai_Clock.min, c->first, b->name);
+                    ai_Clock.hour, ai_Clock.min, c->firstName, b->name);
           }
         }
       }
@@ -515,7 +515,7 @@ static void ai_EvaluateMaster(AICHAR *c) {
 
   if (c == ai_MasterLogged) {
     sprintf(buf, "Evaluation von Meister %s in %s beginnt...",
-            ai_MasterLogged->first, ai_BuildingOf(ai_MasterLogged->workplace)->name);
+            ai_MasterLogged->firstName, ai_BuildingOf(ai_MasterLogged->workplace)->name);
     sprintf(buf, "Aktuelles Budget: %i", ai_MasterLogged->workSet.budget);
     sprintf(buf,
             "Tats\xe4"
@@ -1432,7 +1432,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   half = min(total >> 1, total - (total >> 1));
   if (idle < half) {
     sprintf(buf, "ai_CalcMeisterWache(): Meister %s hat gerade keine Leute...",
-            ch->first);
+            ch->firstName);
     return;
   }
   kind = ai_Chars[ai_BuildingOf(ch->workplace)->owner].kind;
@@ -1458,7 +1458,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     sprintf(buf,
             "ai_CalcMeisterWache(): Meister %s m\xf6"
             "chte in der Stadt patroullieren",
-            ch->first);
+            ch->firstName);
     best = &ai_Grid[0][0];
     gx = 8;
     /* @original the column walk through cell, as in the check below: copied between the two stores (the
@@ -1488,7 +1488,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     }
     if (sel) {
       sprintf(buf, "ai_CalcMeisterWache(): Meister %s patroulliert bei '%s'",
-              ch->first, sel->name);
+              ch->firstName, sel->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_STREIFE;
       msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -1517,7 +1517,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
   if (r == 1) {
     /* a check of a workshop: as the town patrol, but the building whose owner thinks least of him (one not
        flagged 1) */
-    name = ch->first;
+    name = ch->firstName;
     sprintf(buf,
             "ai_CalcMeisterWache(): Meister %s m\xf6"
             "chte Betrieb pr\xfc"
@@ -1591,7 +1591,7 @@ void ai_CalcMeisterWache(AICHAR *ch) {
     return;
   /* a patrol of the surroundings: one of the eight ambush spots, up to six guards (at least two) */
   sprintf(buf, "ai_CalcMeisterWache(): Meister %s patroulliert im Umland",
-          ch->first);
+          ch->firstName);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_UMLAND_PATROL;
   msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -1660,7 +1660,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   AIMSG msg;
   char buf[1024];
 
-  name = ch->first;
+  name = ch->firstName;
   sprintf(buf,
           "ai_CalcAngriff(): Meister %s m\xf6"
           "chte angreifen",
@@ -1901,7 +1901,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   half = min(all >> 1, all - (all >> 1));
   if (n < half) {
     sprintf(buf, "ai_CalcMeisterDiebe(): Meister %s hat gerade keine Leute...",
-            ch->first);
+            ch->firstName);
     return;
   }
   if (ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) {
@@ -1917,7 +1917,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
   if (r == 1 && util_RandomF() < 0.95)
     r = 2;
   if (r == 0) {
-    name = ch->first;
+    name = ch->firstName;
     sprintf(buf,
             "ai_CalcMeisterDiebe(): Meister %s m\xf6"
             "chte einbrechen",
@@ -2054,7 +2054,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
             "ai_CalcMeisterDiebe(): Meister %s m\xf6"
             "chte entf\xfc"
             "hren",
-            ch->first);
+            ch->firstName);
     max = 0.0f;
     for (j = 0; j < 8; j++) {
       for (i = 0; i < 8; i++) {
@@ -2099,7 +2099,7 @@ void ai_CalcMeisterDiebe(AICHAR *ch) {
       sprintf(buf,
               "ai_CalcMeisterDiebe(): Meister %s entf\xfc"
               "hrt %s aus '%s'",
-              ch->first, ai_Chars[best->owner].first, best->name);
+              ch->firstName, ai_Chars[best->owner].firstName, best->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_ENTFUEHREN;
       msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -2123,7 +2123,7 @@ pick:
   sprintf(buf,
           "ai_CalcMeisterDiebe(): Meister %s m\xf6"
           "chte Taschen dieben",
-          ch->first);
+          ch->firstName);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_TASCHENDIEB;
   msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -2196,7 +2196,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
   if (n < half) {
     sprintf(buf,
             "ai_CalcMeisterR\xe4uber(): Meister %s hat gerade keine Leute...",
-            ch->first);
+            ch->firstName);
     return;
   }
   if (ai_IsHuman(&ai_Chars[ai_BuildingOf(ch->workplace)->owner])) {
@@ -2216,7 +2216,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       sprintf(buf,
               "ai_CalcMeisterR\xe4uber(): Meister %s m\xf6"
               "chte Geld sch\xfctzen",
-              ch->first);
+              ch->firstName);
       max = 0.0f;
       for (j = 0; j < 8; j++) {
         for (i = 0; i < 8; i++) {
@@ -2260,7 +2260,7 @@ void ai_CalcMeisterRaeuber(AICHAR *ch) {
       ch->workSet.target = best->id;
       sprintf(buf,
               "ai_CalcMeisterR\xe4uber(): Meister %s sch\xfctzt Geld bei '%s'",
-              ch->first, best->name);
+              ch->firstName, best->name);
       memset(&msg, 0, sizeof(msg));
       msg.type = HE_SCHUTZGELD;
       msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -2298,7 +2298,7 @@ lauer:
   sprintf(buf,
           "ai_CalcMeisterR\xe4uber(): Meister %s m\xf6"
           "chte sich auf die Lauer legen",
-          ch->first);
+          ch->firstName);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_UEBERFALL;
   msg.to = ai_Chars[ai_BuildingOf(ch->workplace)->owner].netId;
@@ -4883,7 +4883,7 @@ void ai_MeisterBewaffnen(AICHAR *ch, AIOBJ *b) {
       item = ai_NextWeapon(c);
       sel = item != 0 ? ai_FindSlot(item, ai_NSlots) : 0;
       if (sel && sel->amount > 0) {
-        sprintf(buf, "Meister %s bewaffnet %s mit %s", ch->first, c->first,
+        sprintf(buf, "Meister %s bewaffnet %s mit %s", ch->firstName, c->firstName,
                 ai_ObjProtos[sel->item].name);
         held = cm_CharWeaponAny(c)->id;
         cm_BeginGroup("Meister bewaffnet");

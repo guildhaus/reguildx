@@ -774,7 +774,7 @@ void cm_SyncLateNames(char *out, int size) {
   for (k = 0; k < AI_HOME_SLOTS; k++) {
     if ((cm_SyncLate & (1u << k)) == 0 || ai_HomeChars[k] == -1 || (c = gm_FindChar(ai_HomeChars[k])) == 0)
       continue;
-    n += snprintf(out + n, (size_t)(size - n), "%s%s %s", n != 0 ? ", " : "", c->first, c->family);
+    n += snprintf(out + n, (size_t)(size - n), "%s%s %s", n != 0 ? ", " : "", c->firstName, c->familyName);
     if (n >= size)
       break;
   }
@@ -2797,16 +2797,16 @@ int cm_ExCreateNamedCharacter(G17MSG *m, G17STAT *s) {
   if (s != 0)
     ai_LocalHuman = (int)ai_Chars[k].netId;
   cm_LastCharId = ai_Chars[k].netId;
-  strncpy(ai_Chars[k].first, m->named.first, sizeof(ai_Chars[k].first));
+  strncpy(ai_Chars[k].firstName, m->named.first, sizeof(ai_Chars[k].firstName));
   c = &ai_Chars[k];
   t = gm_PlayerRecord(c);
   if (t != 0) {
     t->familyId = ai_Chars[k].familyId;
     strncpy(t->familyName, m->named.family, sizeof(t->familyName));
-    strncpy(ai_Chars[k].family, m->named.family, sizeof(ai_Chars[k].family));
+    strncpy(ai_Chars[k].familyName, m->named.family, sizeof(ai_Chars[k].familyName));
     r = gm_FindChar(ai_Chars[k].relatives[1]);
     if (r != 0)
-      strncpy(r->family, m->named.family, sizeof(r->family));
+      strncpy(r->familyName, m->named.family, sizeof(r->familyName));
     gm_PlayerViews[t - gm_PlayerRecords].camAngle = -1.0f; /* the server has no camera */
   }
   ai_Chars[k].crestPicture = m->named.crestPicture;

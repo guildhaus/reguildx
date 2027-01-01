@@ -258,9 +258,9 @@ int ls_WriteSaveHeader(VFSFILE *f, unsigned flags) {
     return 0;
   /* the port's: the view's character (ls_View), the player's in the local trailer */
   if (ls_View != AI_NO_CHAR) {
-    if (vfs_fwrite(ai_Chars[ls_View].first, sizeof(ai_Chars[ls_View].first), 1, f) <= 0)
+    if (vfs_fwrite(ai_Chars[ls_View].firstName, sizeof(ai_Chars[ls_View].firstName), 1, f) <= 0)
       return 0;
-    if (vfs_fwrite(ai_Chars[ls_View].family, sizeof(ai_Chars[ls_View].family), 1, f) <= 0)
+    if (vfs_fwrite(ai_Chars[ls_View].familyName, sizeof(ai_Chars[ls_View].familyName), 1, f) <= 0)
       return 0;
     if (vfs_fwrite(&ai_Chars[ls_View].faith, 1, 1, f) <= 0)
       return 0;
@@ -658,12 +658,12 @@ int ls_WriteCharacters(VFSFILE *f) {
       LS_W(&c->healthOffset, 4)
       LS_W(&c->deathYear, 2)
       LS_W(&c->ailments, 4)
-      LS_W(c->first, 0x10)
-      LS_W(c->family, 0x10)
+      LS_W(c->firstName, 0x10)
+      LS_W(c->familyName, 0x10)
       LS_W(&c->familyId, 2)
       cnt = c->crestPicture - AI_CREST_PICTURE;
       LS_W(&cnt, 4)
-      LS_W(&c->generation, 1)
+      LS_W(&c->familyGeneration, 1)
       LS_W(c->relatives, 0x20)
       LS_W(&c->pregnancy, 4)
       LS_W(c->skills, 5)
@@ -696,7 +696,7 @@ int ls_WriteCharacters(VFSFILE *f) {
         LS_W(&id, 4)
       }
       LS_W(&c->jobKind, 1)
-      cnt = c->picture - 0x639;
+      cnt = c->portrait - 0x639;
       LS_W(&cnt, 4)
       LS_W(&c->apPerRoundShown, 4)
       LS_W(&c->actionPoints, 4)
@@ -1639,8 +1639,8 @@ static int ls_WriteLocal(VFSFILE *f) {
   l.playerId = ai_PlayerId;
   if (ai_PlayerId != AI_NO_CHAR) {
     c = &ai_Chars[ai_PlayerId];
-    memcpy(l.first, c->first, sizeof(l.first));
-    memcpy(l.family, c->family, sizeof(l.family));
+    memcpy(l.first, c->firstName, sizeof(l.first));
+    memcpy(l.family, c->familyName, sizeof(l.family));
     l.professionTitle = c->professionTitle;
     l.officeKind = c->officeKind;
     l.titleLevel = c->titleLevel;
@@ -2463,13 +2463,13 @@ int ls_ReadCharacters(VFSFILE *f) {
       LS_R(&c->deathYear, 2)
       LS_R(&c->ailments, 4)
     }
-    LS_R(c->first, 0x10)
+    LS_R(c->firstName, 0x10)
     if (ls_Version >= 0x10031)
-      LS_R(c->family, 0x10)
+      LS_R(c->familyName, 0x10)
     LS_R(&c->familyId, 2)
     LS_R(&c->crestPicture, 4)
     c->crestPicture += AI_CREST_PICTURE;
-    LS_R(&c->generation, 1)
+    LS_R(&c->familyGeneration, 1)
     LS_R(c->relatives, 0x20)
     if (ls_Version >= 0x10024)
       LS_R(&c->pregnancy, 4)
@@ -2493,8 +2493,8 @@ int ls_ReadCharacters(VFSFILE *f) {
     c->job = 0; /* the job id, resolved after the load */
     LS_R(&c->job, 4)
     LS_R(&c->jobKind, 1)
-    LS_R(&c->picture, 4)
-    c->picture += 0x639;
+    LS_R(&c->portrait, 4)
+    c->portrait += 0x639;
     LS_R(&c->apPerRoundShown, 4)
     if (ls_Version < 0x1003e)
       c->apPerRoundShown = 4;

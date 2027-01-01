@@ -7053,7 +7053,7 @@ void ai_HandlePickedPlant(AIBLD *bld, struct G15PLANT *plants) {
       return;
     if ((plant->growth > 1 || gm_AllowAll != 0) && dm_L.lup != 0) {
       for (i = 0; i < 768; i++) {
-        if (ai_Chars[i].selected != 0) {
+        if (AI_SELECTED(&ai_Chars[i]) != 0) {
           AIMSG msg;
 
           memset(&msg, 0, sizeof(msg));
@@ -8056,7 +8056,7 @@ void ai_TrainingWindow(AIBLD *bld) {
           for (i = 0; i < 0x300; i++) {
             if (count >= 3)
               break;
-            if (ai_Chars[i].selected == 0)
+            if (AI_SELECTED(&ai_Chars[i]) == 0)
               continue;
             msg.type = HE_HEILEN;
             msg.to = ai_Chars[bld->owner].netId;
@@ -8074,7 +8074,7 @@ void ai_TrainingWindow(AIBLD *bld) {
           }
         } else {
           for (i = 0; i < 0x300; i++) {
-            if (ai_Chars[i].selected == 0)
+            if (AI_SELECTED(&ai_Chars[i]) == 0)
               continue;
             memset(&msg, 0, sizeof(msg));
             if (ai_Chars[i].job != 0 && he_JobKind(ai_Chars[i].job) == HE_SPIELER_TRAINIEREN)
@@ -8123,13 +8123,13 @@ void ai_TrainingWindow(AIBLD *bld) {
             for (ev = he_FindEvent(2, 0, HE_SPIELER_TRAINIEREN, 3, bld->id); ev != 0;
                  ev = he_NextEvent()) {
               if (ev->study.skill == cls && (ch = gm_FindChar(ev->study.character)) != 0)
-                ch->selected = 1;
+                AI_SELECTED(ch) = 1;
             }
           } else {
             for (ev = he_FindEvent(2, 0, HE_HEILEN, 3, bld->id); ev != 0;
                  ev = he_NextEvent()) {
               if ((ch = gm_FindChar(ev->healing.character)) != 0)
-                ch->selected = 1;
+                AI_SELECTED(ch) = 1;
             }
           }
           break;

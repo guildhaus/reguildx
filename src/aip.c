@@ -1024,7 +1024,7 @@ int ai_CheckVisitAction(AICHAR *p, const AILEAFORDER *o) {
     default:
       return 0;
     }
-    sprintf(text, "NPC %s <%i> w\xe4hlt %s", p->first, p->id, name);
+    sprintf(text, "NPC %s <%i> w\xe4hlt %s", p->firstName, p->id, name);
     return (ord_DispatchOrder(o->order, p, &ctx) & 0x60) == 0;
   }
   return 0;

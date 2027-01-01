@@ -280,8 +280,8 @@ int ai_PokerGame(void) {
           }
         } else {
           sprintf(text, txt_Ptrs[TXT_MN_KARTENSPIEL_PARTIE_BEGINN_GEBER],
-                  ai_PokerState.seat[ai_PokerState.turn].who->first,
-                  ai_PokerState.seat[ai_PokerState.turn].who->family);
+                  ai_PokerState.seat[ai_PokerState.turn].who->firstName,
+                  ai_PokerState.seat[ai_PokerState.turn].who->familyName);
           io_PrintText((intptr_t)text);
           txt_Format(text, TXT_MN_KARTENSPIEL_PARTIE_BEGINN,
                      ai_PokerState.stake);
@@ -428,24 +428,24 @@ int ai_PokerGame(void) {
         io_PrintText((intptr_t)text);
         if (ai_PokerState.seat[1].swapped != -1) {
           sprintf(text, txt_Ptrs[TXT_MN_KARTENSPIEL_PARTIE_LETZTE_RUNDE],
-                  ai_PokerState.seat[1].who->first,
-                  ai_PokerState.seat[1].who->family);
+                  ai_PokerState.seat[1].who->firstName,
+                  ai_PokerState.seat[1].who->familyName);
           io_PrintText((intptr_t)text);
         } else {
           sprintf(text, txt_Ptrs[TXT_MN_KARTENSPIEL_PARTIE_LETZTE_RUNDE + 1],
-                  ai_PokerState.seat[1].who->first,
-                  ai_PokerState.seat[1].who->family);
+                  ai_PokerState.seat[1].who->firstName,
+                  ai_PokerState.seat[1].who->familyName);
           io_PrintText((intptr_t)text);
         }
         if (ai_PokerState.seat[2].swapped != -1) {
           sprintf(text, txt_Ptrs[TXT_MN_KARTENSPIEL_PARTIE_LETZTE_RUNDE],
-                  ai_PokerState.seat[2].who->first,
-                  ai_PokerState.seat[2].who->family);
+                  ai_PokerState.seat[2].who->firstName,
+                  ai_PokerState.seat[2].who->familyName);
           io_PrintText((intptr_t)text);
         } else {
           sprintf(text, txt_Ptrs[TXT_MN_KARTENSPIEL_PARTIE_LETZTE_RUNDE + 1],
-                  ai_PokerState.seat[2].who->first,
-                  ai_PokerState.seat[2].who->family);
+                  ai_PokerState.seat[2].who->firstName,
+                  ai_PokerState.seat[2].who->familyName);
           io_PrintText((intptr_t)text);
         }
         if (d2_ClickId != -1 && ai_PokerUi.buttons[3] == d2_PointerObj)
@@ -500,9 +500,9 @@ int ai_PokerGame(void) {
         else
           txt_Format(text, TXT_MN_KARTENSPIEL_PARTIE_GEWONNEN,
                      ai_PokerState.seat[(unsigned short)ai_PokerState.winner]
-                         .who->first,
+                         .who->firstName,
                      ai_PokerState.seat[(unsigned short)ai_PokerState.winner]
-                         .who->family,
+                         .who->familyName,
                      ai_PokerState.winHand + TXT_MN_KARTENSPIEL_PARTIE_GEWONNEN_MIT, ai_PokerState.pot);
         io_PrintText((intptr_t)text);
         break;
@@ -557,7 +557,7 @@ void ai_PokerSeatPanel(int seat, int n, int *cards) {
   sprintf(text, "%s %s %s",
           txt_Ptrs[(who->sex != 0 ? TXT_TITEL_WEIBLICH : TXT_TITEL_MAENNLICH) +
                    who->titleLevel],
-          who->first, who->family);
+          who->firstName, who->familyName);
   o = d2_CreateWinText(0, 5, text, ai_PokerUi.panel[seat].win);
   d2_Objs_ptr[o].w = w;
   d2_Objs_ptr[o].centred = 1;

@@ -755,6 +755,7 @@ unsigned int cm_SideId(const struct AICHAR *leader);
 int cm_FighterCarries(const struct AICHAR *c);
 /* the port's: the body of the fighter copy c (AI_SCENE), 0 for a record that is no fighter copy */
 struct CHARACTER **cm_FighterScene(const struct AICHAR *c);
+unsigned char *cm_FighterSelected(const struct AICHAR *c);
 extern struct SBBANK *cm_BombSounds; /* 0x6f0d14 */
 
 void *cm_ObjectOwner(struct D3OBJECT *c);                       /* 0x4ceb70 */

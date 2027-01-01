@@ -1217,7 +1217,7 @@ int ai_GraveCare(AIBLD *rec, GVPICK *pick) {
       if (d2_PointerObj == yes) {
         c = 0;
         for (i = 0; i < 0x300; i++) {
-          if (ai_Chars[i].selected) {
+          if (AI_SELECTED(&ai_Chars[i])) {
             c = &ai_Chars[i];
             break;
           }
@@ -1489,7 +1489,7 @@ void ai_GypsyHelperWindow(AIBLD *rec) {
         msg.itemId = kinds[sel];
         k = 0;
         for (j = 0; j < 0x300 && k < 4; j++) {
-          if (ai_Chars[j].selected)
+          if (AI_SELECTED(&ai_Chars[j]))
             msg.ids[k++] = ai_Chars[j].netId;
         }
         for (j = k; j < 4; j += 2)
@@ -2269,7 +2269,7 @@ void ai_GraveHauntContact(AIBLD *rec) {
           poor = 1;
         f = 0;
         for (i = 0; i < 0x300; i++) {
-          if (ai_Chars[i].selected) {
+          if (AI_SELECTED(&ai_Chars[i])) {
             f = &ai_Chars[i];
             break;
           }
@@ -2377,7 +2377,7 @@ void ai_GraveAgeContact(AIBLD *rec) {
         if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], 4) == 0)
           poor = 1;
         for (i = 0; i < 0x300; i++) {
-          if (ai_Chars[i].selected) {
+          if (AI_SELECTED(&ai_Chars[i])) {
             f = &ai_Chars[i];
             break;
           }
@@ -2528,7 +2528,7 @@ void ai_GraveInsuranceContact(AIBLD *rec) {
       if (d2_PointerObj == btnTake) {
         f = 0;
         for (i = 0; i < 0x300; i++) {
-          if (ai_Chars[i].selected) {
+          if (AI_SELECTED(&ai_Chars[i])) {
             f = &ai_Chars[i];
             break;
           }
@@ -2704,7 +2704,7 @@ void ai_UpgradeWorkerWindow(AIBLD *rec) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     for (i = 0; i < 0x300; i++) {
-      if (ai_Chars[i].selected) {
+      if (AI_SELECTED(&ai_Chars[i])) {
         f = &ai_Chars[i];
         break;
       }

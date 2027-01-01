@@ -47,8 +47,8 @@ typedef struct
   unsigned char players; /* 0x31, ai_NumPlayers */
   AITIME
   time; /* 0x32, ai_Clock (the save list shows its year / hour / minute) */
-  char first[0x10];              /* 0x40, AICHAR.first, "SCENARIO" without a character */
-  char family[0x10];             /* 0x50, AICHAR.family (versions >= 0x10054) */
+  char first[0x10];              /* 0x40, AICHAR.firstName, "SCENARIO" without a character */
+  char family[0x10];             /* 0x50, AICHAR.familyName (versions >= 0x10054) */
   unsigned char professionTitle; /* 0x60, AICHAR.professionTitle */
   unsigned char officeKind;      /* 0x61, AICHAR.officeKind */
   unsigned char titleLevel;      /* 0x62, AICHAR.titleLevel */

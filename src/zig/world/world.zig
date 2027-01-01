@@ -52,6 +52,8 @@ pub const history = @import("history.zig");
 pub const statistics = @import("statistics.zig");
 pub const proto = @import("proto.zig");
 pub const action = @import("action.zig");
+pub const character = @import("character.zig");
+pub const Character = character.Character;
 pub const Action = action.Action;
 /// a global of the World, by its name
 pub const get = storage.get;
@@ -71,6 +73,7 @@ pub const globals = [_]Global{
     .{ .c_name = "ahm_Alchemists", .T = [alchemist.count]Alchemist },
     .{ .c_name = "rt_Routes", .T = [route.count]Route },
     .{ .c_name = "he_Evts", .T = [event.shared_count]Event },
+    .{ .c_name = "ai_Chars", .T = [character.count]Character },
     .{ .c_name = "ai_Buildings", .T = [building.count]Building },
     .{ .c_name = "ai_Objects", .T = [object.count]Object },
     .{ .c_name = "ai_Crimes", .T = [crime.count]Crime },
@@ -127,6 +130,7 @@ pub const routes = get(global("rt_Routes"));
 pub const settings = get(global("ai_Settings"));
 pub const events = get(global("he_Evts"));
 pub const local_events = get(global("he_LocalEvts"));
+pub const chars = get(global("ai_Chars"));
 pub const buildings = get(global("ai_Buildings"));
 pub const objects = get(global("ai_Objects"));
 pub const crimes = get(global("ai_Crimes"));
@@ -199,4 +203,5 @@ test {
     _ = simrng;
     _ = proto;
     _ = action;
+    _ = character;
 }

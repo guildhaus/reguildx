@@ -344,9 +344,11 @@ static CMFIGHT *cm_Fights[CM_FIGHTS + 2] = {
 AICHAR *cm_FightersTbl = cm_FightStores[CM_FIGHT_IDLE].fighters;
 CMMEMBERSTATE *cm_FightCuts = cm_FightStores[CM_FIGHT_IDLE].cuts;
 /* View, beside the stores by store and fighter slot: the ware a fighter copy carries (cm_PickUpAction), a scene
-   object of each machine's, the original's AICHAR +0x1ac; and the copy's body (AI_SCENE) */
+   object of each machine's, the original's AICHAR +0x1ac; the copy's body (AI_SCENE); whether the player has it
+   selected (AI_SELECTED) */
 static D3OBJECT *cm_FightWares[CM_FIGHTS + 2][32];
 static CHARACTER *cm_FightScenes[CM_FIGHTS + 2][32];
+static unsigned char cm_FightSelected[CM_FIGHTS + 2][32];
 static int cm_FightCur = CM_FIGHT_IDLE; /* the fight the globals hold */
 static int cm_FightDepth;    /* cm_FightEnter's nesting */
 static unsigned int cm_OutsideRng; /* cut_RandomState outside the fights' code */
@@ -376,6 +378,11 @@ CHARACTER **cm_FighterScene(const AICHAR *c) {
   int k, i;
 
   return cm_FighterAt(c, &k, &i) ? &cm_FightScenes[k][i] : 0;
+}
+unsigned char *cm_FighterSelected(const AICHAR *c) {
+  int k, i;
+
+  return cm_FighterAt(c, &k, &i) ? &cm_FightSelected[k][i] : 0;
 }
 int cm_FighterCarries(const AICHAR *c) { return *cm_FightWare(c) != 0; }
 
@@ -1150,7 +1157,7 @@ void cm_UpdateCharInfoWins(CMMEMBERSTATE *a) {
 
   cm_CloseCharInfoWins();
   for (p = cm_FightersTbl; (intptr_t)p < (intptr_t)&cm_FightersTbl[32]; p++) {
-    if (p->selected != 0)
+    if (AI_SELECTED(p) != 0)
       cm_OpenCharInfoWin(a, p);
   }
 }
@@ -1477,7 +1484,7 @@ void cm_UpdatePointer(void) {
   }
   for (i = 0; i < 31; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c != 0 && c->selected != 0) {
+    if (c != 0 && AI_SELECTED(c) != 0) {
       if (ai_LedSelectBits(cm_CutChar->id, c) & 0x800) {
         if (kb_Down[DIK_RSHIFT] == 0) {
           w = cm_CharWeapon(c);
@@ -1542,9 +1549,9 @@ void cm_UpdatePortraits(void) {
       if (cm_arPortraits[i].win != -1 &&
           d2_PointerObj == cm_arPortraits[i].portrait) {
         if (d2_Objs_ptr[cm_arPortraits[i].portrait].checked != 0)
-          cm_arPortraits[i].c->selected = 1;
+          AI_SELECTED(cm_arPortraits[i].c) = 1;
         else
-          cm_arPortraits[i].c->selected = 0;
+          AI_SELECTED(cm_arPortraits[i].c) = 0;
       }
     }
   }
@@ -1559,7 +1566,7 @@ void cm_UpdatePortraits(void) {
       d2_EnableObject(d2_WinsTbl[cm_arPortraits[i].frame].parent, 0);
       continue;
     }
-    if (c->selected != 0) {
+    if (AI_SELECTED(c) != 0) {
       d2_AddPointerItem(gm_Portrait(c), 1);
       d2_SetObjValue(cm_arPortraits[i].portrait, 1);
       cm_SelectedCount++;
@@ -1663,9 +1670,9 @@ void cm_ClosePortraits(void) {
     }
   }
 }
-/* 0x4cfeb0, the click on an own character object (ai_PickedObject, D3OBJECT.kind 2) while characters are selected: the first
-   selected standing scene character is marked (AICHAR.selected) and gets the click comment "_ARBEITER_KOMMENTARE_KLICK" from
-   the attacker's or the defender's voice bank (by its building); the picked object becomes ai_ClickedObject. */
+/* 0x4cfeb0, the click on an own character object (ai_PickedObject, D3OBJECT.kind 2) while characters are selected: the
+   first selected standing scene character is marked (AI_SELECTED) and gets the click comment
+   "_ARBEITER_KOMMENTARE_KLICK" from the attacker's or the defender's voice bank (by its building); the picked object becomes ai_ClickedObject. */
 
 void cm_ClickSceneChar(void) {
   AICHAR *t = cm_CutChar;
@@ -1675,7 +1682,7 @@ void cm_ClickSceneChar(void) {
   ai_ClickedObject = 0;
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
-    if (c != 0 && c->selected != 0 && (ai_LedSelectBits(t->id, c) & 0x800) &&
+    if (c != 0 && AI_SELECTED(c) != 0 && (ai_LedSelectBits(t->id, c) & 0x800) &&
         AI_SCENE(c) != 0 && c->lifeState != 0)
       break;
   }
@@ -1686,7 +1693,7 @@ void cm_ClickSceneChar(void) {
       if ((ai_LedSelectBits(t->id, o) & 0x800) && kb_Down[DIK_RSHIFT] == 0 &&
           (c == 0 || cm_OtherSide(c, o) == 0)) {
         cm_ClearMarks();
-        o->selected = 1;
+        AI_SELECTED(o) = 1;
         if (cm_SideOf(o) == cm_FightAttacker)
           cm_FightVoice(o->id, cm_AttackerClickVoices,
                          "_ARBEITER_KOMMENTARE_KLICK", -1, 0);
@@ -1961,7 +1968,7 @@ char cm_OrderClick(CMMEMBERSTATE *rec, AICHAR *c) {
 }
 /* 0x4d0740, the per-tick mouse handling of the fight for the member state rec: the left button held starts the
    rubber band (sv_StartBand, the marks cleared first), its release ends it; a click gives every marked scene character
-   (AICHAR.selected) that cm_CutChar may command (ai_LedSelectBits 0x800) and that is alive its order (cm_OrderClick),
+   (AI_SELECTED) that cm_CutChar may command (ai_LedSelectBits 0x800) and that is alive its order (cm_OrderClick),
    answered with the voice "_K_C2C_BEFEHL_ERHALTEN" of its side, and drops the mark. Then the marked characters' bodies
    are greyed (d3t_SetGrey, D3OBJECT.stateFlags bit 2) and the unmarked ones restored, unless the body is fading; a
    right click clears every mark (cm_ClearMarks) */
@@ -1980,7 +1987,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   } else if (dm_L.lup != 0) {
     for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
       c = *pp;
-      if (c != 0 && c->selected != 0 &&
+      if (c != 0 && AI_SELECTED(c) != 0 &&
           (ai_LedSelectBits(cm_CutChar->id, c) & 0x800) && AI_SCENE(c) != 0 &&
           c->lifeState != 0) {
         if (cm_OrderClick(rec, c)) {
@@ -1990,7 +1997,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
           else
             snd_PlayVoice(c->id, cm_DefenderOrderVoices,
                           "_K_C2C_BEFEHL_ERHALTEN", -1);
-          c->selected = 0;
+          AI_SELECTED(c) = 0;
         }
       }
     }
@@ -1998,7 +2005,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   for (pp = ai_SceneCharsEntries; (int)pp < (int)(ai_SceneCharsEntries + 32); pp++) {
     c = *pp;
     if (c != 0 && !ch_Flag(AI_SCENE(c), CH_FADING)) {
-      if (c->selected) {
+      if (AI_SELECTED(c)) {
         if (!(AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS))
           d3t_SetGrey(AI_SCENE(c)->obj, 1);
       } else if ((AI_SCENE(c)->obj->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS) == D3OF_VERTEXCOLORS)
@@ -2008,7 +2015,7 @@ void cm_FightMouse(CMMEMBERSTATE *rec) {
   if (dm_L.rup != 0)
     cm_ClearMarks();
 }
-/* 0x4d08c0, clears the marks (AICHAR.selected) of the 32 cm_FightersTbl and the grey highlight of their bodies
+/* 0x4d08c0, clears the marks (AI_SELECTED) of the 32 cm_FightersTbl and the grey highlight of their bodies
    (D3OBJECT.stateFlags bit 2: d3t_SetColor black), then the pointer items, the character info windows and the fight
    view */
 
@@ -2017,8 +2024,8 @@ void cm_ClearMarks(void) {
   D3OBJECT *body;
 
   for (r = cm_FightersTbl; r < cm_FightersTbl + 32; r++) {
-    if (r->selected != 0)
-      r->selected = 0;
+    if (AI_SELECTED(r) != 0)
+      AI_SELECTED(r) = 0;
     if (AI_SCENE(r) != 0) {
       body = AI_SCENE(r)->obj;
       if ((body->D3OF_VERTEXCOLORS_B & D3OF_VERTEXCOLORS) == D3OF_VERTEXCOLORS)
@@ -2045,6 +2052,7 @@ struct AICHAR *cm_AddFighter(int id, char *dummy) {
   for (i = 0; i < 32; i++) {
     if (cm_FightersTbl[i].id == 0xffff) {
       memcpy(&cm_FightersTbl[i], c, sizeof(AICHAR));
+      AI_SELECTED(&cm_FightersTbl[i]) = AI_SELECTED(c);
       *cm_FightWare(&cm_FightersTbl[i]) = 0;
       AI_SCENE(&cm_FightersTbl[i]) = 0;
       gm_CreateCharModel(&cm_FightersTbl[i], d3_CurrentScene, 0, 0, 0, dummy);
@@ -2290,6 +2298,7 @@ void cm_SetupFightScene(CMPARTY *rec) {
   memset(cm_FightersTbl, 0, 32 * sizeof(AICHAR));
   memset(cm_FightWare(cm_FightersTbl), 0, 32 * sizeof(D3OBJECT *));
   memset(cm_FighterScene(cm_FightersTbl), 0, 32 * sizeof(CHARACTER *));
+  memset(cm_FighterSelected(cm_FightersTbl), 0, 32);
   for (i = 0; i < 32; i++)
     cm_FightersTbl[i].id = 0xffff;
   cm_BootsObject = d3io_LoadObjectRef("ub_STIEFEL", "ub_STIEFEL");

@@ -812,7 +812,7 @@ void ai_GypsyBeggingWindow(AIBLD *building) {
       if (d2_PointerObj == ids[0]) {
         count = 0;
         for (i = 0; i < 768 && count < 4; i++) {
-          if (ai_Chars[i].selected != 0) {
+          if (AI_SELECTED(&ai_Chars[i]) != 0) {
             chosen[count] = i;
             count++;
           }

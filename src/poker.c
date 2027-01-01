@@ -68,9 +68,9 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
     else
       n->sex = (unsigned char)util_Random(2);
     n->titleLevel = (unsigned char)util_Random(4) + 1;
-    strncpy(n->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)], 15);
+    strncpy(n->familyName, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)], 15);
     if (n->sex == 0) {
-      strncpy(n->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
+      strncpy(n->firstName, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
               15);
       switch (util_Random(4)) {
       case 0:
@@ -91,7 +91,7 @@ int ai_PokerStart(AICHAR *p, G10GAME *g) {
         break;
       }
     } else {
-      strncpy(n->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
+      strncpy(n->firstName, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
               15);
       switch (util_Random(4)) {
       case 0:

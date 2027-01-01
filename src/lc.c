@@ -384,7 +384,7 @@ int ai_ProductionWindow(AIBLD *bld) {
             if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                 (ai_Chars[sv_MemberLines_list[i].chr].roundDeeds & AI_DEED_SENT_HOME) == 0 &&
                 job->production.good == ai_ProdColumns_arr[c].good)
-              ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
+              AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 1;
           }
           continue;
         }
@@ -400,7 +400,7 @@ int ai_ProductionWindow(AIBLD *bld) {
             break;
           if (sv_MemberLines_list[i].selected != 0) {
             sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
-            ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+            AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
           }
         }
         /* the port's: the stage set to 1 here goes with the first worker's job command (pcmd.h pcmd_JobMove) */
@@ -415,7 +415,7 @@ int ai_ProductionWindow(AIBLD *bld) {
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
-          ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+          AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
         }
       } else if (ai_RunAllowsWindow() == 1) {
         sv_PopRequest = 1;
@@ -3115,12 +3115,12 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             if (c == 0) {
               job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_NEUE_VORKOMMEN_SUCHEN && job->fromId == bld->id)
-                ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+                AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
             } else {
               job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_VORKOMMEN_SUCHEN && job->fromId == bld->id &&
                   job->depositSearch.good == ai_ProdColumns_arr[c].good)
-                ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
+                AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 1;
             }
           }
           continue;
@@ -3176,7 +3176,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
             break;
           if (sv_MemberLines_list[i].selected != 0) {
             sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
-            ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+            AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
           }
         }
       }
@@ -3190,7 +3190,7 @@ int ai_SearchResourceWindow(AIBLD *bld) {
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
-          ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+          AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
         }
       } else {
         sv_PopRequest = 1;
@@ -3317,7 +3317,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
             job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
             if (job != 0 && job->kind == HE_ABBAU && job->fromId == bld->id &&
                 job->extraction.good == ai_ProdColumns_arr[c].good)
-              ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
+              AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 1;
           }
           continue;
         }
@@ -3349,7 +3349,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
             break;
           if (sv_MemberLines_list[i].selected != 0) {
             sv_SendToJob(bld, sv_PanelShown, sv_MemberLines_list[i].chr, job);
-            ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+            AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
           }
         }
       }
@@ -3363,7 +3363,7 @@ int ai_ExtractResourceWindow(AIBLD *bld) {
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
-          ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+          AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
         }
       } else {
         sv_PopRequest = 1;
@@ -3483,7 +3483,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
               job = he_EventOf(ai_Chars[sv_MemberLines_list[i].chr].job);
               if (job != 0 && job->kind == HE_PRODUKTION && job->fromId == bld->id &&
                   job->production.good == ai_ProdColumns_arr[c].good)
-                ai_Chars[sv_MemberLines_list[i].chr].selected = 1;
+                AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 1;
             }
           } else {
             for (job = he_FindEvent(2, 0, HE_PRODUKTION, 3, bld->id); job != 0;
@@ -3520,7 +3520,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
                 if (target == 0)
                   target = gm_Query(AI_BLD_OBJECTS(bld), 1, 0, ob_AUSSEN_RAUM);
                 sv_SendToJob(bld, target, sv_MemberLines_list[i].chr, job);
-                ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+                AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
               }
             }
           }
@@ -3545,7 +3545,7 @@ int ai_ProductionGoodsWindow(AIBLD *bld) {
         for (i = 0; i < 0x20; i++) {
           if (sv_MemberLines_list[i].chr == 0xffff)
             break;
-          ai_Chars[sv_MemberLines_list[i].chr].selected = 0;
+          AI_SELECTED(&ai_Chars[sv_MemberLines_list[i].chr]) = 0;
         }
       } else {
         sv_PopRequest = 1;
@@ -3925,7 +3925,7 @@ int ai_BreakInCallback(char *place, char *same) {
         dst = msg.ids;
         for (ch = ai_SceneCharsEntries; (intptr_t)ch < (intptr_t)&ai_SceneCharsEntries[32];
              ch++) /* a signed compare (jl) */
-          if (*ch != 0 && (*ch)->selected != 0)
+          if (*ch != 0 && AI_SELECTED(*ch) != 0)
             *dst++ = (*ch)->netId;
         cm_SendLongMessage(&msg);
       }
@@ -4007,7 +4007,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
         for (ch = ai_SceneCharsEntries;
              (intptr_t)ch < (intptr_t)&ai_SceneCharsEntries[32] && n < 6;
              ch++) /* signed compares (jl) */
-          if (*ch != 0 && (*ch)->selected != 0)
+          if (*ch != 0 && AI_SELECTED(*ch) != 0)
             msg.ids[n++] = (*ch)->netId;
         if (n == 0) {
           sv_MessageBox(
@@ -4020,7 +4020,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
         n = 0;
         for (ch = ai_SceneCharsEntries; (intptr_t)ch < (intptr_t)&ai_SceneCharsEntries[32];
              ch++)
-          if (*ch != 0 && (*ch)->selected != 0)
+          if (*ch != 0 && AI_SELECTED(*ch) != 0)
             n++;
         if (n > 6) {
           txt_Format(text, TXT_MN_DIEBESGILDE_ANGRIFF_ZU_VIELE, 6);
@@ -4032,7 +4032,7 @@ int ai_PickpocketWindow(AIBLD *place, AIBLD *target) {
         sv_PopRequest = 2;
         for (ch = ai_SceneCharsEntries; (intptr_t)ch < (intptr_t)&ai_SceneCharsEntries[32];
              ch++)
-          if (*ch != 0 && (*ch)->selected != 0)
+          if (*ch != 0 && AI_SELECTED(*ch) != 0)
             pcmd_JobMove(*ch, ev);
       }
     } else if (d2_PointerObj == cancel)
@@ -4089,7 +4089,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
     return 0;
   }
   for (i = 0; i < 0x300; i++)
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       break;
   if (i >= 0x300) {
     sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_RAEUBER_NIEMAND_SELEKTIERT], 0);
@@ -4127,7 +4127,7 @@ int ai_BribeCallback(AIBLD *place, AIBLD *target) {
                                           : ai_FallbackBuilding->id;
       msg.arg[5] = sv_PanelShown != 0 ? sv_PanelShown->objId : -1;
       for (i = 0; i < 0x20; i++)
-        if (ai_SceneCharsEntries[i] != 0 && ai_SceneCharsEntries[i]->selected != 0) {
+        if (ai_SceneCharsEntries[i] != 0 && AI_SELECTED(ai_SceneCharsEntries[i]) != 0) {
           msg.arg[0] = ai_SceneCharsEntries[i]->netId;
           break;
         }
@@ -4246,7 +4246,7 @@ int ai_BriberyWindow(AIBLD *place, AIBLD *target) {
       msg.arg[1] = ai_FallbackBuilding->id;
       n = 0;
       for (i = 0; i < 0x300 && n < 8; i++)
-        if (ai_Chars[i].selected != 0)
+        if (AI_SELECTED(&ai_Chars[i]) != 0)
           msg.ids[n++] = ai_Chars[i].netId;
       if (n != 0) {
         cm_SendLongMessage(&msg);
@@ -4336,7 +4336,7 @@ int ai_RaidWindow(AIBLD *place, AIBLD *target) {
       msg.arg[1] = ai_FallbackBuilding->id;
       memset(msg.ids, 0xff, sizeof(msg.ids));
       for (i = 0; i < 0x300; i++)
-        if (ai_Chars[i].selected != 0)
+        if (AI_SELECTED(&ai_Chars[i]) != 0)
           msg.ids[n++] = ai_Chars[i].netId;
       if (n != 0) {
         cm_SendLongMessage(&msg);
@@ -4764,7 +4764,7 @@ void ai_TradeSearchWindow(AIBLD *bld, AIOBJ *room) {
         msg.goodsOrder.obj = room->objId;
         picked = 0;
         for (i = 0; i < 0x300 && picked < 6; i++)
-          if (ai_Chars[i].selected != 0)
+          if (AI_SELECTED(&ai_Chars[i]) != 0)
             msg.ids[picked++] = ai_Chars[i].netId;
         for (i = picked; i < 6; i++)
           msg.ids[i] = -1;
@@ -4896,7 +4896,7 @@ void ai_AquariumSearchWindow(AIBLD *bld, AIOBJ *room) {
             room->objId; /* the message 0x15 carries the room at 0x60 (room), not at 0x5c (obj) as 0x14 */
         picked = 0;
         for (i = 0; i < 0x300 && picked < 6; i++)
-          if (ai_Chars[i].selected != 0)
+          if (AI_SELECTED(&ai_Chars[i]) != 0)
             msg.ids[picked++] = ai_Chars[i].netId;
         for (i = picked; i < 6; i++)
           msg.ids[i] = -1;
@@ -5907,7 +5907,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
   if (fast == 0) {
     switch (mode) {
     case 1:
-      txt_Format(text, TXT_WS_GAME_EVT_FIRST, side->ch->first);
+      txt_Format(text, TXT_WS_GAME_EVT_FIRST, side->ch->firstName);
       start = d3_Time;
       last = d3_Time;
       while (start + wait > d3_Time) {
@@ -5923,7 +5923,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       }
       break;
     case 2:
-      txt_Format(text, TXT_WS_GAME_EVT_PLAY_AND_PAY, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_PLAY_AND_PAY, side->ch->firstName,
                  duel->raiseAmount);
       start = d3_Time;
       last = d3_Time;
@@ -5940,7 +5940,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       }
       break;
     case 3:
-      txt_Format(text, TXT_WS_GAME_EVT_ENOUGH, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_ENOUGH, side->ch->firstName,
                  duel->raiseAmount);
       start = d3_Time;
       last = d3_Time;
@@ -5953,7 +5953,7 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
       }
       break;
     case 4:
-      txt_Format(text, TXT_WS_GAME_EVT_RETREAT, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_RETREAT, side->ch->firstName,
                  duel->raiseAmount);
       start = d3_Time;
       last = d3_Time;
@@ -5969,18 +5969,18 @@ void ai_DuelDiceAnimation(AGDUEL *duel, AGDUELSIDE *side, int mode, int win,
   } else {
     switch (mode) {
     case 1:
-      txt_Format(text, TXT_WS_GAME_EVT_FIRST, side->ch->first);
+      txt_Format(text, TXT_WS_GAME_EVT_FIRST, side->ch->firstName);
       break;
     case 2:
-      txt_Format(text, TXT_WS_GAME_EVT_PLAY_AND_PAY, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_PLAY_AND_PAY, side->ch->firstName,
                  duel->raiseAmount);
       break;
     case 3:
-      txt_Format(text, TXT_WS_GAME_EVT_ENOUGH, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_ENOUGH, side->ch->firstName,
                  duel->raiseAmount);
       break;
     case 4:
-      txt_Format(text, TXT_WS_GAME_EVT_RETREAT, side->ch->first,
+      txt_Format(text, TXT_WS_GAME_EVT_RETREAT, side->ch->firstName,
                  duel->raiseAmount);
       break;
     }
@@ -6013,7 +6013,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
   d2_RemoveWindowObjects(d2_LastWindow, 1);
   if (ai_IsLocalPlayer(duel->side1.ch)) {
     d2_SetForm(win, 3);
-    io_PrintText((intptr_t)"$C$Z%s", duel->side1.ch->first);
+    io_PrintText((intptr_t)"$C$Z%s", duel->side1.ch->firstName);
     x = 0x1c;
     y = 0x1d;
     i = 0;
@@ -6028,7 +6028,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
     }
   } else {
     d2_SetForm(win, 2);
-    io_PrintText((intptr_t)"$C$Z%s", duel->side1.ch->first);
+    io_PrintText((intptr_t)"$C$Z%s", duel->side1.ch->firstName);
     x = 0x1c;
     y = 0x1d;
     i = 0;
@@ -6047,7 +6047,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
   }
   if (ai_IsLocalPlayer(duel->side2.ch)) {
     d2_SetForm(win, 3);
-    io_PrintText((intptr_t)"$C$Z%s", duel->side2.ch->first);
+    io_PrintText((intptr_t)"$C$Z%s", duel->side2.ch->firstName);
     x = 0x1c;
     y = 0x1d;
     i = 0;
@@ -6062,7 +6062,7 @@ void ai_DrawDuelEnd(AGDUEL *duel, int win) {
     }
   } else {
     d2_SetForm(win, 2);
-    io_PrintText((intptr_t)"$C$Z%s", duel->side2.ch->first);
+    io_PrintText((intptr_t)"$C$Z%s", duel->side2.ch->firstName);
     x = 0x1c;
     y = 0x1d;
     i = 0;

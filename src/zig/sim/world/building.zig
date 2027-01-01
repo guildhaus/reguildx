@@ -390,28 +390,28 @@ pub const Building = struct {
 
 /// The character that runs a building for its owner (World.buildingMaster).
 pub const Master = struct {
-    raw: *c.AICHAR,
+    raw: *the_world.Character,
 
     pub fn id(m: Master) CharId {
         return @fromBackingInt(@intCast(m.raw.id));
     }
 
     pub fn workOrder(m: Master, o: WorkOrder) bool {
-        return cField(m.raw, "workSet.flags").* & o.flag() != 0;
+        return m.raw.work_set.flags & o.flag() != 0;
     }
 
     /// Only the flag: the other bits of AICHAR.workSet.flags are the marks of the master's AI.
     pub fn setWorkOrder(m: Master, o: WorkOrder, on: bool) void {
-        setFlag(cField(m.raw, "workSet.flags"), o.flag(), on);
+        setFlag(&m.raw.work_set.flags, o.flag(), on);
     }
 
     pub fn budget(m: Master) i32 {
-        return cField(m.raw, "workSet.budget").*;
+        return m.raw.work_set.budget;
     }
 
     /// Any change: the master's AI takes its spending off the budget unchecked (ai.c).
     pub fn addBudget(m: Master, by: i32) void {
-        cField(m.raw, "workSet.budget").* +%= by;
+        m.raw.work_set.budget +%= by;
     }
 };
 
@@ -439,8 +439,8 @@ test "buildingMaster: a hired master, a human with a job there; not a worker, th
     t.makeWorker(m);
     try std.testing.expectEqual(null, w.buildingMaster(b));
     const p = t.addPlayer(2, 623);
-    p.raw.professionTitle = job_a;
-    cField(p.raw, "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
+    p.raw.profession_title = job_a;
+    p.raw.workplace = BuildingRef.of(&t.buildings, b.raw);
     try std.testing.expectEqual(p.raw, w.buildingMaster(b).?.raw);
     const m2 = t.addMaster(3, b);
     t.freeChar(Master{ .raw = p.raw });
@@ -594,10 +594,10 @@ test "worksBuilding: a job of another group, the player record's of the type's" 
     p.raw.kind = c.AICHAR_CITIZEN;
     try std.testing.expect(!w.worksBuilding(smithy, p));
     p.raw.kind = c.AICHAR_HUMAN;
-    p.raw.familyId &= ~@as(u16, c.AI_PLAYER_RECORD);
+    p.raw.family_id &= ~@as(u16, c.AI_PLAYER_RECORD);
     try std.testing.expect(!w.worksBuilding(smithy, p));
     // the current job of the group is taken, not the record's
-    p.raw.familyId |= @as(u16, c.AI_PLAYER_RECORD);
+    p.raw.family_id |= @as(u16, c.AI_PLAYER_RECORD);
     t.setJob(p, job_a2, group_a);
     try std.testing.expect(!w.worksBuilding(smithy, p));
 }

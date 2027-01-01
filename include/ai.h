@@ -166,7 +166,9 @@ _Static_assert(sizeof(he_LocalEvts) == HE_LOCAL_EVENTS * sizeof(he_LocalEvts[0])
 #endif
 #define AI_MAX_CHARS 768     /* the port's: ai_Chars' entries */
 #define AI_NO_CHAR 0xffff    /* a character id of none: a free slot, no owner, ai_PlayerId before a game */
-extern AICHAR ai_Chars[AI_MAX_CHARS]; /* 0x770b80, the characters */
+#ifndef WORLD_OPAQUE
+_Static_assert(sizeof(ai_Chars) == AI_MAX_CHARS * sizeof(ai_Chars[0]), "ai_Chars"); /* the World's (world.h) */
+#endif
 /* the port's: ai_ObjProtos' entries, the records of Data/A_Obj.dat (f3gmt.c gm_LoadTables) */
 #define AI_OBJECT_TYPES 0x2dc
 #define AI_MAX_OBJECTS 0x5008
@@ -189,6 +191,12 @@ struct CHARACTER **ai_SceneRef(const struct AICHAR *c);
 /* the copy has a body of its own from now on, at first its character from's, until ai_SceneCopy(copy, 0) */
 void ai_SceneCopy(const struct AICHAR *copy, const struct AICHAR *from);
 #define AI_SCENE(c) (*ai_SceneRef(c))
+/* the port's: whether this machine's player has the character selected, a View mark of the windows and the fight's
+   clicks, by the character's place in ai_Chars, the original's AICHAR +0x188. AI_SELECTED(c) is the mark of c, a
+   character or a fighter copy (cmfight.c cm_FighterSelected); another copy has none */
+extern unsigned char ai_CharSelected[AI_MAX_CHARS];
+unsigned char *ai_SelectedRef(const struct AICHAR *c);
+#define AI_SELECTED(c) (*ai_SelectedRef(c))
 extern int f3gm_ObjectCount; /* 0x6f1bdc, the object instances in use (gm_CreateObject, gm_RemoveObject) */
 extern int ai_NSlots; /* 0xf86a28 */
 extern int ai_NEntries_pt7;        /* 0xf86a2c */

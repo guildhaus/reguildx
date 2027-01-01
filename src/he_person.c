@@ -6533,7 +6533,7 @@ void he_RunRanking(HEEVENT *e) {
       else
         line.player = 2;
       memcpy(line.skills, c->skills, sizeof(line.skills));
-      strncpy(line.name, c->first, sizeof(line.name));
+      strncpy(line.name, c->firstName, sizeof(line.name));
       line.name[0x17] = 0;
       txt_Format(tmp, (intptr_t)"%s",
                  (c->sex != 0 ? TXT_BERUFE_WEIBLICH : TXT_BERUFE_MAENNLICH) +

@@ -160,8 +160,8 @@ void ai_DomizilMessageResearch(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   if (!ai_IsHuman(to))
     return;
   c = cRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ATTR_VERBESSERT, c->first,
-             c->family, kind + TXT_AHM_ATTRIBNAME);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ATTR_VERBESSERT, c->firstName,
+             c->familyName, kind + TXT_AHM_ATTRIBNAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, ai_BuildingOf(c->workplace)->id, obj->objId, 0,
                      "_NACHRICHTEN_DOMIZIL_03");
 }
@@ -178,8 +178,8 @@ void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
   if (!ai_IsHuman(to))
     return;
   c = cRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_REZ_VERBESSERT, c->first,
-             c->family, kind * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_REZ_VERBESSERT, c->firstName,
+             c->familyName, kind * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, ai_BuildingOf(c->workplace)->id, obj->objId, 0,
                      "_NACHRICHTEN_DOMIZIL_03");
 }
@@ -191,8 +191,8 @@ void ai_DomizilMessageResearchKind(AICHAR *toRec, AICHAR *cRec, AIOBJ *obj,
 void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
   if (!ai_IsHuman(to))
     return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ERFUNDEN, c->first,
-             c->family, level * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_ERFUNDEN, c->firstName,
+             c->familyName, level * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 0, 0x5ec, ai_BuildingOf(c->workplace)->id, obj->objId, 0,
                      "_NACHRICHTEN_DOMIZIL_01");
 }
@@ -205,8 +205,8 @@ void ai_DomizilMessage(AICHAR *to, AICHAR *c, AIOBJ *obj, int level) {
 void ai_DomizilMessage04(AICHAR *to, AICHAR *c, AIBLD *bld) {
   if (!ai_IsHuman(to))
     return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_GEB_SCHADEN, c->first,
-             c->family, bld);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_GEB_SCHADEN, c->firstName,
+             c->familyName, bld);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9d00, the Domizil message of the age research (94 B): for a kind 6 / 7 character the text 0x407b with the
@@ -224,8 +224,8 @@ void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
     return;
   c = cRec;
   bld = bldRec;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_VERLETZUNG, c->first,
-             c->family);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_VERLETZUNG, c->firstName,
+             c->familyName);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9d60, the Domizil message of a task (114 B): for a kind 6 / 7 character the text 0x407c with the
@@ -237,8 +237,8 @@ void ai_DomizilMessageAge(AICHAR *toRec, AICHAR *cRec, AIBLD *bldRec) {
 void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
   if (!ai_IsHuman(to))
     return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->first,
-             c->family, bld, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_RAUM_RANDALE, c->firstName,
+             c->familyName, bld, obj->proto * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, obj->objId, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9dd0, the Domizil message of a recipe's lowered progress (98 B): for a kind 6 / 7 character the text 0x407f
@@ -249,8 +249,8 @@ void ai_DomizilMessageTask(AICHAR *to, AICHAR *c, AIBLD *bld, AIOBJ *obj) {
 void ai_DomizilMessageRecipe(AICHAR *to, AICHAR *c, AIBLD *bld, int recipeId) {
   if (!ai_IsHuman(to))
     return;
-  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->first,
-             c->family, recipeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
+  txt_Format(ai_NewsText, TXT_NEV_DOMIZIL_ALCHIMIST_WUT_REZEPT_VERLUST, c->firstName,
+             c->familyName, recipeId * 2 + TXT_OBJ_KEIN_OBJEKT_NAME);
   he_NoticeQuickjump(to->netId, -1, ai_NewsText, 1, 0x5ec, bld->id, -1, 0, "_NACHRICHTEN_DOMIZIL_04");
 }
 /* 0x5a9e40, the Domizil message 12 (76 B): the text 0x4070 with the building and the text 0x4071 + level into

@@ -46,7 +46,7 @@ const stored_name_len = @import("building.zig").stored_name_len;
 pub const TestWorld = struct {
     buildings: [4]the_world.Building = @splat(.{}),
     building_objects: [4]?*c.AIOBJ = @splat(null),
-    chars: [4]c.AICHAR = @splat(.{ .id = @backingInt(CharId.none) }),
+    chars: [4]the_world.Character = @splat(.{ .id = @backingInt(CharId.none) }),
     char_objects: [4]?*c.AIOBJ = @splat(null),
     building_types: [building_types]BuildingProto = @splat(std.mem.zeroes(BuildingProto)),
     objects: [8]the_world.Object = @splat(.{}),
@@ -135,7 +135,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setOfficeOwner(_: *TestWorld, o: Office, p: Player) void {
-        o.raw.holder = @bitCast(p.raw.netId);
+        o.raw.holder = @bitCast(p.raw.net_id);
         o.raw.state = .held;
     }
 
@@ -146,7 +146,7 @@ pub const TestWorld = struct {
 
     /// Record i as a living citizen of the sex without a spouse, as a courtship's candidate; its CharId i.
     pub fn addPerson(t: *TestWorld, i: u16, net_id: u32, sex: u8) Person {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_CITIZEN, .netId = net_id, .lifeState = alive, .sex = sex };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_CITIZEN, .net_id = net_id, .life_state = alive, .sex = sex };
         t.chars[i].relatives[0] = no_relative;
         return .{ .raw = &t.chars[i] };
     }
@@ -167,7 +167,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setFamily(_: *TestWorld, q: Person, v: u16) void {
-        q.raw.familyId = v;
+        q.raw.family_id = v;
     }
 
     pub const disease2 = c.AI_AILMENT_DISEASE2;
@@ -282,7 +282,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setLevel(_: *TestWorld, q: Person, v: u8) void {
-        q.raw.titleLevel = v;
+        q.raw.title_level = v;
     }
 
     /// Record i as an event of another kind, a burglary (HE_EINBRUCH).
@@ -308,8 +308,8 @@ pub const TestWorld = struct {
 
     /// Record i as a worker of the building without a job; its CharId i.
     pub fn addWorker(t: *TestWorld, i: u16, net_id: u32, b: Building) Person {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .netId = net_id, .lifeState = alive };
-        cField(&t.chars[i], "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_WORKER, .net_id = net_id, .life_state = alive };
+        t.chars[i].workplace = BuildingRef.of(&t.buildings, b.raw);
         return .{ .raw = &t.chars[i] };
     }
 
@@ -352,7 +352,7 @@ pub const TestWorld = struct {
 
     /// q's job; null: none
     pub fn jobOf(t: *TestWorld, q: Person) ?EventId {
-        const e = EventRef.get(@fromBackingInt(q.raw.job), &t.events) orelse return null;
+        const e = EventRef.get(q.raw.job, &t.events) orelse return null;
         return @fromBackingInt(e.id);
     }
 
@@ -363,7 +363,7 @@ pub const TestWorld = struct {
 
     /// Record i as the town's character (World.town), its CharId i, of the kind f3init.c init_InitTown makes it.
     pub fn addTown(t: *TestWorld, i: u16, net_id: u32) CharId {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_GAMBLER, .netId = net_id };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_GAMBLER, .net_id = net_id };
         t.town_char = @fromBackingInt(i);
         return t.town_char.?;
     }
@@ -453,20 +453,20 @@ pub const TestWorld = struct {
 
     /// Record i as a human player (its CharId is i).
     pub fn addPlayer(t: *TestWorld, i: u16, net_id: u32) Player {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_HUMAN, .netId = net_id };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_HUMAN, .net_id = net_id };
         return .{ .raw = &t.chars[i] };
     }
 
     pub fn setHome(t: *TestWorld, p: Player, b: Building) void {
-        p.raw.residence = @backingInt(BuildingRef.of(&t.buildings, b.raw));
+        p.raw.residence = BuildingRef.of(&t.buildings, b.raw);
     }
 
     pub fn addComputer(t: *TestWorld, i: u16, crest: Crest) void {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .crestPicture = crest.picture() };
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_COMPUTER, .crest_picture = crest.picture() };
     }
 
     pub fn setStoredCrest(_: *TestWorld, p: Player, v: i32) void {
-        p.raw.crestPicture = v;
+        p.raw.crest_picture = v;
     }
 
     /// holder: a character's netId or a building's id (AIOBJ.belongsTo)
@@ -550,7 +550,7 @@ pub const TestWorld = struct {
     }
 
     pub fn setJob(t: *TestWorld, p: Player, job: u8, group: u8) void {
-        p.raw.professionTitle = job;
+        p.raw.profession_title = job;
         t.title_groups[job] = group;
     }
 
@@ -564,12 +564,12 @@ pub const TestWorld = struct {
     }
 
     pub fn setJobDays(_: *TestWorld, p: Player, days: i32) void {
-        p.raw.jobDays = days;
+        p.raw.job_days = days;
     }
 
     /// as stored: any value, also out of 0 .. ActionPoints.max
     pub fn setActionPoints(_: *TestWorld, p: Player, v: i32) void {
-        p.raw.actionPoints = v;
+        p.raw.action_points = v;
     }
 
     /// Record i as b's production setting at the chain's head, as ai_ProdSetting links one: the goods (0 an empty
@@ -620,11 +620,11 @@ pub const TestWorld = struct {
         @sizeOf(@FieldType(TestWorld, "player_records"));
 
     pub fn setRecord(_: *TestWorld, p: Player, slot: u4) void {
-        p.raw.familyId = @as(u16, c.AI_PLAYER_RECORD) | slot;
+        p.raw.family_id = @as(u16, c.AI_PLAYER_RECORD) | slot;
     }
 
     pub fn setRecordJob(t: *TestWorld, p: Player, slot: u4, job: u8, group: u8) void {
-        p.raw.familyId = @as(u16, c.AI_PLAYER_RECORD) | slot;
+        p.raw.family_id = @as(u16, c.AI_PLAYER_RECORD) | slot;
         t.player_records[slot].job_by_group[group] = job;
         t.title_groups[job] = group;
     }
@@ -632,10 +632,10 @@ pub const TestWorld = struct {
     /// Record i as a hired master (AICHAR_FOREMAN, as he_c.c he_RunHireMaster hires) with a job at b, and with every
     /// bit of AICHAR.workSet.flags set, so that a test sees which of them a write touched.
     pub fn addMaster(t: *TestWorld, i: u16, b: Building) Master {
-        t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .professionTitle = job_a };
-        cField(&t.chars[i], "workplace").* = @backingInt(BuildingRef.of(&t.buildings, b.raw));
+        t.chars[i] = .{ .id = i, .kind = c.AICHAR_FOREMAN, .profession_title = job_a };
+        t.chars[i].workplace = BuildingRef.of(&t.buildings, b.raw);
         const m: Master = .{ .raw = &t.chars[i] };
-        cField(m.raw, "workSet.flags").* = std.math.maxInt(u32);
+        m.raw.work_set.flags = std.math.maxInt(u32);
         return m;
     }
 
@@ -645,7 +645,7 @@ pub const TestWorld = struct {
     }
 
     pub fn dropJob(_: *TestWorld, m: Master) void {
-        m.raw.professionTitle = 0;
+        m.raw.profession_title = 0;
     }
 
     pub fn freeChar(_: *TestWorld, m: Master) void {
@@ -653,7 +653,7 @@ pub const TestWorld = struct {
     }
 
     pub fn masterFlags(_: *const TestWorld, m: Master) u32 {
-        return cField(m.raw, "workSet.flags").*;
+        return m.raw.work_set.flags;
     }
 
     /// All building and character records as bytes: equal before and after shows that nothing wrote any of them.

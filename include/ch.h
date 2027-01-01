@@ -92,7 +92,7 @@ typedef struct CHARACTER { /* 0x244 bytes, and the port's portrait */
                    path_Terrain[type] for this character; all three readers pass it
                    straight to path_Find's type argument) */
   int portrait; /* the picture of the head this body shows (f3gm.c gm_ShowHeadIcon), 0: none chosen. Presentation
-                   only: the original wrote it into the owner's AICHAR.picture */
+                   only: the original wrote it into the owner's AICHAR.portrait */
   int idle; /* the idle animation this machine plays on the body (ch_Update), presentation only: CH_IDLE_* */
   /* the port's: its place in this machine's order of creation, never repeated in the process: it ties ch_Order's
      names (a shared script's figures share a name, "hausbau_char_1", are created in the same order on every machine

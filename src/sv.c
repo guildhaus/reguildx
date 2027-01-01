@@ -1917,7 +1917,7 @@ void sv_UpdateMemberList(AIBLD *g) {
       d2_WinOpenPic(0x28, 1, 0x5e0, d2_LastWindow);
       sv_DrawBalanceBar(0x34, 4, &ai_Chars[sv_MemberLines_list[n].chr], 3, 0x4f1);
     }
-    if (ai_Chars[i].selected != 0)
+    if (AI_SELECTED(&ai_Chars[i]) != 0)
       d2_SetObjValue(sv_MemberLines_list[n].check, 1);
     else
       d2_SetObjValue(sv_MemberLines_list[n].check, 0);
@@ -1926,10 +1926,10 @@ void sv_UpdateMemberList(AIBLD *g) {
     r = &sv_MemberLines_list[n];
     if (d2_ClickId != -1 && r->chr != 0xffff && d2_PointerObj == r->check) {
       if (sv_D2Objs[r->check].checked != 0) {
-        ai_Chars[r->chr].selected = 1;
+        AI_SELECTED(&ai_Chars[r->chr]) = 1;
         snd_PlayWorkerClick(&ai_Chars[r->chr]);
       } else
-        ai_Chars[r->chr].selected = 0;
+        AI_SELECTED(&ai_Chars[r->chr]) = 0;
     }
     if (r->chr != 0xffff && AI_SCENE(&ai_Chars[r->chr])->group == g->id &&
         (ai_Chars[r->chr].roundDeeds & AI_DEED_SENT_HOME) == 0 &&
@@ -1941,7 +1941,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   for (n = 0; n < 0x20; n++) {
     if (sv_MemberLines_list[n].chr == 0xffff)
       continue;
-    if ((&ai_Chars[sv_MemberLines_list[n].chr])->selected != 0) {
+    if (AI_SELECTED(&ai_Chars[sv_MemberLines_list[n].chr]) != 0) {
       d2_AddPointerItem(sv_D2Objs[sv_MemberLines_list[n].check].pic, 1);
       d2_SetObjValue(sv_MemberLines_list[n].check, 1);
     } else
@@ -1957,7 +1957,7 @@ void sv_UpdateMemberList(AIBLD *g) {
     }
     d2_SetForm(sv_PlayerBarForm, 1);
     if (sv_MemberLines_list[n].text != -1) {
-      sprintf(text, "%s %i%%", (&ai_Chars[sv_MemberLines_list[n].chr])->first,
+      sprintf(text, "%s %i%%", (&ai_Chars[sv_MemberLines_list[n].chr])->firstName,
               (int)(gm_HealthRatio(&ai_Chars[sv_MemberLines_list[n].chr]) * 100.0));
       d2_SetObjText(sv_MemberLines_list[n].text, text);
       sv_D2Objs[sv_MemberLines_list[n].text].w = 0x5f;
@@ -2009,7 +2009,7 @@ void sv_UpdateMemberList(AIBLD *g) {
   }
   for (n = 0; n < 0x20; n++) {
     if (sv_MemberLines_list[n].chr != 0xffff) {
-      i = (&ai_Chars[sv_MemberLines_list[n].chr])->selected != 0;
+      i = AI_SELECTED(&ai_Chars[sv_MemberLines_list[n].chr]) != 0;
       sv_MemberLines_list[n].selected = i;
       sv_D2Objs[sv_MemberLines_list[n].check].checked = i;
       sv_D2Objs[sv_MemberLines_list[n].check].highlighted = i;
@@ -2021,7 +2021,7 @@ void sv_UpdateMemberList(AIBLD *g) {
         sv_LeaveJob(&ai_Chars[sv_MemberLines_list[n].chr]);
     sv_ClearSelection();
   }
-  if (sv_SelectedChrPtr != 0 && sv_SelectedChrPtr->selected == 0)
+  if (sv_SelectedChrPtr != 0 && AI_SELECTED(sv_SelectedChrPtr) == 0)
     sv_SelectedChrPtr = 0;
 }
 
@@ -2088,8 +2088,8 @@ void sv_OpenPlayerBar(AIBLD *a, char k) {
     d2_Objs_ptr[f].interactive = 1;
     d2_Objs_ptr[f].style = 3;
     for (i = 0; i < 768; i++)
-      if (ai_Chars[i].selected != 0 && ai_Chars[i].professionTitle != 0)
-        ai_Chars[i].selected = 0;
+      if (AI_SELECTED(&ai_Chars[i]) != 0 && ai_Chars[i].professionTitle != 0)
+        AI_SELECTED(&ai_Chars[i]) = 0;
   }
 }
 /* 0x525440, closes the player bar (d2_CloseView, sv_PlayerBarForm), shows the info panel (sv_PanelForm) again and
@@ -4607,7 +4607,7 @@ void sv_ClearSelection(void) {
   sv_SelectedChrPtr = 0;
   sv_SelectedModel = 0;
   for (i = 0; i < 0x300; i++)
-    ai_Chars[i].selected = 0;
+    AI_SELECTED(&ai_Chars[i]) = 0;
   ai_SelectedCount = 0;
 }
 /* 0x52ae70, "sv_HandleObjects": turns a click into the selection. A pending quick jump (sv_QuickJump.panelFlag) looks up its
@@ -4631,7 +4631,7 @@ void sv_HandleObjects(void) {
   ai_ClickedObject = 0;
   sv_ClickedCharCurrent = 0;
   sv_ClickedContact = 0;
-  if (sv_SelectedChrPtr != 0 && sv_SelectedChrPtr->selected == 0)
+  if (sv_SelectedChrPtr != 0 && AI_SELECTED(sv_SelectedChrPtr) == 0)
     sv_SelectedChrPtr = 0;
   if (sv_QuickJump.panelFlag != 0) {
     subj = ai_PlayerBuilding != 0 ? ai_PlayerBuilding : ai_FallbackBuilding;
@@ -4700,7 +4700,7 @@ void sv_HandleObjects(void) {
         sv_ClearSelection();
         if ((perms & 0x800) != 0 && (ai_PickedChar->staffKind != 0x1c ||
                                      (ai_PickedChar->workSet.flags & 1) == 0)) {
-          ai_Chars[ai_PickedChar->id].selected = 1;
+          AI_SELECTED(&ai_Chars[ai_PickedChar->id]) = 1;
           sv_SelectedChrPtr = ai_PickedChar;
           sv_PanelCartChar = (int)AI_SCENE(&ai_Chars[ai_PickedChar->id]);
           ai_SelectedCount = 1;
@@ -5011,7 +5011,7 @@ void sv_SendSelectedToBuilding(void) {
     if (done)
       break;
     c = &ai_Chars[i];
-    if (c->selected == 0)
+    if (AI_SELECTED(c) == 0)
       continue;
     if (kind == 0) {
       if (he_EventOf(c->job) != 0 && ai_BuildingOf(c->workplace) != 0) {
@@ -5078,7 +5078,7 @@ void sv_SendSelectedToBuilding(void) {
                                0, 0);
       }
     }
-    c->selected = 0;
+    AI_SELECTED(c) = 0;
   }
   if (job != 0 && job->kind == HE_STREIFE) {
     drop = 0;
@@ -5147,7 +5147,7 @@ void sv_HandleSelectionMouse(void) {
       i = 0;
       for (j = 0; j < 768; j++) {
         c = &ai_Chars[j];
-        if (ai_Chars[j].selected != 0 && c->lifeState != 0 &&
+        if (AI_SELECTED(&ai_Chars[j]) != 0 && c->lifeState != 0 &&
             (gm_PermissionBits(ai_PlayerId, 0, 0, c) & 0x800) != 0 &&
             AI_SCENE(c) != 0) {
           int off[9][2] = {{0, 0}, {-1, 0}, {-1, -1}, {0, -1}, {1, -1},
@@ -5193,7 +5193,7 @@ void sv_HandleSelectionMouse(void) {
         SV_ARMS((int)&ai_SceneCharsEntries[j] > (int)ai_Chars,
                 c = ai_SceneCharsEntries[j];))
         b = 0;
-        if (c != 0 && c->selected != 0) {
+        if (c != 0 && AI_SELECTED(c) != 0) {
           cm_SendChrStop(c->netId);
           if (ai_BuildingOf(c->workplace) != 0)
             sv_LeaveJob(c);
@@ -5222,13 +5222,13 @@ void sv_HandleSelectionMouse(void) {
   for (j = 0; j < 768; j++) {
     c = &ai_Chars[j];
     if (AI_SCENE(c) != 0) {
-      if (c->selected != sv_SelectionFlagsTab[j] && ch_Flag(AI_SCENE(c), CH_FADING) == 0) {
-        if (c->selected != 0)
+      if (AI_SELECTED(c) != sv_SelectionFlagsTab[j] && ch_Flag(AI_SCENE(c), CH_FADING) == 0) {
+        if (AI_SELECTED(c) != 0)
           d3t_SetGrey(AI_SCENE(c)->obj, 1);
         else
           d3t_SetGrey(AI_SCENE(c)->obj, 0);
       }
-      if (c->selected != 0) {
+      if (AI_SELECTED(c) != 0) {
         if (ai_SelectedCount == 0)
           sv_SelectedChrPtr = c;
         ai_SelectedCount++;
@@ -5238,7 +5238,7 @@ void sv_HandleSelectionMouse(void) {
           d2_AddPointerItem(gm_Portrait(c), 1);
       }
     }
-    sv_SelectionFlagsTab[j] = c->selected;
+    sv_SelectionFlagsTab[j] = AI_SELECTED(c);
   }
   if (dm_L.rup != 0 && ai_SelectedCount != 0)
     sv_ClearSelection();
@@ -6517,7 +6517,7 @@ void sv_UpdateBand(void) {
     if (c == 0 || c->lifeState == 0)
       continue;
     bits = gm_PermissionBits(ai_PlayerId, 0, 0, c);
-    c->selected = 0;
+    AI_SELECTED(c) = 0;
     if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
     obj = AI_SCENE(c)->obj;
@@ -6545,7 +6545,7 @@ void sv_UpdateBand(void) {
     if (p.z >= 0.0f) {
       D3DXVec3Project(&p, &p, &d3d_Viewport, &d3d_Projection, &ident, &ident);
       if (p.z >= 0.0f && p.z <= 1.0f && left <= p.x && right >= p.x && top <= p.y && bottom >= p.y)
-        c->selected = 1;
+        AI_SELECTED(c) = 1;
     }
   }
 }
@@ -6578,7 +6578,7 @@ void sv_UpdateBandLed(void) {
     if (c == 0 || c->lifeState == 0)
       continue;
     bits = ai_LedSelectBits(ai_PlayerId, c);
-    c->selected = 0;
+    AI_SELECTED(c) = 0;
     if ((bits & 0x800) == 0 || AI_SCENE(c) == 0 || AI_SCENE(c)->scene != d3_DefaultScene)
       continue;
     obj = AI_SCENE(c)->obj;
@@ -6606,7 +6606,7 @@ void sv_UpdateBandLed(void) {
     if (p.z >= 0.0f) {
       D3DXVec3Project(&p, &p, &d3d_Viewport, &d3d_Projection, &ident, &ident);
       if (p.z >= 0.0f && p.z <= 1.0f && left <= p.x && right >= p.x && top <= p.y && bottom >= p.y)
-        c->selected = 1;
+        AI_SELECTED(c) = 1;
     }
   }
 }

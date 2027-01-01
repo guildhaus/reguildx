@@ -9,7 +9,7 @@ const CharKind = @import("values.zig").CharKind;
 const WorkOrder = @import("values.zig").WorkOrder;
 const fieldOffset = @import("c_fields.zig").fieldOffset;
 
-/// src/zig/sim/world_test.c: a size ("AICHAR") or a field's offset ("AICHAR.id") as the C compiler has it
+/// src/zig/sim/world_test.c: a size ("G17SYSMSG") or a field's offset ("G17SYSMSG.kind") as the C compiler has it
 const LayoutEntry = extern struct { name: [*:0]const u8, value: c_uint };
 extern const sim_layout: LayoutEntry;
 extern const sim_layout_count: c_uint;
@@ -17,8 +17,7 @@ extern const sim_layout_count: c_uint;
 test "the records' sizes and field offsets are the C compiler's" {
     const entries = @as([*]const LayoutEntry, @ptrCast(&sim_layout))[0..sim_layout_count];
     const records = .{
-        .{ "AICHAR", c.AICHAR }, .{ "G17SYSMSG", c.G17SYSMSG },
-        .{ "AITIME", c.AITIME },
+        .{ "G17SYSMSG", c.G17SYSMSG }, .{ "AITIME", c.AITIME },
     };
     var checked: usize = 0;
     for (entries) |e| {

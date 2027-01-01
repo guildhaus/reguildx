@@ -2652,7 +2652,7 @@ int init_InitTown(char *city) {
   cm_BeginSendGroup();
   ch = (AICHAR *)cm_GetSlotValue(bank);
   ai_TownChar = ch;
-  strcpy(ch->first, "STADT");
+  strcpy(ch->firstName, "STADT");
   cm_SendMoveGoods(ai_TownChar->netId, -1, ai_TownSlot, 200000000);
   i = cm_SendGroupState();
   while (i == 0) {

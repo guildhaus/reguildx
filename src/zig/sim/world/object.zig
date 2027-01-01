@@ -116,7 +116,7 @@ pub const MoneyHolder = union(enum) {
     /// netId, a building's id, an object's objId.
     pub fn id(h: MoneyHolder) i32 {
         return switch (h) {
-            .player => |p| @bitCast(p.raw.netId),
+            .player => |p| @bitCast(p.raw.net_id),
             .building => |b| b.raw.id,
             .object => |o| o.raw.obj_id,
         };

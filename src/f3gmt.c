@@ -3068,6 +3068,7 @@ void gm_KillSpieler(int c, int mode) {
     }
     memset(ch, 0, sizeof(AICHAR));
     AI_SCENE(ch) = 0;
+    AI_SELECTED(ch) = 0;
     ai_CharObjects[c] = 0;
     ai_Chars[c].id = 0xffff;
     ai_Chars[c].netId = -1;
@@ -4390,7 +4391,7 @@ void gm_BirthDate(AICHAR *c, GMDATE *out) {
     clk.year = c->deathYear;
   clk.year -= c->age;
   gm_ClockToDate(&clk, &d);
-  x = *(unsigned int *)c->first ^ d.year;
+  x = *(unsigned int *)c->firstName ^ d.year;
   d.month = (char)(((x >> 3) % 13 + clk.year % 11) % 12) + 1;
   d.day = (unsigned char)((x >> 5) % 28) + 1;
   *out = d;
@@ -4410,7 +4411,7 @@ int gm_DeathDate(AICHAR *c, GMDATE *out) {
   clk.year = c->deathYear;
   year = clk.year;
   gm_ClockToDate(&clk, &d);
-  x = *(unsigned int *)c->first ^ d.year;
+  x = *(unsigned int *)c->firstName ^ d.year;
   d.month = (char)(((x >> 3) % 7 + year % 19) % 12) + 1;
   d.day = (unsigned char)((x >> 5) % 28) + 1;
   *out = d;
@@ -4549,6 +4550,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   AIBLD *bl;
   AIOBJ *o, *held;
   CHARACTER *body;
+  unsigned char selected;
 
   ca = (AICHAR *)(gm_FindChar(a));
   if (ca == 0)
@@ -4596,13 +4598,13 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   }
   if (ca->sex == newA.sex) {
     strcpy(newA.ownName, ca->ownName);
-    newA.picture = ca->picture;
+    newA.portrait = ca->portrait;
   } else {
     newA.ownName[0] = 0;
     head = gm_NameRecord(newA.sex, newA.professionTitle);
     if (head != 0) {
       strcpy(newA.ownName, head->name);
-      newA.picture = head->heads[0] + 0x639;
+      newA.portrait = head->heads[0] + 0x639;
     }
   }
   oldA = *ca;
@@ -4614,6 +4616,9 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   body = ai_CharScenes[sa];
   ai_CharScenes[sa] = ai_CharScenes[sb];
   ai_CharScenes[sb] = body;
+  selected = ai_CharSelected[sa];
+  ai_CharSelected[sa] = ai_CharSelected[sb];
+  ai_CharSelected[sb] = selected;
   held = ai_CharObjects[sa];
   ai_CharObjects[sa] = ai_CharObjects[sb];
   ai_CharObjects[sb] = held;
@@ -5060,6 +5065,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c = &ai_Chars[idx];
   memset(&ai_Chars[idx], 0, sizeof(AICHAR));
   ai_CharScenes[idx] = 0;
+  ai_CharSelected[idx] = 0;
   ai_CharObjects[idx] = 0;
   ai_Chars[idx].netId = -1;
   ai_Chars[idx].id = 0xffff;
@@ -5086,7 +5092,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   c->officeKind = 0;
   c->staffKind = (char)a7;
   c->ownName[0] = 0;
-  c->picture = -1;
+  c->portrait = -1;
   c->partyId = -1;
   c->apPerRoundShown = 4;
   c->actionPoints = 0;
@@ -5104,13 +5110,13 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       c->professionTitle = av->professionTitle;
       c->sex = av->sex;
       c->faith = av->faith;
-      strcpy(c->first, av->name);
-      strcpy(c->family, av->title);
+      strcpy(c->firstName, av->name);
+      strcpy(c->familyName, av->title);
       strcpy(c->ownName, av->ownName);
       memcpy(c->skills, av->skills, sizeof(c->skills));
       memcpy(c->desires, av->desires, sizeof(c->desires));
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
-      c->picture = gm_HeadIconNumber(av->ownName) + 0x639;
+      c->portrait = gm_HeadIconNumber(av->ownName) + 0x639;
       c->vitality = 1000.0f;
       c->familyId = (unsigned short)ai_Ids.nextFamilyId++;
       c->vitalityLoss = util_RandomSq() * 7.0f + 30.0f;
@@ -5253,11 +5259,11 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     c->pregnancy = 0;
     if (ai_IsHuman(p2) || p2->kind == AICHAR_COMPUTER) {
       c->familyId = p2->familyId;
-      c->generation = p2->generation + 1;
+      c->familyGeneration = p2->familyGeneration + 1;
       c->crestPicture = p2->crestPicture;
     } else {
       c->familyId = p1->familyId;
-      c->generation = p1->generation + 1;
+      c->familyGeneration = p1->familyGeneration + 1;
       c->crestPicture = p1->crestPicture;
     }
     c->vitality = 1000.0f;
@@ -5278,9 +5284,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     ai_Opinions[c->id][p2->id] = 0x7f - util_Random(0x20);
     ai_Opinions[p2->id][c->id] = 0x7f - util_Random(0x20);
     if (ai_IsHuman(p2) || p2->kind == AICHAR_COMPUTER)
-      strcpy(c->family, p2->family);
+      strcpy(c->familyName, p2->familyName);
     else
-      strcpy(c->family, p1->family);
+      strcpy(c->familyName, p1->familyName);
   } else {
     c->professionTitle = (unsigned char)a6;
     c->officeKind = 0;
@@ -5334,9 +5340,9 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     for (i = 0; i < 8; i++)
       c->relatives[i] = -1;
     c->relatives[2] = a3;
-    c->generation = 1;
+    c->familyGeneration = 1;
     if (p2 != 0) {
-      c->generation = p2->generation + 1;
+      c->familyGeneration = p2->familyGeneration + 1;
       for (k = 3; k < 8; k++) {
         if (p2->relatives[k] == -1) {
           p2->relatives[k] = c->netId;
@@ -5382,14 +5388,14 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
     c->birthVitality =
         util_Random((int)(c->vitality * 0.2)) + c->vitality * 0.33f - c->vitality * 0.1f;
     c->adultVitality = c->vitality;
-    strncpy(c->family, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)],
+    strncpy(c->familyName, txt_Ptrs[TXT_NACHNAMEN_DEUTSCH + util_Random(0x95)],
             0xf);
   }
   if (c->sex == 0)
-    strncpy(c->first, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
+    strncpy(c->firstName, txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)],
             0xf);
   else
-    strncpy(c->first, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
+    strncpy(c->firstName, txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)],
             0xf);
   a = (float)c->age;
   if (a > c->adultAge) {
@@ -5408,7 +5414,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   ai_ResetJob(c);
   if (c->kind == AICHAR_CITIZEN || c->kind == AICHAR_FOUNDER || c->kind == AICHAR_MASTER || c->kind == AICHAR_NEW_APPLICANT)
     c->skills[2 + util_Random(3)] += 0x2a;
-  sprintf(buf, "----->PlayerID= %i PlayerName= %s", ai_Ids.nextObjectId, c->first);
+  sprintf(buf, "----->PlayerID= %i PlayerName= %s", ai_Ids.nextObjectId, c->firstName);
   return (unsigned short)idx;
 }
 /* 0x5085b0, a / the divisor of the town slot k, rounded */
@@ -8307,6 +8313,19 @@ CHARACTER **ai_SceneRef(const AICHAR *c) {
   none = 0;
   return orig != 0 ? &ai_CharScenes[orig - ai_Chars] : &none;
 }
+unsigned char ai_CharSelected[AI_MAX_CHARS];
+unsigned char *ai_SelectedRef(const AICHAR *c) {
+  static unsigned char none;
+  unsigned char *f;
+
+  if ((uintptr_t)c >= (uintptr_t)ai_Chars && (uintptr_t)c < (uintptr_t)(ai_Chars + AI_MAX_CHARS))
+    return &ai_CharSelected[c - ai_Chars];
+  f = cm_FighterSelected(c);
+  if (f != 0)
+    return f;
+  none = 0;
+  return &none;
+}
 int gm_QueryDepth_gxu7;        /* 0x7e3f38, the depth of the child stack */
 int f3gmt_NOffers_cnt;           /* 0x7e3f3c, the number of offers */
 AISTORE gm_Offers_xx7
@@ -8315,7 +8334,6 @@ AIOBJ *f3gmt_QueryChildStack
     [20488]; /* 0x8753e0, the child stack of gm_QueryNext (the child lists still to walk) */
 unsigned gm_KindObjs[732];          /* 0x889400 */
 int f3gmt_TreeRanks;                   /* 0x889f70 */
-AICHAR ai_Chars[AI_MAX_CHARS];               /* 0x770b80, the characters */
 GMPLAYERVIEW gm_PlayerViews[AI_PLAYER_RECORDS];
 int gm_ClassBuildingTbl[32];           /* 0x875360 */
 GMPOINT gm_TownInhabitants[GM_TOWNS][GM_YEAR_POINTS]; /* where ai_Towns kept them at +0x64 */

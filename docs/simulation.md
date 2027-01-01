@@ -85,7 +85,7 @@ shared logic never reads them, and netsum's `pos` covers the town only. A body's
 hand: netsum's character row holds them (`scene`, `queue`, `queue.acts`, `spot`, `hand`), and they are alike whatever
 each machine shows. The
 idle animation of a body in the shown interior plays in a slot of its own beside the body's, without root motion
-(`CHARACTER.idle`). The head a body shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.picture`.
+(`CHARACTER.idle`). The head a body shows is its own (`CHARACTER.portrait`); the shared portrait is `AICHAR.portrait`.
 
 What a shared body does inside a building (a building's or a room's scene, `ch_IsInterior`) takes no shared time, as
 on a machine that never loaded the scene; the machine that shows the building shows it (ch.c ch_PresQueue):

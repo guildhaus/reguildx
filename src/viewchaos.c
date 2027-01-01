@@ -161,7 +161,7 @@ static void vc_Panel(void) {
   case 1:
     if ((c = vc_OwnCharacter()) == 0)
       return;
-    ai_Chars[c->id].selected = 1;
+    AI_SELECTED(&ai_Chars[c->id]) = 1;
     sv_SelectedChrPtr = c;
     sv_PanelCartChar = (int)AI_SCENE(&ai_Chars[c->id]);
     ai_SelectedCount = 1;

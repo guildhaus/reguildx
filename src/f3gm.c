@@ -1492,8 +1492,8 @@ GMHEAD *gm_CharNameRecord(int id) {
   p = 0;
   i = 0;
   if (ai_Chars[id].professionTitle != 0 || !((float)ai_Chars[id].age < ai_Chars[id].adultAge)) {
-    if (ai_Chars[id].ownName[0] != 0 && ai_Chars[id].picture != -1) {
-      int v = ai_Chars[id].picture;
+    if (ai_Chars[id].ownName[0] != 0 && ai_Chars[id].portrait != -1) {
+      int v = ai_Chars[id].portrait;
 
       gm_OwnNameHeadLast = (gm_OwnNameHeadLast + 1) % 8;
       strcpy(gm_OwnNameHeadsTbl[gm_OwnNameHeadLast].name, ai_Chars[id].ownName);
@@ -1660,7 +1660,7 @@ int gm_HeadIconNumber(char *name) {
 void gm_ChooseHeadIcon(AICHAR *c) {
   if (c == 0)
     return;
-  c->picture = gm_RecordHeadIcon(c);
+  c->portrait = gm_RecordHeadIcon(c);
   gm_ShowHeadIcon(c);
 }
 
@@ -1750,7 +1750,7 @@ void gm_ShowHeadIcon(AICHAR *c) {
 int gm_Portrait(const AICHAR *c) {
   if (AI_SCENE(c) != 0 && AI_SCENE(c)->portrait != 0)
     return AI_SCENE(c)->portrait;
-  return c->picture;
+  return c->portrait;
 }
 /* 0x4fbb80, creates the model of the character c (its model, ch_Create with the model name of its head record)
    in the scene scene: at the dummy named dummy of the object group obj when there is one (in world
@@ -2090,7 +2090,7 @@ float gm_DailyCharacterStep(AICHAR *id) {
     if (mst != 0 && mst->owner != 0xffff &&
         ai_IsHuman(&ai_Chars[mst->owner])) {
       if (c->standing & AI_STANDING_ALCHEMIST) {
-        txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->first, c->family,
+        txt_Format(buf, TXT_NEV_DOMIZIL_ALCHIMIST_TOT, c->firstName, c->familyName,
                    c->age);
         he_Notice(ai_Chars[ai_BuildingOf(c->workplace)->owner].netId, -1, buf, 0, 0x60a,
                     "_NACHRICHTEN_DOMIZIL_05");

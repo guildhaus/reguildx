@@ -60,7 +60,7 @@ void snd_PlaySelectedClick(void) {
   int i;
 
   for (i = 0; i < 0x300; i++) {
-    if (ai_Chars[i].selected != 0) {
+    if (AI_SELECTED(&ai_Chars[i]) != 0) {
       snd_PlayWorkerClick(&ai_Chars[i]);
       return;
     }
@@ -92,7 +92,7 @@ void snd_PlayFavourComment(void) {
         snd_LoadVoiceBank("ARBEITER_KOMMENTARE_BEFEHL_HANDWERK.sbf", 0);
   for (i = 0; i < 0x20; i++) {
     c = ai_SceneCharsEntries[i];
-    if (c != 0 && c->selected != 0) {
+    if (c != 0 && AI_SELECTED(c) != 0) {
       if (c->sex == 0) {
         men++;
         m = c->id;

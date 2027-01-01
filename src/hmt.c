@@ -792,7 +792,7 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
   }
   c->familyId = 0x7fff;
   c->pregnancy = 0.0f;
-  c->generation = 0;
+  c->familyGeneration = 0;
   for (i = 0; i < 8; i++)
     c->relatives[i] = -1;
   c->residence = WORLD_REF_NONE;
@@ -813,21 +813,21 @@ void hmt_Create(int type, int unk, unsigned short v, AICHAR *c) {
     r = hmt_Find(hmt_Event, &kind);
   else
     r = hmt_Find(hmt_Person, &kind);
-  strcpy(c->first, r->vname);
-  strcpy(c->family, r->nname);
+  strcpy(c->firstName, r->vname);
+  strcpy(c->familyName, r->nname);
   if (type == 0x15) {
     if (ai_Clock.year > 0) {
       txt_Format(text, TXT_NEW_KAISER_NEU, c->id);
       he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_01");
     }
-    c->picture = hmt_RandomHeadIcon();
+    c->portrait = hmt_RandomHeadIcon();
     hmt_NextEvent();
   } else {
     if (ai_Clock.year > 0) {
       txt_Format(text, TXT_NEW_PAPST_NEU, c->id);
       he_NoticeAll(-1, -1, text, 0, 0x602, "_NACHRICHTEN_NEU_03");
     }
-    c->picture = hmt_RandomHeadIcon();
+    c->portrait = hmt_RandomHeadIcon();
     hmt_NextPerson();
   }
   c->kind = AICHAR_CITIZEN;

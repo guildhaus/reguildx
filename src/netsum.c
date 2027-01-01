@@ -316,11 +316,11 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "healthOffset", c->healthOffset);
   ns_Int(r, "deathYear", c->deathYear);
   ns_Hex(r, "ailments", c->ailments);
-  ns_Str(r, "first", c->first, sizeof(c->first));
-  ns_Str(r, "family", c->family, sizeof(c->family));
+  ns_Str(r, "first", c->firstName, sizeof(c->firstName));
+  ns_Str(r, "family", c->familyName, sizeof(c->familyName));
   ns_Uint(r, "familyId", c->familyId);
   ns_Int(r, "crestPicture", c->crestPicture);
-  ns_Uint(r, "generation", c->generation);
+  ns_Uint(r, "generation", c->familyGeneration);
   ns_Ints(r, "relatives", c->relatives, 8);
   ns_Float(r, "pregnancy", -1, c->pregnancy);
   ns_Bytes(r, "skills", c->skills, 5);
@@ -336,7 +336,7 @@ static void ns_CharRow(NSROW *r, const AICHAR *c) {
   ns_Int(r, "jobDays", c->jobDays);
   ns_PutList(r, "invFirst", "invObjects", "invAmount", "invBroken", &ns_CharObjs[c - ai_Chars]);
   ns_Uint(r, "jobKind", c->jobKind);
-  ns_Int(r, "picture", c->picture);
+  ns_Int(r, "picture", c->portrait);
   ns_Int(r, "apPerRoundShown", c->apPerRoundShown);
   ns_Int(r, "ap", c->actionPoints);
   /* the sums of its AP events (he_ApEvents): main_RundenBeginn adds their income to `ap` on every machine, and

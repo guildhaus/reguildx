@@ -4540,12 +4540,12 @@ void main_CreateStartCouple(void) {
       sv_PumpNet();
     mother = (AICHAR *)cm_GetSlotValue(h1);
     father = (AICHAR *)cm_GetSlotValue(h2);
-    strncpy(father->family, init_PlayerProfileData.familyName, 0x10);
+    strncpy(father->familyName, init_PlayerProfileData.familyName, 0x10);
     mother->familyId = a->familyId;
     mother->crestPicture = a->crestPicture;
     mother->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_FRAUENNAMEN_DEUTSCH + util_Random(0x70)];
-    d = mother->first;
+    d = mother->firstName;
     do {
       c = *t++;
       *d++ = c;
@@ -4555,7 +4555,7 @@ void main_CreateStartCouple(void) {
     father->crestPicture = a->crestPicture;
     father->relatives[3] = a->netId;
     t = txt_Ptrs[TXT_MAENNERNAMEN_DEUTSCH + util_Random(0xbf)];
-    d = father->first;
+    d = father->firstName;
     do {
       c = *t++;
       *d++ = c;
@@ -4568,7 +4568,7 @@ void main_CreateStartCouple(void) {
     mother->relatives[3] = a->netId;
     father->relatives[3] = a->netId;
     strcpy(a->ownName, init_PlayerProfileData.model);
-    a->picture = init_PlayerProfileData.modelId;
+    a->portrait = init_PlayerProfileData.modelId;
     cm_SendRelations(a->netId, father->netId, 0x7f, 0);
     cm_SendRelations(father->netId, a->netId, 0x7f, 0);
     cm_SendRelations(a->netId, mother->netId, 0x7f, 0);
