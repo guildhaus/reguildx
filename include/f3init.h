@@ -5,7 +5,7 @@
 #define F3INIT_H
 
 #include "f3init_types.h" /* INIT_PLAYER */
-#include "rd_types.h"     /* G15BK */
+#include "world.h"        /* BUILDSITE */
 #include "portable.h"     /* intptr_t: a text id or a string in one parameter */
 struct AIBLD;
 struct AIOBJ;
@@ -126,8 +126,6 @@ int init_SceneKey(int slot);          /* the slot's key: 0 the town, INIT_SCENE_
 int init_SceneSlot(int key);          /* this machine's slot of the key, -1 when it reserved none */
 extern struct SBSAMPLE *init_TownSounds[16];    /* 0x76fd80 */
 extern struct AIBLD *ai_pSceneBldg;          /* 0x76fdc0 */
-extern int ai_NSites;                      /* 0xf812e0 */
-extern G15BK ai_Bauplaetze[AI_SITES];          /* 0xf812e4 */
 extern int evt_NoGroup;                         /* 0x5f8430 */
 
 #endif

@@ -210,7 +210,7 @@ struct SBBANK;
    takes it for the start couple, 0x57bc30 is the default profile of the demo. Layout from those writers and
    from the registration message 0xc (0x4c46d0: short + 0xc, byte + 0xe, int + 0xf, sex + 0x13, faith + 0x14) */
 #include "f3init_types.h"
-#include "rd_types.h" /* G15BK, the building sites ai_Bauplaetze (rd.h cannot be included here) */
+#include "world.h" /* BUILDSITE, the building sites ai_BuildSites (rd.h cannot be included here) */
 #include "ls.h"
 #include "f3init.h"
 #include "ahm.h"
@@ -2521,12 +2521,13 @@ char init_CollectSiteObject(D3OBJECT *o, void *ctx) {
 
 /* 0x510770, merges the scene objects of one building site group ("bk_BRUNNEN" .. "bk_STATUEN", the names of the
    caller 0x510ad0): the objects whose name contains the site name are collected (init_CollectSiteObject); a
-   site name of its own ("bk_" / "!bk_" prefix) is recorded in the building sites ai_Bauplaetze with the
+   site name of its own ("bk_" / "!bk_" prefix) is recorded in the building sites ai_BuildSites with the
    bounding box of the 8 corners of its first object (min at +0x40, max at +0x50) unless it is known already;
    then every collected object is replaced by ONE object spawned from the loaded site scene (d3_SpawnObject
    type 2, named like the site) that takes over its parent, position, rotation and children, and the old
    objects are disposed. The site name is the collector key. */
-/* 0x510770, adopts the site scene named name: adds a bk_ site's bounds to ai_Bauplaetze, then re-spawns the scene's objects */
+/* 0x510770, adopts the site scene named name: adds a bk_ site's bounds to ai_BuildSites, then re-spawns the scene's
+   objects */
 void init_LoadSiteScene(char *name) {
   INIT_SITELIST list;
   D3MATRIX cam;
@@ -2540,35 +2541,35 @@ void init_LoadSiteScene(char *name) {
   if (list.n != 0) {
     o = list.obj[0];
     if (strnicmp(name, "bk_", 3) == 0 || strnicmp(name, "!bk_", 4) == 0) {
-      for (i = 0; i < ai_NSites; i++) {
-        if (strcmpi(name, ai_Bauplaetze[i].name) == 0)
+      for (i = 0; i < ai_BuildSiteCount; i++) {
+        if (strcmpi(name, ai_BuildSites[i].name) == 0)
           break;
       }
-      if (i >= ai_NSites) {
+      if (i >= ai_BuildSiteCount) {
         d3_MatIdentity(&cam);
         box = o->info->mesh->GetBox(o, o->info, &cam);
-        strcpy(ai_Bauplaetze[ai_NSites].name, name);
-        ai_Bauplaetze[ai_NSites].x0 = box[0].x;
-        ai_Bauplaetze[ai_NSites].y0 = box[0].y;
-        ai_Bauplaetze[ai_NSites].z0 = box[0].z;
-        ai_Bauplaetze[ai_NSites].x1 = box[0].x;
-        ai_Bauplaetze[ai_NSites].y1 = box[0].y;
-        ai_Bauplaetze[ai_NSites].z1 = box[0].z;
+        strcpy(ai_BuildSites[ai_BuildSiteCount].name, name);
+        ai_BuildSites[ai_BuildSiteCount].min.x = box[0].x;
+        ai_BuildSites[ai_BuildSiteCount].min.y = box[0].y;
+        ai_BuildSites[ai_BuildSiteCount].min.z = box[0].z;
+        ai_BuildSites[ai_BuildSiteCount].max.x = box[0].x;
+        ai_BuildSites[ai_BuildSiteCount].max.y = box[0].y;
+        ai_BuildSites[ai_BuildSiteCount].max.z = box[0].z;
         for (i = 1; i < 8; i++) {
-          ai_Bauplaetze[ai_NSites].x0 =
-              min(box[i].x, ai_Bauplaetze[ai_NSites].x0);
-          ai_Bauplaetze[ai_NSites].y0 =
-              min(box[i].y, ai_Bauplaetze[ai_NSites].y0);
-          ai_Bauplaetze[ai_NSites].z0 =
-              min(box[i].z, ai_Bauplaetze[ai_NSites].z0);
-          ai_Bauplaetze[ai_NSites].x1 =
-              max(box[i].x, ai_Bauplaetze[ai_NSites].x1);
-          ai_Bauplaetze[ai_NSites].y1 =
-              max(box[i].y, ai_Bauplaetze[ai_NSites].y1);
-          ai_Bauplaetze[ai_NSites].z1 =
-              max(box[i].z, ai_Bauplaetze[ai_NSites].z1);
+          ai_BuildSites[ai_BuildSiteCount].min.x =
+              min(box[i].x, ai_BuildSites[ai_BuildSiteCount].min.x);
+          ai_BuildSites[ai_BuildSiteCount].min.y =
+              min(box[i].y, ai_BuildSites[ai_BuildSiteCount].min.y);
+          ai_BuildSites[ai_BuildSiteCount].min.z =
+              min(box[i].z, ai_BuildSites[ai_BuildSiteCount].min.z);
+          ai_BuildSites[ai_BuildSiteCount].max.x =
+              max(box[i].x, ai_BuildSites[ai_BuildSiteCount].max.x);
+          ai_BuildSites[ai_BuildSiteCount].max.y =
+              max(box[i].y, ai_BuildSites[ai_BuildSiteCount].max.y);
+          ai_BuildSites[ai_BuildSiteCount].max.z =
+              max(box[i].z, ai_BuildSites[ai_BuildSiteCount].max.z);
         }
-        ai_NSites++;
+        ai_BuildSiteCount++;
       }
     }
     for (i = 0; i < list.n; i++) {

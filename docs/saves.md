@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10077: the original's 0x1005a with a character's
+0x10078: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -17,27 +17,26 @@ reason); a network game's host save that a machine cannot load is refused so too
 
 ## The walk of the World
 
-A global of the World that Zig owns is written as a block of the walk (src/zig/world/save.zig, ls.c
-`world_SaveTables`): its C name, its record's size and its count, then its records' bytes, each its layout with what
-is no state zero as netsum's reflection sees it (a `pad…` field, the gaps, a union's variants other than the one its
-record's `netsumVariant` names). A pool's records are written in their slots with their generations, the free ones
-too; what a record holds of one machine's own (a cart's job, a slot of the events; a character's job, which may name
-a record of a kind each machine keeps in its own slots, is written as its id) is written as every machine has it
-(ls.c `ls_FixSavedObject`, `ls_FixSavedChar`). A load reads the blocks in the order
-they were written (ls.c `world_LoadTables`) and takes the bytes as they are; a block whose name, size or count is
-not this build's global fails the load, which is traced ("load: ... the save's ..."). The walked globals, each group
-at its place in the save (ls.c `LS_CRIMES` and the other lists): the objects, with the order of the lists that hold
-them after them (`ls_ObjectOrder`), the buildings with the forests' plant maps, the graveyards, the alchemists'
-records and the id counters (`ai_Ids`), the characters, the player records, the markets and the towns (their yearly
-inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the
-laws' current values (`gv_Decisions`, written by hand), the opinions, the statistics, the events' shared kinds (the
-other kinds' records after them, by hand) with the AP events, the party records, the
-history's lists, the weather and the wind, the cannons' effects, the bodies and their actions (below), the
-missions, the production settings, the alchemist candidates' walk and the historical characters' state (`hmt_*`),
-the carts' routes, then the town's walk map as its last build made it, written by hand (ls.c `ls_WriteTownGround`:
-its cells a side, origin, cell size, heights and ground types), which the load puts over its own build
-(`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its records read field by field, as the original
-wrote them.
+A global of the World that Zig owns is written as a block of the walk (src/zig/world/save.zig, ls.c `world_SaveTables`):
+its C name, its record's size and its count, then its records' bytes, each its layout with what is no state zero as
+netsum's reflection sees it (a `pad…` field, the gaps, a union's variants other than the one its record's
+`netsumVariant` names). A pool's records are written in their slots with their generations, the free ones too; what a
+record holds of one machine's own (a cart's job, a slot of the events; a character's job, which may name a record of a
+kind each machine keeps in its own slots, is written as its id) is written as every machine has it (ls.c
+`ls_FixSavedObject`, `ls_FixSavedChar`). A load reads the blocks in the order they were written (ls.c
+`world_LoadTables`) and takes the bytes as they are; a block whose name, size or count is not this build's global fails
+the load, which is traced ("load: ... the save's ..."). The walked globals, each group at its place in the save (ls.c
+`LS_CRIMES` and the other lists): the objects, with the order of the lists that hold them after them (`ls_ObjectOrder`),
+the buildings with the forests' plant maps, the graveyards, the alchemists' records and the id counters (`ai_Ids`) and
+the building sites (`ai_BuildSites`), the characters, the player records, the markets and the towns (their yearly
+inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the laws'
+current values (`gv_Decisions`, written by hand), the opinions, the statistics, the events' shared kinds (the other
+kinds' records after them, by hand) with the AP events, the party records, the history's lists, the weather and the
+wind, the cannons' effects, the bodies and their actions (below), the missions, the production settings, the alchemist
+candidates' walk and the historical characters' state (`hmt_*`), the carts' routes, then the town's walk map as its last
+build made it, written by hand (ls.c `ls_WriteTownGround`: its cells a side, origin, cell size, heights and ground
+types), which the load puts over its own build (`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its
+records read field by field, as the original wrote them.
 
 The bodies (`ch_Bodies`), the actions (`ch_Queue`) and the walks' paths (`ch_WalkPaths`, which a walk searched at its
 start alone) are walked in their slots with their generations (ls.c `ls_WriteBodies`): the bodies of the characters, of

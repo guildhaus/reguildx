@@ -24,10 +24,6 @@
 #include "worldguard.h"
 
 G15ROAD rd_Road;                             /* 0xf81300 */
-WORLD_BEGIN
-int ai_NSites;   /* 0xf812e0, the number of building sites */
-G15BK ai_Bauplaetze[AI_SITES]; /* 0xf812e4, the building sites */
-WORLD_END
 
 /* 0x4bcc20, lays a road from the building site of object obj (name: 0x58f640) to the next road (marks its cells
    as ground type "EINFACHER_WEG" on the town map, around each cell before 0x780). The parenthesized corner
@@ -36,7 +32,7 @@ WORLD_END
 
 int rd_BuildRoad(struct D3OBJECT *obj, int name) {
   G15BKFIND f;
-  G15BK *bk;
+  BUILDSITE *bk;
   D3VECTOR4 v;
   float ax, az, bx, bz;
   float dx, dz;
@@ -86,13 +82,13 @@ int rd_BuildRoad(struct D3OBJECT *obj, int name) {
     d3sm_Destroy(rd_Road.grid);
     return 0;
   }
-  v.x = (rd_Road.map->scale + bk->x0);
-  v.y = (bk->y0);
-  v.z = (rd_Road.map->negScale + bk->z0);
+  v.x = (rd_Road.map->scale + bk->min.x);
+  v.y = (bk->min.y);
+  v.z = (rd_Road.map->negScale + bk->min.z);
   rd_WorldToCell(&ax, &az, &v.v, f.found, &rd_Road);
-  v.x = (bk->x1 - rd_Road.map->scale);
-  v.y = (bk->y0);
-  v.z = (rd_Road.map->negScale + bk->z0);
+  v.x = (bk->max.x - rd_Road.map->scale);
+  v.y = (bk->min.y);
+  v.z = (rd_Road.map->negScale + bk->min.z);
   rd_WorldToCell(&bx, &bz, &v.v, f.found, &rd_Road);
   if (!rd_PathToRoad(&rd_Road, (int)ax, (int)az, -1, -1)) {
     d3sm_Destroy(rd_Road.grid);
@@ -245,10 +241,10 @@ void rd_AddBauplaetze(G15ROAD *r) {
 }
 /* 0x4bd500, marks the area of building site name (its four corners, 0x4bd760). @original the parenthesized
    corner copies (likely a macro's expansion) are what makes VC6 copy them through the FPU (fld/fstp, the last
-   store sunk past the call's pushes); plain `v[0] = bk->x0` copies with integer moves. */
+   store sunk past the call's pushes); plain `v[0] = bk->min.x` copies with integer moves. */
 
 void rd_AllBauplatzToSupermap(G15ROAD *r, D3OBJECT *site) {
-  G15BK *bk;
+  BUILDSITE *bk;
   D3VECTOR4 v;
   float c[8];
   char buf[0x40];
@@ -259,21 +255,21 @@ void rd_AllBauplatzToSupermap(G15ROAD *r, D3OBJECT *site) {
             site->name);
     return;
   }
-  v.x = (bk->x0);
-  v.y = (bk->y0);
-  v.z = (bk->z0);
+  v.x = (bk->min.x);
+  v.y = (bk->min.y);
+  v.z = (bk->min.z);
   rd_WorldToCell(&c[0], &c[1], &v.v, site, r);
-  v.x = (bk->x1);
-  v.y = (bk->y0);
-  v.z = (bk->z0);
+  v.x = (bk->max.x);
+  v.y = (bk->min.y);
+  v.z = (bk->min.z);
   rd_WorldToCell(&c[2], &c[3], &v.v, site, r);
-  v.x = (bk->x1);
-  v.y = (bk->y0);
-  v.z = (bk->z1);
+  v.x = (bk->max.x);
+  v.y = (bk->min.y);
+  v.z = (bk->max.z);
   rd_WorldToCell(&c[4], &c[5], &v.v, site, r);
-  v.x = (bk->x0);
-  v.y = (bk->y0);
-  v.z = (bk->z1);
+  v.x = (bk->min.x);
+  v.y = (bk->min.y);
+  v.z = (bk->max.z);
   rd_WorldToCell(&c[6], &c[7], &v.v, site, r);
   rd_FillQuad(r, c, 0xff, 0);
 }
@@ -296,13 +292,13 @@ char rd_FindSiteCB(D3OBJECT *obj, void *ctx) {
 }
 /* 0x4bd6a0, the building site named name, 0 if unknown */
 
-G15BK *rd_GetBKSize(char *name) {
+BUILDSITE *rd_GetBKSize(char *name) {
   int i;
   char buf[0x40];
 
-  for (i = 0; i < ai_NSites; i++) {
-    if (strcmpi(name, ai_Bauplaetze[i].name) == 0)
-      return &ai_Bauplaetze[i];
+  for (i = 0; i < ai_BuildSiteCount; i++) {
+    if (strcmpi(name, ai_BuildSites[i].name) == 0)
+      return &ai_BuildSites[i];
   }
   sprintf(buf, "rd_GetBKSize(): Unbekannter Bauplatz '%s'", name);
   return 0;

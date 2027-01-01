@@ -61,6 +61,7 @@ pub const body = @import("body.zig");
 pub const Body = body.Body;
 pub const anim_clock = @import("anim_clock.zig");
 pub const ap_event = @import("ap_event.zig");
+pub const site = @import("site.zig");
 /// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
 
@@ -119,6 +120,8 @@ pub const globals = [_]Global{
     // the netId of the player whose mission is done and whose choice of the next the game waits for
     .{ .c_name = "ai_MissionPartner", .T = i32, .initial = &mission.no_partner },
     .{ .c_name = "he_ApEvents", .T = [ap_event.count]ap_event.ApEvent },
+    .{ .c_name = "ai_BuildSiteCount", .T = i32 },
+    .{ .c_name = "ai_BuildSites", .T = [site.count]site.BuildSite },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

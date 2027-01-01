@@ -65,7 +65,7 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "ord.c", "simulation: the characters' order handlers" },
     .{ "ordgrid.c", "simulation: the crime grid's counts" },
     .{ "rd.c", "simulation: the vegetation map and roads" },
-    .{ "rdroad.c", "simulation: the roads and building sites; defines ai_NSites, ai_Bauplaetze" },
+    .{ "rdroad.c", "simulation: the roads and building sites" },
     .{ "rmsg.c", "simulation: the AI's message callbacks" },
     .{ "rt.c", "mixed: the carts' routes and their dialogs" },
     .{ "shot.c", "simulation: the wind and the cannon balls" },

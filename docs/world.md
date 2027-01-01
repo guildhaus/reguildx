@@ -161,8 +161,9 @@ The rules:
   netsum: `setting.*` in `bld`.
 - `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
   netsum: no.
-- `ai_NSites`, `ai_Bauplaetze` (the building sites, G15BK x 16, `AI_SITES`): World. In rdroad.c; save:
-  `ls_WriteBuildings`; netsum: no.
+- `ai_BuildSiteCount`, `ai_BuildSites` (BUILDSITE x 16, the town's building sites, recorded as the town's start loads
+  their scenes, f3init.c `init_LoadSiteScene`): World. In src/zig/world/site.zig, world.zig; save: the walk, after the
+  buildings (a city file's field by field); netsum: `buildSites`, `buildSiteBoxes` in `glob`.
 - `cm_FightStores` (CMFIGHT x 9: the slots' fights and the idle store, their fighter copies, their members' orders,
   the flags' holders and the laid bombs), `cm_FightOutcomes` (CMOUTCOME x 96, by the party's record): World. In
   src/zig/world/fight.zig; save: the walk, in `RGXSTAT3` (no save holds a running fight, but an ended fight's

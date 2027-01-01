@@ -35,7 +35,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_W(p, sz)                                                            \
   if (vfs_fwrite((p), (sz), 1, f) <= 0)                                        \
     return 0;
-#include "rd_types.h" /* G15BK */
+#include "world.h" /* BUILDSITE */
 
 #define LS_R(p, sz)                                                            \
   if (ls_Read((p), (sz), 1, f) == 0)                                           \
@@ -61,6 +61,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_BUILDINGS                                                           \
   "ai_Buildings gm_PlantMaps gv_Yards gv_Entries gv_Graves ahm_Alchemists "  \
   "ai_Ids"
+#define LS_SITES "ai_BuildSiteCount ai_BuildSites"
 #define LS_ROUTES "rt_Routes"
 #define LS_BODIES "ch_Bodies ch_Queue ch_WalkPaths"
 #define LS_PARTIES "cm_Parties"
@@ -516,25 +517,11 @@ static int ls_WriteObjects(VFSFILE *f) {
 }
 /* 0x519d20, the buildings and what their types keep in tables of their own, the forests' plant maps, the
    graveyards and the alchemists' records, and the id counters, the plants' with them (LS_BUILDINGS); then the
-   building sites (ai_NSites, then ai_Bauplaetze's name, minimum and maximum corner). Returns 1, 0 when a write
-   fails */
+   building sites (LS_SITES). Returns 1, 0 when a write fails */
 
 static int ls_IsBank(const AIBLD *b) { return ai_BldProtos[b->type].kind == gt_GELDLEIHE; }
 
-int ls_WriteBuildings(VFSFILE *f) {
-  int i;
-
-  if (world_SaveTables(f, LS_BUILDINGS) == 0)
-    return 0;
-  LS_W(&ai_NSites, 4)
-  /* the original resized the sites' block here to the size it has: a save leaves the World as it is */
-  for (i = 0; i < ai_NSites; i++) {
-    LS_W(ai_Bauplaetze[i].name, 0x40)
-    LS_W(&ai_Bauplaetze[i].x0, 0x10)
-    LS_W(&ai_Bauplaetze[i].x1, 0x10)
-  }
-  return 1;
-}
+int ls_WriteBuildings(VFSFILE *f) { return world_SaveTables(f, LS_BUILDINGS " " LS_SITES); }
 /* the port's: the odds of the dice and poker games (GMPLAYERVIEW.duelBias, tavernChance, pokerChance) are the player's
    own machine's, which only sets them (main.c, the day's start, to these); a load without the local trailer takes
    these, with it the machine's */
@@ -2517,35 +2504,44 @@ void ls_ClearObjectFlag(D3OBJECT *o) {
 }
 /* 0x51d550, reads the buildings (after gm_ClearBuildings cleared them): a save's walked blocks (LS_BUILDINGS), a
    city file's records field by field (ls_ReadCityBuildings); a building shows no smoke until its effect starts
-   again; then the building sites ai_Bauplaetze (ai_NSites records). Returns 1, 0 when a read fails. */
+   again; then the building sites: a save's walked blocks (LS_SITES), a city file's count and records, each the name
+   and the corners with a word after each (ls_ReadCitySites). Returns 1, 0 when a read fails. */
 
 static int ls_ReadCityBuildings(VFSFILE *f);
 
-int ls_ReadBuildings(VFSFILE *f) {
-  int k, i;
+static int ls_ReadCitySites(VFSFILE *f) {
+  const int most = (int)(sizeof(ai_BuildSites) / sizeof(ai_BuildSites[0]));
+  float corner[4];
+  int i;
 
-  gm_ClearBuildings();
-  if (ls_Version < LS_VERSION) {
-    if (ls_ReadCityBuildings(f) == 0)
-      return 0;
-  } else {
-    if (world_LoadTables(f, LS_BUILDINGS) == 0)
-      return 0;
-    veg_ForgetModels();
-    for (k = 0; k < AI_MAX_BUILDINGS; k++)
-      if (ai_Buildings[k].type != 0)
-        AI_BLD_VIEW(&ai_Buildings[k])->smokeEffect = -1;
-  }
-  LS_R(&ai_NSites, 4)
-  if (ai_NSites < 0 || ai_NSites > AI_SITES) {
-    netsum_Trace("load: %d building sites, a town has at most %d", ai_NSites, AI_SITES);
+  memset(ai_BuildSites, 0, sizeof(ai_BuildSites));
+  LS_R(&ai_BuildSiteCount, 4)
+  if (ai_BuildSiteCount < 0 || ai_BuildSiteCount > most) {
+    netsum_Trace("load: %d building sites, a town has at most %d", ai_BuildSiteCount, most);
     return 0;
   }
-  for (i = 0; i < ai_NSites; i++) {
-    LS_R(ai_Bauplaetze[i].name, 0x40)
-    LS_R(&ai_Bauplaetze[i].x0, 0x10)
-    LS_R(&ai_Bauplaetze[i].x1, 0x10)
+  for (i = 0; i < ai_BuildSiteCount; i++) {
+    LS_R(ai_BuildSites[i].name, sizeof(ai_BuildSites[i].name))
+    LS_R(corner, sizeof(corner))
+    memcpy(&ai_BuildSites[i].min, corner, sizeof(ai_BuildSites[i].min));
+    LS_R(corner, sizeof(corner))
+    memcpy(&ai_BuildSites[i].max, corner, sizeof(ai_BuildSites[i].max));
   }
+  return 1;
+}
+
+int ls_ReadBuildings(VFSFILE *f) {
+  int k;
+
+  gm_ClearBuildings();
+  if (ls_Version < LS_VERSION)
+    return ls_ReadCityBuildings(f) && ls_ReadCitySites(f);
+  if (world_LoadTables(f, LS_BUILDINGS " " LS_SITES) == 0)
+    return 0;
+  veg_ForgetModels();
+  for (k = 0; k < AI_MAX_BUILDINGS; k++)
+    if (ai_Buildings[k].type != 0)
+      AI_BLD_VIEW(&ai_Buildings[k])->smokeEffect = -1;
   return 1;
 }
 /* a city file's buildings: for each of n AIBLD records the fields (treatment above 4 is reset to 2; the round sums

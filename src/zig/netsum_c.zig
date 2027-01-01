@@ -182,6 +182,9 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("ai_CharCount"), .prefix = "charCount" },
     // the AP events in their slots (the characters' rows sum them)
     .{ .global = world.global("he_ApEvents"), .prefix = "apEvents", .hashed = true },
+    // the town's building sites, recorded as its start loads their scenes (f3init.c init_LoadSiteScene)
+    .{ .global = world.global("ai_BuildSiteCount"), .prefix = "buildSites" },
+    .{ .global = world.global("ai_BuildSites"), .prefix = "buildSiteBoxes", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

@@ -26,7 +26,7 @@ typedef struct
   char pad45;
 } G15TREE;
 
-#include "rd_types.h" /* G15BK, PLANT */
+#include "world.h" /* BUILDSITE, PLANT */
 
 typedef struct G15ROAD { /* 0x1020 bytes, rd_Road */
   struct D3FLMAP *map;   /* 0x00, the town's terrain map (d3_Scenes_afa5[0].map) */
@@ -117,7 +117,7 @@ int rd_PathToRoad(G15ROAD *r, int x, int z, int tx, int tz);
 void rd_AddBauplaetze(G15ROAD *r);
 void rd_AllBauplatzToSupermap(G15ROAD *r, struct D3OBJECT *site);
 char rd_FindSiteCB(struct D3OBJECT *obj, void *ctx);
-G15BK *rd_GetBKSize(char *name);
+BUILDSITE *rd_GetBKSize(char *name);
 void rd_WorldToCell(float *x, float *z, const struct D3VECTOR *v,
                     struct D3OBJECT *obj, G15ROAD *r);
 void rd_FillQuad(G15ROAD *r, float *c, unsigned char v, int t);
