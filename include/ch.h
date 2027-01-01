@@ -102,12 +102,15 @@ void ch_TakeAnims(void);
 void ch_MarkClocks(int on);
 /* the first shared body whose place the shared code keeps and whose engine object does not stand at its place and
    angles, with the matrix the engine builds of them and no offset, else 0: the root motion moves the body as the
-   engine moved the object, and the shared code reads the object there (cachecheck.c) */
+   engine moved the object, and the engine's functions the shared code calls on the object (d3_YawTo,
+   d3_PointToWorld) read its transform (cachecheck.c) */
 const CHARACTER *ch_ModelApart(void);
 /* the body's place and angles as the running code reads them: the body's where the shared code keeps them (the town,
    a fight), else its engine object's */
 D3VECTOR *ch_Pos(const CHARACTER *ch);
 D3VECTOR *ch_Rot(const CHARACTER *ch);
+/* the rotation of the body's angles, as ch_Rot reads them: where they are the body's, as the engine builds it */
+void ch_BodyMatrix(const CHARACTER *ch, D3MATRIX *m);
 /* the scene slot of the body's scene key on this machine (ch_SceneSlot) */
 D3SCENE *ch_Scene(const CHARACTER *ch);
 void ch_SetScene(CHARACTER *ch, D3SCENE *scene);

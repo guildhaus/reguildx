@@ -2112,7 +2112,7 @@ int ai_CartAtBuilding(AIBLD *bld, AIOBJ *cart) {
   obj = AI_BLD_VIEW(bld)->object;
   if (obj != 0) {
     d3_PointToWorld(obj, &obj->pos, &v.v);
-    if (d3_VecEqual(&CH_OBJ(rec)->pos, &v.v, 1350.0f) != 0) {
+    if (d3_VecEqual(ch_Pos(rec), &v.v, 1350.0f) != 0) {
       if (CH_ACTIONS(rec) == 0)
         return 1;
     }

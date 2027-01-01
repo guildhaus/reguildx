@@ -164,7 +164,6 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
   CHARACTER *ch = ch_ActBody(a);
   int n, r;
   float speed, f, dx, dy, dz;
-  D3OBJECT *o;
   CHARACTER *others[16];
 
   /* the port's: a fight's body (flag 0x8000) too, which walks on every machine where the original's fight was the
@@ -190,10 +189,9 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
           ch_Puppet(ch)->slot->stopped = 0;
           ch_Puppet(ch)->slot->stopAtPos = 1;
           ch_Puppet(ch)->slot->finished = 0;
-          o = CH_OBJ(ch_ActBody(a));
-          dx = o->pos.x - a->walk.end.x;
-          dy = o->pos.y - a->walk.end.y;
-          dz = o->pos.z - a->walk.end.z;
+          dx = ch_Pos(ch)->x - a->walk.end.x;
+          dy = ch_Pos(ch)->y - a->walk.end.y;
+          dz = ch_Pos(ch)->z - a->walk.end.z;
           f = (float)sqrt(dx * dx + dy * dy + dz * dz);
           a->walk.dist = f;
         }
@@ -237,10 +235,9 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
           ch_Puppet(ch)->slot->stopPos.x = a->walk.end.x;
           ch_Puppet(ch)->slot->stopPos.y = a->walk.end.y;
           ch_Puppet(ch)->slot->stopPos.z = a->walk.end.z;
-          o = CH_OBJ(ch_ActBody(a));
-          dx = o->pos.x - a->walk.end.x;
-          dy = o->pos.y - a->walk.end.y;
-          dz = o->pos.z - a->walk.end.z;
+          dx = ch_Pos(ch)->x - a->walk.end.x;
+          dy = ch_Pos(ch)->y - a->walk.end.y;
+          dz = ch_Pos(ch)->z - a->walk.end.z;
           a->walk.angle = -1.0f;
           f = (float)sqrt(dx * dx + dy * dy + dz * dz);
           a->walk.dist = f;
@@ -266,10 +263,9 @@ int ch_NextWaypoint(CHACTION *a, D3SM *h) {
     a->walk.end.y += ch_PathOffset.y;
     a->walk.end.z += ch_PathOffset.z;
     a->walk.angle = d3_YawTo(CH_OBJ(ch), d3_WorldVec(&a->walk.end));
-    o = CH_OBJ(ch_ActBody(a));
-    dx = o->pos.x - a->walk.end.x;
-    dy = o->pos.y - a->walk.end.y;
-    dz = o->pos.z - a->walk.end.z;
+    dx = ch_Pos(ch)->x - a->walk.end.x;
+    dy = ch_Pos(ch)->y - a->walk.end.y;
+    dz = ch_Pos(ch)->z - a->walk.end.z;
     f = (float)sqrt(dx * dx + dy * dy + dz * dz);
     a->walk.dist = f;
     if (ch_Puppet(ch)->slot) {
@@ -315,7 +311,7 @@ void ch_WalkRotate(CHACTION *a) {
   if (a->walk.angle < 0.0f) {
     o = CH_OBJ(ch);
     ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
-    rot = o->rotation.y;
+    rot = ch_Rot(ch)->y;
     a->walk.angle = ang;
     if (!(ang <= 0.04 && ang >= -0.04)) {
       step = (ch_Time - ch_LastUpdate) / 1.1f;
@@ -337,19 +333,19 @@ void ch_WalkRotate(CHACTION *a) {
       r = (float)fmod(r, 6.2831855f);
       if (r < 0.0)
         r += 6.2831855f;
-      if (r < ang + o->rotation.y) {
-        r = ang + o->rotation.y;
+      if (r < ang + ch_Rot(ch)->y) {
+        r = ang + ch_Rot(ch)->y;
         a->walk.angle = 0.0f;
       }
     } else {
-      r = ang + o->rotation.y;
+      r = ang + ch_Rot(ch)->y;
       a->walk.angle = 0.0f;
     }
-    ch_TurnBodyXYZ(ch, o->rotation.x, r, o->rotation.z);
+    ch_TurnBodyXYZ(ch, ch_Rot(ch)->x, r, ch_Rot(ch)->z);
   } else if (a->walk.angle > 0.0f) {
     o = CH_OBJ(ch);
     ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
-    rot = o->rotation.y;
+    rot = ch_Rot(ch)->y;
     a->walk.angle = ang;
     if (!(ang <= 0.04 && ang >= -0.04)) {
       step = (ch_Time - ch_LastUpdate) / 1.1f;
@@ -371,20 +367,19 @@ void ch_WalkRotate(CHACTION *a) {
       r = (float)fmod(r, 6.2831855f);
       if (r < 0.0)
         r += 6.2831855f;
-      if (r > ang + o->rotation.y) {
-        r = ang + o->rotation.y;
+      if (r > ang + ch_Rot(ch)->y) {
+        r = ang + ch_Rot(ch)->y;
         a->walk.angle = 0.0f;
       }
     } else {
-      r = ang + o->rotation.y;
+      r = ang + ch_Rot(ch)->y;
       a->walk.angle = 0.0f;
     }
-    ch_TurnBodyXYZ(ch, o->rotation.x, r, o->rotation.z);
+    ch_TurnBodyXYZ(ch, ch_Rot(ch)->x, r, ch_Rot(ch)->z);
   } else {
-    o = CH_OBJ(ch);
-    p.x = o->pos.x;
-    p.y = o->pos.y;
-    p.z = o->pos.z;
+    p.x = ch_Pos(ch)->x;
+    p.y = ch_Pos(ch)->y;
+    p.z = ch_Pos(ch)->z;
     d.x = p.x - a->walk.end.x;
     d.y = p.y - a->walk.end.y;
     d.z = p.z - a->walk.end.z;
@@ -725,10 +720,9 @@ next:
         }
         d3sm_GetVertex(h, pts[a->walk.cur].x, pts[a->walk.cur].z, d3_WorldVec(&a->walk.end));
         a->walk.angle = d3_YawTo(CH_OBJ(ch), d3_WorldVec(&a->walk.end));
-        o = CH_OBJ(ch_ActBody(a));
-        dx = o->pos.x - a->walk.end.x;
-        dy = o->pos.y - a->walk.end.y;
-        dz = o->pos.z - a->walk.end.z;
+        dx = ch_Pos(ch)->x - a->walk.end.x;
+        dy = ch_Pos(ch)->y - a->walk.end.y;
+        dz = ch_Pos(ch)->z - a->walk.end.z;
         f = (float)sqrt(dx * dx + dy * dy + dz * dz);
         a->walk.dist = f;
         if (ch_Puppet(ch)->slot) {
@@ -761,7 +755,7 @@ next:
     if (a->walk.angle < 0.0f) {
         o = CH_OBJ(ch_ActBody(a));
         ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
-        rot = o->rotation.y;
+        rot = ch_Rot(ch)->y;
         a->walk.angle = ang;
         if (!(ang <= 0.04 && ang >= -0.04)) {
             step = (ch_Time - ch_LastUpdate) / 1.1f;
@@ -782,20 +776,20 @@ next:
             r = (float)fmod(r, 6.2831855f);
             if (r < 0.0)
                 r += 6.2831855f;
-            if (r < ang + o->rotation.y)
-                r = ang + o->rotation.y;
+            if (r < ang + ch_Rot(ch)->y)
+                r = ang + ch_Rot(ch)->y;
         } else {
-            r = ang + o->rotation.y;
+            r = ang + ch_Rot(ch)->y;
             a->walk.angle = 0.0f;
         }
-        ch_TurnBodyXYZ(ch, o->rotation.x, r, o->rotation.z);
+        ch_TurnBodyXYZ(ch, ch_Rot(ch)->x, r, ch_Rot(ch)->z);
     } else if (a->walk.angle > 0.0f) {
         o = CH_OBJ(ch_ActBody(a));
         ang = d3_YawTo(o, d3_WorldVec(&a->walk.end));
-        rot = o->rotation.y;
+        rot = ch_Rot(ch)->y;
         a->walk.angle = ang;
         if (ang <= 0.04 && ang >= -0.04) {
-            r = ang + o->rotation.y;
+            r = ang + ch_Rot(ch)->y;
             a->walk.angle = 0.0f;
         } else {
             step = (ch_Time - ch_LastUpdate) / 1.1f;
@@ -816,15 +810,14 @@ next:
             r = (float)fmod(r, 6.2831855f);
             if (r < 0.0)
                 r += 6.2831855f;
-            if (r > ang + o->rotation.y)
-                r = ang + o->rotation.y;
+            if (r > ang + ch_Rot(ch)->y)
+                r = ang + ch_Rot(ch)->y;
         }
-        ch_TurnBodyXYZ(ch, o->rotation.x, r, o->rotation.z);
+        ch_TurnBodyXYZ(ch, ch_Rot(ch)->x, r, ch_Rot(ch)->z);
     } else {
-        o = CH_OBJ(ch_ActBody(a));
-        p.x = o->pos.x;
-        p.y = o->pos.y;
-        p.z = o->pos.z;
+        p.x = ch_Pos(ch)->x;
+        p.y = ch_Pos(ch)->y;
+        p.z = ch_Pos(ch)->z;
         d.x = p.x - a->walk.end.x;
         d.y = p.y - a->walk.end.y;
         d.z = p.z - a->walk.end.z;

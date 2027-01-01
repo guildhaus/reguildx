@@ -733,12 +733,11 @@ HEEVENT *he_FindNearestSpying(AICHAR *per, AICHAR *agent, int skip) {
   found = 0;
   if (AI_SCENE(agent) == 0)
     return 0;
-  body = CH_OBJ(AI_SCENE(agent));
   /* @original: the position copies go through the FPU (fld / fstp), here and into diff before the
      subtracts; VC6 copies a parenthesised float member that way, a plain one through an integer register */
-  here.x = (body->pos.x);
-  here.y = (body->pos.y);
-  here.z = (body->pos.z);
+  here.x = (ch_Pos(AI_SCENE(agent))->x);
+  here.y = (ch_Pos(AI_SCENE(agent))->y);
+  here.z = (ch_Pos(AI_SCENE(agent))->z);
   he_FindEvent(1, 0, HE_SPIONAGE);
   for (ev = he_FindEvent(1, 0, HE_SPIONAGE); ev != 0; ev = he_NextEvent()) {
     if (ev->stage == -1 || ev->stage == -2 || skip == ev->id)

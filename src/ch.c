@@ -776,16 +776,16 @@ int ch_MoveToScene(CHARACTER *ch, D3SCENE *scene) {
 CHTRANSPORT *ch_AttachTransport(CHARACTER *ch, D3OBJECT *obj) {
   CHTRANSPORT *t = mem_Alloc(sizeof(CHTRANSPORT), "ch:ch_AttachTransport");
   D3OBJECT *body = CH_OBJ(ch);
+  const D3VECTOR *at = ch_Pos(ch);
+  D3MATRIX m;
   D3VECTOR4 pos;
 
-  pos.x = 0.0f * body->matrix._11 + 0.0f * body->matrix._21 - 70.0f * body->matrix._31 +
-          ((body->pos.x - body->pivot.x) + body->posOffset.x);
-  pos.y = 0.0f * body->matrix._12 + 0.0f * body->matrix._22 - 70.0f * body->matrix._32 +
-          ((body->pos.y - body->pivot.y) + body->posOffset.y);
-  pos.z = 0.0f * body->matrix._13 + 0.0f * body->matrix._23 - 70.0f * body->matrix._33 +
-          ((body->pos.z - body->pivot.z) + body->posOffset.z);
+  ch_BodyMatrix(ch, &m);
+  pos.x = 0.0f * m._11 + 0.0f * m._21 - 70.0f * m._31 + ((at->x - body->pivot.x) + body->posOffset.x);
+  pos.y = 0.0f * m._12 + 0.0f * m._22 - 70.0f * m._32 + ((at->y - body->pivot.y) + body->posOffset.y);
+  pos.z = 0.0f * m._13 + 0.0f * m._23 - 70.0f * m._33 + ((at->z - body->pivot.z) + body->posOffset.z);
   d3_SetObjectPos(obj, &pos.v);
-  d3_SetObjectRot(obj, &CH_OBJ(ch)->rotation);
+  d3_SetObjectRot(obj, ch_Rot(ch));
   obj->flags &= ~D3OF_INQUAD;
   obj->stateFlags = (obj->stateFlags & ~D3OF_TRANSIENT2) | D3OF_TRANSIENT1;
   obj->D3OF_SCENESAVED_B &= ~D3OF_SCENESAVED;
@@ -805,7 +805,7 @@ void ch_DetachTransport(CHARACTER *ch) {
 /* 0x403620, drags the transport behind the character and puts it on the ground */
 
 void ch_PlaceTransport(CHARACTER *ch, char now) {
-  D3OBJECT *body = CH_OBJ(ch);
+  D3VECTOR *at = ch_Pos(ch);
   D3SM *hmap = ch_GetHMap(ch);
   D3OBJECT *obj;
   CHACTION *walk;
@@ -838,30 +838,30 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
       if (walk->type == 0x2d && walk->walk.scene == D3_DEFAULT_SCENE) {
         if (d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap != 0) {
           d3sm_GetVertex(d3_Scenes_afa5[D3_DEFAULT_SCENE].hmap, walk->walk.x, walk->walk.z, &d.v);
-          len = (float)sqrt((d.x - body->pos.x) * (d.x - body->pos.x) + (d.z - body->pos.z) * (d.z - body->pos.z));
+          len = (float)sqrt((d.x - at->x) * (d.x - at->x) + (d.z - at->z) * (d.z - at->z));
           if (len > 1.0f) {
-            dx = (d.x - body->pos.x) / len;
-            dz = (d.z - body->pos.z) / len;
+            dx = (d.x - at->x) / len;
+            dz = (d.z - at->z) / len;
           }
         }
         break;
       }
-    v.x = body->pos.x - 70.0f * dx;
-    v.y = body->pos.y;
-    v.z = body->pos.z - 70.0f * dz;
+    v.x = at->x - 70.0f * dx;
+    v.y = at->y;
+    v.z = at->z - 70.0f * dz;
     d3_SetObjectPos(obj, &v.v);
     rot.x = rot.y = rot.z = 0.0f;
     d3_SetObjectRot(obj, &rot);
-    ch_Puppet(ch)->transport->pos.x = body->pos.x;
-    ch_Puppet(ch)->transport->pos.y = body->pos.y;
-    ch_Puppet(ch)->transport->pos.z = body->pos.z;
+    ch_Puppet(ch)->transport->pos.x = at->x;
+    ch_Puppet(ch)->transport->pos.y = at->y;
+    ch_Puppet(ch)->transport->pos.z = at->z;
     now = 1;
   }
-  if (d3_VecEqual(&body->pos, &ch_Puppet(ch)->transport->pos, 0.01f) && !now)
+  if (d3_VecEqual(at, &ch_Puppet(ch)->transport->pos, 0.01f) && !now)
     return;
-  v.x = CH_OBJ(ch)->posOffset.x + CH_OBJ(ch)->pos.x;
-  v.y = CH_OBJ(ch)->posOffset.y + CH_OBJ(ch)->pos.y;
-  v.z = CH_OBJ(ch)->posOffset.z + CH_OBJ(ch)->pos.z;
+  v.x = CH_OBJ(ch)->posOffset.x + at->x;
+  v.y = CH_OBJ(ch)->posOffset.y + at->y;
+  v.z = CH_OBJ(ch)->posOffset.z + at->z;
   dx = v.x - ch_Puppet(ch)->transport->pos.x;
   dy = v.y - ch_Puppet(ch)->transport->pos.y;
   dz = v.z - ch_Puppet(ch)->transport->pos.z;
@@ -872,18 +872,18 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   d.x = v.x + obj->pos.x;
   d.y = v.y + obj->pos.y;
   d.z = v.z + obj->pos.z;
-  v.x = body->pos.x - d.x;
-  v.y = body->pos.y - d.y;
-  v.z = body->pos.z - d.z;
+  v.x = at->x - d.x;
+  v.y = at->y - d.y;
+  v.z = at->z - d.z;
   k = (float)(70.0f / (float)sqrt(v.x * v.x + v.y * v.y + v.z * v.z));
   d.x = k * v.x;
   d.y = k * v.y;
   d.z = k * v.z;
-  v.x = body->pos.x - d.x;
-  v.y = body->pos.y - d.y;
-  v.z = body->pos.z - d.z;
+  v.x = at->x - d.x;
+  v.y = at->y - d.y;
+  v.z = at->z - d.z;
   d3_SetObjectPos(obj, &v.v);
-  a = -(6.2831855f - d3_YawTo(obj, &body->pos));
+  a = -(6.2831855f - d3_YawTo(obj, at));
   rot.x = obj->rotation.x;
   rot.y = obj->rotation.y;
   rot.z = obj->rotation.z;
@@ -907,9 +907,9 @@ void ch_PlaceTransport(CHARACTER *ch, char now) {
   }
   d3_SetObjectPos(obj, &obj->pos);
 done:
-  ch_Puppet(ch)->transport->pos.x = body->pos.x;
-  ch_Puppet(ch)->transport->pos.y = body->pos.y;
-  ch_Puppet(ch)->transport->pos.z = body->pos.z;
+  ch_Puppet(ch)->transport->pos.x = at->x;
+  ch_Puppet(ch)->transport->pos.y = at->y;
+  ch_Puppet(ch)->transport->pos.z = at->z;
 }
 static int ch_WalkAnim(const char *anim);
 
@@ -1504,6 +1504,13 @@ static int ch_PlaceShared(const CHARACTER *ch) {
 D3VECTOR *ch_Pos(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)&ch->pos : &CH_OBJ(ch)->pos; }
 
 D3VECTOR *ch_Rot(const CHARACTER *ch) { return ch_PlaceShared(ch) ? (D3VECTOR *)&ch->rot : &CH_OBJ(ch)->rotation; }
+
+void ch_BodyMatrix(const CHARACTER *ch, D3MATRIX *m) {
+  if (ch_PlaceShared(ch))
+    d3_MatFromAngles(ch_Rot(ch), m);
+  else
+    *m = CH_OBJ(ch)->matrix;
+}
 
 /* the shared code's moves of the body are its record's: the display's and a presentation's stay the object's */
 static int ch_MovesRecord(const CHARACTER *ch) {
@@ -2178,19 +2185,17 @@ CHACTION *ch_InsertAction(CHARACTER *ch, CHACTION *before, unsigned int type,
 
 int ch_PlaceOnGround(CHARACTER *ch, int force) {
   D3SM *h;
-  D3OBJECT *obj;
   D3VECTOR4 pos;
   int x, z;
   float y;
   int type;
 
   h = ch_GetHMap(ch);
-  obj = CH_OBJ(ch);
   type = 0;
   if (h) {
-    pos.x = obj->pos.x;
-    pos.y = obj->pos.y;
-    pos.z = obj->pos.z;
+    pos.x = ch_Pos(ch)->x;
+    pos.y = ch_Pos(ch)->y;
+    pos.z = ch_Pos(ch)->z;
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
       if (force || (type != 0 && type != 0xd)) {
@@ -3702,7 +3707,6 @@ void ch_ActMove2Universe(CHACTION *a) {
 int ch_FollowGround(CHACTION *a) {
   D3SM *h;
   CHARACTER *ch;
-  D3OBJECT *obj;
   int type;
   int x, z;
   float y, y2;
@@ -3711,25 +3715,23 @@ int ch_FollowGround(CHACTION *a) {
   h = ch_GetHMap(ch_ActBody(a));
   ch = ch_ActBody(a);
   type = 0;
-  obj = CH_OBJ(ch);
   if (h) {
-    pos.x = obj->pos.x;
-    pos.y = obj->pos.y;
-    pos.z = obj->pos.z;
+    pos.x = ch_Pos(ch)->x;
+    pos.y = ch_Pos(ch)->y;
+    pos.z = ch_Pos(ch)->z;
     if (d3_GetHeightAt(h, &pos.v, &x, &z, &y)) {
       type = h->entries[h->size * z + x].type;
       if ((type && type != 13) || ch_Scene(ch)->map) {
-        obj = CH_OBJ(ch);
         if (ch_Scene(ch)->map) {
-          map_Pick(ch_Scene(ch)->map, &obj->pos, CH_GROUND_LOD, &x, &z, &y2);
+          map_Pick(ch_Scene(ch)->map, ch_Pos(ch), CH_GROUND_LOD, &x, &z, &y2);
           if (!type || type == 13 || !(y2 - y < -5.0))
             y = y2;
         }
         if (!d3t_SceneIndex(ch_Scene(ch)))
           y += 3.0f;
-        pos.x = obj->pos.x;
-        pos.y = obj->pos.y + (y - obj->pos.y) * 0.25f;
-        pos.z = obj->pos.z;
+        pos.x = ch_Pos(ch)->x;
+        pos.y = ch_Pos(ch)->y + (y - ch_Pos(ch)->y) * 0.25f;
+        pos.z = ch_Pos(ch)->z;
         ch_MoveBody(ch, &pos.v);
       }
     }

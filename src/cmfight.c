@@ -1238,7 +1238,6 @@ static void cm_TurnFighters(void) {
   AICHAR *c, *o;
   CMFIGHTORDER *e;
   CHARACTER *g;
-  D3OBJECT *body;
   float ang;
   int i;
 
@@ -1257,8 +1256,7 @@ static void cm_TurnFighters(void) {
               (CH_ACTIONS(g)->type != 0x2d && CH_ACTIONS(g)->type != 0x3a)) {
             if (fabs(ang) > 0.08) {
               ang *= 0.25;
-              body = CH_OBJ(g);
-              ch_TurnBodyXYZ(g, body->rotation.x, body->rotation.y + ang, body->rotation.z);
+              ch_TurnBodyXYZ(g, ch_Rot(g)->x, ch_Rot(g)->y + ang, ch_Rot(g)->z);
             }
           }
         }
