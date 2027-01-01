@@ -2110,11 +2110,19 @@ void cm_SendLoadStatistics(void *p) {
 
 void cm_SendUpdateSmoke(int bldId) {
   G17MSG m;
+  GMQUERIES q;
 
   m.type = CMMSG_UPDATE_SMOKE;
   m.smoke.bldId = bldId;
-  if (cm_CallHere(CMMSG_UPDATE_SMOKE, cm_ApplyUpdateSmoke, &m.smoke) != -2)
+  /* the smoke is each machine's view (AIBLDVIEW, a script on the presentation generator), and its callers test the
+     view's smoke, so the count of these sends differs by machine: shown here without a slot or the region's steps */
+  if (cm_InPlace()) {
+    cm_TakeLongText(0);
+    gm_SaveQueries(&q);
+    cm_ApplyUpdateSmoke(&m.smoke);
+    gm_RestoreQueries(&q);
     return;
+  }
   cm_QueueSend(&m);
 }
 /* 0x4c5870, queues the message 0x43 with a character's netId (sent after its skills were raised: he_RunTraining,
