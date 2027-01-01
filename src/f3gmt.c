@@ -351,6 +351,11 @@ void gm_ClearObjects(void) {
   memset(ai_ObjectViews, 0, sizeof(ai_ObjectViews));
   memset(ai_ObjectLinks, 0, sizeof(ai_ObjectLinks));
   memset(ai_CharObjects, 0, sizeof(ai_CharObjects));
+  /* the port's: a building's list may still name an object the loop left there (it removes the first of the
+     prototype, which may be another of the same prototype the loop reaches later and then skips as free); a load
+     over a running game frees the buildings after it has read the objects into the same slots (ls.c
+     ls_ReadBuildings), so a stale head freed that slot's loaded object: a cart on its way and its goods */
+  memset(ai_BuildingObjects, 0, sizeof(ai_BuildingObjects));
 }
 /* 0x4fe900, the number of the object prototype with the given name (case-insensitive; the name is at +1 of each 0x41-byte record), 0 when none */
 
