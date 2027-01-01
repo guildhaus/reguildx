@@ -30,7 +30,7 @@ pub const KindData = extern union {
         /// the start price
         price: i32,
     },
-    /// of a fight (kind 3, posted by he.c's raid / ambush events; cm_RunFight, cm_SetupFightScene, cm_FightRecord)
+    /// of a fight (kind 3, posted by he.c's raid / ambush events; cm_RunFight, cm_SetupFightScene, CMFIGHT.rec)
     fight: extern struct {
         /// CM_FIGHT_*: what led to the fight; picks the scenario, voices and aftermath
         flags: u8,
@@ -51,7 +51,7 @@ pub const KindData = extern union {
 };
 
 /// A scene party record of cm_Parties_arr, id -1 when free; a fight is one too (cm_RunFight's record,
-/// cm_FightRecord).
+/// CMFIGHT.rec).
 pub const Party = extern struct {
     pub const c_name = "CMPARTY";
     pub const c_anonymous = .{"kind_data"};
@@ -83,7 +83,7 @@ pub const Party = extern struct {
     /// cleared
     generation: u16,
     /// the members' netIds (-1 for one removed, cm_RemovePartyMember); of a fight the leading characters, [0] the
-    /// attacker (cm_FightAttacker), [1] the defender (cm_FightDefender); cm_MemberStates[i] is the member state of
+    /// attacker (CMFIGHT.attacker), [1] the defender (CMFIGHT.defender); cm_MemberStates[i] is the member state of
     /// members[i]
     members: [16]i32,
     /// of a wedding party (he.c's offer event): the offer's kind (HEEVENT.trial.at.kind)

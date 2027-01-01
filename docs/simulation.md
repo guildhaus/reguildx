@@ -356,8 +356,9 @@ shows the cutscenes it owes.
   two others), so without the wait one character could be in two.
 - A fight's state lives in a store (`CMFIGHT`) with a scene of its own, `D3_FIGHT_SCENE0` + the store's index: the
   last `D3_FIGHT_SCENES` (55 to 63), which no interior or cutscene takes (d3_tools.c `d3t_FindFreeScene`). There is a
-  store per slot and one more, the kept store. The globals of the original's one fight hold one store at a time
-  (`cm_FightSwitch`): the one whose code runs, else the one this machine shows, else none.
+  store per slot, the kept store and the idle store (cm.h `CMFIGHT`, the original's globals of its one fight). The code
+  reads and writes the store selected in place (`cm_Fight`): a shared path selects the fight's by its slot, the
+  interface the one this machine shows, else the idle store.
 - Phase 0 is the start dialog: every human member playing is asked, until the intro's length, 120 s and a margin
   have passed (`CM_FIGHT_INTRO_MS`); the attacker's 1 settles, a raided defender's 10 / 50 / 90 offers that share.
   At its end every machine draws the offer's acceptance and the computer defender's escort roll from the run's
@@ -382,7 +383,7 @@ shows the cutscenes it owes.
   start's loot, the health carried back, the weapons lost, the end's choice and value.
 - A member's machine shows the fight while its run is open (`cm_RunFight`): the scene, the intro (which ends with the
   start dialog's phase), the dialog as its answer, the fight loop, the end dialog and the outro. Its sounds and texts
-  play only there (`cm_Sim.shown`).
+  play only there (`CMFIGHTSIM.shown`).
 - The holder of a cart's goods the fighters pick up is the fight's own (`cm_WareHolder`); the loot reaches every
   machine by the end's sales.
 - No decision reads a fighter's model. One who escaped is gone by his hidden flag; the shadow dagger's holder is

@@ -817,7 +817,7 @@ static int ns_FillPos(NSROW *r, int i) {
 #define NS_FIGHT_OUTCOMES (CM_FIGHTS * NS_FIGHT_ROWS)
 #define NS_FIGHT_ENTRIES (NS_FIGHT_OUTCOMES + CM_PARTY_RECORDS)
 
-/* a fight's simulation (cmfight.c cm_Sim): its clock, its generator, its sides, its members' orders (their records'
+/* a fight's simulation (cmfight.c CMFIGHT): its clock, its generator, its sides, its members' orders (their records'
    entries, by their bytes), the goods' holders in it, the fields taken (their flags' holders), the bombs laid and
    thrown, and its ground, which the thrown bombs dig */
 static int ns_FightRow(NSROW *r, unsigned int rng) {
@@ -828,37 +828,37 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
   unsigned int sum;
   int i, n, x, y;
 
-  ns_Int(r, "party", cm_Sim.partyId);
-  ns_Int(r, "phase", cm_Sim.phase);
-  ns_Uint(r, "clock", cm_Sim.clock);
-  ns_Uint(r, "ordersAt", cm_Sim.ordersAt);
+  ns_Int(r, "party", cm_Fight->sim.partyId);
+  ns_Int(r, "phase", cm_Fight->sim.phase);
+  ns_Uint(r, "clock", cm_Fight->sim.clock);
+  ns_Uint(r, "ordersAt", cm_Fight->sim.ordersAt);
   ns_Hex(r, "rng", rng);
-  ns_Int(r, "winner", cm_FightWinner != 0 ? cm_FightWinner->netId : -1);
-  ns_Int(r, "paused", cm_FightPaused);
-  ns_Int(r, "settled", cm_Sim.settled);
-  ns_Int(r, "loot", cm_Sim.loot);
-  n = cm_FightRecord != 0 ? cm_FightRecord->used : 0;
+  ns_Int(r, "winner", cm_Fight->winner != 0 ? cm_Fight->winner->netId : -1);
+  ns_Int(r, "paused", cm_Fight->paused);
+  ns_Int(r, "settled", cm_Fight->sim.settled);
+  ns_Int(r, "loot", cm_Fight->sim.loot);
+  n = cm_Fight->rec.used;
   for (i = 0; i < n && i < CM_FIGHT_MEMBERS; i++)
-    ns_Hex(r, "orders", ns_Fnv32(cm_FightCuts[i].entries, sizeof(cm_FightCuts[i].entries)));
-  for (i = 0; i < cm_Sim.nWares; i++) {
-    ns_Int(r, "ware", cm_Sim.wares[i].objId);
-    ns_Int(r, "holder", cm_Sim.wares[i].holder);
+    ns_Hex(r, "orders", ns_Fnv32(cm_Fight->cuts[i].entries, sizeof(cm_Fight->cuts[i].entries)));
+  for (i = 0; i < cm_Fight->sim.nWares; i++) {
+    ns_Int(r, "ware", cm_Fight->sim.wares[i].objId);
+    ns_Int(r, "holder", cm_Fight->sim.wares[i].holder);
   }
-  ns_Int(r, "attacker", cm_FightAttacker != 0 ? cm_FightAttacker->netId : -1);
-  ns_Int(r, "defender", cm_FightDefender != 0 ? cm_FightDefender->netId : -1);
-  ns_Float(r, "defense", -1, cm_DefenseFactor);
-  ns_Int(r, "orderTicks", cm_OrderTicksVal);
-  for (i = 0; i < cm_FlagObjectCount; i++) {
-    o = cm_FlagObjects[i];
+  ns_Int(r, "attacker", cm_Fight->attacker != 0 ? cm_Fight->attacker->netId : -1);
+  ns_Int(r, "defender", cm_Fight->defender != 0 ? cm_Fight->defender->netId : -1);
+  ns_Float(r, "defense", -1, cm_Fight->defenseFactor);
+  ns_Int(r, "orderTicks", cm_Fight->orderTicks);
+  for (i = 0; i < cm_Fight->nFlags; i++) {
+    o = cm_Fight->flags[i];
     if (o == 0 || strstr(o->name, "sp_CONQUER") == 0)
       continue;
     c = o->owner;
     ns_Int(r, "field", c != 0 ? c->netId : -1);
   }
   for (i = 0; i < 32; i++) {
-    if ((o = cm_Bombs[i].obj) == 0)
+    if ((o = cm_Fight->bombs[i].obj) == 0)
       continue;
-    ns_Int(r, "bomb", (int)cm_Bombs[i].time);
+    ns_Int(r, "bomb", (int)cm_Fight->bombs[i].time);
     ns_Int(r, "bombX", ns_Step(o->pos.x));
     ns_Int(r, "bombZ", ns_Step(o->pos.z));
   }
@@ -875,8 +875,8 @@ static int ns_FightRow(NSROW *r, unsigned int rng) {
       ns_Int(r, "throw.time", o->path->time);
     }
   }
-  if (cm_Sim.scene >= 0) {
-    sc = &d3_Scenes_afa5[cm_Sim.scene];
+  if (cm_Fight->sim.scene >= 0) {
+    sc = &d3_Scenes_afa5[cm_Fight->sim.scene];
     if (sc->map != 0) {
       n = sc->map->size * sc->map->size;
       ns_Hex(r, "ground", ns_Fnv32(sc->map->height, n));
@@ -919,7 +919,7 @@ static int ns_FightSlotRow(NSROW *r, int k, int i) {
   unsigned int rng;
   int used;
 
-  used = cm_FightSelectSlot(k, &rng) && (i == 0 ? ns_FightRow(r, rng) : ns_FighterRow(r, &cm_FightersTbl[i - 1]));
+  used = cm_FightSelectSlot(k, &rng) && (i == 0 ? ns_FightRow(r, rng) : ns_FighterRow(r, &cm_Fight->fighters[i - 1]));
   cm_FightSelectRest();
   return used;
 }

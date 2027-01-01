@@ -717,7 +717,6 @@ int he_ShowNews(int pid, int fl, char *text, int unused, int ev,
 extern AIWEAPON ai_WeaponRecords[10]; /* 0x60c7c0 */
 extern int cm_LobbyChatCount;         /* 0x6f0cd8 */
 extern int cm_LobbyChatPos;           /* 0x6f0cdc */
-extern CMPARTY *cm_FightRecord;        /* 0x6f0d04, the fight being run */
 extern int gm_AllowAll;               /* 0x6f2448 */
 extern G18LOG cm_LobbyChat[15];       /* 0x935da0 */
 extern int cm_ChatNxtLobby;          /* 0x9363f4 */
@@ -745,8 +744,6 @@ extern int cm_HelloOtherVersion;
 struct CMGRENADE *cm_ThrowGrenade(struct D3VECTOR *p, int x,
                                   int y); /* 0x4ce5d0 */
 unsigned int cm_CutRandom(unsigned int n); /* 0x4e52f0, a random number below n */
-extern struct AICHAR
-    *cm_FightAttacker;               /* 0x6f0cec, the attacking side's leader */
 /* the port's: the leader a fighter copy's side names (AICHAR.sideId), 0 none */
 struct AICHAR *cm_SideOf(const struct AICHAR *c);
 /* the port's: the sideId of the side the leader leads, AI_SIDE_NONE for none */
@@ -861,9 +858,6 @@ struct AICHAR *cm_AddFighter(int id, char *dummy); /* 0x4d0920 */
 
 void cm_CollectSceneChars(void);                          /* 0x4d0a30 */
 char cm_CreateDummyFlag(struct D3OBJECT *obj, void *ctx); /* 0x4d0a80 */
-extern int cm_FlagObjectCount;                            /* 0x6f0d58 */
-extern struct D3OBJECT *cm_FlagObjects
-    [32]; /* 0x935980, the conquest flag objects of the fight scene */
 
 int cm_FreeNetIdSlot(int *a); /* 0x4d0cd0 */
 void ai_ArmGateGuards(
@@ -887,9 +881,6 @@ void gm_ShuffledBytes(unsigned char n, unsigned char *out); /* 0x505be0 */
 int gm_BuildingSkill(
     struct AIBLD *b, unsigned k,
     int flag); /* 0x5092e0, f3gm.h (not includable here, cm.c lead comment) */
-extern struct AICHAR
-    *cm_FightDefender; /* 0x6f0ce8, the defending side's leader */
-extern struct AICHAR *cm_FightWinner;          /* 0x6f0cf4 */
 extern struct SBBANK *cm_FightSounds;          /* 0x6f0d0c */
 extern struct SBBANK *cm_CrossbowSounds;       /* 0x6f0d10 */
 extern struct SBBANK *cm_DaggerSounds;         /* 0x6f0d18 */
@@ -901,11 +892,6 @@ extern struct SBBANK *cm_AttackerTauntVoices;  /* 0x6f0d3c */
 extern struct SBBANK *cm_DefenderTauntVoices;  /* 0x6f0d40 */
 extern struct SBBANK *cm_AttackerPainVoices;   /* 0x6f0d44 */
 extern struct SBBANK *cm_DefenderPainVoices;   /* 0x6f0d48 */
-extern int cm_AttackerRole;                    /* 0x6f0d50 */
-extern int cm_DefenderRole;                    /* 0x6f0d54 */
-extern struct D3BGF *cm_BootsObject;           /* 0x6f0d5c */
-extern float cm_CellFightScale;                /* 0x935d00 */
-extern float cm_DefenseFactor;                 /* 0x60cb58 */
 
 void cm_PlaceFighters(
     int *ids,
@@ -1010,10 +996,8 @@ int cm_LootCarts(CMPARTY *a, AIBLD *b, struct AICHAR *d, float f); /* 0x4d3ea0 *
 float gm_GoodsPrice(unsigned id, unsigned char p); /* 0x5089c0, a price */
 int gm_CharCash(struct AICHAR *ch);           /* 0x509e60 */
 
-extern int cm_OrderTicksVal;             /* 0x92bec0 */
 void cm_RunCutOrders(CMMEMBERSTATE *rec); /* 0x4d76a0 */
 
-extern int cm_FightPaused; /* 0x6f0ce4, fight paused */
 /* the port's: the fight's shared simulation (docs/simulation.md, the fight between machines): every machine builds
    the fight when its party's run opens (cm_FightOpen) and steps it per tick alike (cm_FightTick) from the start
    dialog's end (cm_FightBegin) until a winner or the deadline. One fight at a time */
@@ -1044,10 +1028,65 @@ typedef struct CMFIGHTSIM {
   int nWares;
   CMFIGHTWARE wares[CM_FIGHT_WARES];
 } CMFIGHTSIM;
-extern CMFIGHTSIM cm_Sim;
+/* the port's: what a fight booked, for netsum's fight table, by its party's record until another party takes the
+   record (cmfight.c cm_FightOutcome): its winner, the start dialog's loot, each fighter's health carried back, the
+   weapons lost and the end's choice and value */
+typedef struct CMOUTCOME {
+  int set; /* 0: none */
+  int party;
+  int winner;
+  int loot;
+  int nHealth;
+  int health[2 * 32]; /* netId, the health added */
+  int nLost;
+  int lost[32]; /* netIds */
+  int end;      /* the capture's choice, -1 none */
+  int endValue; /* the loot, robbery or bounty the end booked */
+} CMOUTCOME;
+/* the port's: the end's outcome as every machine booked it (cm_FightFinish), which the end dialog shows on the
+   members' machines: the bookings move the carts' and the stores' goods at once, where the original's dialog listed
+   them before its owner's messages moved them */
+#define CM_END_GOODS 48
+typedef struct CMFIGHTEND {
+  int booked;
+  int choice; /* the capture: the attacker's (cm_MessageBox's n) or the computer's k; -1 none */
+  int money;  /* the robbery's share of the defender's money */
+  int nGoods; /* the robbery's goods: id, count */
+  int goods[CM_END_GOODS][2];
+  int nCart; /* the carts' goods before the end: id, count, holder (cm_WareHolder) */
+  int cart[CM_END_GOODS][3];
+} CMFIGHTEND;
+typedef struct CMBOMB {
+  struct D3OBJECT *obj; /* the bomb object "ob_BOMBE", 0 = a free slot */
+  unsigned long time;   /* d3_Time when it was laid */
+} CMBOMB;
+#ifndef WORLD_OPAQUE /* the sim's translation takes no record with a character by value */
+/* the port's: a fight's state (docs/simulation.md, the fight between machines), the original's globals of its one
+   fight; cmfight.c keeps one store per fight slot, the kept one and the idle one */
+typedef struct CMFIGHT {
+  CMFIGHTSIM sim;
+  CMPARTY rec; /* the party record as the fight opened, its gone characters dropped */
+  struct AICHAR fighters[32];
+  CMMEMBERSTATE cuts[CM_FIGHT_MEMBERS]; /* the members' orders: the fight's own, apart from cm_MemberStates */
+  struct AICHAR *sceneChars[32]; /* ai_SceneCharsEntries while the store is selected */
+  struct AICHAR *attacker, *defender; /* the sides' leaders */
+  struct AICHAR *winner;
+  unsigned int rng;                   /* cm_CutRandom's generator while the fight's code runs */
+  struct D3OBJECT *flags[32];         /* the conquest flag objects of the fight scene */
+  int nFlags;
+  CMBOMB bombs[32];
+  float cellScale, defenseFactor;
+  int paused, orderTicks, attackerRole, defenderRole;
+  unsigned int autoAt[32];
+  CMOUTCOME outcome;
+  struct D3BGF *boots;
+  int *ground; /* its walk map's ground types as built (cm_FightGround) */
+  CMFIGHTEND end;
+} CMFIGHT;
+/* the store selected: the fight whose code runs, else the one this machine shows, else the idle store */
+extern CMFIGHT *cm_Fight;
+#endif
 /* the members' fight records (orders), shared: the fight's own, apart from the cutscenes' cm_MemberStates */
-extern CMMEMBERSTATE *cm_FightCuts;
-extern struct AICHAR *cm_FightersTbl; /* the fighters' copies of the fight the globals hold */
 /* nonzero inside the simulation's step: the fight's own messages (cut entries, fight commands, walks) are its
    effects, applied on this machine at the step's end, as every machine of the fight makes them (cm_FightQueue) */
 extern int cm_FightLocal;
@@ -1075,15 +1114,15 @@ int cm_FightCanOpen(const CMPARTY *a);
 int cm_FightsRunning(void);
 void cm_FightResetAll(void); /* a new or loaded game */
 void cm_FightMarkFought(struct AICHAR *c);         /* the fighter's character fought (AI_STANDING_FOUGHT) */
-int cm_FightSelectParty(int id); /* the globals hold the fight of the party id: 1, else 0 */
-void cm_FightSelectRest(void);   /* the globals hold the fight this machine shows */
+int cm_FightSelectParty(int id); /* the fight of the party id is selected: 1, else 0 */
+void cm_FightSelectRest(void);   /* the fight this machine shows is selected */
 /* a message of the party id's fight runs with its state, generator and scene: -1 for none, else the value for
    cm_FightLeaveParty, which ends it */
 int cm_FightEnterParty(int id, int *scene);
 void cm_FightLeaveParty(int was, int scene);
 #define CM_FIGHTS 8 /* the fights at once: MAIN_NET_PLAYERS_MAX (cmfight.c) */
-int cm_FightSelectSlot(int k, unsigned int *rng); /* netsum: the globals hold the fight slot k's; 1 when built */
-/* netsum: the thrown bomb i of the fight the globals hold, its flight's object and target cell: 1, else 0 */
+int cm_FightSelectSlot(int k, unsigned int *rng); /* netsum: the fight slot k is selected; 1 when built */
+/* netsum: the thrown bomb i of the fight selected, its flight's object and target cell: 1, else 0 */
 int cm_FightGrenade(int i, struct D3OBJECT **obj, int *x, int *y);
 int *cm_FightGround(const struct D3SM *hmap); /* a fight's walk map's ground as built (ch_RestoreGround), else 0 */
 void cm_FightActionCB(struct CHACTION *a);   /* a fight body's action callback, with its fight's state */
@@ -1341,6 +1380,8 @@ void cm_InitScenes(
     void); /* 0x4e5770, clears the party records and registers the 12 scene kinds */
 
 extern unsigned int cut_RandomState; /* 0x92c4e0, the random seed of the scenes */
+/* the generator cm_CutRandom draws from: cut_RandomState, a fight's own while its code runs (cmfight.c) */
+extern unsigned int *cut_Random;
 extern int cm_DialogStart;         /* 0x6f0dc0 */
 
 extern int cm_DialogLength; /* 0x60d374 */

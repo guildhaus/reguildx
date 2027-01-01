@@ -90,7 +90,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of cm_GrenadesArr */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cmfight.c cm_FightGrenades) */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
@@ -2125,7 +2125,7 @@ int cm_SendFightOrder(int playerId, CMFIGHTORDER *entry) {
 
   m.type = CMMSG_FIGHT_ORDER;
   m.cutEntry.memberId = playerId;
-  m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
+  m.cutEntry.fightId = cm_Fight->sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
@@ -2136,7 +2136,7 @@ int cm_SendFightOrderUpdate(int playerId, CMFIGHTORDER *entry) {
 
   m.type = CMMSG_FIGHT_ORDER_UPDATE;
   m.cutEntry.memberId = playerId;
-  m.cutEntry.fightId = cm_Sim.partyId; /* the port's: the shared fight's, which a machine need not show */
+  m.cutEntry.fightId = cm_Fight->sim.partyId; /* the port's: the shared fight's, which a machine need not show */
   memcpy(&m.cutEntry.entry, entry, sizeof(m.cutEntry.entry));
   return cm_FightLocal ? cm_FightQueue(&m) : cm_QueueSend(&m);
 }
@@ -2167,7 +2167,7 @@ int cm_SendFightCommand(AICHAR *c, int cmd, CMFIGHTORDER *f) {
   D3OBJECT *b;
   AICHAR *t;
 
-  m.fight.fight = cm_Sim.partyId;
+  m.fight.fight = cm_Fight->sim.partyId;
   m.type = CMMSG_FIGHT_COMMAND;
   m.fight.cmd = (unsigned char)cmd;
   m.fight.slot = *f;
@@ -5799,8 +5799,8 @@ int cm_ExFightOrder(G17MSG *m, G17STAT *s) {
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_FightCuts[i].memberId == m->cutEntry.memberId) {
-      rec = &cm_FightCuts[i];
+    if (cm_Fight->cuts[i].memberId == m->cutEntry.memberId) {
+      rec = &cm_Fight->cuts[i];
       c = cm_FindFighter(m->cutEntry.entry.charId);
       if (c == 0)
         c = gm_FindChar(m->cutEntry.entry.charId);
@@ -5832,8 +5832,8 @@ int cm_ExFightOrderUpdate(G17MSG *m, G17STAT *s) {
   if ((was = cm_FightEnterParty(m->cutEntry.fightId, &scene)) == -1)
     return 1;
   for (i = 0; i < 16; i++) {
-    if (cm_FightCuts[i].memberId == m->cutEntry.memberId) {
-      r = cm_FightOrderSlot(&cm_FightCuts[i],
+    if (cm_Fight->cuts[i].memberId == m->cutEntry.memberId) {
+      r = cm_FightOrderSlot(&cm_Fight->cuts[i],
                           cm_FindFighter(m->cutEntry.entry.charId));
       if (r->state == m->cutEntry.entry.state) {
         if (r->state != 2 || r->stateArg == m->cutEntry.entry.stateArg)
@@ -6612,7 +6612,6 @@ extern unsigned short cm_DisabledObjsArr[768];
 extern CMKIND cm_KindsArr[12];
 extern char cm_SceneState[1152];
 extern struct D3OBJECT *cm_PointList[32];
-extern AICHAR *cm_FightersTbl;
 extern int cm_CharInfoWindows[32];
 extern unsigned int cm_LobbyLst[9];
 extern unsigned char cm_LongMessage_arr[CM_LONG_MESSAGE_SIZE];

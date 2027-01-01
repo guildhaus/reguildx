@@ -38,7 +38,6 @@ struct VFSDIR;
 #include "menu_types.h"
 #include "ai_types.h"
 
-#include "cm_bomb.h" /* cm_Bombs (sv_InitTick clears them) */
 
 
 extern int ai_PermsDirty;
@@ -134,12 +133,12 @@ void sv_UpdateFramesPerTick(void) {
   sv_TickFrames = 0;
 }
 /* 0x520ee0, registers sv_UpdateFramesPerTick as the tick callback (the period 0x47) and clears the selection flags
-   sv_SelectionFlagsTab (one byte per character) and the bomb records cm_Bombs */
+   sv_SelectionFlagsTab (one byte per character); the original cleared its fight's bomb records too, which start
+   cleared in each fight's store (cmfight.c) */
 
 void sv_InitTick(void) {
   tb_OpenFunction(sv_UpdateFramesPerTick, 0x47);
   memset(sv_SelectionFlagsTab, 0, sizeof sv_SelectionFlagsTab);
-  memset(cm_Bombs, 0, sizeof cm_Bombs);
 }
 /* 0x520f10, unregisters the tick callback */
 
@@ -8130,8 +8129,6 @@ int sv_GroundplanButtonsData[15];   /* 0x7662e0, 15 widget ids */
 int sv_SelectedExtra; /* 0x76631c, a fourth selection word, cleared with sv_SelectedItemObj / sv_PickedObject / sv_SelectedModel (its only use; name and int type are a guess) */
 struct AIBLD *sv_PickedObject; /* 0x75ec60 */
 char cm_ChatLogList[2048];           /* 0x75fba0 */
-struct AICHAR *ai_SceneCharsEntries
-    [32]; /* 0x7603a0 .. INIT_WINDOWS_END: the characters of the current scene (cm.c 0x4cf000 updates them each tick) */
 struct D3TRAIN *
     d3t_RainCur; /* 0x760618, the rain system (d3t_CreateRain; its count is the rain level) */
 int sv_FrameMask; /* 0x760638 */

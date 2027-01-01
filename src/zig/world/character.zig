@@ -103,7 +103,7 @@ pub const Character = extern struct {
     prev_action: u8 = 0,
     /// the action the AI chose last (ai_Actions' index)
     action: u8 = 0,
-    /// of a fighter copy (cm_FightersTbl): its side by its leader, cm_FightAttacker or cm_FightDefender
+    /// of a fighter copy (CMFIGHT.fighters): its side by its leader, CMFIGHT.attacker or CMFIGHT.defender
     /// (cm_SetupFightScene), by cm_SideId; AI_SIDE_NONE none
     side_id: u32 = 0,
     /// the profession's title 0 .. 0x5e (TXT_BERUFE_MAENNLICH + it; gm_TitleGroup gives its group of six), 0

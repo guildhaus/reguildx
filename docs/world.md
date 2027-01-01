@@ -150,11 +150,13 @@ The rules:
   netsum: no.
 - `ai_NSites`, `ai_Bauplaetze` (the building sites, G15BK x 16, `AI_SITES`): World. In rdroad.c; save:
   `ls_WriteBuildings`; netsum: no.
-- `cm_Sim`, `cm_FightStores`, `cm_FightersTbl`, `cm_FightCuts`, `cm_Bombs` (the fights) and their outcomes: World. In
+- `cm_FightStores` (CMFIGHT x 10: the fights, their fighter copies, orders and bombs) and their outcomes: World. In
   cmfight.c; save: no: no save holds a running fight; netsum: table `fight`.
 - `cm_FightWares`, `cm_FightScenes` (D3OBJECT *, CHARACTER * x 32 per fight store, by the store and the fighter
   copy's slot): View: the scene object a fighter carries and its body. In cmfight.c; save: no; netsum: `ware` in the
   fighter's row, whether it carries one; the body's place and action.
+- `cm_FightGrenades` (CMGRENADE x 32 per fight store, by the store): the thrown bombs in flight: their object and
+  path, and the cell they fall on. In cmfight.c; save: no; netsum: the object's place and the cell in the fight's rows.
 - `ch_List`, `ch_Queue` (the bodies and their actions): World in the town; View inside a building and in the drawing. In
   ch.c; save: `ls_WriteSceneRecords`, in the save's order; netsum: `pos`; `scene`, `queue`, `spot`, `hand` in `chars`.
   The bodies' records are a table by their `ch_List` slot (`ch_Bodies`, CHARACTER x 1024); a body made local moves
@@ -201,7 +203,7 @@ The rules:
 
 ## The records' fields that are not World
 
-- AICHAR `sideId`: World, of a fighter copy (`cm_FightersTbl`) only: its side by its leader's place in `ai_Chars`
+- AICHAR `sideId`: World, of a fighter copy (`CMFIGHT.fighters`) only: its side by its leader's place in `ai_Chars`
   plus 1 (cmfight.c `cm_SideId`), 0 none. Not written: no save holds a running fight.
 - AICHAR `workplace`, `residence`: World, references to their records in `ai_Buildings`. Written as the buildings' ids.
 - AICHAR `job`: World, a reference to its record in `he_Evts`, freed where the record was freed under him. Written

@@ -7,7 +7,6 @@
 #include "d3_types.h"  /* D3VECTOR, D3VECTOR4 */
 #include "amt_types.h" /* AMTAPP, AMTMSG, for messages 0x44 / 0x45 */
 #include "gv_types.h" /* GVDECMSG, GVMOVE, GVSHOTMSG, for messages 0x46 / 0x61 / 0x67 */
-#include "cm_bomb.h"   /* CMBOMB, cm_Bombs */
 #include "ahm_types.h" /* AHMORDER, AHMCREATEMSG, for messages 100 / 99 */
 #include "udp_types.h" /* UDPSERVER: cm_NetGame (outside the pack(1) region below) */
 

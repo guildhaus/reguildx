@@ -78,7 +78,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of cm_GrenadesArr */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cmfight.c cm_FightGrenades) */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
@@ -87,7 +87,6 @@ typedef struct
 /* unit split: the declarations of cm before the moved functions */
 
 extern struct D3OBJECT *cm_PointList[32];
-extern AICHAR *cm_FightersTbl;
 extern int cm_CharInfoWindows[32];
 
 /* declarations of cmfight between its functions that the moved functions read */
@@ -95,9 +94,9 @@ extern int cm_CharInfoWindows[32];
 /* 0x4d76a0, runs the orders of the fighters of the member state rec (its 16 entries; until the fight has a winner): an
    entry takes its next step by its state: 5 stop (command 7), 1 / 7 walk to a cell ("cmb_<netId>" placed near it,
    command 6 on arrival), 2 attack the fighter stateArg (in range the hit is rolled as in cm_Attack, with
-   cm_DefenseFactor for the defender's side; the pot 0x174 and the bomb 0x176 have their own ranges; ranged weapons
-   first walk to a free cell in reach; the stunning weapons 0x16e / 0x172 step back after a landing blow), 3 walk to a
-   cell and stand (command 1), 6 carry goods: to the dummy (step 0, command 4), to the goods store
+   cm_Fight->defenseFactor for the defender's side; the pot 0x174 and the bomb 0x176 have their own ranges; ranged
+   weapons first walk to a free cell in reach; the stunning weapons 0x16e / 0x172 step back after a landing blow), 3
+   walk to a cell and stand (command 1), 6 carry goods: to the dummy (step 0, command 4), to the goods store
    "dummy_sp_OFF_WARENSAVE" / "dummy_sp_DEF_WARENSAVE" of the side (step 1) and back (step 2, command 5), 4 follow the
    owner of a dummy (command 3, or cm_Attack on an enemy in reach), 8 hold (command 6). A finished order sends the entry
    back to state 0 (cm_SendFightOrder). A dead fighter with a weapon frees its entry and ends the run. The port's: it
@@ -130,7 +129,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
      leftover, which differs between machines */
   memset(&q, 0, sizeof(q));
   for (slot = 0; slot < 16; slot++) {
-    if (cm_FightWinner != 0)
+    if (cm_Fight->winner != 0)
       return;
     p = &rec->entries[slot];
     if (p != 0)
@@ -251,8 +250,8 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
           else {
             AICHAR *side = cm_SideOf(c);
             r = cm_CutRandom(0xff);
-            if (side == cm_FightDefender)
-              st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT] * cm_DefenseFactor);
+            if (side == cm_Fight->defender)
+              st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT] * cm_Fight->defenseFactor);
             else
               st = (int)((k->accuracy * 0.01) * c->skills[AI_SKILL_COMBAT]);
             if (r > 0xff - st)
@@ -275,10 +274,10 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
             p->damage = (int)(p->damage * 1.25f);
           if (k->kind == 0 && x != 0) {
             other = 0;
-            n = cm_FightRecord->used;
+            n = cm_Fight->rec.used;
             for (i = 0; i < n; i++) {
-              if (cm_FightRecord->members[i] != -1 && rec != &cm_FightCuts[i]) {
-                other = &cm_FightCuts[i];
+              if (cm_Fight->rec.members[i] != -1 && rec != &cm_Fight->cuts[i]) {
+                other = &cm_Fight->cuts[i];
                 break;
               }
             }
@@ -399,7 +398,7 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       } else if (p->storeStep == 1) {
         if (act != 0)
           break;
-        if (cm_SideOf(c) == cm_FightAttacker)
+        if (cm_SideOf(c) == cm_Fight->attacker)
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_OFF_WARENSAVE");
         else
           o = d3_FindObject(0, 0x100, 0, "dummy_sp_DEF_WARENSAVE");
@@ -497,22 +496,22 @@ void cm_RunCutOrders(CMMEMBERSTATE *rec) {
       p->orderSlot = cm_SendFightCommand(c, 6, &m);
       break;
     }
-    cm_OrderTicksVal += 0x1f;
+    cm_Fight->orderTicks += 0x1f;
   }
 }
 
-/* 0x4d88c0, the fight loop: starts one of two fight tracks, then runs until the fight ends (cm_FightWinner / cm_FightSettled): the pause
-   toggle (DIK_SPACE) with the character animations and the "pause" text, the frame of the UI, and every 0x15e timer calls
-   the characters' fight-AI (0x4d2f80) and the fighters' commands (0x4d76a0). Ends with the end-of-fight code 0x4d6b70.
-   The port's: the loop is the fight's display and its player's input (a, the player's shared fight record); the
-   fight's simulation (cm_FightTick) runs the AI, the orders and the winner per tick on every machine until it is
-   over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn from the presentation
-   generator (the original's rand()) */
+/* 0x4d88c0, the fight loop: starts one of two fight tracks, then runs until the fight ends (cm_Fight->winner /
+   cm_FightSettled): the pause toggle (DIK_SPACE) with the character animations and the "pause" text, the frame of the
+   UI, and every 0x15e timer calls the characters' fight-AI (0x4d2f80) and the fighters' commands (0x4d76a0). Ends with
+   the end-of-fight code 0x4d6b70. The port's: the loop is the fight's display and its player's input (a, the player's
+   shared fight record); the fight's simulation (cm_FightTick) runs the AI, the orders and the winner per tick on every
+   machine until it is over. The pause goes as a message (CMSYS_FIGHT_PAUSE), the ambience's pick is drawn from the
+   presentation generator (the original's rand()) */
 
 void cm_FightLoop(CMMEMBERSTATE *a, int ctx) {
   (void)ctx;
   int arg[CMSYS_ARGS];
-  int id = cm_Sim.partyId;
+  int id = cm_Fight->sim.partyId;
   /* the port's: the frame's view of the record: its player's orders change the record by their messages alone, at
      a turn */
   CMMEMBERSTATE view;
@@ -526,17 +525,17 @@ void cm_FightLoop(CMMEMBERSTATE *a, int ctx) {
     cm_FightAmbient = msx_PlayAmbient("Athmos\\Kampfathmo_2.mp3", 0xb);
   while (sv_RunFrame(cm_FightLoop, 0xfd6c6) != 0) {
     /* the fight's end pops this frame, which takes the request (an end before the pop leaves none to the next) */
-    if (!cm_FightIsShared(id) || cm_Sim.phase == CM_FIGHT_OVER) {
+    if (!cm_FightIsShared(id) || cm_Fight->sim.phase == CM_FIGHT_OVER) {
       sv_PopRequest = 1;
       continue;
     }
-    if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE && cm_Sim.phase == CM_FIGHT_RUNNING) {
+    if ((ai_GameFlags & GAME_NETWORK) == 0 && dii_Last == DIK_SPACE && cm_Fight->sim.phase == CM_FIGHT_RUNNING) {
       memset(arg, 0, sizeof(arg));
       arg[CMSYS_PARTY_ID] = id;
       cm_SendExSysMessage(CMSYS_FIGHT_PAUSE, arg);
       sv_SetStatusText("");
     }
-    if (cm_FightPaused != 0)
+    if (cm_Fight->paused != 0)
       sv_SetStatusText(txt_Ptrs[TXT_K_ALLGEMEIN_PAUSE]);
     else {
       view = *a;

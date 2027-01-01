@@ -96,7 +96,7 @@ typedef struct
   int values[1];         /* 0x04, the values */
 } CMFIELD;
 typedef struct
-    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of cm_GrenadesArr */
+    CMGRENADE {  /* 0x10 bytes, one of the 32 thrown bombs of a fight (cmfight.c cm_FightGrenades) */
   D3OBJECT *obj; /* the object "ob_BOMBE", 0 = a free slot */
   D3PATH *anim;  /* 0x04, its flight path (d3anim_CreatePath) */
   int x, y;      /* 0x08, the target cell */
@@ -122,9 +122,9 @@ AICHAR *
 AICHAR *cm_DuelLeftPtr; /* 0x92bca4, the left duellist (the copy) */
 int cm_VariantsDuel
     [128]; /* 0x92bcc0, the shuffled order of the duel variants (gm_Shuffled fills it) */
-int cm_OrderTicksVal;                   /* 0x92bec0 */
 unsigned short cm_DisabledObjsArr[768]; /* 0x92bee0 */
 unsigned int cut_RandomState; /* 0x92c4e0, the random seed of the scenes */
+unsigned int *cut_Random = &cut_RandomState;
 CMKIND cm_KindsArr
     [12]; /* 0x92c500, the scene kind table: run, callbacks, flag, check (cm_RegisterSceneKind) */
 char cm_SceneState[1152];     /* 0x92c600 */
@@ -6807,8 +6807,8 @@ int cm_RemovePartyMember(int id, int who) {
   }
   if (cm_FightSelectParty(id)) {
     for (i = 0; i < 16; i++) {
-      if (cm_FightCuts[i].memberId == who) {
-        cm_FightCuts[i].memberId = -1;
+      if (cm_Fight->cuts[i].memberId == who) {
+        cm_Fight->cuts[i].memberId = -1;
         break;
       }
     }
@@ -6821,7 +6821,7 @@ int cm_RemovePartyMember(int id, int who) {
 void cut_RandSeed(unsigned int seed) {
   char buf[0x40];
 
-  cut_RandomState = seed;
+  *cut_Random = seed;
   sprintf(buf, "cut_randseed: %i", seed);
 }
 /* 0x4e52c0, the seed (logged "cut_getrandseed: %i") */
@@ -6829,8 +6829,8 @@ void cut_RandSeed(unsigned int seed) {
 unsigned int cut_GetRandSeed(void) {
   char buf[0x40];
 
-  sprintf(buf, "cut_getrandseed: %i", cut_RandomState);
-  return cut_RandomState;
+  sprintf(buf, "cut_getrandseed: %i", *cut_Random);
+  return *cut_Random;
 }
 /* 0x4e52f0, a random number below n (logged "cut_rnd: %i"), 0 for n == 0 */
 
@@ -6839,19 +6839,19 @@ unsigned int cm_CutRandom(unsigned int n) {
 
   if (n == 0)
     return 0;
-  cut_RandomState = cut_RandomState * 0x41c64e6d + 0x3039;
-  sprintf(buf, "cut_rnd: %i", (cut_RandomState >> 16) % 0x7fffu);
-  return ((cut_RandomState >> 16) % 0x7fffu) % n;
+  *cut_Random = *cut_Random * 0x41c64e6d + 0x3039;
+  sprintf(buf, "cut_rnd: %i", (*cut_Random >> 16) % 0x7fffu);
+  return ((*cut_Random >> 16) % 0x7fffu) % n;
 }
 /* 0x4e5360, a random float in [0, 1) (logged "cut_rndfloat: %f") */
 
 double cm_RandomFloat(void) {
   char buf[0x40];
 
-  cut_RandomState = cut_RandomState * 0x41c64e6d + 0x3039;
+  *cut_Random = *cut_Random * 0x41c64e6d + 0x3039;
   sprintf(buf, "cut_rndfloat: %f",
-          (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f);
-  return (float)((cut_RandomState >> 16) % 0x7fffu) * 3.0518509e-5f;
+          (float)((*cut_Random >> 16) % 0x7fffu) * 3.0518509e-5f);
+  return (float)((*cut_Random >> 16) % 0x7fffu) * 3.0518509e-5f;
 }
 /* 0x4e53e0, the progress of the dialog dlg: with c set the clock 0x6333cc and the duration a are stored (and the window cleared, 0x475e40);
    else the left percent of the duration is the value; the slider (0x475cb0, 0 .. 100) is set to it, returned */
