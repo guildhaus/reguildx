@@ -105,6 +105,19 @@ pub const TurnClock = extern struct {
     play_flags: u32,
 };
 
+/// What a turn's path was made of, which a load makes it again from (ch.c ch_PutAnims): its two keys' time in
+/// frames, the angles its last key turns by, and the body's place and angles at its start, which the keys are
+/// relative to.
+pub const TurnPath = extern struct {
+    pub const c_name = "CHTURNPATH";
+    pub const c_by_value = true;
+
+    frames: i32,
+    end_rot: Vector,
+    pos: Vector,
+    rot: Vector,
+};
+
 /// What a blend from one animation into the next was made of, which a load makes it again from (ch.c
 /// ch_PutAnims): the animation and key frame it starts at, the one it ends at ("" the mesh's rest pose) and its
 /// length in ticks.
@@ -151,6 +164,7 @@ pub const Animation = extern struct {
     next_loops: i8,
     turning: bool,
     turn: TurnClock,
+    turn_path: TurnPath,
     carting: bool,
     cart: CartPlace,
     /// what the blend in morph was made of: its length delays main's next animation, and the turns and walk ends

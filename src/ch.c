@@ -1735,6 +1735,14 @@ static unsigned char ch_SlotOf(const CHARACTER *ch, const D3ANIMSLOT *s) {
   return (unsigned char)(s - first + 1);
 }
 
+/* what the path of a turn was made of (ch_ActTurn's two keys, ch_PutAnims) */
+static void ch_TakePath(CHTURNPATH *t, const D3PATH *path) {
+  t->frames = path->keys[0].time / 3;
+  memcpy(&t->endRot, &path->keys[1].rot, sizeof(t->endRot));
+  memcpy(&t->pos, &path->pos, sizeof(t->pos));
+  memcpy(&t->rot, &path->rot, sizeof(t->rot));
+}
+
 static void ch_TakeTurn(CHTURNCLOCK *t, const D3PATH *path) {
   t->key = path->key;
   t->next = path->next;
@@ -1781,6 +1789,7 @@ static void ch_AdoptAnims(CHARACTER *ch) {
   if (CH_OBJ(ch)->path != 0) {
     a->turning = 1;
     ch_TakeTurn(&a->turn, CH_OBJ(ch)->path);
+    ch_TakePath(&a->turnPath, CH_OBJ(ch)->path);
   }
 }
 
@@ -1883,6 +1892,29 @@ static D3ANIMSLOT *ch_PutBlend(CHARACTER *ch, int i) {
   return s;
 }
 
+static void ch_PutTurn(D3PATH *P, const CHTURNCLOCK *t);
+
+/* the turn's path made again of what the record keeps of it, at the record's clock */
+static void ch_PutPath(CHARACTER *ch) {
+  const CHANIMATION *a = &ch->anim;
+  D3ANIMFLAGS f;
+  D3ANIMKEY keys[2];
+  D3PATH *P;
+
+  memset(&f, 0, sizeof(f));
+  memcpy(&f.b[0], &a->turn.flags, sizeof(a->turn.flags));
+  memcpy(&f.b[8], &a->turn.playFlags, sizeof(a->turn.playFlags));
+  memset(keys, 0, sizeof(keys));
+  keys[0].time = a->turnPath.frames;
+  memcpy(&keys[1].rot, &a->turnPath.endRot, sizeof(a->turnPath.endRot));
+  if ((P = d3anim_CreatePath(CH_OBJ(ch), f, 2, keys)) == 0)
+    return;
+  memcpy(&P->pos, &a->turnPath.pos, sizeof(P->pos));
+  memcpy(&P->rot, &a->turnPath.rot, sizeof(P->rot));
+  ch_PutTurn(P, &a->turn);
+  ch_Puppet(ch)->turnAnim = P;
+}
+
 void ch_PutAnims(CHARACTER *ch) {
   CHPUPPET *p = ch_Puppet(ch);
   const CHANIMATION *a = &ch->anim;
@@ -1916,6 +1948,8 @@ void ch_PutAnims(CHARACTER *ch) {
     if (i + 1 == a->sit)
       p->sitSlot = s;
   }
+  if (a->turning)
+    ch_PutPath(ch);
   if (a->next[0] != 0 && ch_CacheAnim(ch, a->next))
     ch_SetNext(ch, d3_FindAnim((char *)a->next), a->nextLoops);
   if (p->next != 0)
@@ -2139,6 +2173,7 @@ static CHTURNCLOCK *ch_TurnClock(CHARACTER *ch) {
 static void ch_NoTurn(CHARACTER *ch) {
   ch->anim.turning = 0;
   memset(&ch->anim.turn, 0, sizeof(ch->anim.turn));
+  memset(&ch->anim.turnPath, 0, sizeof(ch->anim.turnPath));
 }
 
 /* the clock into the engine's path, which places the body by it */
@@ -2174,9 +2209,10 @@ D3PATH *ch_StartTurn(CHARACTER *ch, D3ANIMFLAGS f, D3ANIMKEY *keys) {
     ch->anim.turning = 1;
   }
   P = d3anim_CreatePath(CH_OBJ(ch), f, 2, keys);
-  if (t != 0 && P != 0)
+  if (t != 0 && P != 0) {
     ch_PutTurn(P, t);
-  else if (t != 0)
+    ch_TakePath(&ch->anim.turnPath, P);
+  } else if (t != 0)
     ch_NoTurn(ch);
   return P;
 }

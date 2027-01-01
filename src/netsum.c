@@ -693,6 +693,8 @@ static void ns_WalkRow(NSROW *r, const CHARACTER *ch) {
   ns_Float(r, "turnSpeed", -1, a->turn.speed);
   ns_Hex(r, "turnFlags", a->turn.flags);
   ns_Hex(r, "turnPlayFlags", a->turn.playFlags);
+  if (a->turning)
+    ns_Hex(r, "turnPath", ns_Fnv32(&a->turnPath, sizeof(a->turnPath)));
   ns_Int(r, "nextLoops", a->nextLoops);
   ns_Local(r, 1);
   ns_Hex(r, "flags", ch->flags);
