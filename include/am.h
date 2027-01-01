@@ -368,7 +368,7 @@ int ai_WealthRating(AICHAR *a, AICHAR *b);       /* 0x4947a0 */
 int ai_WealthRatingHalf(AICHAR *a, AICHAR *b);   /* 0x494830 */
 const AIREC10 *ai_FindInstrumentRecord(int key); /* 0x4948c0 */
 struct AISTUDYOFFER;
-void ai_RollStudyOffers(struct AICHAR *ch,
+void ai_RollStudyOffers(const struct AICHAR *ch,
                         struct AISTUDYOFFER *out);             /* 0x4948f0 */
 int ai_MasterExamPassed(AICHAR *a, AICHAR *b);                 /* 0x494a30 */
 int ai_EvalFest(AIGRP *g, int send);                           /* 0x494ac0 */

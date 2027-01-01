@@ -165,6 +165,8 @@ struct AICHAR *ai_JudgeCatholic;       /* 0x6f1bfc / */
 struct AICHAR *ai_JudgeProtestant;     /* 0x6f1c00 */
 AICHAR *ai_KindBChars[8]; /* 0x6f1c04, the characters of the kind 0xb */
 WORLD_END
+WORLD_RO_ALIAS(ai_JudgeCatholic);
+WORLD_RO_ALIAS(ai_JudgeProtestant);
 extern int cm_NetFlags;         /* 0x6f2594 */
 unsigned char init_TextureSet = 0; /* 0x6f1c24 */
 struct D3QNODE *d3_QuadTree = 0;   /* 0x6f1c28 */

@@ -15,6 +15,7 @@ struct G15PLANT;
 #ifndef GV_H
 #define GV_H
 #include "ai_types.h"
+#include "world_ro.h"
 #include "cm_types.h" /* CRIME */
 #include "gv_types.h" /* GVENTRY, AIDEC, ORDSTATS, ORDSTATROUND, ORDMSGREC */
 
@@ -26,8 +27,12 @@ _Static_assert(sizeof(gv_Entries) == sizeof(gv_Yards) / sizeof(gv_Yards[0]) * GV
                "gv_Entries");
 _Static_assert(sizeof(gv_Graves) == sizeof(gv_Yards) / sizeof(gv_Yards[0]) * GV_YARD_GRAVES * sizeof(GVGRAVE),
                "gv_Graves");
-static inline GVENTRY *gv_YardEntries(const GVYARD *g) { return &gv_Entries[(g - gv_Yards) * GV_YARD_ENTRIES]; }
-static inline GVGRAVE *gv_YardGraves(const GVYARD *g) { return &gv_Graves[(g - gv_Yards) * GV_YARD_GRAVES]; }
+static inline WORLD_RO GVENTRY *gv_YardEntries(const GVYARD *g) {
+  return &gv_Entries[(g - gv_Yards) * GV_YARD_ENTRIES];
+}
+static inline WORLD_RO GVGRAVE *gv_YardGraves(const GVYARD *g) {
+  return &gv_Graves[(g - gv_Yards) * GV_YARD_GRAVES];
+}
 #endif
 #define gv_Yard(b) gv_YardOf((b)->yard) /* the graveyard building b's record, 0 none */
 GVENTRY *gv_List(GVYARD *g, int size); /* the first entry of the size, 0 when the yard's level has none */
@@ -476,7 +481,7 @@ float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
 void ord_AdvanceRatingBase(void); /* 0x4f9c00 */
 
 /* declared in other units' headers before (moved to the owner) */
-extern struct AICHAR *ai_JudgeCatholic;   /* 0x6f1bfc */
-extern struct AICHAR *ai_JudgeProtestant; /* 0x6f1c00 */
+extern struct AICHAR *WORLD_RO ai_JudgeCatholic WORLD_RO_SYMBOL(ai_JudgeCatholic);     /* 0x6f1bfc */
+extern struct AICHAR *WORLD_RO ai_JudgeProtestant WORLD_RO_SYMBOL(ai_JudgeProtestant); /* 0x6f1c00 */
 
 #endif

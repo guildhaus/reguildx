@@ -197,7 +197,7 @@ struct SBBANK *snd_LoadVoiceBank(char *name, int a);
 void snd_LoadBuildingVoices(struct AIBLD *b);
 void snd_UnloadBuildingVoices(void);
 struct AICHAR;
-void snd_PlayWorkerClick(struct AICHAR *c);
+void snd_PlayWorkerClick(const struct AICHAR *c);
 void snd_PlaySelectedClick(void);
 void snd_PlayFavourComment(void);
 void snd_StartMarketAmbience(void);

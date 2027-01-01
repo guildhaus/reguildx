@@ -153,8 +153,8 @@ static void cc_ObjectLists(void) {
 
 /* AIOBJ cart.job: the transport event that names the cart by fromId (ls.c ls_FixupAfterLoad) */
 static void cc_CartJobs(void) {
-  HEEVENT *e;
-  AIOBJ *o;
+  const HEEVENT *e;
+  const AIOBJ *o;
   int i, k;
 
   for (i = 0; i < AI_MAX_OBJECTS; i++) {

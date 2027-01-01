@@ -196,7 +196,7 @@ int d2_WinOpenSlider(int x, int y, int len, int p4, int p5, int pic,
                      unsigned int flags,
                      int win); /* 0x46a960, d2.c: a slider in a window */
 int sv_CheckGoodAmount(
-    struct AICHAR *o, int n,
+    const struct AICHAR *o, int n,
     unsigned char
         t); /* 0x521040, sv.c: 1 when the character's stock covers n of the good t (an unsigned char: the callers push the byte unextended) */
 int cm_SendMoveGoodsUnchecked(int from, int to, unsigned char town,

@@ -836,7 +836,7 @@ int ai_DecideLaw26(AICHAR *p, int a, int *out) {
 
 int ai_DecideLaw8(AICHAR *p, int a, int *out) {
   AIDEC d;
-  AIBLD *b;
+  const AIBLD *b;
   float f, x, u, v, w;
   int n, i, found, own;
 

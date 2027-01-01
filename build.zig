@@ -12,6 +12,8 @@
 //! Target: 32-bit Windows (x86-windows-gnu, zig's bundled mingw-w64), like the original.
 
 const std = @import("std");
+/// the C units compiled with the World writable (the World's fence in C)
+const worldfence = @import("tools/worldfence.zig");
 
 /// Every function of the game keeps its frame pointer, the target's default made explicit: cdb (`zig build stacks`)
 /// walks the EBP chain, and lld-link's PDB has no FPO records that would take it past a frame without one.
@@ -93,12 +95,12 @@ pub fn build(b: *std.Build) void {
 
     // reguildx.exe: Direct3D 8 (mingw's d3d8), and the part of D3DX 8 the game calls in Zig (src/zig/d3dx8.zig, in place
     // of the DirectX 8.1 SDK's static library; include/dx8/d3dx8.h declares it)
-    const game_mod = cModule(b, target, optimize, sanitize, c_flags, concat(b, &.{ game_sources, sdl3_sources }));
-    game_mod.addIncludePath(world_h);
-    game_mod.addIncludePath(b.path("include/dx8"));
-    game_mod.addIncludePath(sdl3_include);
-    game_mod.addIncludePath(sdl3_net_include);
-    for (decoder_includes) |dir| game_mod.addIncludePath(dir);
+    const c_sources = concat(b, &.{ game_sources, sdl3_sources });
+    const c_includes = concatOf(b, std.Build.LazyPath, &.{
+        &.{ world_h, b.path("include/dx8"), sdl3_include, sdl3_net_include }, &decoder_includes,
+    });
+    const game_mod = cModule(b, target, optimize, sanitize, c_flags, c_sources);
+    for (c_includes) |dir| game_mod.addIncludePath(dir);
     game_mod.addObjectFile(sdl3_lib);
     game_mod.addObjectFile(sdl3_net_lib);
     game_mod.addObject(zig_obj);
@@ -176,6 +178,21 @@ pub fn build(b: *std.Build) void {
     mathimports_run.setName("check reguildx.exe's math imports");
     mathimports_run.addArtifactArg(game_exe);
     b.getInstallStep().dependOn(&mathimports_run.step);
+    // The World's fence in C (tools/worldfence.zig): no unit outside its writers names a World global writably. It
+    // reads the units' objects from a library of the same sources, flags and includes, whose objects zig's cache
+    // shares with the exe's
+    const fence_mod = cModule(b, target, optimize, sanitize, c_flags, c_sources);
+    for (c_includes) |dir| fence_mod.addIncludePath(dir);
+    const fence_lib = b.addLibrary(.{ .name = "reguildx_c", .linkage = .static, .root_module = fence_mod });
+    const worldfence_mod = b.createModule(.{
+        .root_source_file = b.path("tools/worldfence.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const worldfence_run = b.addRunArtifact(b.addExecutable(.{ .name = "worldfence", .root_module = worldfence_mod }));
+    worldfence_run.setName("check the C units' writes to the World");
+    worldfence_run.addFileArg(fence_lib.getEmittedBin());
+    b.getInstallStep().dependOn(&worldfence_run.step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings ----------------------------------------------
     const cdb_tool = b.addExecutable(.{
@@ -324,6 +341,7 @@ pub fn build(b: *std.Build) void {
     // dump (`zig build stacks -- <dump>` looks in the dump's folder first)
     dist.dependOn(&b.addInstallFile(game_exe.getEmittedPdb(), "dist/reguildx.pdb").step);
     dist.dependOn(&mathimports_run.step);
+    dist.dependOn(&worldfence_run.step);
 
     // ---- upnp: the router checked with the host's port forwarding (src/zig/server/upnp_check.zig) -------------
     const upnp_check_mod = b.createModule(.{
@@ -479,6 +497,12 @@ pub fn build(b: *std.Build) void {
     test_step.dependOn(&b.addRunArtifact(netreplay_test).step);
     const mathimports_test = b.addTest(.{ .name = "mathimports_test", .filters = test_filters, .root_module = mathimports_mod });
     test_step.dependOn(&b.addRunArtifact(mathimports_test).step);
+    const worldfence_test = b.addTest(.{
+        .name = "worldfence_test",
+        .filters = test_filters,
+        .root_module = worldfence_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(worldfence_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
@@ -783,7 +807,11 @@ fn miniupnpcLibrary(b: *std.Build, target: std.Build.ResolvedTarget, dir: std.Bu
 }
 
 fn concat(b: *std.Build, lists: []const []const []const u8) []const []const u8 {
-    return std.mem.concat(b.graph.arena, []const u8, lists) catch @panic("OOM");
+    return concatOf(b, []const u8, lists);
+}
+
+fn concatOf(b: *std.Build, comptime T: type, lists: []const []const T) []const T {
+    return std.mem.concat(b.graph.arena, T, lists) catch @panic("OOM");
 }
 
 /// A C module of the game: the C half's settings and its sources (paths from the project root).
@@ -811,10 +839,16 @@ fn cModule(
     // does not newly abort on an overflow the decompiled code may have. Debug keeps both to find them.
     const release: []const []const u8 = &.{ "-DNDEBUG", "-U_FORTIFY_SOURCE" };
     const all = if (optimize == .debug) flags else concat(b, &.{ flags, release });
+    const unit_flags = if (sanitize) concat(b, &.{ all, ubsan_flags }) else all;
+    // the World's fence (docs/world.md): a unit sees the World's globals const, but for tools/worldfence.zig's writers
+    var writing: std.ArrayList([]const u8) = .empty;
+    var reading: std.ArrayList([]const u8) = .empty;
+    for (sources) |f| (if (worldfence.writes(f)) &writing else &reading).append(b.graph.arena, f) catch @panic("OOM");
+    mod.addCSourceFiles(.{ .root = b.path("."), .files = writing.items, .flags = unit_flags });
     mod.addCSourceFiles(.{
         .root = b.path("."),
-        .files = sources,
-        .flags = if (sanitize) concat(b, &.{ all, ubsan_flags }) else all,
+        .files = reading.items,
+        .flags = concat(b, &.{ unit_flags, &.{"-DWORLD_READONLY"} }),
     });
     // the checks' handlers: each failed check is logged once and the game goes on (src/sanitize/ubsan.c)
     if (sanitize) mod.addCSourceFiles(.{

@@ -27,6 +27,7 @@ struct AITIME;
 #include "ai_types.h" /* AITIME, AISTORE, AIOBJ */
 
 #include "ai_char.h" /* AICHAR */
+#include "world_ro.h"
 
 typedef struct
     AIENTRY {  /* 0x58 bytes, ai_arEntries[32]: a good the workshop makes */
@@ -212,10 +213,14 @@ extern char ai_AmbushSpots[8][32]; /* 0x625720, "sp_AUFLAUERLEGEN_NORDEN" ... */
 extern AICHAR *ai_FeudRival; /* 0x6f0468, the rival at war of the character the AI runs now (ai_StepFeud), else 0 */
 extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
-extern unsigned char ai_TownSlot; /* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+/* 0x6f1bc5 (reguild: ai_OwnPlayer), the home town's slot of ai_Towns (the town records of init_LoadCityINI: its
+   currency, laws and goods): not a player; never set but by a load, 0 in every game and the same on every machine */
+extern WORLD_RO unsigned char ai_TownSlot WORLD_RO_SYMBOL(ai_TownSlot);
 extern AIBLD_REF ai_MarketRef; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 #define ai_MarketBuilding() ai_BuildingOf(ai_MarketRef)
-extern AICHAR *ai_TownChar; /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+/* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and
+   heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
+extern AICHAR *WORLD_RO ai_TownChar WORLD_RO_SYMBOL(ai_TownChar);
 extern struct AIBLD
     *ai_PlayerBuilding; /* 0x6f2308, the building the player is in: an AIBLD */
 extern struct AIBLD *

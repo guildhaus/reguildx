@@ -27,7 +27,7 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 struct AITIME;
 
 /* 0x5142e0, the display name of the town called name (the player's town, "General"/"Stadt" of the game INI): the first text of the town's "_STADTAUSWAHL_<NAME>_INFO" group of the text table (txt_FindKey finds its number), else the given name itself; copied to out. Returns 1. */
-int io_TownDisplayName(char *name, char *out) {
+int io_TownDisplayName(const char *name, char *out) {
   char key[0x100];
   int idx;
 

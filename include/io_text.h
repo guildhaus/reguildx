@@ -4,7 +4,7 @@
 #include "portable.h" /* intptr_t: a text id or a string in one parameter */
 
 int io_TownDisplayName(
-    char *name,
+    const char *name,
     char *
         out); /* 0x5142e0, the display name of the town called name (the player's town */
 int io_TrailingDigits(char *s, int n,

@@ -60,6 +60,8 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
         " (src/zig/world/c_header.zig): change them there. */\n");
     try w.writeAll("#ifndef WORLD_H\n#define WORLD_H\n\n");
     try w.writeAll("#define WORLD_REF_NONE 0u\n#define WORLD_REF_FREED 0xffffffffu\n");
+    // the read-only face of a unit compiled with WORLD_READONLY (docs/world.md, the fence)
+    try w.writeAll("#include \"world_ro.h\"\n");
     inline for (records) |T| if (comptime referable(T, globals) != null)
         try w.print("typedef unsigned int {s}_REF;\n", .{T.c_name});
     // the records' natural layout, also where an includer has a narrower packing in force
@@ -83,8 +85,14 @@ pub fn write(w: *Writer, comptime source: []const u8, comptime globals: []const 
     };
     try w.writeAll("#pragma pack(pop)\n\n");
     inline for (globals) |g| {
-        const qualifier = if (g.c_const) "const " else "";
-        try w.print("extern {s}{s} {s}{s};\n", .{ qualifier, comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
+        if (comptime g.guarded())
+            try w.print("extern WORLD_RO {s} {s}{s} WORLD_RO_SYMBOL({s});\n", .{
+                comptime cBase(g.T), g.c_name, comptime cDims(g.T), g.c_name,
+            })
+        else {
+            const qualifier = if (g.c_const) "const " else "";
+            try w.print("extern {s}{s} {s}{s};\n", .{ qualifier, comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
+        }
         try w.print("_Static_assert(sizeof({s}) == {d}, \"{s}\");\n", .{ g.c_name, layout.sizeOf(g.T), g.c_name });
     }
     inline for (globals) |g| if (comptime tableRecord(g.T)) |T| if (comptime g.continues == null and
@@ -102,7 +110,9 @@ fn writeStorage(w: *Writer, comptime globals: []const Global) Writer.Error!void 
     inline for (globals) |g| if (comptime g.guarded()) {
         try w.print("{s} {s}{s};\n", .{ comptime cBase(g.T), g.c_name, comptime cDims(g.T) });
     };
-    try w.writeAll("#pragma clang section bss=\"\"\nconst WORLDGUARDSYM worldguard_ZigGlobals[] = {\n");
+    try w.writeAll("#pragma clang section bss=\"\"\n");
+    inline for (globals) |g| if (comptime g.guarded()) try w.print("WORLD_RO_ALIAS({s});\n", .{g.c_name});
+    try w.writeAll("const WORLDGUARDSYM worldguard_ZigGlobals[] = {\n");
     inline for (globals) |g| if (comptime g.guarded())
         try w.print("    {{\"{s}\", &{s}, {d}, {d}}},\n", .{
             g.c_name, g.c_name, layout.sizeOf(g.T), layout.sizeOf(elementType(g.T)),
@@ -352,7 +362,7 @@ fn writeAccessors(w: *Writer, comptime T: type, comptime g: Global, comptime con
     if (cont) |c| {
         try w.print(
             \\
-            \\static inline {0s} *{1s}At(unsigned int slot) {{
+            \\static inline WORLD_RO {0s} *{1s}At(unsigned int slot) {{
             \\  return slot < {3d}u ? &{2s}[slot] : &{4s}[slot - {3d}u];
             \\}}
             \\static inline unsigned int {1s}Slot(const {0s} *p) {{
@@ -366,7 +376,7 @@ fn writeAccessors(w: *Writer, comptime T: type, comptime g: Global, comptime con
     const slot = if (cont != null) fn_name ++ "Slot(p)" else "(unsigned int)(p - " ++ g.c_name ++ ")";
     try w.print(
         \\
-        \\static inline {0s} *{1s}Of({0s}_REF ref) {{
+        \\static inline WORLD_RO {0s} *{1s}Of({0s}_REF ref) {{
         \\  unsigned int slot = ref & 0xffffu;
         \\
         \\  if (ref == WORLD_REF_NONE || ref == WORLD_REF_FREED || slot >= {3d}u ||
@@ -377,7 +387,9 @@ fn writeAccessors(w: *Writer, comptime T: type, comptime g: Global, comptime con
         \\static inline {0s}_REF {1s}Ref(const {0s} *p) {{
         \\  return p == 0 ? WORLD_REF_NONE : (p->generation + 1u) << 16 | {5s};
         \\}}
+        \\#ifndef WORLD_READONLY
         \\static inline void {1s}Retire({0s} *p) {{ p->generation = p->generation >= {4d} ? 0 : p->generation + 1; }}
+        \\#endif
         \\
     , .{ T.c_name, fn_name, at, all, ref.max_generation, slot });
 }
@@ -415,8 +427,8 @@ test "write: a record, its asserts, its table and accessors" {
         "_Static_assert(sizeof(TESTREC) == 20, \"TESTREC\");",
         "_Static_assert(offsetof(TESTREC, a.x) == 12, \"TESTREC.a.x\");",
         "_Static_assert(offsetof(TESTREC, words) == 12, \"TESTREC.words\");",
-        "extern TESTREC t_Recs[3];",
-        "static inline TESTREC *t_RecOf(TESTREC_REF ref)",
+        "extern WORLD_RO TESTREC t_Recs[3] WORLD_RO_SYMBOL(t_Recs);",
+        "static inline WORLD_RO TESTREC *t_RecOf(TESTREC_REF ref)",
     }) |part| {
         if (std.mem.indexOf(u8, h, part) == null) {
             std.debug.print("missing:\n{s}\nin:\n{s}\n", .{ part, h });

@@ -237,6 +237,7 @@ unsigned tb_SimOwed = 0;
 WORLD_BEGIN
 unsigned tb_GameTicks;
 WORLD_END
+WORLD_RO_ALIAS(tb_GameTicks);
 unsigned tb_SimSteps = 0;
 volatile LONGLONG tb_CountQpc = 0;
 unsigned tb_SinceStep = 0;

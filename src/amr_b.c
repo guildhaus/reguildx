@@ -69,7 +69,7 @@ extern const AIREC10 ai_TortureInstruments[7];
 #undef AM_READ
 
 /* unit split: the definitions of amr the functions of amr_b use */
-void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out);
+void ai_RollStudyOffers(const AICHAR *ch, AISTUDYOFFER *out);
 int am_RegisterMethod(AIACT *a, int ini);
 int ai_ChooseSubAction(int kind, int id, int c, AIARG *o1, AIARG *o2);
 int ai_DummyHealthExec(AICHAR *p, const AILEAF *v);

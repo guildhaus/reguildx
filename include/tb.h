@@ -7,6 +7,7 @@
 
 #include <windows.h>
 #include <mmsystem.h>
+#include "world_ro.h"
 
 typedef void (*TBPROC)(void);
 
@@ -48,7 +49,7 @@ extern unsigned tb_SimOwed; /* the port's: ticks a poll took whose simulation st
    began (main_StartGame) or since the save it was loaded from (ls.c, the port's block at the save's end). Every
    machine takes the same ticks inside the turns, so the stamps of shared records count it, not d3_Time, which each
    process's timer moves from its own start and which a load does not restore */
-extern unsigned tb_GameTicks;
+extern WORLD_RO unsigned tb_GameTicks WORLD_RO_SYMBOL(tb_GameTicks);
 /* the port's: the simulation steps run since the process began (sv_SimTick), each machine's own count */
 extern unsigned tb_SimSteps;
 /* the port's: the performance counter at the timer's last count (tb_TimerProc), and the counts taken or dropped

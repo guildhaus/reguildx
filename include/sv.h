@@ -49,7 +49,7 @@ void sv_UnregisterTick(void);                                     /* 0x520f10 */
 void sv_ResetScreenClip(void);                                    /* 0x520f20 */
 int sv_CheckActionPoints(struct AICHAR *o, int n);                       /* 0x520f90 */
 int sv_CheckCharacterFlag(struct AIBLD *id);                      /* 0x520fe0 */
-int sv_CheckGoodAmount(struct AICHAR *o, int n, unsigned char t); /* 0x521040 */
+int sv_CheckGoodAmount(const struct AICHAR *o, int n, unsigned char t); /* 0x521040 */
 int sv_CheckStock(short *p, struct AIOBJ *stock, int n,
                   unsigned char t);                             /* 0x5210a0 */
 int sv_MessageBox(intptr_t text, unsigned flags);               /* 0x521150 */

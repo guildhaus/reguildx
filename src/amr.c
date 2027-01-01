@@ -940,7 +940,7 @@ const AIREC10 *ai_FindInstrumentRecord(int key) {
    is its worth * 0.025 split by the map distance from town slot 0's place to slots 1 .. 3, whose offer it is;
    the first subject is fixed (4, 3, 2) and the second one of three (0 / 3 / 1, 1 / 2 / 0, 0 / 4 / 1) */
 
-void ai_RollStudyOffers(AICHAR *ch, AISTUDYOFFER *out) {
+void ai_RollStudyOffers(const AICHAR *ch, AISTUDYOFFER *out) {
   int t[3][4] = {{4, 0, 3, 1}, {3, 1, 2, 0}, {2, 0, 4, 1}};
   float f[3];
   float m;

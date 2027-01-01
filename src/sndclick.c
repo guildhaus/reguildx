@@ -40,7 +40,7 @@
 /* 0x4c2c70, a click comment of the character c (half the time a click noise; never for the building kind
    0x14): plays one of the worker banks loaded by snd_LoadBuildingVoices */
 
-void snd_PlayWorkerClick(AICHAR *c) {
+void snd_PlayWorkerClick(const AICHAR *c) {
   int r;
 
   r = rng_PresRandom(2);

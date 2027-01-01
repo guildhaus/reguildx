@@ -991,7 +991,7 @@ void ai_SaveNetworkGame(char *saveName, char *name) {
   int rec[CMSYS_ARGS];
   VFSFILE *h;
   unsigned int hash = 0;
-  AICHAR *c;
+  const AICHAR *c;
   int i, n = 0;
   unsigned char *buf;
 

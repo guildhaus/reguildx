@@ -8226,6 +8226,7 @@ int ai_CharCount;        /* 0x6f1bc0 */
    (f3gmt's by place: its .bss block runs 0x6f1bb8 .. 0x6f1bf8) */
 unsigned char ai_TownSlot;
 WORLD_END
+WORLD_RO_ALIAS(ai_TownSlot);
 AIBLD_REF ai_MarketRef = WORLD_REF_NONE; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 int ls_SpareInt = 0;       /* 0x6f1bcc */
 char *gm_BQName = 0;       /* 0x6f1bd0 */
@@ -8246,6 +8247,7 @@ WORLD_BEGIN
    heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
 AICHAR *ai_TownChar;
 WORLD_END
+WORLD_RO_ALIAS(ai_TownChar);
 unsigned short
     gm_KindObjNum; /* 0x76fdc4, common: tentative as in the original (the common block past LIBC's
                         .bss; gm_BuildKindObjects keeps it in a word register only when VC6 does not

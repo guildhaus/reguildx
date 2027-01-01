@@ -190,7 +190,7 @@ int sv_CheckCharacterFlag(AIBLD *id) {
 /* 0x521040, checks that the stock of the character o (gm_SumSlotAmounts of its inventory +0x178 and the good t) covers n;
    otherwise a message box with the text 0x75 (t); 1 when ok */
 
-int sv_CheckGoodAmount(AICHAR *o, int n, unsigned char t) {
+int sv_CheckGoodAmount(const AICHAR *o, int n, unsigned char t) {
   char buf[0x40];
 
   if (gm_SumSlotAmounts(AI_CHAR_OBJECTS(o), t) < n && n != 0) {
@@ -1815,7 +1815,7 @@ int sv_CharStateIcons(AICHAR *c, int *out) {
   return n;
 }
 
-void snd_PlayWorkerClick(struct AICHAR *c);                  /* 0x4c2c70 */
+void snd_PlayWorkerClick(const struct AICHAR *c);            /* 0x4c2c70 */
 
 /* 0x524990, rebuilds the member list of the player bar for the building g: rows of characters that are gone
    (no model, dead) are freed; every living character in g (by sv_PlayerBarKind: 0 those of the building type's two
