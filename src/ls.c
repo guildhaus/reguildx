@@ -837,7 +837,7 @@ static void ls_ScriptWords(EVTSCRIPT *sc, LSWORDCB cb, void *ctx) {
   cb(sc, LS_AT(LS_AT_CHARACTER, 0, 0), &sc->character, ctx);
   for (k = 0; sc->call != 0 && k < sc->call->nargs; k++)
     if (sc->call->argtype[k] != 6)
-      cb(sc, LS_AT(LS_AT_ARG, 0, k), &sc->args[k], ctx);
+      cb(sc, LS_AT(LS_AT_ARG, 0, k * 4), &sc->args[k], ctx);
   for (i = 0; i < sc->nvars; i++) {
     v = &sc->vars[i];
     if (v->type == 1 && v->data.i != 0)
@@ -1127,7 +1127,7 @@ static void *ls_NamedPlace(EVTSCRIPT *sc, int at) {
   case LS_AT_STACK:
     return off + 4 <= 0x400 ? sc->stack + off : 0;
   case LS_AT_ARG:
-    return off < 8 ? &sc->args[off] : 0;
+    return off % 4 == 0 && off < (int)sizeof(sc->args) ? &sc->args[off / 4] : 0;
   case LS_AT_CHARACTER:
     return &sc->character;
   }
