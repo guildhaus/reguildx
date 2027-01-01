@@ -164,8 +164,8 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 - **What a save keeps**: with the detail on (netsim's runs), a save writes the state it saves as a netsum minute of
   every field (netsum.h `netsum_Snapshot`: `netsum-p<k>.save-<title>.log` and `.detail`) and a load the state it
   loaded (`netsum-p<k>.load.log`), before any tick; `zig build netsum-diff -- <save log> <load log>` names what the
-  save did not bring back. The loaded game's first minute is no such point: a network load's session runs the idle
-  turns of its start and sends the next minute at its ready gate, before a minute's ticks have passed.
+  save did not bring back. A network game's loaded first minute comes as many ticks after the load as the saved
+  game's came after the save (docs/network.md, a loaded game's clock): its line compares with the saved run's.
 - **A save in a party's run**: the scripted run's quicksave at year 0 21:30 falls while player 1's death waits for
   his answer. `--minutes 600 --load QUICKSAVE --testplayer 0=../../tests/testplay/load.txt --testplayer
   1=../../tests/testplay/load.txt`, with the scripted run's `--jitter`, `--ini` and `MO_MONEY`, loads it in fresh

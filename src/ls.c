@@ -1225,7 +1225,7 @@ typedef struct LSSTATE {
   unsigned int rand;
   unsigned int mission; /* ai_nSeedMission, the missions' generator (mission.c) */
   ANMSTATE anm;
-  unsigned int minuteUnits; /* single player's place in the minute (netrec_MinuteUnits), 0 in a network game */
+  unsigned int minuteUnits; /* the place in the minute (netrec_MinuteUnits) */
   int homeChars[AI_HOME_SLOTS];
   int townDayDue;    /* whether the day's town routines are still to be made (he.h he_TownDayBegins) */
   int applicantFlip; /* the sex of the applicants' event's next new applicant (amt.c amt_CreateApplicant) */

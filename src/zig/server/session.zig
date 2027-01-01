@@ -214,6 +214,16 @@ const Minute = struct {
     fn due(m: *const Minute, k: u32) u64 {
         return m.start + @as(u64, m.ms) * (k + 1) / m.turns;
     }
+
+    /// the minute begun without its first `run` ticks, which the game ran before it was saved; its time shrinks with
+    /// them. False when no tick is left: the minute is then due at once
+    fn skip(m: *Minute, run: u32) bool {
+        if (run >= m.ticks) return false;
+        m.ms = @intCast(@as(u64, m.ms) * (m.ticks - run) / m.ticks);
+        m.ticks -= run;
+        m.turns = @max(1, (m.ticks + frame.turn_ticks / 2) / frame.turn_ticks);
+        return true;
+    }
 };
 
 /// The port's single player on the session core (docs/network.md, the in-process transport): one connection,
@@ -409,6 +419,9 @@ pub const Session = struct {
     minute: Minute = .{},
     /// the turns without a minute since the clock stopped (idleTurn)
     idle_turns: u32 = 0,
+    /// a loaded network game's place in its minute when it was saved, in ticks (the host's CMSYS_CLOCK
+    /// `clock_arg.units`): the ready gate runs the minute's rest before the next minute; 0 the minute's start
+    resume_ticks: u32 = 0,
     /// single player's session (initSolo)
     solo: ?Solo = null,
     /// the port's desync check (`Hashes`)
@@ -811,12 +824,23 @@ pub const Session = struct {
     }
 
     /// The ready gate: every connection's END_ROUND is in and no SYNC barrier waits; the minutes start, the first now.
+    /// A loaded game's first comes after the rest of the minute it was saved in, as in the saved game.
     fn startClock(s: *Session, now: u64) Allocator.Error!void {
         s.ready = true;
         try s.traceConns("all ready, the clock starts");
         for (s.conns[0..conn_count]) |*c| c.flags.lobby_ready = false;
         s.next_clock = now;
         s.minute.carry_ms = 0;
+        const run = s.resume_ticks;
+        s.resume_ticks = 0;
+        if (run > 0) {
+            s.minute.begin(now, s.speed_tick, s.timescale);
+            if (s.minute.skip(run)) {
+                try s.trace("the saved minute's rest: {d} ticks in {d} turns", .{ s.minute.ticks, s.minute.turns });
+                return s.turn();
+            }
+            s.minute.carry_ms = 0;
+        }
         try s.tick(now);
     }
 
@@ -1426,7 +1450,7 @@ pub const Session = struct {
     }
 
     /// The server's share of cm_ExSysMessage: the sender's END_ROUND, SYNC and TURN_DONE, the game speed; single
-    /// player's clock and its settings.
+    /// player's clock and its settings; a loaded network game's place in its minute, before the ready gate.
     fn noteSys(s: *Session, slot: Slot, t: *const Msg) void {
         const c = &s.conns[slot];
         if (!c.flags.used) return;
@@ -1447,6 +1471,8 @@ pub const Session = struct {
             .clock => if (s.solo) |*o| {
                 s.setSoloClock(std.mem.bytesToValue(Time, t.data[1..][0..@sizeOf(Time)]), true);
                 o.resume_units = @intCast(@max(sys.arg[frame.clock_arg.units], 0));
+            } else if (!s.ready) {
+                s.resume_ticks = @intCast(@max(sys.arg[frame.clock_arg.units], 0));
             },
             else => {},
         }
@@ -2695,6 +2721,65 @@ test "LOCKSTEP (UNPACED): no turn before every game's first TURN_DONE (its town 
     try testing.expectEqual(frame.unsequenced, m.idx);
     try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
     _ = try t.next(1, .time);
+}
+
+test "LOCKSTEP (UNPACED): a loaded game's first minute comes after the rest of the minute it was saved in" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.started(2);
+    try t.upload(&saveGame(save.newest, 3, 10, 0));
+    for (0..100) |_| {
+        if (t.s.phase == .loading) break;
+        try t.step();
+    }
+    var clock = sysMsg(.clock, 0);
+    clock.view(frame.SysMsg).arg[frame.clock_arg.units] = 20;
+    try t.send(0, clock);
+    for (0..2) |i| try t.send(@intCast(i), sysMsg(.end_round, 0));
+    for (0..3) |_| try t.step();
+    try testing.expectEqual(Phase.game, t.s.phase);
+    t.drain();
+    try t.turnDone(2);
+    try testing.expect(t.s.ready);
+    try testing.expect(t.traced("the saved minute's rest: 35 ticks in 18 turns"));
+    var ticks: i32 = 0;
+    for (0..18) |k| {
+        if (k > 0) try t.turnDone(2);
+        const turn = try t.nextTurn(0);
+        try testing.expectEqual(18, turn.arg[frame.turn_arg.count]);
+        ticks += turn.arg[frame.turn_arg.ticks];
+        try t.nothing(0);
+    }
+    try testing.expectEqual(55 - 20, ticks);
+    try t.turnDone(2);
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 1, .sec = 0 }, (try t.next(0, .time)).peek(Time).*);
+    try testing.expectEqual(0, (try t.nextTurn(0)).arg[frame.turn_arg.index]);
+    try testing.expectEqual(0, t.s.resume_ticks);
+}
+
+test "LOCKSTEP (UNPACED): a loaded game saved with its minute's ticks all run starts the next minute at once" {
+    var t = try Test.init(2);
+    defer t.deinit();
+    t.s.paced = false;
+    try t.started(2);
+    try t.upload(&saveGame(save.newest, 3, 10, 0));
+    for (0..100) |_| {
+        if (t.s.phase == .loading) break;
+        try t.step();
+    }
+    var clock = sysMsg(.clock, 0);
+    clock.view(frame.SysMsg).arg[frame.clock_arg.units] = 55;
+    try t.send(0, clock);
+    for (0..2) |i| try t.send(@intCast(i), sysMsg(.end_round, 0));
+    for (0..3) |_| try t.step();
+    t.drain();
+    try t.turnDone(2);
+    try testing.expect(t.s.ready);
+    try testing.expectEqual(Time{ .year = 3, .hour = 10, .min = 1, .sec = 0 }, (try t.next(0, .time)).peek(Time).*);
+    const first = try t.nextTurn(0);
+    try testing.expectEqual(0, first.arg[frame.turn_arg.index]);
+    try testing.expectEqual(28, first.arg[frame.turn_arg.count]);
 }
 
 test "LOCKSTEP (UNPACED): the day end runs in turns without a minute until the ready gate starts the next" {

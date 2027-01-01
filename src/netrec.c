@@ -67,6 +67,7 @@ static int nr_DropAt;       /* DROP=<n> (netrec.h) */
 static int nr_DropMinutes;
 static int nr_Carry;        /* paced: the timer's ticks beyond the budget, not yet taken */
 static int nr_Budgeted;   /* inside the server's turns: from netrec_EnterTurns to the connection's close */
+static int nr_WorldHeld;  /* netrec_HoldWorld: until the first turn of a minute */
 static int nr_BudgetEnd;  /* tb_Calls when the turns run are used up */
 static unsigned long nr_TurnsClock; /* d3_Time when the turns began (netrec_Clock) */
 static int nr_Acked;      /* the used-up turn's CMSYS_TURN_DONE is queued */
@@ -96,7 +97,9 @@ int netrec_Waiting(void) { return nr_Budgeted && tb_Calls - nr_BudgetEnd >= 0; }
 
 int netrec_Budgeted(void) { return nr_Budgeted; }
 
-int netrec_SimTicks(void) { return !nr_Clocked || nr_Budgeted; }
+int netrec_SimTicks(void) { return !nr_Clocked || (nr_Budgeted && !nr_WorldHeld); }
+
+void netrec_HoldWorld(void) { nr_WorldHeld = 1; }
 
 /* JITTER's next frame: 1 to TB_FRAME_TICKS ticks (xorshift32: a pattern of the seed alone, apart from rand() and the
    shared generators, which the frames must not move) */
@@ -264,6 +267,8 @@ void netrec_Run(const void *msg) {
 
   if (m->idx != CM_UNSEQUENCED)
     nr_OwnRan = 1;
+  if (m->type == CMMSG_TIME && !GAME_SOLO())
+    netrec_SetMinuteUnits(0);
   if (m->type != CMMSG_SYS)
     return;
   if (m->data[0] == CMSYS_TURN) {
@@ -287,10 +292,17 @@ void netrec_Run(const void *msg) {
       nr_Carry = 0;
     nr_TurnRan = 1;
     if (m->sys.arg[CMSYS_TURN_COUNT] != CMSYS_TURN_IDLE) {
+      if (GAME_SOLO()) {
+        nr_MinuteTurn.units = (unsigned int)m->sys.arg[CMSYS_TURN_UNITS];
+        nr_MinuteTurn.seconds = (unsigned int)m->sys.arg[CMSYS_TURN_SECONDS];
+      } else {
+        /* a turn runs once the one before is used up: its ticks are whole */
+        nr_MinuteTurn.units = netrec_MinuteUnits();
+        nr_MinuteTurn.seconds = 1;
+      }
       nr_MinuteTurn.from = nr_BudgetEnd;
       nr_MinuteTurn.ticks = m->sys.arg[CMSYS_TURN_TICKS];
-      nr_MinuteTurn.units = (unsigned int)m->sys.arg[CMSYS_TURN_UNITS];
-      nr_MinuteTurn.seconds = (unsigned int)m->sys.arg[CMSYS_TURN_SECONDS];
+      nr_WorldHeld = 0;
     }
     nr_BudgetEnd += m->sys.arg[CMSYS_TURN_TICKS];
     nr_Acked = 0;
@@ -1479,6 +1491,7 @@ void netrec_Closed(void) {
   nr_Clocked = 0;
   nr_Begun = 0;
   nr_Budgeted = 0;
+  nr_WorldHeld = 0;
   nr_Acked = 0;
 }
 

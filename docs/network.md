@@ -141,6 +141,18 @@ barrier no longer waits for it.
 acknowledged, paced and kept in flight like the minutes'. The ready gate (every END_ROUND relayed, no SYNC held) is
 checked when the next turn is due, so whether a turn is idle follows from the batches before it alone.
 
+**A loaded game's clock.** A loaded network game goes on from the saved tick:
+- Each game counts its place in the running minute: the ticks its minute's turns ran since the minute's `CMMSG_TIME`
+  (netrec.c `netrec_MinuteUnits`), 0 from the day end on. A save keeps it (docs/saves.md, `RGXSTAT3`).
+- The loaded host sends it with a `CMSYS_CLOCK` before its END_ROUND (`clock_arg.units`). At the ready gate the
+  session runs the minute's rest first, its ticks less those run, in turns without a `CMMSG_TIME` before them, and
+  sends the next minute after them (session.zig `startClock`); with none left, the next minute comes at once.
+- Its idle turns before its first turn of a minute step no world and count no game tick (netrec.h
+  `netrec_HoldWorld`): their messages run, the world stands at the saved tick.
+
+So the loaded game's next minute comes as many ticks after the load as the saved game's came after the save. The
+minute's length is the session's at the loaded game's speed, with no ms carried from the minute before.
+
 **The game's side** (netrec.c). Inside the turns the game's time is a budget of ticks: the turns' ticks. While the
 budget has ticks left, the game runs no message. Once it is used up, the game runs the messages up to the next turn,
 if that has arrived, and the turn adds its ticks; later turns wait in the receive queue with their batches.

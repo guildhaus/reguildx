@@ -40,11 +40,11 @@ heights and ground types), which the load puts over its own build (`ls_PutTownGr
 - `RGXTICK1` (ls.c `ls_WriteGameTicks` / `ls_ReadGameTicks`): `tb_GameTicks`. Time stamps in saved records count
   this tick.
 - `RGXSTAT3`, its length first, which must be this version's: a word for rand()'s state that only saves with the
-  trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, single
-  player's place in its minute, `ai_HomeChars`, whether the day's town routines are due and the applicants' next sex;
-  then the walked generators (`simrng_Generators`: the simulation's and the AI's streams) and the parties' shared runs
-  (`cm_PartyRuns`). A run whose party record the load dropped before is dropped with it (cmscene.c
-  `cm_TakeLoadedRuns`).
+  trailer `RGXLOCL1` fill (it is in the trailer now), `ai_nSeedMission`, the animals' generator and clocks, the
+  place in the running minute (docs/network.md, a loaded game's clock), `ai_HomeChars`, whether the day's town
+  routines are due and the applicants' next sex; then the walked generators (`simrng_Generators`: the simulation's
+  and the AI's streams) and the parties' shared runs (`cm_PartyRuns`). A run whose party record the load dropped
+  before is dropped with it (cmscene.c `cm_TakeLoadedRuns`).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header

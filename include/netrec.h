@@ -187,10 +187,13 @@ int netrec_Budgeted(void);
    carry ticks without a minute (CMSYS_TURN_IDLE). The budget begins used up: the first sync's TURN_DONE tells the
    server, which sends the first turn once every game has sent it; the lobby and the loading lie before, outside */
 void netrec_EnterTurns(void);
-/* nonzero while a tick runs its simulation step (tb_Run): from the connection on only inside the turns, where every
-   machine takes the same ticks (the lobby and the loading take each machine's own timer's); before any connection
-   (the engine's start, the menus) at every tick */
+/* nonzero while a tick runs its simulation step and counts tb_GameTicks (tb_Run): from the connection on only inside
+   the turns, where every machine takes the same ticks (the lobby and the loading take each machine's own timer's),
+   and not while netrec_HoldWorld holds; before any connection (the engine's start, the menus) at every tick */
 int netrec_SimTicks(void);
+/* a loaded network game, at netrec_EnterTurns: the turns without a minute before its first turn of a minute step no
+   world, so that its ticks go on from the saved tick (docs/network.md, a loaded game's clock) */
+void netrec_HoldWorld(void);
 
 /* The port's detector of the polls without a frame (docs/network.md, waits for an own message): a poll inside
    the turns with no frame's sync since the last sync is a loop that waits without frames (nr_Wait's, the frame's own
@@ -236,11 +239,13 @@ typedef struct {
   unsigned int waits, waitMs, peakMs;
 } NRTURNSTATS;
 void netrec_TurnStats(NRTURNSTATS *out);
-/* single player's place in the running minute, in its session's clock units (session.zig Solo; a minute is 60 game
-   seconds times SV_CLOCK_TICKS, a tick adds sv_ClockSeconds): from the last turn of a minute, which tells its units
-   (CMSYS_TURN_UNITS), and the ticks taken of it; a minute's worth when its ticks are used up and its CMMSG_TIME is due.
-   0 in a network game. A save keeps it (ls.c), and a loaded game's clock starts there (CMSYS_CLOCK_UNITS), so that
-   it does not run the saved minute's ticks again; netrec_SetMinuteUnits sets the loaded place */
+/* the place in the running minute. Single player's in its session's clock units (session.zig Solo; a minute is 60
+   game seconds times SV_CLOCK_TICKS, a tick adds sv_ClockSeconds): from the last turn of a minute, which tells its
+   units (CMSYS_TURN_UNITS), and the ticks taken of it; a minute's worth when its ticks are used up and its CMMSG_TIME
+   is due. A network game's in ticks: those its minute's turns ran since its CMMSG_TIME, 0 from the CMMSG_TIME or the
+   day end until the minute's first turn. A save keeps it (ls.c), and a loaded game's clock starts there
+   (CMSYS_CLOCK_UNITS), so that it does not run the saved minute's ticks again; netrec_SetMinuteUnits sets the loaded
+   place */
 unsigned int netrec_MinuteUnits(void);
 void netrec_SetMinuteUnits(unsigned int units);
 /* nonzero while a record, a replay or an UNPACED game runs the time base (from the connection on): the window's

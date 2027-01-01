@@ -807,7 +807,8 @@ typedef struct
 #define CMSYS_END_ROUND 1  /* sent when a round's turn is done; no kind of the handler */
 #define CMSYS_DAY_END 2  /* the server's day end: arg[0] 1 makes the receiver CM_NET_MASTER, 0 CM_NET_NOT_MASTER */
 #define CMSYS_CLOCK 3  /* sets the game clock: time */
-/* the port's: a loaded single player game's place in its minute, after the time (netrec.h netrec_MinuteUnits) */
+/* the port's: a loaded game's place in its minute, after the time (netrec.h netrec_MinuteUnits); a network game's
+   host sends it */
 #define CMSYS_CLOCK_UNITS 4
 #define CMSYS_BUILDING_SCENE 4  /* shows a building's scene: arg[CMSYS_SCENE_BLD] the building, arg[CMSYS_SCENE_OBJ] its room */
 #define CMSYS_SCENE_BLD 0

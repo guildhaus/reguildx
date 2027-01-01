@@ -237,8 +237,8 @@ pub const turn_count_idle = 0;
 
 /// CMSYS_CLOCK_*: the args of CMSYS_CLOCK after its `Time`
 pub const clock_arg = struct {
-    /// the port's: a loaded single player game's place in its minute, in clock units (`turn_arg.units`), where its
-    /// session's clock starts; 0 the minute's start
+    /// the port's: a loaded game's place in its minute, where its session's clock starts: single player's in clock
+    /// units (`turn_arg.units`), a network game's in the ticks its minute ran (the host's); 0 the minute's start
     pub const units = 4;
 };
 comptime {

@@ -63,8 +63,9 @@ void CALLBACK tb_TimerProc(UINT id, UINT msg, DWORD user, DWORD dw1,
    that its polls owe, oldest first, then each tick's time base and simulation step; a poll (a loop waiting for its
    own message, without frames) moves the clock alone and owes the steps, so that every tick gets exactly one step
    and no step runs outside a frame. A tick that leaves d3_Time standing (tb_Paused) has no step, nor one outside a
-   game's turns (netrec_SimTicks): there a poll takes no ticks, so only the polls before any connection (the engine's
-   start, the menus) owe. Steps owed when the steps stop (at the connection) are dropped with them. */
+   game's turns or in a loaded network game's turns before its first minute (netrec_SimTicks), which count no game
+   tick either: inside the turns a poll takes no ticks, so only the polls before any connection (the engine's start,
+   the menus) owe. Steps owed when the steps stop (at the connection) are dropped with them. */
 unsigned tb_Run(unsigned n, int frame) {
   unsigned long t;
   unsigned steps = 0;
@@ -81,7 +82,7 @@ unsigned tb_Run(unsigned n, int frame) {
     tb_SinceStep++;
     if (d3_Time == t)
       continue;
-    if (netrec_Budgeted())
+    if (netrec_Budgeted() && sim)
       tb_GameTicks++;
     if (!sim)
       continue;

@@ -4954,6 +4954,8 @@ void main_GameLoop(int ctl) {
   /* the port's LOCKSTEP: the town is loaded; from here on the game runs in the server's turns, the start and the day
      ends too, single player's included (docs/network.md, the lockstep clock) */
   netrec_EnterTurns();
+  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) == (GAME_NETWORK | GAME_NETSAVED))
+    netrec_HoldWorld();
   worldguard_Arm();
   main_RoundBegun = 0;
   /* the rounds */
@@ -5000,6 +5002,14 @@ void main_GameLoop(int ctl) {
         worldguard_Close();
         sv_RedrawScreen();
         if ((ai_GameFlags & GAME_NETWORK) != 0) {
+          /* the port's: the server takes the loaded game's place in its minute, so that the first minute comes after
+             the saved minute's rest; the clock it already has from the save's header */
+          if ((ai_GameFlags & GAME_HOST) != 0) {
+            memset(&clk, 0, sizeof(clk));
+            clk.time = ai_Clock;
+            clk.units = (int)netrec_MinuteUnits();
+            cm_SendExSysMessage(CMSYS_CLOCK, &clk.time);
+          }
           cm_SendExSysMessage(CMSYS_END_ROUND, 0);
           if ((ai_GameFlags & GAME_NETWORK) != 0)
             sv_NetworkSyncWait(0x67fff);
