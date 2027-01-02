@@ -81,6 +81,21 @@ fn loopDone(c: anytype) void {
     }
 }
 
+/// c's frames at the start of its animation, by the flags it starts with (the engine's d3anim_StartAnimAt)
+pub fn start(c: *AnimClock, shape: anytype) void {
+    c.last_sub = 0;
+    c.last_frame = if (shape.relative) 0 else shape.first;
+    if (byte(c.flags, 1) & reverse != 0) {
+        c.frame = shape.nframes -% 1;
+        c.sub_frame = shape.count(c.frame) -% 1;
+        c.next_frame = nextFrame(c.flags, c.frame, shape.first, shape.last, shape.nframes);
+    } else {
+        c.sub_frame = 0;
+        c.frame = 0;
+        c.next_frame = 1;
+    }
+}
+
 /// Steps c by dt ticks at the engine's time now (ms, the fades' clock). end_frame is the key frame an ended
 /// animation's root goes to: the engine's step keeps it from one slot of a model to the next, and an end that does not
 /// set it leaves it as it was.
@@ -476,6 +491,22 @@ fn testClock(flags: u32) AnimClock {
     c.flags = flags;
     c.play_flags = plays | started;
     return c;
+}
+
+test "a start: forward at the first frame, reversed at the last, the root from the range's first or none" {
+    const shape: TestShape = .{ .first = 1, .last = 2, .nframes = 4, .counts = &.{ 3, 3, 3, 6 } };
+    var c = testClock(0);
+    c.frame = 5;
+    start(&c, shape);
+    try std.testing.expectEqual(@as(i32, 0), c.frame);
+    try std.testing.expectEqual(@as(i32, 1), c.next_frame);
+    try std.testing.expectEqual(@as(i32, 1), c.last_frame);
+    var r = testClock(@as(u32, reverse) << 8);
+    start(&r, TestShape{ .first = 1, .last = 2, .nframes = 4, .relative = true, .counts = shape.counts });
+    try std.testing.expectEqual(@as(i32, 3), r.frame);
+    try std.testing.expectEqual(@as(i32, 5), r.sub_frame);
+    try std.testing.expectEqual(@as(i32, 2), r.next_frame);
+    try std.testing.expectEqual(@as(i32, 0), r.last_frame);
 }
 
 test "a step moves the sub-frame by the speed and keeps the fraction" {

@@ -53,6 +53,9 @@ typedef struct CHPUPPET {
   struct D3ANIMSLOT *sitSlot;   /* 0x74, the sitting animation (ch_SetSitAnim), 0: none */
   D3PATH *turnAnim;             /* 0x78, the path animation a turn action created (CH_ANIM078) */
   struct D3ANIMSLOT *morph;     /* 0x7c, blend between two animations (ch_MorphName) */
+  /* what morph was made of, which the record takes with the morph when the body's animations become the shared
+     code's (ch.c ch_AdoptAnims): its clock steps by it */
+  CHBLEND blend;
   struct D3ANIMDATA *next;      /* 0x80, animation to start next */
   signed char nextloops;        /* 0x84, the times next plays; a shared body's are its record's (ch_SetNext) */
   struct CHTRANSPORT *transport; /* 0x124, the transport object the body moves with (ch_AttachTransport) */
@@ -117,9 +120,9 @@ void ch_KeepAnims(void);
 #define CH_ANIM_STOP_AT 4u       /* CH_ANIM_PLAY: it stops within its stop radius of its stop place */
 #define CH_ANIM_STOPPED 8u       /* CH_ANIM_PLAY: it stopped there */
 /* the engine starts name in the first free slot of the body's model; the record takes the slot whole, as the engine
-   leaves its stop place and radius from the slot's last use. morph: the body's morph, which the record names
-   "morph" */
-struct D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph);
+   leaves its stop place and radius from the slot's last use, and its frames from the motion table (animclock.h).
+   blendLength: the ticks of the body's morph, which the record names "morph"; 0 another animation */
+struct D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int blendLength);
 /* the engine releases every slot of the body's model that plays name */
 void ch_ReleaseAnim(CHARACTER *ch, const char *name);
 /* as d3t_ReleaseObjectTextures: every slot of the body's model */
@@ -154,6 +157,10 @@ void ch_MarkClocks(int on);
    engine moved the object, and the engine's functions the shared code calls on the object (d3_YawTo,
    d3_PointToWorld) read its transform (cachecheck.c) */
 const CHARACTER *ch_ModelApart(void);
+/* the first shared body whose place the shared code keeps with an animation of its clocks, or queued next, whose
+   shape in the motion table differs from the engine's cache of it (animclock.h), its difference in *what, else 0: the
+   table holds what the simulation's own loads put in the cache (cachecheck.c) */
+const CHARACTER *ch_ShapeApart(const char **what);
 /* a loaded body's engine slots from its record (CHARACTER.anim): each slot's animation started in its place with its
    clock, the body's animation, its sitting and the one queued after it. A blend's morph and a turn's path, made of
    what the record does not hold, are not made again: the next animation starts at once, a turn ends at its angles

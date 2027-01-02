@@ -230,6 +230,19 @@ The rules:
   netsum: no.
 - `ai_BldProtos`, `ai_ObjProtos`: Assets, the records of A_Geb.dat and A_Obj.dat made into src/zig/world/proto.zig's
   types at the start (f3gmt.c gm_LoadTables); C reads them const. Save: no; netsum: no.
+- the motion table (src/zig/world/motion.zig, held by src/zig/sim/anim_c.zig): Assets: the shape of each animation a
+  shared body's clock plays, by the body's anim set and the animation's name: its range, each frame's ticks, root
+  place and angles, and whether it is relative (the walks). An animation is read from its file
+  (animations/character/<set>/<name>.baf) the first time the simulation names it, by one rule, as the engine's loader
+  makes the file's shape (d3_bganim.c `d3_LoadBinaryAnimStream`), and kept for the program's run: what the table
+  holds depends on the file and the rule alone, not on when it was read. The clocks' starts, steps and ends, an ended
+  animation's root (ch.c `ch_EndRoot`) and a blend's length and the next animation's first frame
+  (`ch_CheckAniMorph`) read it (include/animclock.h). Save: no; netsum: no; CACHECHECK compares it with the engine's
+  cache where both hold an animation (ch.c `ch_ShapeApart`).
+- the engine's animation cache (`D3ANIMDATA`, d3_anim.c `d3_FindAnim`): View: a render cache of the animations' points
+  and frames, by name. Which loader put an animation in first (the simulation's, a display script's), the cache's
+  purge (`d3anim_Purge`, by `d3_FrameCount`) and a name's reuse decide what it holds on a machine; the simulation
+  reads none of it. Save: no; netsum: no.
 - `ai_ObjPrices`: Derived from the object prototypes at the start (f3gmt.c gm_ComputePrices): every price of n pieces
   (gm_ItemPrice) reads it. Save: no; netsum: no.
 - `amt_Kinds`, `gm_TitleGroups`, `gm_BuildingJobs`, `gm_CurrencyRates`: Assets. In amt.c, gm_jobs.c, f3gmt.c; save:
@@ -282,7 +295,8 @@ The rules:
   runs (`scriptId`, set by the display's scripts), its presentation's queue and its parked walks (`pres`, `parked`),
   the copies of the body's walk state and flags a presentation runs on (`presOn`, `presFlags`, `presFading`, `walk`),
   the engine's objects and animations (`obj`, `CH_OBJ`: the model, the hands' objects, the animation slots, the morph,
-  the next animation, the turn's path, the cart, the low-poly body; where they stand is the body's `anim`, below):
+  the next animation, the turn's path, the cart, the low-poly body; where they stand is the body's `anim`, below),
+  what its morph was made of (`blend`, which the record takes with the morph):
   View. Its flags are written in the body's flags word, where the original kept them; the rest is not written nor
   hashed.
 - CHARACTER `pos`, `rot`, the place and angles of a body in the town or in a fight: World, the shared code's moves (ch.c
@@ -297,7 +311,7 @@ The rules:
   the first free one; another slot's is the presentation's, an idle animation), the animation queued next and the times
   it plays, its turn's path and what it was made of (`turnPath`), its cart's place and what its morph was made of
   (`blend`); a load makes the path and the morph again from these. World. The objects' step of a tick steps those clocks
-  in the record
+  in the record by their animations' shapes in the motion table (below; the morph's is made of `blend`)
   (src/zig/world/anim_clock.zig, by ch.c `ch_StepClock` in the engine's step of the model, d3_anim.c `d3anim_Step`; ch.c
   `ch_MarkClocks` names the bodies and slots), and the engine's slots take the clocks back to draw them. Where a clock
   asks for root motion, anim_clock.zig moves the body's `pos` and `rot` in the engine's float order, by the matrix the
@@ -321,7 +335,8 @@ The rules:
   names the body's slots by their indices and clears the others but for their stop places, and without a morph what a
   blend was made of, as it clears a body whose animations are not the shared code's; a body whose animations become the
   shared code's (made, entering the
-  town, a fight's copy) takes its model's slots but for their stop places, the animation queued next with its times
+  town, a fight's copy) takes its model's slots but for their stop places, with its morph what the morph was made of
+  (CHPUPPET `blend`, kept where the morph was made or made again), the animation queued next with its times
   and its path there, and a cart that becomes the shared code's (attached before, brought into the town) its object's
   place, as a body takes its place (`ch_AdoptPlace`). The path's keys and tangents are the engine's, made of the shared
   code's values, which the record keeps (`turnPath`: `ch_StartTurn`, `ch_AdoptAnims`; a turn's tangents stay none). Not

@@ -7,18 +7,35 @@
 
 #include "world.h" /* CHANIMCLOCK, CHARACTER */
 
-/* steps ch's clock c by dt ticks at the engine's time now, its animation's frames' ticks, root places and angles at
-   counts, moves and turns (stride bytes apart), its range first to last of nframes; *endFrame the frame an ended
-   animation's root goes to, kept from slot to slot of a model. The root motion moves ch's place, and the engine
-   object of ctx, the body, follows (ch_BodyMoved, ch_BodyTurned). Returns 0 playing, 1 ended (the root to *endFrame,
-   the slot freed), 2 ended and kept in its slot */
-int anim_StepClock(CHARACTER *ch, CHANIMCLOCK *c, const int *counts, const WVECTOR *moves, const WVECTOR *turns,
-                   int stride, int first, int last, int nframes, int relative, unsigned int now, unsigned int dt,
-                   int *endFrame, void *ctx);
-/* the root motion from key frame from to to of the frames at moves and turns (stride bytes apart) onto ch's place,
-   by the move and turn bits of flags; the engine object of ctx follows */
-void anim_RootMotion(CHARACTER *ch, const WVECTOR *moves, const WVECTOR *turns, int stride, unsigned int flags,
-                     int from, int to, void *ctx);
+/* A clock's animation has its shape (its range, frames' ticks, root places and angles, whether it is relative) from
+   the motion table, by ch's anim set and the name of the animation its slot plays (src/zig/world/motion.zig), never
+   from the engine's cache; a name of 0 is the blend ch's record keeps, which its morph plays. The root motion moves
+   ch's place, and the engine object of ctx, the body, follows (ch_BodyMoved, ch_BodyTurned). */
+/* c's frames at the start of its animation name, by the flags it took from its slot; blendLength the ticks of a
+   blend, 0 for another animation */
+void anim_StartClock(CHARACTER *ch, CHANIMCLOCK *c, const char *name, int blendLength);
+/* steps ch's clock c by dt ticks at the engine's time now; *endFrame the frame an ended animation's root goes to,
+   kept from slot to slot of a model. Returns 0 playing, 1 ended (the root to *endFrame by anim_EndClock, the slot
+   freed), 2 ended and kept in its slot; 1 where the table has no shape of its animation */
+int anim_StepClock(CHARACTER *ch, CHANIMCLOCK *c, const char *name, unsigned int now, unsigned int dt, int *endFrame,
+                   void *ctx);
+/* the ended clock c's root motion to endFrame, where its animation is not relative */
+void anim_EndClock(CHARACTER *ch, const CHANIMCLOCK *c, const char *name, int endFrame, void *ctx);
+/* the root motion of ch's animation name, ended at frame, from frame 0 to it, where it is not relative and rootFlags
+   (the slot's second flags word) move or turn it */
+void anim_EndRoot(CHARACTER *ch, const char *name, unsigned int rootFlags, int frame, void *ctx);
+/* the first frame of the range of ch's animation name, 0 none */
+int anim_FirstFrame(const CHARACTER *ch, const char *name);
+/* the ticks of the blend from ch's animation from at fromFrame into next's first frame, 0 where one has no shape */
+int anim_BlendLength(const CHARACTER *ch, const char *from, int fromFrame, const char *next);
+/* an animation as the engine's cache holds it, its frames' fields stride bytes apart */
+typedef struct ANIMCACHED {
+  const int *times, *counts;
+  const WVECTOR *moves, *turns;
+  int stride, first, last, nframes, relative;
+} ANIMCACHED;
+/* the first difference of the shape of ch's animation name from the cache's d; 0 none */
+const char *anim_ShapeApart(const CHARACTER *ch, const char *name, const ANIMCACHED *d);
 /* ch.c: the engine object of the body ctx takes the body's place, its angles */
 void ch_BodyMoved(void *ctx);
 void ch_BodyTurned(void *ctx);

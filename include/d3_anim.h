@@ -96,7 +96,8 @@ char d3anim_TickObject(D3OBJECT *obj, void *ctx);      /* the port's (the fixed 
    ch_StepClock), its root motion onto the owner's place, which obj follows; *endFrame as the engine's step keeps it.
    0 playing, 1 ended (the root to *endFrame by d3anim_ClockEnd, the slot to free), 2 ended and kept */
 extern int (*d3anim_ClockStep)(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame);
-/* the port's: the ended animation of slot j moves the owner's root to endFrame (ch.c ch_EndClock) */
+/* the port's: the ended animation of slot j moves the owner's root to endFrame where it is not relative (ch.c
+   ch_EndClock) */
 extern void (*d3anim_ClockEnd)(D3OBJECT *obj, int j, int endFrame);
 /* the port's: obj's path, its owner's turn, places the owner at v, its angles with rot; obj follows (ch.c
    ch_PlaceBody) */

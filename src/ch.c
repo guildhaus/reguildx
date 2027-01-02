@@ -1093,6 +1093,7 @@ static D3BGF *ch_MorphMesh(const D3OBJECT *obj) {
   return obj->material ? obj->material->surf[0].mesh : 0;
 }
 static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s);
+static CHANIMCLOCK *ch_Clock(const CHARACTER *ch, const D3ANIMSLOT *s);
 
 /* the port's: what the blend was made of, in the record, which the load makes it again from (ch_PutAnims) */
 static void ch_KeepBlend(CHARACTER *ch, const D3ANIMDATA *from, int fromFrame, const D3ANIMDATA *to, int toFrame,
@@ -1106,6 +1107,7 @@ static void ch_KeepBlend(CHARACTER *ch, const D3ANIMDATA *from, int fromFrame, c
     strncpy(b->to, to->name, sizeof(b->to) - 1);
   b->toFrame = toFrame;
   b->length = length;
+  ch_Puppet(ch)->blend = *b;
 }
 /* 0x403c10, ends the current animation, blending from its frame into a morph */
 
@@ -1131,7 +1133,7 @@ void ch_StopAnim(CHARACTER *ch) {
         f.u.c.b1 = 0x18;
         f.b = 0;
         f.a = 0;
-        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, 1);
+        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, 4);
         if (ch_Puppet(ch)->morph) {
           if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
@@ -1205,12 +1207,17 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     return;
   if (!ch_Puppet(ch)->morph && ch_Puppet(ch)->slot) {
     s = ch_Puppet(ch)->slot;
-    i = ch_Puppet(ch)->next->first != -1 ? ch_Puppet(ch)->next->first : 0;
     ch_MorphName(ch, name);
     a = ch_Puppet(ch)->slot->data;
-    n = ch_Puppet(ch)->next->frames[i].time - a->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)].time;
-    n = (n + a->frames[a->nframes - 1].time) / 2;
-    n = (int)(n + 0.5f);
+    if (ch_Clock(ch, s) != 0) {
+      i = anim_FirstFrame(ch, ch_Puppet(ch)->next->name);
+      n = anim_BlendLength(ch, a->name, ch_AnimFrame(ch, s), ch_Puppet(ch)->next->name);
+    } else {
+      i = ch_Puppet(ch)->next->first != -1 ? ch_Puppet(ch)->next->first : 0;
+      n = ch_Puppet(ch)->next->frames[i].time - a->frames[s->frame].time;
+      n = (n + a->frames[a->nframes - 1].time) / 2;
+      n = (int)(n + 0.5f);
+    }
     if (d3_FindAnim(name))
       netsum_Trace("pres: step %u, ch_CheckAniMorph finds %s cached for %s", netsum_Steps(), name, obj->name);
     mesh = ch_MorphMesh(obj);
@@ -1225,7 +1232,7 @@ void ch_CheckAniMorph(CHARACTER *ch) {
         f.u.c.b1 = 0x18;
         f.b = 0;
         f.a = 0;
-        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, 1);
+        ch_Puppet(ch)->morph = ch_StartAnim(ch, name, f.anim, n);
         if (ch_Puppet(ch)->morph) {
           if (!d3t_SceneIndex(ch_Scene(ch)))
             ch_Puppet(ch)->morph->timeout = -1;
@@ -1269,7 +1276,9 @@ void ch_CheckAniMorph(CHARACTER *ch) {
         ch_Puppet(ch)->slot->timeout = -1;
       else
         ch_Puppet(ch)->slot->timeout = ch_MotionTimeout;
-      if ((n = ch_Puppet(ch)->next->first) != -1 && released) {
+      n = ch_Clock(ch, ch_Puppet(ch)->slot) != 0 ? anim_FirstFrame(ch, ch_Puppet(ch)->next->name)
+                                                  : ch_Puppet(ch)->next->first;
+      if (n != -1 && released) {
         ch_PutAnimFrame(ch, ch_Puppet(ch)->slot, n, n + 1);
         d3anim_PoseBones(CH_OBJ(ch));
       }
@@ -1675,16 +1684,12 @@ void ch_TurnBodyXYZ(CHARACTER *ch, float x, float y, float z) {
 
 /* the root of ch's ended animation s goes to its frame, as the engine's step ends one (ch_EndClock) */
 static void ch_EndRoot(CHARACTER *ch, D3ANIMSLOT *s) {
-  const D3ANIMDATA *data = s->data;
-
-  if (data->relative || !(ch_AnimWord(ch, s, CH_ANIM_ROOT) & 3))
-    return;
   if (!ch_MovesRecord(ch)) {
-    d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
+    if (!s->data->relative && (ch_AnimWord(ch, s, CH_ANIM_ROOT) & 3))
+      d3anim_ApplyRootMotion(CH_OBJ(ch), s, 0, s->frame, 3);
     return;
   }
-  anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
-                  sizeof(D3ANIMFRAME), 3, 0, ch_AnimFrame(ch, s), ch);
+  anim_EndRoot(ch, s->data->name, ch_AnimWord(ch, s, CH_ANIM_ROOT), ch_AnimFrame(ch, s), ch);
 }
 
 void ch_TakeMotion(void) {
@@ -1815,6 +1820,8 @@ static void ch_AdoptAnims(CHARACTER *ch) {
   ch_ClearAnims(a);
   for (i = 0; i < CH_ANIM_SLOTS; i++)
     ch_TakeClock(&a->slots[i], &slots[i], &slots[i] == p->morph);
+  if (p->morph != 0)
+    a->blend = p->blend;
   if (p->next != 0) {
     strncpy(a->next, p->next->name, sizeof(a->next) - 1);
     a->nextLoops = p->nextloops;
@@ -1925,6 +1932,8 @@ static D3ANIMSLOT *ch_PutBlend(CHARACTER *ch, int i) {
   memset(&none, 0, sizeof(none));
   if ((s = d3anim_StartAnimAt(&CH_OBJ(ch)->material->surf[0], i, name, none)) == 0)
     ch_DropMorph(name);
+  else
+    ch_Puppet(ch)->blend = *b;
   return s;
 }
 
@@ -2018,13 +2027,14 @@ static unsigned int ch_SlotWord(const D3ANIMSLOT *s, int w) {
 
 static void ch_PutSlotWord(D3ANIMSLOT *s, int w, unsigned int v) { memcpy(&s->flags.b[4 * w], &v, sizeof(v)); }
 
-D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int morph) {
+D3ANIMSLOT *ch_StartAnim(CHARACTER *ch, char *name, D3ANIMFLAGS f, int blendLength) {
   D3ANIMSLOT *s = d3anim_StartAnim(&CH_OBJ(ch)->material->surf[0], name, f);
   CHANIMCLOCK *c = ch_Clock(ch, s);
 
   if (c != 0) {
-    ch_TakeClock(c, s, morph);
-    ch_PutStop(s, c);
+    ch_TakeClock(c, s, blendLength != 0);
+    anim_StartClock(ch, c, name, blendLength);
+    ch_PutClock(s, c);
   }
   return s;
 }
@@ -2281,32 +2291,31 @@ static int ch_StepTurn(D3OBJECT *obj, float dt) {
   return r;
 }
 
+/* the animation slot s of the body's model plays, by which its clock has its shape (animclock.h): 0 the body's morph */
+static const char *ch_ClockAnim(const CHARACTER *ch, const D3ANIMSLOT *s) {
+  return s == ch_Puppet(ch)->morph ? 0 : s->data->name;
+}
+
 /* d3anim_ClockStep: slot j of the body's model stepped in its record, its root motion onto the body */
 static int ch_StepClock(D3OBJECT *obj, int j, unsigned int now, unsigned int dt, int *endFrame) {
   CHARACTER *ch = obj->clockOwner;
   D3ANIMSLOT *s = &obj->material->surf[0].slots[j];
-  const D3ANIMDATA *data = s->data;
   CHANIMCLOCK *c = &ch->anim.slots[j];
   int r;
 
-  r = anim_StepClock(ch, c, &data->frames[0].count, (const WVECTOR *)&data->frames[0].move,
-                     (const WVECTOR *)&data->frames[0].turn, sizeof(D3ANIMFRAME), data->first, data->last,
-                     data->nframes, data->relative != 0, now, dt, endFrame, ch);
+  r = anim_StepClock(ch, c, ch_ClockAnim(ch, s), now, dt, endFrame, ch);
   ch_PutClock(s, c);
   /* the engine's step releases the slot next, which has no hold */
   if (r == 1)
-    ch_ReleaseClocks(ch, data->name);
+    ch_ReleaseClocks(ch, s->data->name);
   return r;
 }
 
-/* d3anim_ClockEnd: the ended animation of slot j, not relative, moves the body's root to endFrame */
+/* d3anim_ClockEnd: the ended animation of slot j moves the body's root to endFrame, where it is not relative */
 static void ch_EndClock(D3OBJECT *obj, int j, int endFrame) {
   CHARACTER *ch = obj->clockOwner;
-  const D3ANIMDATA *data = obj->material->surf[0].slots[j].data;
-  const CHANIMCLOCK *c = &ch->anim.slots[j];
 
-  anim_RootMotion(ch, (const WVECTOR *)&data->frames[0].move, (const WVECTOR *)&data->frames[0].turn,
-                  sizeof(D3ANIMFRAME), c->rootFlags, c->lastFrame, endFrame, ch);
+  anim_EndClock(ch, &ch->anim.slots[j], ch_ClockAnim(ch, &obj->material->surf[0].slots[j]), endFrame, ch);
 }
 
 /* d3anim_PlaceBody: the body's turn places it (its angles with rot), and its engine object follows */
@@ -2337,6 +2346,48 @@ const CHARACTER *ch_ModelApart(void) {
         memcmp(&m._31, &o->matrix._31, 3 * sizeof(float)) || o->posOffset.x != 0 || o->posOffset.y != 0 ||
         o->posOffset.z != 0)
       return ch;
+  }
+  return 0;
+}
+
+/* an animation as the engine's cache holds it */
+static void ch_Cached(const D3ANIMDATA *data, ANIMCACHED *d) {
+  d->times = &data->frames[0].time;
+  d->counts = &data->frames[0].count;
+  d->moves = (const WVECTOR *)&data->frames[0].move;
+  d->turns = (const WVECTOR *)&data->frames[0].turn;
+  d->stride = sizeof(D3ANIMFRAME);
+  d->first = data->first;
+  d->last = data->last;
+  d->nframes = data->nframes;
+  d->relative = data->relative;
+}
+
+const CHARACTER *ch_ShapeApart(const char **what) {
+  const CHARACTER *ch;
+  const D3ANIMSLOT *s;
+  const D3ANIMDATA *next;
+  ANIMCACHED d;
+  unsigned char mine;
+  int i, j;
+
+  for (i = 0; i < CH_SHARED_MAX; i++) {
+    if ((ch = ch_Listed(i)) == 0 || !CH_OBJ(ch) || !CH_OBJ(ch)->material || !ch_PlaceShared(ch))
+      continue;
+    mine = ch_ClockSlots(ch);
+    for (j = 0; j < CH_ANIM_SLOTS; j++) {
+      s = &CH_OBJ(ch)->material->surf[0].slots[j];
+      if (!(mine >> j & 1) || s->data == 0)
+        continue;
+      ch_Cached(s->data, &d);
+      if ((*what = anim_ShapeApart(ch, ch_ClockAnim(ch, s), &d)) != 0)
+        return ch;
+    }
+    if ((next = ch_Puppet(ch)->next) != 0) {
+      ch_Cached(next, &d);
+      if ((*what = anim_ShapeApart(ch, next->name, &d)) != 0)
+        return ch;
+    }
   }
   return 0;
 }

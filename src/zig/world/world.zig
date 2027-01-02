@@ -60,6 +60,7 @@ pub const fight = @import("fight.zig");
 pub const body = @import("body.zig");
 pub const Body = body.Body;
 pub const anim_clock = @import("anim_clock.zig");
+pub const motion = @import("motion.zig");
 pub const ap_event = @import("ap_event.zig");
 pub const site = @import("site.zig");
 pub const animal = @import("animal.zig");
@@ -300,6 +301,7 @@ test {
     _ = action;
     _ = body;
     _ = anim_clock;
+    _ = motion;
     _ = character;
     _ = fight;
 }

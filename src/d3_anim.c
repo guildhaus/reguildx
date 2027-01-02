@@ -1039,8 +1039,7 @@ static char d3anim_Step(D3OBJECT *obj, unsigned int now, unsigned int dt, char s
             } else
               s->flags.b[1] |= 0x20;
           } else if (clock == 1) {
-            if (!data->relative)
-              d3anim_ClockEnd(obj, j, endFrame);
+            d3anim_ClockEnd(obj, j, endFrame);
             d3_ReleaseTexture(&obj->material->surf[i], (char *)data);
           }
         }

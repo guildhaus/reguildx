@@ -52,9 +52,10 @@ The rules:
   this machine's slot).
 - A walk's retry after a failed path search, a fade's start and a wait's start are stamps of `tb_GameTicks`, not of
   `ch_Time` or `d3_Time`, which each machine's timer moves from its own start.
-- A walk's animation steps its root motion alike whoever loaded it first into the machine's cache, a display script
-  too, and whenever a full cache dropped it: every loader of a body's animation decides by its name (ch.c
-  `ch_WalkAnim`). A morph that finds no free slot is freed at once (`ch_DropMorph`), not left for the cache, which
+- A shared body's animation steps by its shape in the motion table (docs/world.md), read from its file by one rule,
+  whoever loaded it first into the machine's cache, a display script too, and whenever a full cache dropped it; every
+  loader of a body's animation into the cache decides by its name too (ch.c `ch_WalkAnim`). A morph that finds no free
+  slot is freed at once (`ch_DropMorph`), not left for the cache, which
   each machine's frames empty.
 - The cutscene's speed factor slows only bodies outside the town.
 - A morph takes its points from the surface the last drawing chose, and from the model's first one where no drawing
