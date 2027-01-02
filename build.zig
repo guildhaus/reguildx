@@ -134,6 +134,8 @@ pub fn build(b: *std.Build) void {
     // the network game's server, which keeps no game (src/zig/server/, docs/network.md): its own object, the session
     // core and its shell on SDL3 and SDL3_net, without libc; the host starts and stops it (include/srv.h), and its frame
     // is the game's message size table (srv_c.zig)
+    const server_save = b.addOptions();
+    server_save.addOption(u32, "ls_version", lsVersion(b));
     game_mod.addObject(b.addObject(.{ .name = "reguildx_server", .root_module = b.createModule(.{
         .root_source_file = b.path("src/zig/server/srv_c.zig"),
         .target = target,
@@ -147,6 +149,7 @@ pub fn build(b: *std.Build) void {
                 .omit_frame_pointer = omit_frame_pointer,
             }) },
             .{ .name = "miniupnpc", .module = miniupnpc_c.createModule() },
+            .{ .name = "save_format", .module = server_save.createModule() },
         },
     }) }));
     // the movies' decoder (MPEG-1 video, MP2 audio, src/sdl3/sdl3_movie.c): a third-party unit, without the game's flags
@@ -615,6 +618,7 @@ pub fn build(b: *std.Build) void {
             .optimize = optimize,
         }) }},
     });
+    server_test_mod.addOptions("save_format", server_save);
     server_test_mod.addIncludePath(b.path("include"));
     server_test_mod.addIncludePath(world_h);
     server_test_mod.addCSourceFiles(.{ .root = b.path("."), .files = &.{"src/zig/server/layout_test.c"}, .flags = c_flags });
