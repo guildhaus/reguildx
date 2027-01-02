@@ -113,6 +113,11 @@ fn drawNonce() u32 {
     return if (n == 0) 1 else n;
 }
 
+/// LOOPBACK on the game's command line (shell.Options.loopback)
+fn loopback() bool {
+    return shell.Options.parse(std.mem.span(win.GetCommandLineA())).loopback;
+}
+
 /// Connects to the server at host:port within timeout_ms: a connect, again every connect_retry_ms, until the
 /// server's first packet of the connection answers. SDL3_net runs (net.c NET_Init). The connection, or null with
 /// SDL's error set.
@@ -124,7 +129,7 @@ export fn lnk_Open(host: [*:0]const u8, port: c_int, timeout_ms: c_int) callconv
     const lock = sdl.SDL_CreateMutex();
     const pumped = sdl.SDL_CreateCondition();
     const server = sdl.NET_ResolveHostname(host);
-    const sock = sdl.NET_CreateDatagramSocket(null, 0, sdl.no_properties);
+    const sock = sdl.openDatagram(loopback(), 0, sdl.no_properties);
     const resolved = server != null and sdl.NET_WaitUntilResolved(server.?, resolve_forever) == .success;
     if (lock == null or pumped == null or !resolved or sock == null) {
         sdl.NET_DestroyDatagramSocket(sock);
@@ -182,7 +187,7 @@ export fn lnk_Query(host: [*:0]const u8, port: c_int, timeout_ms: c_int, out: [*
     const server = sdl.NET_ResolveHostname(host) orelse return 0;
     defer sdl.NET_UnrefAddress(server);
     if (sdl.NET_WaitUntilResolved(server, resolve_forever) != .success) return 0;
-    const sock = sdl.NET_CreateDatagramSocket(null, 0, sdl.no_properties) orelse return 0;
+    const sock = sdl.openDatagram(loopback(), 0, sdl.no_properties) orelse return 0;
     defer sdl.NET_DestroyDatagramSocket(sock);
     const nonce = drawNonce();
     var buf: [link.packet_max]u8 = undefined;

@@ -71,6 +71,9 @@ pub const Options = struct {
     impair: Impair = .{},
     /// not NOUPNP: the router is asked to forward the game port (upnp.zig); netsim's games leave the router alone
     upnp: bool = true,
+    /// LOOPBACK: every socket on 127.0.0.1 instead of every interface, the announcements to it too: the players on
+    /// this PC alone (tools/netsim.zig), without Windows' firewall asking for each new build
+    loopback: bool = false,
     /// LOOKAHEAD=<ms>: the turns in flight (frame.lookahead_default_ms), before game.INI's [Network] Lookahead
     /// (srv_Start)
     lookahead_ms: ?u32 = null,
@@ -84,6 +87,7 @@ pub const Options = struct {
             .trace = std.mem.indexOf(u8, line, "NETTRACE") != null,
             .paced = std.mem.indexOf(u8, line, "UNPACED") == null,
             .upnp = std.mem.indexOf(u8, line, "NOUPNP") == null,
+            .loopback = std.mem.indexOf(u8, line, "LOOPBACK") != null,
             // the whole line as the game read it (main.c's strstr), not the truncated copy: netsim's lines with their
             // paths can be longer
             .test_setups = std.mem.indexOf(u8, cmd_line, "TESTSETUP") != null,
@@ -345,7 +349,7 @@ pub const Shell = struct {
         trace.write(core.out.trace.items, clock.now());
         core.clearOutput();
         const port: u16 = @bitCast(hdr.port);
-        const sock = openGameSocket(port) orelse {
+        const sock = openGameSocket(options.loopback, port) orelse {
             var line: [64]u8 = undefined;
             const text = std.fmt.bufPrint(&line, "fails: cannot listen on port {d}\n", .{port}) catch unreachable;
             trace.write(text, clock.now());
@@ -358,8 +362,8 @@ pub const Shell = struct {
             .quit = quit,
             .trace = trace,
             .sock = sock,
-            .announcer = openAnnouncer(),
-            .broadcast = sdl.resolve(broadcast_ip),
+            .announcer = openAnnouncer(options.loopback),
+            .broadcast = sdl.resolve(if (options.loopback) sdl.loopback_ip else broadcast_ip),
             .impair = options.impair,
         };
         if (s.impair.on()) {
@@ -678,21 +682,21 @@ const Sink = struct {
     }
 };
 
-/// the game stream's socket on the game's port, every interface; without address reuse, so that a port another
-/// server holds makes srv_Start fail
-fn openGameSocket(port: u16) ?*sdl.NET_DatagramSocket {
+/// the game stream's socket on the game's port, every interface (or the loopback); without address reuse, so that a
+/// port another server holds makes srv_Start fail
+fn openGameSocket(loopback: bool, port: u16) ?*sdl.NET_DatagramSocket {
     const props = sdl.SDL_CreateProperties();
     defer sdl.SDL_DestroyProperties(props);
     _ = sdl.SDL_SetBooleanProperty(props, sdl.NET_PROP_DATAGRAM_SOCKET_REUSEADDR_BOOLEAN, false);
-    return sdl.NET_CreateDatagramSocket(null, port, props);
+    return sdl.openDatagram(loopback, port, props);
 }
 
-/// the announcements' datagram socket, on any port of every interface, allowed to broadcast
-fn openAnnouncer() ?*sdl.NET_DatagramSocket {
+/// the announcements' datagram socket, on any port of every interface (or the loopback), allowed to broadcast
+fn openAnnouncer(loopback: bool) ?*sdl.NET_DatagramSocket {
     const props = sdl.SDL_CreateProperties();
     defer sdl.SDL_DestroyProperties(props);
     _ = sdl.SDL_SetBooleanProperty(props, sdl.NET_PROP_DATAGRAM_SOCKET_ALLOW_BROADCAST_BOOLEAN, true);
-    return sdl.NET_CreateDatagramSocket(null, 0, props);
+    return sdl.openDatagram(loopback, 0, props);
 }
 
 const testing = std.testing;
@@ -708,6 +712,7 @@ test "the options: TIMESCALE=, NETTRACE and UNPACED anywhere on the line, in any
     try testing.expectEqual(Options{ .timescale = 20 }, Options.parse("x.exe lockstep TIMESCALE=20"));
     try testing.expectEqual(Options{ .timescale = 20, .paced = false }, Options.parse("x.exe UNPACED TIMESCALE=20"));
     try testing.expectEqual(Options{ .upnp = false }, Options.parse("x.exe noupnp"));
+    try testing.expectEqual(Options{ .loopback = true }, Options.parse("x.exe Loopback"));
     try testing.expectEqual(Options{ .lookahead_ms = 0 }, Options.parse("x.exe lookahead=0"));
     const unpaced = Options.parse("x.exe LOOKAHEAD=168 UNPACED");
     try testing.expectEqual(Options{ .lookahead_ms = 168, .paced = false }, unpaced);

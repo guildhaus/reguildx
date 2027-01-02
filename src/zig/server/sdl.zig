@@ -85,5 +85,17 @@ pub fn resolve(ip: [*:0]const u8) ?*NET_Address {
     return null;
 }
 
+/// LOOPBACK's address (shell.Options.loopback): the sockets bind it, and the announcements go to it
+pub const loopback_ip = "127.0.0.1";
+
+/// A datagram socket on port (0: any) of every interface, or with loopback of 127.0.0.1 alone, for which Windows'
+/// firewall asks nothing; null when it cannot be opened.
+pub fn openDatagram(loopback: bool, port: u16, props: SDL_PropertiesID) ?*NET_DatagramSocket {
+    if (!loopback) return NET_CreateDatagramSocket(null, port, props);
+    const a = resolve(loopback_ip) orelse return null;
+    defer NET_UnrefAddress(a);
+    return NET_CreateDatagramSocket(a, port, props);
+}
+
 /// SDL3_net's timeout without an end
 const wait_forever: i32 = -1;

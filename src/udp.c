@@ -15,12 +15,14 @@
    IPv6 multicast: a host would be found once per interface, by addresses UDPSERVER.ip may not hold */
 #define UDP_BROADCAST "255.255.255.255"
 #define UDP_ANY "0.0.0.0"
+#define UDP_LOOPBACK "127.0.0.1"
 #define UDP_IPV4_LEN 4
 #define UDP_RESOLVE_MS -1 /* an IP literal resolves at once; SDL3_net's timeout without an end */
 
 static NET_DatagramSocket *udp_Socket = NULL; /* 0x5f10f8 */
 NET_Address *udp_Broadcast;                  /* 0x14eaae0 */
 static Uint16 udp_Port;                      /* the port's: udp_Broadcast's port, which the original's sockaddr held */
+int udp_Loopback = 0;                        /* the port's LOOPBACK (udp.h) */
 
 /* the port's: the address of the IP literal ip, resolved; NULL when it is none */
 static NET_Address *udp_Resolve(const char *ip) {
@@ -38,17 +40,20 @@ static NET_Address *udp_Resolve(const char *ip) {
    open. */
 void udp_Init(unsigned short port) {
   SDL_PropertiesID props;
+  NET_Address *at;
 
   if (udp_Socket == NULL && NET_Init()) {
     props = SDL_CreateProperties();
     SDL_SetBooleanProperty(props, NET_PROP_DATAGRAM_SOCKET_ALLOW_BROADCAST_BOOLEAN, true);
-    udp_Socket = NET_CreateDatagramSocket(NULL, 0, props);
+    at = udp_Loopback ? udp_Resolve(UDP_LOOPBACK) : NULL;
+    udp_Socket = udp_Loopback && at == NULL ? NULL : NET_CreateDatagramSocket(at, 0, props);
+    NET_UnrefAddress(at);
     SDL_DestroyProperties(props);
     if (udp_Socket == NULL) {
       NET_Quit();
       return;
     }
-    udp_Broadcast = udp_Resolve(UDP_BROADCAST);
+    udp_Broadcast = udp_Resolve(udp_Loopback ? UDP_LOOPBACK : UDP_BROADCAST);
     udp_Port = port;
   }
 }
@@ -113,7 +118,7 @@ int udp_FindServers(unsigned short port, DWORD timeout, UDPSERVER *list, int max
     return -1;
   /* IPv4 only, as the original: the announcements are, and UDPSERVER.ip holds no IPv6 address. Without the reuse,
      as the original: a second search on this PC fails instead of sharing the port */
-  any = udp_Resolve(UDP_ANY);
+  any = udp_Resolve(udp_Loopback ? UDP_LOOPBACK : UDP_ANY);
   props = SDL_CreateProperties();
   SDL_SetBooleanProperty(props, NET_PROP_DATAGRAM_SOCKET_REUSEADDR_BOOLEAN, false);
   s = any != NULL ? NET_CreateDatagramSocket(any, port, props) : NULL;

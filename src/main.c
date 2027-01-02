@@ -5482,6 +5482,8 @@ int WINAPI WinMain(HINSTANCE hInst, HINSTANCE prev, char *cmd, int show) {
   }
   if (strstr(cmd, "AUTOPLAY") != 0)
     main_AutoPlay = 1;
+  if (strstr(cmd, "LOOPBACK") != 0) /* the port's LOOPBACK (udp.h) */
+    udp_Loopback = 1;
   if (main_UnquotedArg(cmd, "REJOIN=", num, sizeof(num)) && atoi(num) > 0 && net != 0) {
     main_RejoinAt = atoi(num);
     main_RejoinStage = MAIN_REJOIN_FIRST;

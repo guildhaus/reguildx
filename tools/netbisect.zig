@@ -223,6 +223,7 @@ fn run(
             "MULTI",
             "MINIMIZED",
             "NOSOUND",
+            "LOOPBACK",
             "NETSUMDETAIL",
             "WORLDGUARD=1",
             "NODRAW=3",

@@ -83,6 +83,13 @@ with a query packet on the game port, which it answers while the lobby takes pla
 20 s does the game fall back to the LAN's announcements: the one of the host's address and port, else the only one on
 that port.
 
+**LOOPBACK.** With LOOPBACK on the command line every socket of the game binds 127.0.0.1 instead of every interface:
+the server's on the game port and its announcer (shell.zig), the link's and the query's (client.zig), the search's
+and the ranking's (udp.c). The announcements and the ranking go to 127.0.0.1 then instead of the broadcast address,
+so that a search on this PC still finds the game. Windows' firewall asks nothing for a program on the loopback alone:
+netsim's games, all on one PC, have LOOPBACK unless `--join` names another address, and so have netreplay's and
+netbisect's.
+
 **Playing over the internet.** A joiner types "host", "host:port" or "[IPv6]:port" (address.zig). Everything goes
 over the game port, so the host's router only has to forward UDP on it:
 - While the server runs, upnp.zig (on miniupnpc) asks the router by UPnP IGD for its internet address and a

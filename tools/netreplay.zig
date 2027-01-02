@@ -7,10 +7,10 @@
 //! the run directory). One copy of the game is started in the run directory with REPLAY=<recording>, the recorded
 //! command line's options (INI=, AUTOPLAY, DIRECTWINDOW, ...; not HOST=, IP=, PORT=, NETRECORD, NETSUM) and
 //! NETSUMDETAIL NETSUM=<prefix> WORLDGUARD=1 (include/worldguard.h) MULTI MINIMIZED (its window minimised, without
-//! the focus) NOSOUND (no audio device, as netsim's games): it runs without a server and ends when the recording is
-//! used up (exit code 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default
-//! the recording run's own log of that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore
-//! is passed on).
+//! the focus) NOSOUND (no audio device, as netsim's games) LOOPBACK (its sockets, if any, on 127.0.0.1, as netsim's
+//! games' without --join, include/udp.h): it runs without a server and ends when the recording is used up (exit code
+//! 0). Its log, <prefix>-p<k>.log (prefix "replay"), is then compared with --against, by default the recording run's
+//! own log of that player, netsum-p<k>.log in the run directory (tools/netsum_diff.zig; --ignore is passed on).
 //!
 //! The replay runs as fast as the CPU allows (include/netrec.h, the fast replay): it does not sleep, and it leaves
 //! out the drawing but for one frame every 2 s (NODRAW=<L>, by --nodraw L: 1 the present, 2 the 2D drawing too, 3,
@@ -128,11 +128,12 @@ pub fn parseHeader(data: []const u8) !Header {
 }
 
 /// the recorded command line's options a replay keeps: not the network's (HOST=, IP=, PORT=), not the record's and
-/// the log's (the replay sets its own), nor NOSOUND (always set), nor FRAMESLEEP= (a replay runs as fast as it can),
-/// nor a quoted one (its blanks could not be passed on)
+/// the log's (the replay sets its own), nor NOSOUND and LOOPBACK (always set), nor FRAMESLEEP= (a replay runs as fast
+/// as it can), nor a quoted one (its blanks could not be passed on)
 pub fn keepOption(tok: []const u8) bool {
     const dropped = [_][]const u8{
-        "HOST=", "IP=", "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=", "NOSOUND", "FRAMESLEEP=",
+        "HOST=",    "IP=",         "PORT=", "NETRECORD", "NETSUM", "REPLAY=", "NODRAW", "TIMESCALE=", "NOSOUND",
+        "LOOPBACK", "FRAMESLEEP=",
     };
     for (dropped) |d| if (std.ascii.startsWithIgnoreCase(tok, d)) return false;
     return std.mem.indexOfScalar(u8, tok, '"') == null;
@@ -203,6 +204,7 @@ fn run(io: Io, arena: Allocator, run_dir: []const u8, exe: []const u8, diff_exe:
         "MULTI",
         "MINIMIZED",
         "NOSOUND",
+        "LOOPBACK",
         "NETSUMDETAIL",
         "WORLDGUARD=1",
         try std.fmt.allocPrint(arena, "NETSUM={s}", .{o.prefix}),
@@ -315,6 +317,7 @@ test "keepOption drops the network's and the log's options" {
     try std.testing.expect(!keepOption("TIMESCALE=10"));
     try std.testing.expect(keepOption("UNPACED"));
     try std.testing.expect(!keepOption("NOSOUND"));
+    try std.testing.expect(!keepOption("LOOPBACK"));
     try std.testing.expect(!keepOption("FRAMESLEEP=30"));
     try std.testing.expect(!keepOption("STADT=\"BAD"));
 }

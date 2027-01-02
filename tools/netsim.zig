@@ -155,7 +155,10 @@
 //! The joiners join by address as a player who types it: IP=127.0.0.1:<port> (--join ADDRESS: IP=ADDRESS, e.g.
 //! 127.0.0.1:7531), the game's record from the host's answer on the game port (main.c main_FindDirectGame). The host
 //! gets NOUPNP, so that a run leaves the router alone (its games are killed at the end, and a forwarding would stay
-//! until its lease ends; `zig build upnp` checks the router instead).
+//! until its lease ends; `zig build upnp` checks the router instead). Without --join every game gets LOOPBACK
+//! (include/udp.h): its sockets are on 127.0.0.1, so that Windows' firewall does not ask for each new build; the host
+//! announces its game to 127.0.0.1 then, where a joiner's search on this PC still finds it. With --join the games
+//! bind every interface, as a player's.
 //!
 //! Each game's AI (src/aishared.c): its sends by part and message type, those applied in place, its executed
 //! actions by id and its events' handler runs by kind, shared and local, are printed from its trace's last counts;
@@ -215,6 +218,14 @@ const HANDLE = std.os.windows.HANDLE;
 extern "kernel32" fn WaitForSingleObject(h: HANDLE, ms: u32) callconv(.winapi) u32;
 extern "kernel32" fn GetProcessId(h: HANDLE) callconv(.winapi) u32;
 extern "kernel32" fn GetExitCodeProcess(h: HANDLE, code: *u32) callconv(.winapi) i32;
+extern "iphlpapi" fn GetExtendedUdpTable(
+    table: ?*anyopaque,
+    size: *u32,
+    order: i32,
+    family: u32,
+    class: i32,
+    reserved: u32,
+) callconv(.winapi) u32;
 
 // include/main.h MAIN_NET_PLAYERS_MIN / _MAX (the tools do not see the C headers)
 const min_players = 2;
@@ -673,6 +684,7 @@ fn startGame(
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (o.view_chaos[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "VIEWCHAOS={d}", .{seed}));
     if (o.rejoin) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "REJOIN={d}", .{n}));
+    if (o.join == null) try argv.append(arena, "LOOPBACK");
     if (k == 0) {
         try argv.append(arena, "NOUPNP");
         if (o.loss_pct > 0) try argv.append(arena, try std.fmt.allocPrint(arena, "NETLOSS={d}", .{o.loss_pct}));
@@ -705,33 +717,48 @@ const default_port = 7531;
 /// the ports freePort tries, and the host's starts on a port another run took meanwhile
 const port_tries = 64;
 
-/// The first port from `from` up that no UDP socket of this PC holds, IPv4 or IPv6 (the server binds both,
-/// without address reuse: src/zig/server/shell.zig openGameSocket).
-fn freePort(io: Io, from: u16) !u16 {
+/// The first port from `from` up that no UDP socket of this PC holds on any address, IPv4 or IPv6 (the server binds
+/// it without address reuse: src/zig/server/shell.zig openGameSocket). Read from the system's table, not tried by a
+/// bind: a socket on 127.0.0.1 (LOOPBACK) binds a port another game holds on every interface, and would take its
+/// joiners' packets; and a bind to every interface makes Windows' firewall ask.
+fn freePort(from: u16) !u16 {
     var port = from;
     for (0..port_tries) |_| {
-        if (portFree(io, port)) return port;
+        if (try portFree(port)) return port;
         port = std.math.add(u16, port, 1) catch break;
     }
     return error.NoFreePort;
 }
 
-fn portFree(io: Io, port: u16) bool {
-    const addrs = [_]Io.net.IpAddress{
-        .{ .ip4 = .unspecified(port) },
-        .{ .ip6 = .unspecified(port) },
+fn portFree(port: u16) !bool {
+    const families = [_]struct { af: u32, row: usize }{
+        .{ .af = std.os.windows.ws2_32.AF.INET, .row = 8 }, // MIB_UDPROW
+        .{ .af = std.os.windows.ws2_32.AF.INET6, .row = 24 }, // MIB_UDP6ROW
     };
-    for (addrs) |a| {
-        const opts: std.Io.net.IpAddress.BindOptions = .{ .mode = .dgram, .ip6_only = if (a == .ip6) true else null };
-        const sock = a.bind(io, opts) catch |err| switch (err) {
-            // a PC without IPv6
-            error.AddressFamilyUnsupported, error.AddressUnavailable => continue,
-            else => return false,
-        };
-        sock.close(io);
+    const gpa = std.heap.page_allocator;
+    for (families) |f| {
+        var size: u32 = 0;
+        var buf: []align(4) u8 = &.{};
+        defer gpa.free(buf);
+        // the table can grow between the call that gives its size and the one that reads it
+        while (GetExtendedUdpTable(buf.ptr, &size, 0, f.af, udp_table_basic, 0) != 0) {
+            if (size <= buf.len) return error.UdpTable;
+            gpa.free(buf);
+            buf = &.{};
+            buf = try gpa.alignedAlloc(u8, .@"4", size);
+        }
+        const count = std.mem.readInt(u32, buf[0..4], .little);
+        for (0..count) |i| {
+            // the row's last field, dwLocalPort: the port in network order in its low 16 bits
+            const at = 4 + i * f.row + f.row - 4;
+            if (std.mem.readInt(u16, buf[at..][0..2], .big) == port) return false;
+        }
     }
     return true;
 }
+
+/// GetExtendedUdpTable's UDP_TABLE_BASIC: the rows without their processes
+const udp_table_basic = 0;
 
 /// how long a joiner may take to find the host's announcement (UDP_SCAN_MS + 1000 in main_FindDirectGame, and the
 /// start before it)
@@ -812,7 +839,7 @@ fn run(
     defer for (games.items) |*g| g.stop(io);
     const start = Io.Timestamp.now(io, .awake);
 
-    var port = o.port orelse try freePort(io, default_port);
+    var port = o.port orelse try freePort(default_port);
     if (o.solo) {
         const role = if (o.load) |name| try std.fmt.allocPrint(arena, "DIRECTLOAD={s}", .{name}) else "DIRECTSTART";
         try games.append(arena, try startGame(io, arena, dir, 0, run_dir, exe, role, port, &o));
@@ -854,7 +881,7 @@ fn run(
             return 2;
         }
         try out.print("netsim: the game port {d} was taken meanwhile, the host starts again\n", .{port});
-        port = try freePort(io, port + 1);
+        port = try freePort(port + 1);
     }
 
     // the other players, one after the other: a joiner whose query the host does not answer listens on UDP_PORT
@@ -2073,12 +2100,12 @@ test "parseOptions takes the game port" {
 
 test "freePort passes over a port a socket holds" {
     const io = std.testing.io;
-    const held: Io.net.IpAddress = .{ .ip4 = .unspecified(0) };
+    const held: Io.net.IpAddress = .{ .ip4 = .loopback(0) };
     const sock = try held.bind(io, .{ .mode = .dgram });
     defer sock.close(io);
     const port = sock.address.getPort();
-    try std.testing.expect(!portFree(io, port));
-    try std.testing.expect(try freePort(io, port) != port);
+    try std.testing.expect(!try portFree(port));
+    try std.testing.expect(try freePort(port) != port);
 }
 
 test "parseOptions takes the stall's seconds, 0 none" {
