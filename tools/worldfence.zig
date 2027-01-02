@@ -38,6 +38,7 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "cm.c", "simulation: the game messages' handlers" },
     .{ "cmfight.c", "mixed: the fights' rules and their windows" },
     .{ "cmscene.c", "mixed: the parties' shared runs and their cutscenes" },
+    .{ "evt.c", "mixed: the scripts, the shared ones' marks and generators (evt_Share) and each machine's own" },
     .{ "f3gm.c", "mixed: characters' creation, homes and statistics, and the income screen" },
     .{ "f3gmt.c", "simulation: the clock and the game's tables" },
     .{ "f3init.c", "simulation: the town's start" },
@@ -371,16 +372,16 @@ test "check: a unit outside writers that names a World global writably is found,
         .{ .name = "worldguard.obj", .data = storage },
         .{ .name = "lobby.obj", .data = reader },
         .{ .name = "desync.obj", .data = sneak },
-        .{ .name = "evt.obj", .data = defines },
+        .{ .name = "d3.obj", .data = defines },
     });
     const found = try check(arena, try members(arena, archive));
     var writes_found: usize = 0;
     for (found) |f| switch (f) {
         .writes => |x| {
             writes_found += 1;
-            try testing.expect(std.mem.eql(u8, x.unit, "desync.c") or std.mem.eql(u8, x.unit, "evt.c"));
+            try testing.expect(std.mem.eql(u8, x.unit, "desync.c") or std.mem.eql(u8, x.unit, "d3.c"));
             if (std.mem.eql(u8, x.unit, "desync.c")) try testing.expectEqualStrings("_ai_Chars", x.symbol);
-            if (std.mem.eql(u8, x.unit, "evt.c"))
+            if (std.mem.eql(u8, x.unit, "d3.c"))
                 try testing.expectEqualStrings("_my_WorldCounterWithALongName", x.symbol);
         },
         // every writer but worldguard.c is missing from this archive

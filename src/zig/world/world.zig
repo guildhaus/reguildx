@@ -79,6 +79,8 @@ pub const avatar_count = 0x20;
 pub const law_count = 0x1d;
 /// the town guards (ai.h AI_GUARDS)
 pub const guard_count = 8;
+/// the slots of evt_Scripts (evt.c)
+pub const script_count = 128;
 /// a place in ai_Chars that names no character
 pub const no_char: i32 = -1;
 const no_guards: [guard_count]i32 = @splat(no_char);
@@ -153,6 +155,13 @@ pub const globals = [_]Global{
     .{ .c_name = "ai_JudgeCatholicIndex", .T = i32, .initial = &no_char },
     .{ .c_name = "ai_JudgeProtestantIndex", .T = i32, .initial = &no_char },
     .{ .c_name = "ai_GuardIndices", .T = [guard_count]i32, .initial = &no_guards },
+    // the scripts every machine runs alike (evt.c evt_Share) by their slots of evt_Scripts, which differ between the
+    // machines, each of which loads its own scripts beside them: whether the slot's script is shared, and its
+    // generator; and evt_Share's calls since the game began, the salt of each seed. The save and netsum take them by
+    // the scripts' ids (ls.c ls_WriteScripts, evt.c evt_SharedDigest)
+    .{ .c_name = "evt_Shared", .T = [script_count]u8 },
+    .{ .c_name = "evt_SharedRng", .T = [script_count]u32 },
+    .{ .c_name = "evt_SharedStarts", .T = u32 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

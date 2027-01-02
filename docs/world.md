@@ -116,9 +116,10 @@ The rules:
   `anm_NextAnimal`, `anm_Live`): World; their bodies (`anm_Bodies`, by the record's place): View, as `ai_CharScenes`. In
   src/zig/world/animal.zig, world.zig; save: the walk, in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the
   walk); netsum: `pos`, `anm*` in `glob`.
-- the running shared scripts (`evt_Scripts`' shared ones, their generators and ids, `evt_SharedStarts`): World. In
-  evt.c; save: after `RGXSTAT3` (docs/saves.md, the shared scripts); netsum: `scriptRngs` in `pos`, their figures'
-  rows.
+- the running shared scripts (`evt_Scripts`' shared ones and their ids; `evt_Shared`, `evt_SharedRng` by the
+  scripts' slots, which differ between the machines; `evt_SharedStarts`): World, the scripts themselves in evt.c, the
+  marks and generators in src/zig/world/world.zig; save: after `RGXSTAT3` (docs/saves.md, the shared scripts), by the
+  scripts' ids; netsum: `scriptRngs` in `pos`, their figures' rows.
 - `ai_HomesLeft` (the session's players who left, by their index): Session: a loaded game's session starts with every
   player who joins it. In aishared.c; save: no; netsum: no.
 - `ai_HomeChars`, `amt_Flip`, the town day's mark (`he_TownDayDue`): World. In src/zig/world/world.zig; save: the

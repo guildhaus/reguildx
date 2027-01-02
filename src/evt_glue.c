@@ -30,6 +30,7 @@ int evt_Unload(EVTSCRIPT *sc) {
 
   if (!sc)
     return 0;
+  evt_Unshare(sc);
   if (sc->vars) {
     for (i = 0; i < sc->nvars; i++) {
       if (sc->vars[i].data.p) {

@@ -971,7 +971,7 @@ static int ls_WriteScript(VFSFILE *f, EVTSCRIPT *sc) {
   s.waitStart = sc->waitStart;
   s.ownScene = sc->ownScene;
   s.scene = sc->scene;
-  s.rng = evt_SharedRngOf(sc);
+  s.rng = evt_SharedRng[sc - evt_Scripts];
   s.sourceLen = sc->sourcelen;
   s.nLines = sc->nlines;
   s.nVars = sc->nvars;
@@ -1054,7 +1054,7 @@ static int ls_WriteScript(VFSFILE *f, EVTSCRIPT *sc) {
    them evt_Share's count */
 static int ls_WriteScriptsInTown(VFSFILE *f) {
   EVTSCRIPT *order[128];
-  unsigned int starts = evt_SharedStartsValue();
+  unsigned int starts = evt_SharedStarts;
   int zero = 0, n = 0, i, k;
 
   ls_CollectSceneObjects();
@@ -1173,7 +1173,7 @@ static int ls_ReadScriptsInTown(VFSFILE *f) {
   void *place;
 
   LS_R(&starts, 4)
-  evt_SetSharedStarts(starts);
+  evt_SharedStarts = starts;
   for (;;) {
     LS_R(&more, 4)
     if (more == 0)

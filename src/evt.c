@@ -32,14 +32,10 @@
    generator of their own, seeded alike on every machine. The others are each machine's display: they step as the
    original's did (the screen's mask 0x200, the shown group) and draw from the presentation generator, not rand(),
    which the copy's own AI draws from. */
-static unsigned char evt_Shared[128];
 /* the shared scripts' ids: their count from here, alike on every machine (the events keep them: the construction's
    workers, he_RunConstruction; the bard, he_RunBard), above the ids evt_NextId gives each machine's own scripts */
 #define EVT_SHARED_IDS 0x40000000
-WORLD_BEGIN
-static unsigned int evt_SharedRng[128];
-static unsigned int evt_SharedStarts; /* evt_Share's calls since the game began: the salt of each seed */
-WORLD_END
+_Static_assert(sizeof(evt_Shared) == 128 && sizeof(evt_SharedRng) == 128 * sizeof(evt_SharedRng[0]), "evt_Shared");
 
 /* 0x4273d0 */
 void evt_Error(EVTSCRIPT *sc, char *pos, char *msg) {
@@ -533,7 +529,6 @@ EVTSCRIPT *evt_LoadScript(char *path) {
   sc->waitfn = 0;
   sc->call = 0;
   sc->id = evt_NextId++;
-  evt_Shared[i] = 0;
   return sc;
 }
 /* 0x4287b0 */
@@ -1640,6 +1635,13 @@ void evt_Share(EVTSCRIPT *sc) {
 
 int evt_IsShared(const EVTSCRIPT *sc) { return sc != 0 && evt_Shared[sc - evt_Scripts]; }
 
+/* a slot is cleared only where it is set, so a machine's own script's unload leaves the World as it is; the shared
+   code that ends a shared script unloads it */
+void evt_Unshare(const EVTSCRIPT *sc) {
+  if (evt_Shared[sc - evt_Scripts])
+    evt_Shared[sc - evt_Scripts] = 0;
+}
+
 /* the port's: a shared script's clock is the game's tick, which counts the steps inside the turns from the game's
    start or its save on (tb.h), alike on every machine; a count of evt_StepTick's calls ran since the process began,
    the menus' steps too, so a script's GetTime read it apart on every machine */
@@ -1695,12 +1697,6 @@ unsigned int evt_SharedDigest(int *count) {
   }
   return sum;
 }
-
-unsigned int evt_SharedStartsValue(void) { return evt_SharedStarts; }
-
-void evt_SetSharedStarts(unsigned int n) { evt_SharedStarts = n; }
-
-unsigned int evt_SharedRngOf(const EVTSCRIPT *sc) { return evt_SharedRng[sc - evt_Scripts]; }
 
 void evt_ShareLoaded(EVTSCRIPT *sc, int id, unsigned int rng) {
   evt_Shared[sc - evt_Scripts] = 1;
