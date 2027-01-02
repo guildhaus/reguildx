@@ -81,6 +81,7 @@ pub const TestWorld = struct {
     mission_partner: c_int = c.AI_MISSION_PARTNER_NONE,
     generator: the_world.simrng.Generator = .{},
     game_over: c_int = 0,
+    escape: ?World.HostageEscape = null,
 
     /// the currency of the test worlds, a money good of the city files
     pub const currency = c.ob_TALER;
@@ -123,6 +124,7 @@ pub const TestWorld = struct {
             .mission_partner = &t.mission_partner,
             .generator = &t.generator,
             .game_over = &t.game_over,
+            .escape_log = &t.escape,
         };
     }
 
@@ -595,6 +597,65 @@ pub const TestWorld = struct {
         t.events[i] = newEvent(.{ .kind = c.HE_LAGER_ERWEITERN, .id = id, .from_id = b.raw.id });
         t.events[i].kind_data.store_extension = .{ .store = store.raw.obj_id, .rounds = 1 };
         return .{ .raw = &t.events[i] };
+    }
+
+    /// b a thieves' guild that holds nobody, the job job_a of the group group_a its own (giveGuildJob).
+    pub fn makeGuild(tw: *TestWorld, b: Building) void {
+        tw.setClass(b, c.gb_DIEBESGILDE, c.gt_DIEBESGILDE, group_a, &.{job_a});
+        b.setHostage(null);
+    }
+
+    /// p holds the job of the guilds makeGuild makes, so that an owner works them (World.worksBuilding)
+    pub fn giveGuildJob(t: *TestWorld, p: Player) void {
+        t.setJob(p, job_a, group_a);
+    }
+
+    /// record i free again
+    pub fn freeEvent(t: *TestWorld, i: usize) void {
+        t.events[i] = std.mem.zeroes(the_world.Event);
+    }
+
+    /// The simulation's generator started from the seed.
+    pub fn seed(t: *TestWorld, v: u32) void {
+        t.generator.seed(v);
+    }
+
+    /// whether the generator's next draw falls below the chance, the generator left as it is
+    pub fn nextDrawBelow(t: *const TestWorld, chance: f32) bool {
+        var g = t.generator;
+        return g.randomF() < chance;
+    }
+
+    /// the last escape World.escapeHostage made; null: none
+    pub fn lastEscape(t: *const TestWorld) ?World.HostageEscape {
+        return t.escape;
+    }
+
+    /// Record i as the guild's kidnapping.
+    pub fn addKidnap(t: *TestWorld, i: usize, id: i32, guild: Building) Event {
+        t.events[i] = newEvent(.{ .kind = c.HE_ENTFUEHREN, .id = id, .from_id = guild.raw.id });
+        t.events[i].kind_data.kidnap.guild = guild.raw.id;
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as the guild's ransom of the character victim.
+    pub fn addRansom(t: *TestWorld, i: usize, id: i32, guild: Building, victim: u32) Event {
+        t.events[i] = newEvent(.{ .kind = c.HE_SPIELER_ENTFUEHRT, .id = id, .from_id = guild.raw.id });
+        t.events[i].kind_data.ransom.victim = @bitCast(victim);
+        t.events[i].kind_data.ransom.guild = guild.raw.id;
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as the building's fire.
+    pub fn addFire(t: *TestWorld, i: usize, id: i32, b: Building) Event {
+        t.events[i] = newEvent(.{ .kind = c.HE_EVT_BRAND, .id = id, .from_id = b.raw.id });
+        t.events[i].kind_data.burning.building = b.raw.id;
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// A fire's burning time.
+    pub fn fireDuration(_: *TestWorld, e: Event) i32 {
+        return e.raw.kind_data.burning.duration;
     }
 
     /// The game is the tutorial; a World made before does not see it.

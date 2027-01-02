@@ -407,6 +407,21 @@ pub const Event = struct {
     pub fn setLoverStage(e: Event, v: LoverStage) void {
         e.raw.stage = @backingInt(v);
     }
+
+    pub fn isEnded(e: Event) bool {
+        return e.raw.stage == c.HE_STAGE_ENDED;
+    }
+
+    /// The event ended and due now, as he.c he_EndEventNow ends one: its run in the events' region then ends it.
+    pub fn endNow(e: Event, now: Time) void {
+        e.raw.stage = c.HE_STAGE_ENDED;
+        e.setEnd(now);
+    }
+
+    /// the netId of a ransom's kidnapped character
+    pub fn ransomVictim(e: Event) NetId {
+        return @fromBackingInt(@as(u32, @bitCast(e.raw.kind_data.ransom.victim)));
+    }
 };
 
 pub const EventRef = the_world.Ref(the_world.Event);

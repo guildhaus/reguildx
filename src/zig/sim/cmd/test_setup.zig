@@ -1,8 +1,8 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
-//! PIECE, HISTORY, PEACE, MONEY, MISSION, SLOTS): they put the issuing player into the preconditions of the dialogs
-//! whose waits for an own message the test player runs (docs/network.md, waits for an own message), or the game into
-//! states the start game cannot reach, on every machine at the same message, as every command. No window issues them,
-//! only testplay.c.
+//! PIECE, HISTORY, PEACE, MONEY, MISSION, SLOTS, HOSTAGE, BLAZE, SKILLS): they put the issuing player into the preconditions of
+//! the dialogs whose waits for an own message the test player runs (docs/network.md, waits for an own message), or the
+//! game into states the start game cannot reach, on every machine at the same message, as every command. No window
+//! issues them, only testplay.c.
 //! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
 //! line, which the session hands to every machine, so that all apply or all refuse).
 //!
@@ -35,6 +35,14 @@
 //! store_slots: the level of the first row of slots of a store of any owner (Object.slotLevel), so that the store
 //! window offers two slots of the row, the second joining the first's running order, which the start game's stores at
 //! or one below their limits never do; refused for an object that is no store.
+//! hostage: the player held the rounds by a thieves' guild of any owner, as a kidnapping's success holds a character
+//! (he_c.c he_RunKidnap): the guild's hostage, the held rounds and, unless the guild has one of the player, its ransom
+//! (World.startRansom), so that the kidnapping room offers the escape, which no start game's guild brings about;
+//! 0 rounds leave a ransom whose character is held no more. Refused for an ownerless guild and while it holds another.
+//! fire: a building of any owner on fire for the burning time (World.startFire), as a cannon ball's fire, so that its
+//! owner's window offers the fire fighting; refused while it burns.
+//! skills: the player's five stored skills, so that the chances they make (the escape's) reach their highest, which a
+//! start game's character never has.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -57,6 +65,9 @@ pub const What = enum(i32) {
     money,
     mission,
     store_slots,
+    hostage,
+    fire,
+    skills,
 };
 
 pub const Setup = union(What) {
@@ -73,14 +84,19 @@ pub const Setup = union(What) {
     money: world.Money,
     mission: world.MissionType,
     store_slots: StoreSlots,
+    hostage: Hostage,
+    fire: Fire,
+    skills: u8,
 };
 
 pub const BuildingCondition = struct { building: world.BuildingId, condition: world.BuildingCondition };
 pub const Piece = struct { building: world.BuildingId, piece: world.BuildingPiece };
 pub const StoreSlots = struct { store: world.ObjectId, level: u8 };
+pub const Hostage = struct { guild: world.BuildingId, rounds: u8 };
+pub const Fire = struct { building: world.BuildingId, duration: u8 };
 
-// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_condition and piece,
-// the store of store_slots (the others: 0) ---------------------------------------------------------------------------
+// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_condition, piece,
+// hostage and fire, the store of store_slots (the others: 0) ---------------------------------------------------------
 
 pub const arg_count = 3;
 
@@ -91,6 +107,8 @@ pub fn encode(ts: TestSetup, args: *[arg_count]i32) void {
         .building_condition => |v| @backingInt(v.building),
         .piece => |v| @backingInt(v.building),
         .store_slots => |v| @backingInt(v.store),
+        .hostage => |v| @backingInt(v.guild),
+        .fire => |v| @backingInt(v.building),
         else => 0,
     };
 }
@@ -110,6 +128,9 @@ fn value(ts: TestSetup) i32 {
         .money => |v| v.units,
         .mission => |v| @backingInt(v),
         .store_slots => |v| v.level,
+        .hostage => |v| v.rounds,
+        .fire => |v| v.duration,
+        .skills => |v| v,
     };
 }
 
@@ -139,6 +160,15 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
             .store = @fromBackingInt(args[2]),
             .level = std.math.cast(u8, v) orelse return error.BadValue,
         } },
+        .hostage => .{ .hostage = .{
+            .guild = @fromBackingInt(args[2]),
+            .rounds = std.math.cast(u8, v) orelse return error.BadValue,
+        } },
+        .skills => .{ .skills = std.math.cast(u8, v) orelse return error.BadValue },
+        .fire => .{ .fire = .{
+            .building = @fromBackingInt(args[2]),
+            .duration = std.math.cast(u8, v) orelse return error.BadValue,
+        } },
     } };
 }
 
@@ -162,6 +192,10 @@ pub const ApplyError = error{
     MissionsFull,
     PartnerWaits,
     NoStore,
+    NotGuild,
+    NoOwner,
+    HasHostage,
+    Burning,
 } || world.World.ObjectError || world.World.MoneyError;
 
 pub const Effect = struct {
@@ -178,6 +212,8 @@ pub const Effect = struct {
     mission: ?world.Mission = null,
     /// mission's place in the table
     slot: usize = 0,
+    /// hostage's ransom, fire's fire
+    event: ?world.Event = null,
 };
 
 pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!Effect {
@@ -270,6 +306,30 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             o.setSlotLevel(.first, v.level);
             return effect;
         },
+        .hostage => |v| {
+            const b = w.building(v.guild) orelse return error.NoBuilding;
+            if (!w.isThievesGuild(b)) return error.NotGuild;
+            if (b.owner() == null) return error.NoOwner;
+            if (b.hostage()) |h| if (h != p.netId()) return error.HasHostage;
+            const q = p.person();
+            var effect: Effect = .{ .player = p, .before = q.heldRounds(), .building = b };
+            b.setHostage(p.netId());
+            q.setHeldRounds(v.rounds);
+            if (w.ransomOf(b, p.netId()) == null) w.startRansom(b, q);
+            effect.event = w.ransomOf(b, p.netId());
+            return effect;
+        },
+        .fire => |v| {
+            const b = w.building(v.building) orelse return error.NoBuilding;
+            if (w.buildingFire(b)) |e| if (!e.isEnded()) return error.Burning;
+            w.startFire(b, v.duration);
+            return .{ .player = p, .before = 0, .building = b, .event = w.buildingFire(b) };
+        },
+        .skills => |v| {
+            const effect: Effect = .{ .player = p, .before = p.skillPoints(.stealth) };
+            for (std.enums.values(world.Skill)) |k| p.setSkillPoints(k, v);
+            return effect;
+        },
     }
 }
 
@@ -317,7 +377,19 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .store_slots => |v| try out.print("first slots of store {d} {d} -> {d}", .{
             @backingInt(v.store), e.before, e.room.?.slotLevel(.first),
         }),
+        .hostage => |v| try out.print("hostage of guild {d}: held rounds {d} -> {d}, ransom {d}", .{
+            @backingInt(v.guild), e.before, p.person().heldRounds(), eventId(e.event),
+        }),
+        .fire => |v| try out.print("fire in building {d} for {d}: event {d}", .{
+            @backingInt(v.building), v.duration, eventId(e.event),
+        }),
+        .skills => try out.print("skills {d} -> {d}", .{ e.before, p.skillPoints(.stealth) }),
     }
+}
+
+/// an event's id, -1 none (a record the start found no room for)
+fn eventId(e: ?world.Event) i32 {
+    return if (e) |x| @backingInt(x.id()) else none;
 }
 
 // ---- tests ----------------------------------------------------------------------------------------------------
@@ -383,6 +455,11 @@ test "encode and decode: a round trip" {
         .{ .mission = @fromBackingInt(std.math.maxInt(u8)) },
         .{ .store_slots = .{ .store = @fromBackingInt(77), .level = 0 } },
         .{ .store_slots = .{ .store = @fromBackingInt(77), .level = std.math.maxInt(u8) } },
+        .{ .hostage = .{ .guild = @fromBackingInt(430), .rounds = 0 } },
+        .{ .hostage = .{ .guild = @fromBackingInt(430), .rounds = std.math.maxInt(u8) } },
+        .{ .fire = .{ .building = home_id, .duration = 1 } },
+        .{ .skills = 0 },
+        .{ .skills = std.math.maxInt(u8) },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -391,7 +468,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.store_slots) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.skills) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -406,6 +483,9 @@ test "decode: refuses garbage, clamps the action points" {
     for ([_]i32{ -1, std.math.maxInt(u8) + 1 }) |v| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.mission), v, 0 }));
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.store_slots), v, 77 }));
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.hostage), v, 430 }));
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.fire), v, 420 }));
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.skills), v, 0 }));
     }
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
@@ -588,6 +668,66 @@ test "apply: a store's first slots, of any owner; refused for an object that is 
     try expectRefused(&t, &s.w, p623, goods, error.NoStore);
     const gone = setupCmd(.{ .store_slots = .{ .store = @fromBackingInt(79), .level = 1 } });
     try expectRefused(&t, &s.w, p623, gone, error.NoStore);
+}
+
+test "apply: the player held by a guild of any owner, its ransom made once; refused for another's hostage" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const guild = s.w.building(@fromBackingInt(@as(i32, 428))).?;
+    t.makeGuild(guild);
+    const cmd = setupCmd(.{ .hostage = .{ .guild = @fromBackingInt(428), .rounds = 2 } });
+    const e = try sim_apply.apply(&s.w, p623, cmd);
+    try testing.expectEqual(@as(?world.NetId, p623), guild.hostage());
+    try testing.expectEqual(@as(u8, 2), s.p.person().heldRounds());
+    const ransom = s.w.ransomOf(guild, p623).?;
+    try testing.expectEqual(ransom.id(), e.test_setup.event.?.id());
+    var buf: [128]u8 = undefined;
+    var out: std.Io.Writer = .fixed(&buf);
+    try cmd.test_setup.writeApplied(p623, e.test_setup, &out);
+    const line = "pcmd: test setup by 623 (character 1) hostage of guild 428: held rounds 0 -> 2, ransom {d}";
+    var want: [128]u8 = undefined;
+    const ransom_id = @backingInt(ransom.id());
+    try testing.expectEqualStrings(try std.fmt.bufPrint(&want, line, .{ransom_id}), out.buffered());
+    const again = setupCmd(.{ .hostage = .{ .guild = @fromBackingInt(428), .rounds = 0 } });
+    _ = try sim_apply.apply(&s.w, p623, again);
+    try testing.expectEqual(@as(u8, 0), s.p.person().heldRounds());
+    try testing.expectEqual(ransom.id(), s.w.ransomOf(guild, p623).?.id());
+    const events = t.eventsBytes();
+    try expectRefused(&t, &s.w, p624, cmd, error.HasHostage);
+    const house = setupCmd(.{ .hostage = .{ .guild = home_id, .rounds = 1 } });
+    try expectRefused(&t, &s.w, p623, house, error.NotGuild);
+    const nobodys = s.w.building(@fromBackingInt(@as(i32, 430))).?;
+    t.makeGuild(nobodys);
+    const ownerless = setupCmd(.{ .hostage = .{ .guild = @fromBackingInt(430), .rounds = 1 } });
+    try expectRefused(&t, &s.w, p623, ownerless, error.NoOwner);
+    try testing.expectEqualSlices(u8, &events, &t.eventsBytes());
+}
+
+test "apply: a building of any owner on fire; refused while it burns" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const cmd = setupCmd(.{ .fire = .{ .building = @fromBackingInt(428), .duration = 3 } });
+    const e = try sim_apply.apply(&s.w, p623, cmd);
+    const fire = s.w.buildingFire(s.w.building(@fromBackingInt(@as(i32, 428))).?).?;
+    try testing.expectEqual(fire.id(), e.test_setup.event.?.id());
+    try testing.expectEqual(@as(i32, 3), t.fireDuration(fire));
+    const events = t.eventsBytes();
+    try testing.expectError(error.Burning, sim_apply.apply(&s.w, p623, cmd));
+    try testing.expectEqualSlices(u8, &events, &t.eventsBytes());
+    const gone = setupCmd(.{ .fire = .{ .building = @fromBackingInt(999), .duration = 3 } });
+    try testing.expectError(error.NoBuilding, sim_apply.apply(&s.w, p623, gone));
+}
+
+test "apply: the player's five stored skills" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const cmd = setupCmd(.{ .skills = 252 });
+    const e = try sim_apply.apply(&s.w, p623, cmd);
+    for (std.enums.values(world.Skill)) |k| try testing.expectEqual(@as(u8, 252), s.p.skillPoints(k));
+    var buf: [128]u8 = undefined;
+    var out: std.Io.Writer = .fixed(&buf);
+    try cmd.test_setup.writeApplied(p623, e.test_setup, &out);
+    try testing.expectEqualStrings("pcmd: test setup by 623 (character 1) skills 0 -> 252", out.buffered());
 }
 
 test "apply: a graveyard's pieces, of any owner; refused for another class, twice and for a building that is gone" {

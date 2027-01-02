@@ -729,6 +729,71 @@ void he_StartStoreOrder(AIBLD *bld, int chr, int kind, int store, int first, int
   cm_SendLongMessage(&msg);
   ai_SharedEnd(region);
 }
+/* the port's: what follows the attempt of the character chr (a netId) to get free of the thieves' guild bld
+   (crimewin.c ai_HostageEscape), in the events' region: every machine makes it alike at the arrival of the player
+   command hostage_escape, which has paid its action points, drawn its outcome, cleared the guild's hostage and ended
+   the ransom. freed: the character is held no more, the offices' challenges dropped as the message 0x5b takes back
+   the held rounds (cm.c cm_ExHeldRounds), and walks back to where its figure stands ("L\366segeld",
+   he_FindFigurePlace); the news 0x3feb / 0x3fed go to it and the guild's owner, not freed the news 0x3fec / 0x3fee */
+void he_HostageEscape(AIBLD *bld, int chr, int freed) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  AICHAR *ch = gm_FindChar(chr);
+  char text[0x400];
+  int placeBld, placeObj;
+
+  netsum_Trace("hostage escape: character %d of guild %d %s", chr, bld->id, freed ? "freed" : "held");
+  if (ch != 0) {
+    if (freed) {
+      ch->heldRounds = 0;
+      amt_ClearOfficesIfAll(ch, 0);
+      if (AI_SCENE(ch) != 0 && he_FindFigurePlace(ch, &placeBld, &placeObj, 0) != 0)
+        cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0, "L\366segeld");
+    }
+    txt_Format(text, freed ? TXT_NEW_FLUCHT_EVENT_SPIELER_GELUNGEN : TXT_NEW_FLUCHT_EVENT_SPIELER_MISSLUNGEN);
+    he_Notice(ch->netId, -1, text, 0, 0x5f3, 0);
+    if (bld->owner != AI_NO_CHAR) {
+      txt_Format(text, freed ? TXT_NEW_FLUCHT_EVENT_DIEB_GELUNGEN : TXT_NEW_FLUCHT_EVENT_DIEB_MISSLUNGEN, ch->id);
+      he_Notice(ai_Chars[bld->owner].netId, -1, text, 0, 0x5f3, 0);
+    }
+  }
+  ai_SharedEnd(region);
+}
+/* the port's: the ransom event 0x3d of the thieves' guild bld for the character victim (a netId), as a kidnapping's
+   success makes it (he_RunKidnap), told to the guild's owner; in the events' region, for the test player's setup
+   hostage that every machine applies */
+void he_StartRansom(AIBLD *bld, int victim) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  AIMSG m;
+
+  memset(&m, 0, sizeof(m));
+  m.type = HE_SPIELER_ENTFUEHRT;
+  m.to = ai_Chars[bld->owner].netId;
+  m.fromId = bld->id;
+  m.time = ai_Clock;
+  m.flags = 0x12;
+  m.arg[0] = victim;
+  m.arg[1] = bld->id;
+  cm_SendLongMessage(&m);
+  ai_SharedEnd(region);
+}
+/* the port's: the fire 0x4f of the building bld for the burning time duration, as a cannon ball's fire starts it
+   (gv.c), its owner told; in the events' region, for the test player's setup fire that every machine applies */
+void he_StartFire(AIBLD *bld, int duration) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  AIMSG m;
+
+  memset(&m, 0, sizeof(m));
+  m.type = HE_EVT_BRAND;
+  m.to = bld->owner == AI_NO_CHAR ? ai_TownChar()->netId : ai_Chars[bld->owner].netId;
+  m.fromId = bld->id;
+  m.time = ai_Clock;
+  m.flags = 2;
+  m.arg[0] = bld->id;
+  m.arg[1] = duration;
+  m.ownerNews = 1;
+  cm_SendLongMessage(&m);
+  ai_SharedEnd(region);
+}
 /* 0x554860, the run handler of the hire event 7 (HEEVENT.masterHire; its alloc handler he_AllocHire), he_RunHireWorker'
    frame with one count: stages -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone:
    freed); when the job's cost (gm_JobCost for the owner) is above the owner's goods value the owner gets the news

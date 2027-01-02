@@ -39,6 +39,7 @@ const Player = @import("player.zig").Player;
 const ProductionSetting = @import("building.zig").ProductionSetting;
 const Profession = @import("player.zig").Profession;
 const RoundFigures = @import("player.zig").RoundFigures;
+const Skill = @import("player.zig").Skill;
 const SlotRow = @import("values.zig").SlotRow;
 const StoreKind = @import("object.zig").StoreKind;
 const TestWorld = @import("test_world.zig").TestWorld;
@@ -108,6 +109,15 @@ pub const World = struct {
     start_worker_hire: *const fn (World, WorkerHire) void = workerHireFields,
     /// what World.startStoreOrder runs; the tests' worlds write the record's fields in a free one
     start_store_order: *const fn (World, StoreOrderStart) void = storeOrderFields,
+    /// what World.skill reads; the tests' worlds read the stored skill alone
+    read_skill: *const fn (Player, Skill) f32 = storedSkill,
+    /// what World.escapeHostage runs; the tests' worlds release the hostage and keep the escape in escape_log
+    escape_hostage: *const fn (World, HostageEscape) void = escapeFields,
+    escape_log: ?*?HostageEscape = null,
+    /// what World.startRansom runs; the tests' worlds write the record's fields in a free one
+    start_ransom: *const fn (World, Building, Person) void = ransomFields,
+    /// what World.startFire runs; the tests' worlds write the record's fields in a free one
+    start_fire: *const fn (World, Building, u8) void = fireFields,
     /// the running missions (ai_Missions)
     missions: []the_world.mission.Mission = &.{},
     /// the game's table of mission types (mission.c ai_MissionTypes)
@@ -159,6 +169,10 @@ pub const World = struct {
             .run_history = gameRunHistory,
             .start_worker_hire = gameStartWorkerHire,
             .start_store_order = gameStartStoreOrder,
+            .read_skill = gameSkill,
+            .escape_hostage = gameEscapeHostage,
+            .start_ransom = gameStartRansom,
+            .start_fire = gameStartFire,
             .missions = the_world.missions,
             .mission_types = &c.ai_MissionTypes,
             .mission_mode = the_world.mission_mode,
@@ -475,17 +489,23 @@ pub const World = struct {
     /// of what he_StartWorkerHire makes, the record's kind, id, building, player, row, target and title: for the
     /// tests, which have no C game
     fn workerHireFields(w: World, h: WorkerHire) void {
+        const e = w.testRecord(c.HE_ARBEITER_EINSTELLEN, h.building) orelse return;
+        e.char_net_id = @bitCast(h.player.raw.net_id);
+        e.kind_data.worker_hire.title = h.title;
+        e.kind_data.worker_hire.target = hireTarget(h.target);
+        (Event{ .raw = e }).askHire(h.row);
+    }
+
+    /// for the tests' starts: the first free record, of the kind from b, its id above the others'; null: none free
+    fn testRecord(w: World, kind: u8, b: Building) ?*the_world.Event {
         var next: i32 = 1;
         for (w.events) |e| next = @max(next, e.id + 1);
         for (w.events) |*e| {
             if (e.kind != 0) continue;
-            e.* = newEvent(.{ .kind = c.HE_ARBEITER_EINSTELLEN, .id = next, .from_id = h.building.raw.id });
-            e.char_net_id = @bitCast(h.player.raw.net_id);
-            e.kind_data.worker_hire.title = h.title;
-            e.kind_data.worker_hire.target = hireTarget(h.target);
-            (Event{ .raw = e }).askHire(h.row);
-            return;
+            e.* = newEvent(.{ .kind = kind, .id = next, .from_id = b.raw.id });
+            return e;
         }
+        return null;
     }
 
     /// The highest level of the row's slots of a store of the kind in b (AIBLDPROTO.storeLevelMax; a general store's
@@ -560,21 +580,144 @@ pub const World = struct {
     /// of what he_StartStoreOrder makes, the record's kind, id, building, player, store and counts: for the tests,
     /// which have no C game
     fn storeOrderFields(w: World, s: StoreOrderStart) void {
-        var next: i32 = 1;
-        for (w.events) |e| next = @max(next, e.id + 1);
-        for (w.events) |*e| {
-            if (e.kind != 0) continue;
-            const slots = storeOrderSlots(s.row);
-            const kind: u8 = if (s.row == null) c.HE_LAGER_ERWEITERN else c.HE_LAGERSLOTS_BAUEN;
-            e.* = newEvent(.{ .kind = kind, .id = next, .from_id = s.building.raw.id });
-            e.char_net_id = @bitCast(s.player.raw.net_id);
-            if (s.row == null) {
-                e.kind_data.store_extension = .{ .store = s.store.raw.obj_id, .rounds = slots[0] };
-            } else {
-                e.kind_data.slot_order = .{ .object = s.store.raw.obj_id, .first = slots[0], .second = slots[1] };
-            }
-            return;
+        const slots = storeOrderSlots(s.row);
+        const kind: u8 = if (s.row == null) c.HE_LAGER_ERWEITERN else c.HE_LAGERSLOTS_BAUEN;
+        const e = w.testRecord(kind, s.building) orelse return;
+        e.char_net_id = @bitCast(s.player.raw.net_id);
+        if (s.row == null) {
+            e.kind_data.store_extension = .{ .store = s.store.raw.obj_id, .rounds = slots[0] };
+        } else {
+            e.kind_data.slot_order = .{ .object = s.store.raw.obj_id, .first = slots[0], .second = slots[1] };
         }
+    }
+
+    pub fn isThievesGuild(w: World, b: Building) bool {
+        if (b.raw.type >= w.building_types.len) return false;
+        return w.building_types[b.raw.type].kind == c.gt_DIEBESGILDE;
+    }
+
+    /// The guild's running kidnapping (he_c.c he_RunKidnap), as crimewin.c ai_KidnapStart finds it: the first event of
+    /// the kind HE_ENTFUEHREN from the guild; null: none.
+    pub fn guildKidnap(w: World, b: Building) ?Event {
+        for (w.events) |*e| {
+            if (e.kind == c.HE_ENTFUEHREN and e.kind_data.kidnap.guild == b.raw.id) return .{ .raw = e };
+        }
+        return null;
+    }
+
+    /// The ransoms of the characters a guild holds (he_c.c he_RunRansom), in the table's order, as crimewin.c's windows
+    /// go through them.
+    pub const Ransoms = struct {
+        events: []the_world.Event,
+        guild: i32,
+        at: usize = 0,
+
+        pub fn next(r: *Ransoms) ?Event {
+            while (r.at < r.events.len) {
+                const e = &r.events[r.at];
+                r.at += 1;
+                if (e.kind == c.HE_SPIELER_ENTFUEHRT and e.kind_data.ransom.guild == r.guild) return .{ .raw = e };
+            }
+            return null;
+        }
+    };
+
+    pub fn guildRansoms(w: World, b: Building) Ransoms {
+        return .{ .events = w.events, .guild = b.raw.id };
+    }
+
+    /// The guild's first ransom of the victim, the one crimewin.c ai_HostageEscape ends; null: none.
+    pub fn ransomOf(w: World, b: Building, victim: NetId) ?Event {
+        var it = w.guildRansoms(b);
+        while (it.next()) |e| {
+            if (e.ransomVictim() == victim) return e;
+        }
+        return null;
+    }
+
+    /// The building's fire: the first event of the kind HE_EVT_BRAND on it, as lcdom.c ai_BuildingWindow finds it for
+    /// its fire fighting button; null: none.
+    pub fn buildingFire(w: World, b: Building) ?Event {
+        for (w.events) |*e| {
+            if (e.kind == c.HE_EVT_BRAND and e.kind_data.burning.building == b.raw.id) return .{ .raw = e };
+        }
+        return null;
+    }
+
+    /// The player's skill as f3gmt.c gm_GetSkill gives it, 0 .. 1: the stored one with its talents, items, ailments
+    /// and offices.
+    pub fn skill(w: World, p: Player, s: Skill) f32 {
+        return w.read_skill(p, s);
+    }
+
+    fn gameSkill(p: Player, s: Skill) f32 {
+        return c.gm_GetSkill(@ptrCast(p.raw), @backingInt(s));
+    }
+
+    /// of gm_GetSkill, the stored skill alone: for the tests, which have no C game
+    fn storedSkill(p: Player, s: Skill) f32 {
+        return @as(f32, @floatFromInt(p.raw.skills[@intCast(@backingInt(s))])) * Skill.per_point;
+    }
+
+    /// Whether a draw from the simulation's generator falls below the chance, as the original's draw against a chance
+    /// (util_RandomF() < chance); without a generator none does and nothing is drawn.
+    pub fn drawBelow(w: World, chance: f32) bool {
+        const g = w.generator orelse return false;
+        return g.randomF() < chance;
+    }
+
+    /// A hostage's attempt to get free and its drawn outcome (crimewin.c ai_HostageEscape).
+    pub const HostageEscape = struct { guild: Building, player: Player, freed: bool };
+
+    /// What follows an escape, every machine alike in the events' region (he_c.c he_HostageEscape): a freed hostage
+    /// is held no more (cm.c cm_ExHeldRounds: the offices' challenges dropped) and walks out; the news tell the hostage
+    /// and the guild's owner.
+    pub fn escapeHostage(w: World, e: HostageEscape) void {
+        w.escape_hostage(w, e);
+    }
+
+    fn gameEscapeHostage(_: World, e: HostageEscape) void {
+        c.he_HostageEscape(toC(e.guild.raw), @bitCast(e.player.raw.net_id), @intFromBool(e.freed));
+    }
+
+    /// of what he_HostageEscape does, the held rounds: for the tests, which keep the escape in escape_log
+    fn escapeFields(w: World, e: HostageEscape) void {
+        if (e.freed) e.player.raw.held_rounds = 0;
+        if (w.escape_log) |log| log.* = e;
+    }
+
+    /// Makes the guild's ransom of the victim, as a kidnapping's success makes it (he_c.c he_StartRansom): its event
+    /// made in the events' region, every machine alike.
+    pub fn startRansom(w: World, b: Building, victim: Person) void {
+        w.start_ransom(w, b, victim);
+    }
+
+    fn gameStartRansom(_: World, b: Building, victim: Person) void {
+        c.he_StartRansom(toC(b.raw), @bitCast(victim.raw.net_id));
+    }
+
+    /// of what he_StartRansom makes, the record's kind, id, victim and guild: for the tests, which have no C game
+    fn ransomFields(w: World, b: Building, victim: Person) void {
+        const e = w.testRecord(c.HE_SPIELER_ENTFUEHRT, b) orelse return;
+        e.kind_data.ransom.victim = @bitCast(victim.raw.net_id);
+        e.kind_data.ransom.guild = b.raw.id;
+    }
+
+    /// Sets the building on fire for the burning time, as a cannon ball's fire does (he_c.c he_StartFire): its event
+    /// made in the events' region, every machine alike.
+    pub fn startFire(w: World, b: Building, duration: u8) void {
+        w.start_fire(w, b, duration);
+    }
+
+    fn gameStartFire(_: World, b: Building, duration: u8) void {
+        c.he_StartFire(toC(b.raw), duration);
+    }
+
+    /// of what he_StartFire makes, the record's kind, id, building and burning time: for the tests
+    fn fireFields(w: World, b: Building, duration: u8) void {
+        const e = w.testRecord(c.HE_EVT_BRAND, b) orelse return;
+        e.kind_data.burning.building = b.raw.id;
+        e.kind_data.burning.duration = duration;
     }
 
     /// Whether b is a forest, a quarry or a mine, the class 2 of f3gmt.c gm_BuildingClass: leased, never built.
@@ -853,8 +996,7 @@ pub const World = struct {
     }
 
     fn endNow(e: *the_world.Event, t: Time) void {
-        e.stage = c.HE_STAGE_ENDED;
-        (Event{ .raw = e }).setEnd(t);
+        (Event{ .raw = e }).endNow(t);
     }
 
     /// The game clock, the same on every machine: a command reads it at its arrival.

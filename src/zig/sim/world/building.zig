@@ -386,6 +386,23 @@ pub const Building = struct {
     pub fn daySum(b: Building) i32 {
         return (&b.raw.data.income.day_sum).*;
     }
+
+    /// whether the building is being torn down (AIBLD_FL_DEMOLISH), which closes its windows
+    pub fn isDemolishing(b: Building) bool {
+        return b.raw.marks & c.AIBLD_FL_DEMOLISH != 0;
+    }
+
+    /// Of a thieves' guild, the character it holds; null: none.
+    pub fn hostage(b: Building) ?NetId {
+        const v = (&b.raw.data.thieves.hostage).*;
+        return if (v == no_hostage) null else @fromBackingInt(@as(u32, @bitCast(v)));
+    }
+
+    pub fn setHostage(b: Building, v: ?NetId) void {
+        (&b.raw.data.thieves.hostage).* = if (v) |netid| @bitCast(@backingInt(netid)) else no_hostage;
+    }
+
+    const no_hostage: i32 = -1;
 };
 
 /// The character that runs a building for its owner (World.buildingMaster).

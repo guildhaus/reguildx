@@ -839,7 +839,128 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
                  store->objId, store->slots.first, store->slots.second);
     tp_SetupSlot = pcmd_TestStoreSlots(store, st->args[2]);
     return;
+  case TP_SKILLS:
+    netsum_Trace("testplayer: \"%s\" (stealth %d)", line, me->skills[AI_SKILL_STEALTH]);
+    tp_SetupSlot = pcmd_TestSkills(st->args[0]);
+    return;
+  case TP_HOSTAGE:
+  case TP_BLAZE:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    if (b == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, held rounds %d)", line, b->id, b->owner, me->heldRounds);
+    tp_SetupSlot = st->cmd == TP_HOSTAGE ? pcmd_TestHostage(b, st->args[2]) : pcmd_TestFire(b, st->args[2]);
+    return;
   }
+}
+
+/* KIDNAPSTART: the kidnap button of a thieves' guild of any owner (crimewin.c ai_KidnapStart), issued as the window
+   issues it: when a ransom to end comes before any of a character held yet */
+static void tp_KidnapStart(const TPSTEP *st, const char *line) {
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  HEEVENT *e;
+  AICHAR *victim;
+  int ransoms = 0;
+
+  if (b == 0 || ai_BldProtos[b->type].kind != gt_DIEBESGILDE) {
+    netsum_Trace("testplayer: skipped \"%s\": no thieves' guild %d.%d", line, st->args[0], st->args[1]);
+    return;
+  }
+  for (e = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); e != 0; e = he_NextEvent()) {
+    if (e->ransom.guild != b->id)
+      continue;
+    victim = gm_FindChar(e->ransom.victim);
+    if (victim != 0 && victim->heldRounds > 0)
+      break;
+    if (e->stage != HE_STAGE_ENDED)
+      ransoms++;
+  }
+  if (ransoms == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no ransom of guild %d to end", line, b->id);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (guild %d of %d, %d ransoms)", line, b->id, b->owner, ransoms);
+  pcmd_EndRansoms(b);
+}
+
+/* the running fire of the building b, as the building window finds it for its button; 0 none */
+static HEEVENT *tp_Fire(const AIBLD *b) {
+  HEEVENT *e;
+
+  if (b == 0)
+    return 0;
+  for (e = he_FindEvent(1, 0, HE_EVT_BRAND); e != 0; e = he_NextEvent())
+    if (e->burning.building == b->id && e->stage != HE_STAGE_ENDED)
+      return e;
+  return 0;
+}
+
+/* ESCAPE: the escape of the player held by a thieves' guild of any owner (crimewin.c ai_HostageEscape, confirmed),
+   tried again up to the script's number of times while the player is held and has the action points, each attempt
+   waited for */
+static void tp_Escape(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AIBLD *b = tp_AnyBuilding(st->args[0], st->args[1]);
+  int k, state = CM_SLOT_REFUSED;
+
+  if (b == 0 || ai_BldProtos[b->type].kind != gt_DIEBESGILDE || b->hostage != (int)me->netId ||
+      me->heldRounds <= 0) {
+    netsum_Trace("testplayer: skipped \"%s\": the player is no hostage of a guild %d.%d", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  if (me->actionPoints < me->heldRounds * 2) {
+    netsum_Trace("testplayer: skipped \"%s\": %d action points for %d held rounds", line, me->actionPoints,
+                 me->heldRounds);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (guild %d, held rounds %d, action points %d)", line, b->id, me->heldRounds,
+               me->actionPoints);
+  tp_InDialog = 1;
+  for (k = 0; k < st->args[2]; k++) {
+    if (k > 0) {
+      if (b->hostage != (int)me->netId || me->heldRounds <= 0 || me->actionPoints < me->heldRounds * 2)
+        break;
+      netsum_Trace("testplayer: again \"%s\" (attempt %d, action points %d)", line, k + 1, me->actionPoints);
+    }
+    state = cm_AwaitSlot(pcmd_EscapeHostage(b), SV_FRAME_WAIT);
+  }
+  tp_InDialog = 0;
+  tp_Answered(line, state);
+}
+
+/* EXTINGUISH: the fire fighting window's offer for the player's burning building (lcdom.c ai_FireFightingWindow),
+   picked again up to the script's number of times while it burns and the player has the action points, each pick
+   waited for */
+static void tp_Extinguish(const TPSTEP *st, const char *line) {
+  AICHAR *me = &ai_Chars[ai_PlayerId];
+  AIBLD *b = tp_OwnBuilding(st->args[0], st->args[1]);
+  int k, state = CM_SLOT_REFUSED;
+
+  if (tp_Fire(b) == 0) {
+    netsum_Trace("testplayer: skipped \"%s\": no burning building %d.%d of the player", line, st->args[0],
+                 st->args[1]);
+    return;
+  }
+  if (me->actionPoints < st->args[2]) {
+    netsum_Trace("testplayer: skipped \"%s\": %d action points", line, me->actionPoints);
+    return;
+  }
+  netsum_Trace("testplayer: \"%s\" (building %d, fire %d, action points %d)", line, b->id, tp_Fire(b)->id,
+               me->actionPoints);
+  tp_InDialog = 1;
+  for (k = 0; k < st->args[3]; k++) {
+    if (k > 0) {
+      if (tp_Fire(b) == 0 || me->actionPoints < st->args[2])
+        break;
+      netsum_Trace("testplayer: again \"%s\" (pick %d, action points %d)", line, k + 1, me->actionPoints);
+    }
+    state = cm_AwaitSlot(pcmd_FightFire(b, st->args[2]), SV_FRAME_WAIT);
+  }
+  tp_InDialog = 0;
+  tp_Answered(line, state);
 }
 
 void tp_RunHistory(int command) {
@@ -3562,7 +3683,19 @@ static void tp_Run(const TPSTEP *st) {
   case TP_MONEY:
   case TP_MISSION:
   case TP_SLOTS:
+  case TP_SKILLS:
+  case TP_HOSTAGE:
+  case TP_BLAZE:
     tp_Setup(st, line);
+    return;
+  case TP_KIDNAPSTART:
+    tp_KidnapStart(st, line);
+    return;
+  case TP_ESCAPE:
+    tp_Escape(st, line);
+    return;
+  case TP_EXTINGUISH:
+    tp_Extinguish(st, line);
     return;
   case TP_MISSIONEND:
     tp_MissionEnd(st, line);

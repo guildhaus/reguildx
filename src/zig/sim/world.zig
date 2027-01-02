@@ -64,6 +64,7 @@ pub const Profession = @import("world/player.zig").Profession;
 pub const ActionPoints = @import("world/player.zig").ActionPoints;
 pub const RoundFigures = @import("world/player.zig").RoundFigures;
 pub const Player = @import("world/player.zig").Player;
+pub const Skill = @import("world/player.zig").Skill;
 pub const TitleLevel = @import("world/player.zig").TitleLevel;
 pub const BuildingCondition = @import("world/player.zig").BuildingCondition;
 pub const Person = @import("world/player.zig").Person;

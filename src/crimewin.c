@@ -124,7 +124,7 @@ struct AITIME; /* f3gm.h typedef; file-scope tag for the gm_AddTime prototype */
 #include "ahm.h"
 #include "menu.h"
 #include "sv.h"
-#include "pcmd.h" /* pcmd_JobMove */
+#include "pcmd.h" /* pcmd_JobMove, pcmd_EndRansoms, pcmd_EscapeHostage */
 #include "sv_quickjump.h"
 
 /* unit split: the declarations of lc before the moved functions */
@@ -956,15 +956,17 @@ int ai_KidnapWindow(const AICHAR *victim, int unused) {
    (0x53e400 (1, 0, 0x3c) / 0x53e300) of the guild bld->id shows the message TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT + 1 and returns;
    else the ransom events 0x3d: one of bld (its guild) with a live character (0x505df0, its victim) whose
    AICHAR.heldRounds is set shows the message and returns, otherwise the event's cm slot is set (0x4c4c60
-   (-1, rec)); with no event the request (0, 0x400, the two words of gypsyFilter, 6, the eight -1 at +0x1c) and
-   the text 0x19b8 go to 0x525220 (bld, 0) / 0x5c1130 (the request, the text, 0, the callback 0x5a5120), then
-   0x525440 / 0x52d7a0 */
+   (-1, rec); the port's: the player command pcmd_EndRansoms ends them on arrival, only their stage and end, where the
+   original sent each record whole as at the click); with no event the request (0, 0x400, the two words of
+   gypsyFilter, 6, the eight -1 at +0x1c) and the text 0x19b8 go to 0x525220 (bld, 0) / 0x5c1130 (the request, the
+   text, 0, the callback 0x5a5120), then 0x525440 / 0x52d7a0 */
 
 void ai_KidnapStart(AIBLD *bld) {
   AMOUNTCFG cfg;
   char buf[0x40];
   HEEVENT *rec;
   AICHAR *ch;
+  int stale;
 
   if (sv_CheckCharacterFlag(bld) != 0)
     return;
@@ -975,18 +977,24 @@ void ai_KidnapStart(AIBLD *bld) {
       return;
     }
   }
+  stale = 0;
   for (rec = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); rec != 0; rec = he_NextEvent()) {
     if (rec->ransom.guild == bld->id) {
       ch = gm_FindChar(rec->ransom.victim);
       if (ch != 0 && ch->heldRounds > 0) {
+        if (stale)
+          pcmd_EndRansoms(bld);
         sv_MessageBox(
             (intptr_t)txt_Ptrs[TXT_MN_DIEBESGILDE_ENTFUEHRUNG_GEHT_NICHT + 1],
             0);
         return;
       }
-      he_View(rec)->exSlot = cm_SendExSetHE(-1, rec);
+      if (rec->stage != HE_STAGE_ENDED)
+        stale = 1;
     }
   }
+  if (stale)
+    pcmd_EndRansoms(bld);
   memset(&cfg, 0, sizeof(cfg));
   memset(cfg.ids, 0xff, sizeof(cfg.ids));
   cfg.flags = 0;
@@ -1124,56 +1132,19 @@ void ai_RansomWindow(AIBLD *bld) {
    cm_SendApDelta); it succeeds below the chance (the skills 4 + 3 + 2) * 0.2 + 0.15: bld's victim field is
    set -1, the message 0x5b takes the held rounds back, the figure walks out ("Lösegeld", he_FindFigurePlace), the
    ransom event 0x3d of bld on the character ends (cm_SendExSetHE), and the news 0x3feb / 0x3fed go to the
-   character and the room's owner; a failure gives the news 0x3fec / 0x3fee. The camera follows again after */
+   character and the room's owner; a failure gives the news 0x3fec / 0x3fee. The camera follows again after.
+   The port's: past the question and the action points' check the attempt is the player command pcmd_EscapeHostage,
+   its payment, draw and outcome made on every machine alike on arrival (he_c.c he_HostageEscape), where the original
+   drew on the player's machine and sent the ransom's record whole as at the click */
 void ai_HostageEscape(AIBLD *bld) {
-  float chance;
-  int placeBld;
-  int placeObj;
-  char failText[0x400];
   char text[0x400];
   const AICHAR *ch;
-  const AICHAR *owner;
-  HEEVENT *ev;
 
   ch = &ai_Chars[ai_PlayerId];
-  owner = &ai_Chars[bld->owner];
   d2_SetPointerSprite(0, 0);
-  txt_Format(failText, TXT_NEW_FLUCHT, ch->heldRounds * 2);
-  if (sv_MessageBox((intptr_t)failText, 0x11) != 0 &&
-      sv_CheckActionPoints(ch, ch->heldRounds * 2) != 0) {
-    chance = gm_GetSkill(ch, 4);
-    chance = gm_GetSkill(ch, 3) + chance;
-    chance = (gm_GetSkill(ch, 2) + chance) * 0.2f + 0.15f;
-    cm_SendApDelta(ch->netId, -ch->heldRounds * 2);
-    if (util_RandomF() < chance) {
-      int none = -1; /* the field's new value: no victim */
-
-      cm_BeginFieldBlock(bld, bld->id);
-      cm_AddFieldDelta(
-          4, 1, (unsigned short)((char *)&bld->hostage - cm_FieldObject),
-          &none);
-      cm_SendFieldDeltas();
-      cm_SendHeldRounds(ch->netId, -ch->heldRounds, 0);
-      if (AI_SCENE(ch) != 0 &&
-          he_FindFigurePlace(ch, &placeBld, &placeObj, 0) != 0)
-        cm_SendChrGotoBuilding(ch->netId, placeBld, placeObj, 0, 0,
-                               "L\366segeld");
-      for (ev = he_FindEvent(1, 0, HE_SPIELER_ENTFUEHRT); ev != 0; ev = he_NextEvent())
-        if (ev->ransom.guild == bld->id && (int)ch->netId == ev->ransom.victim) {
-          he_View((ev))->exSlot = cm_SendExSetHE(-1, ev);
-          break;
-        }
-      txt_Format(text, TXT_NEW_FLUCHT_EVENT_SPIELER_GELUNGEN);
-      he_ShowNews(ch->netId, -1, text, 0, 0x5f3, 0);
-      txt_Format(text, TXT_NEW_FLUCHT_EVENT_DIEB_GELUNGEN, ch->id);
-      he_ShowNews(owner->netId, -1, text, 0, 0x5f3, 0);
-    } else {
-      txt_Format(failText, TXT_NEW_FLUCHT_EVENT_SPIELER_MISSLUNGEN);
-      he_ShowNews(ch->netId, -1, failText, 0, 0x5f3, 0);
-      txt_Format(failText, TXT_NEW_FLUCHT_EVENT_DIEB_MISSLUNGEN, ch->id);
-      he_ShowNews(owner->netId, -1, failText, 0, 0x5f3, 0);
-    }
-  }
+  txt_Format(text, TXT_NEW_FLUCHT, ch->heldRounds * 2);
+  if (sv_MessageBox((intptr_t)text, 0x11) != 0 && sv_CheckActionPoints(ch, ch->heldRounds * 2) != 0)
+    pcmd_EscapeHostage(bld);
   sv_CameraFollow();
 }
 

@@ -161,6 +161,16 @@ void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int fla
    HE_LAGERSLOTS_BAUEN adds first slots of the store's first row and second of its second, HE_LAGER_ERWEITERN first
    units of its capacity; made in the events' region, for a command every machine applies (he_c.c) */
 void he_StartStoreOrder(struct AIBLD *bld, int chr, int kind, int store, int first, int second);
+/* what follows the attempt of the character chr (a netId) to get free of the thieves' guild bld: freed, held no
+   more and walking out; the news to it and the guild's owner; in the events' region, for a command every machine
+   applies (he_c.c) */
+void he_HostageEscape(struct AIBLD *bld, int chr, int freed);
+/* the ransom event of the thieves' guild bld for the character victim (a netId), as a kidnapping's success makes it;
+   in the events' region, for the test player's setup every machine applies (he_c.c) */
+void he_StartRansom(struct AIBLD *bld, int victim);
+/* the fire of the building bld for the burning time duration, as a cannon ball's fire starts it; in the events'
+   region, for the test player's setup every machine applies (he_c.c) */
+void he_StartFire(struct AIBLD *bld, int duration);
 /* the book a worker hire is asked from (pcmd.h pcmd_HireWorker): the personnel book's apprentices, the mercenary
    book's mercenaries */
 #define HE_HIRE_APPRENTICE 0

@@ -6175,7 +6175,11 @@ void ai_TechEffectsWindow(AIBLD *bld) {
    the text 0x17e4 (the building) and three offers (text 0x17e5: 1, 2 or 4 AP for a chance of 0.2, 0.5 or 0.8).
    A pick the player's AP cover is paid (gm_SendApDelta); on success the building's burning event 0x4f is
    handed to cm_SendExSetHE (its exSlot) with the note txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND] and the window closes, else the note
-   txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND + 1]. The second button, a right click, the building gone or no longer enterable close it */
+   txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND + 1]. The second button, a right click, the building gone or no longer
+   enterable close it. The port's: a pick is the player command pcmd_FightFire, waited for: every machine takes the
+   action points, draws the outcome and ends the fire alike on arrival, where the original drew on the player's
+   machine and sent the fire's record whole as at the click; the notes follow the fire's state once the command is
+   done */
 
 void ai_FireFightingWindow(AIBLD *bld) {
   int bldId;
@@ -6185,7 +6189,6 @@ void ai_FireFightingWindow(AIBLD *bld) {
   int mid;
   int high;
   int cost;
-  float chance;
   AIBLD *found;
   HEEVENT *ev;
 
@@ -6208,33 +6211,27 @@ void ai_FireFightingWindow(AIBLD *bld) {
     if (dm_L.rup != 0)
       sv_PopRequest = 1;
     if (d2_ClickId == D2CLICK_TEXT) {
-      cost = 1;
-      if (d2_PointerObj == low) {
-        chance = 0.2f;
-      } else if (d2_PointerObj == mid) {
-        chance = 0.5f;
+      if (d2_PointerObj == low)
+        cost = 1;
+      else if (d2_PointerObj == mid)
         cost = 2;
-      } else if (d2_PointerObj == high) {
-        chance = 0.8f;
+      else if (d2_PointerObj == high)
         cost = 4;
-      } else {
+      else
         continue;
-      }
       if (sv_CheckActionPoints(&ai_Chars[ai_PlayerId], cost) == 0)
         continue;
-      gm_SendApDelta(ai_Chars[ai_PlayerId].netId, -cost);
       d2_SetViewEnabled(win, 0);
-      if (util_RandomF() < chance) {
+      if (cm_AwaitSlot(pcmd_FightFire(bld, cost), SV_FRAME_WAIT) == CM_SLOT_DONE) {
         for (ev = he_FindEvent(1, 0, HE_EVT_BRAND); ev != 0; ev = he_NextEvent())
-          if (ev->burning.building == bld->id)
+          if (ev->burning.building == bldId && ev->stage != HE_STAGE_ENDED)
             break;
-        if (ev != 0) {
-          he_View(ev)->exSlot = cm_SendExSetHE(-1, ev);
+        if (ev == 0) {
           sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND], 4);
-        }
-        sv_PopRequest = 1;
-      } else
-        sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND + 1], 4);
+          sv_PopRequest = 1;
+        } else
+          sv_MessageBox((intptr_t)txt_Ptrs[TXT_MN_GEBAEUDE_EVENT_BRAND + 1], 4);
+      }
       d2_SetViewEnabled(win, 1);
     } else if (d2_ClickId == 1) {
       sv_PopRequest = 1;

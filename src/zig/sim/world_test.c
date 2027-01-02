@@ -89,3 +89,25 @@ void he_StartStoreOrder(AIBLD *bld, int chr, int kind, int store, int first, int
   (void)first;
   (void)second;
 }
+
+void he_HostageEscape(AIBLD *bld, int chr, int freed) {
+  (void)bld;
+  (void)chr;
+  (void)freed;
+}
+
+void he_StartRansom(AIBLD *bld, int victim) {
+  (void)bld;
+  (void)victim;
+}
+
+void he_StartFire(AIBLD *bld, int duration) {
+  (void)bld;
+  (void)duration;
+}
+
+float gm_GetSkill(const AICHAR *c, int skill) {
+  (void)c;
+  (void)skill;
+  return 0.0f;
+}

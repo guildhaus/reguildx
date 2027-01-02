@@ -137,13 +137,32 @@ int pcmd_HireWorker(struct AIBLD *bld, int row, int target, int staff);
 
 /* the store window's orders (lcdom.c ai_StorageWindow) for the store object store of bld: order LC_STORE_ROW_FIRST or
    LC_STORE_ROW_SECOND a slot of that row, LC_STORE_CAPACITY a unit of capacity (lc.h). On arrival every machine takes
-   the price (LC_STORE_SLOT_PRICE, LC_STORE_CAPACITY_PRICE) from the issuer, books it on his round report's other
-   purchases and adds the slot to the building's running slot order of the row or starts one, or starts the store
+   the price (LC_STORE_SLOT_PRICE, LC_STORE_CAPACITY_PRICE) from the issuer, books it on the issuer's round report's
+   other purchases and adds the slot to the building's running slot order of the row or starts one, or starts the store
    extension (he_c.c he_StartStoreOrder); refused unless the issuer owns bld, no master of it runs its work orders,
    store is a store of bld, the row's slots with those on order are below the type's limit (a general store has no
    second row), the capacity is below LC_STORE_CAPACITY_MAX with no extension running and not in the tutorial, and the
    issuer has the price. The send slot, -1: none (also for another order) */
 int pcmd_OrderStore(struct AIBLD *bld, struct AIOBJ *store, int order);
+
+/* the kidnapping room's kidnap button (crimewin.c ai_KidnapStart): ends the ransoms of the thieves' guild bld whose
+   characters are held no more or gone, only their stage and end, in the table's order up to one whose character is
+   held yet; refused unless the issuer works bld, no master of it runs its work orders, no kidnapping of it runs and
+   one of its ransoms runs. The send slot, -1: none */
+int pcmd_EndRansoms(struct AIBLD *bld);
+
+/* the kidnapping room's escape (crimewin.c ai_HostageEscape): the issuer's attempt to get free of the thieves' guild
+   bld for twice the held rounds in action points, its outcome drawn from the simulation's generator on arrival;
+   freed, the guild's hostage cleared, its ransom of the issuer ended and the issuer released (he_c.c
+   he_HostageEscape); refused unless the issuer is bld's hostage, held yet and has the action points. The send slot,
+   -1: none */
+int pcmd_EscapeHostage(struct AIBLD *bld);
+
+/* the fire fighting window's offer (lcdom.c ai_FireFightingWindow): cost 1, 2 or 4 action points for a chance of 0.2,
+   0.5 or 0.8 to put out the fire of bld, drawn on arrival; put out, the fire ends; refused unless the issuer owns
+   bld, it is not torn down, burns and the issuer has the action points. The send slot, -1: none (also for another
+   cost) */
+int pcmd_FightFire(struct AIBLD *bld, int cost);
 
 /* the windows' spending on a line of the player's round report: amount (above 0) added to the line kind
    (AI_SPENT_UPGRADE .. AI_SPENT_KINDS - 1) of the issuer's player record on arrival, which every machine clears at
@@ -203,6 +222,9 @@ int pcmd_TestPeace(void);
 int pcmd_TestMoney(int amount);
 int pcmd_TestMission(int type);
 int pcmd_TestStoreSlots(struct AIOBJ *store, int level);
+int pcmd_TestHostage(struct AIBLD *guild, int rounds);
+int pcmd_TestFire(struct AIBLD *bld, int duration);
+int pcmd_TestSkills(int points);
 
 /* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

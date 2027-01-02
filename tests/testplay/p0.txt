@@ -383,3 +383,6 @@ year 2 17:05 CANNON 4.0 50.1 expect issued
 # A quicksave while that ball flies: the save holds its flight, which a game loaded from it (--load QUICKSAVE) flies
 # on to the same landing on both machines.
 year 2 17:06 QUICKSAVE expect issued
+# The kidnap button of the thieves' guild 11.0, a computer's, while its ransom of player 1, held 0 rounds, runs
+# (p1.txt, 17:00): the player does not work the guild.
+year 1 17:02 KIDNAPSTART 11.0 expect refused NotWorker

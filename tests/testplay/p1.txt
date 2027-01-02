@@ -288,3 +288,19 @@ year 2 19:41 MARKETBUY 1 0 1 expect issued
 # foundry 41.0 through the afternoon, its workers coming and going and the town's walks going on outside, which
 # player 0 never shows; player 0 shows the joinery 50.1 in the late morning.
 year 1 14:10 VISIT 41.0 100 expect issued
+# The kidnapping room and the fire fighting: no run brings a human's kidnapping or a fire of the player's building at
+# a known time, so the setups HOSTAGE and BLAZE make them. The player held 0 rounds by the thieves' guild 11.0 leaves
+# its ransom of a character held no more, which player 0's kidnap button would end but refuses, as player 0 does not
+# work the guild (p0.txt, 17:02); the escape is not offered then. Held one round, with whole skills (SKILLS: a chance
+# of 0.75) and the most action points, the player tries to escape up to 8 times for 2 action points each, each outcome
+# drawn alike on every machine, until freed: the guild holds nobody, the ransom ends and the player walks out. The
+# joinery 50.0 on fire for a short burning time, the player fights it with the offer of 4 action points (0.8) up to 8
+# times, until it is put out.
+year 1 17:00 HOSTAGE 11.0 0 expect applied
+year 1 17:05 ESCAPE 11.0 8 expect skipped
+year 1 18:00 HOSTAGE 11.0 1 expect applied
+year 1 18:01 SKILLS 252 expect applied
+year 1 18:02 POINTS 50 expect applied
+year 1 18:05 ESCAPE 11.0 8 expect applied
+year 1 18:20 BLAZE 50.0 1 expect applied
+year 1 18:22 EXTINGUISH 50.0 4 8 expect applied

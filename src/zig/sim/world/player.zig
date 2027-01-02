@@ -75,6 +75,18 @@ pub const RoundFigures = struct {
     }
 };
 
+/// A character's skill, the index of AICHAR.skills.
+pub const Skill = enum(c_int) {
+    negotiation = c.AI_SKILL_NEGOTIATION,
+    craft = c.AI_SKILL_CRAFT,
+    stealth = c.AI_SKILL_STEALTH,
+    combat = c.AI_SKILL_COMBAT,
+    rhetoric = c.AI_SKILL_RHETORIC,
+
+    /// a stored point's share of the skill, as f3gmt.c gm_GetSkill scales it (1 / 252)
+    pub const per_point: f32 = 0.003968254;
+};
+
 pub const Player = struct {
     raw: *the_world.Character,
 
@@ -134,6 +146,15 @@ pub const Player = struct {
     }
 
     /// sick by a disease, as ord.c ord_MedicusOrder asks
+    /// the stored points of the skill (AICHAR.skills), Skill.per_point each
+    pub fn skillPoints(p: Player, s: Skill) u8 {
+        return p.raw.skills[@intCast(@backingInt(s))];
+    }
+
+    pub fn setSkillPoints(p: Player, s: Skill, v: u8) void {
+        p.raw.skills[@intCast(@backingInt(s))] = v;
+    }
+
     pub fn hasDisease(p: Player) bool {
         return p.raw.ailments & c.AI_AILMENTS_DISEASES != 0;
     }
@@ -197,6 +218,15 @@ pub const Person = struct {
     /// alive as the courtship sees a spouse (ord.c ord_ApplyForOffice): a lifeState and not AICHAR_DEAD
     pub fn isAlive(q: Person) bool {
         return q.raw.life_state != 0 and q.raw.kind != c.AICHAR_DEAD;
+    }
+
+    /// the rounds the character is held yet as a thieves' guild's hostage; 0: free
+    pub fn heldRounds(q: Person) u8 {
+        return q.raw.held_rounds;
+    }
+
+    pub fn setHeldRounds(q: Person, v: u8) void {
+        q.raw.held_rounds = v;
     }
 
     pub fn sex(q: Person) u8 {

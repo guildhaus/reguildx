@@ -400,6 +400,30 @@ export fn pcmd_OrderStore(bld: ?*boundary.CBuilding, store: ?*boundary.CObject, 
     return issue(.{ .store_order = .{ .building = b.id(), .store = o.id(), .order = v } });
 }
 
+export fn pcmd_EndRansoms(bld: ?*boundary.CBuilding) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue ransom end guild %d", @as(c_int, @backingInt(b.id())));
+    return issue(.{ .ransom_end = .{ .guild = b.id() } });
+}
+
+export fn pcmd_EscapeHostage(bld: ?*boundary.CBuilding) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    boundary.trace("pcmd: issue hostage escape guild %d", @as(c_int, @backingInt(b.id())));
+    return issue(.{ .hostage_escape = .{ .guild = b.id() } });
+}
+
+export fn pcmd_FightFire(bld: ?*boundary.CBuilding, cost: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue fire fight building %d cost %d", id, cost);
+    const FireFight = @FieldType(command.Command, "fire_fight");
+    const effort = std.enums.fromInt(FireFight.Effort, cost) orelse {
+        boundary.trace("pcmd: fire fight building %d not issued: no offer of the window", id);
+        return -1;
+    };
+    return issue(.{ .fire_fight = .{ .building = b.id(), .effort = effort } });
+}
+
 export fn pcmd_BookSpending(kind: c_int, amount: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue round spending kind %d amount %d", kind, amount);
     const k = std.enums.fromInt(world.Spending, kind) orelse {
@@ -544,6 +568,37 @@ export fn pcmd_TestStoreSlots(store: ?*boundary.CObject, level: c_int) callconv(
         return -1;
     };
     return issue(.{ .test_setup = .{ .setup = .{ .store_slots = .{ .store = o.id(), .level = v } } } });
+}
+
+export fn pcmd_TestHostage(guild: ?*boundary.CBuilding, rounds: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = guild orelse return -1 };
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue test setup hostage guild %d rounds %d", id, rounds);
+    const v = std.math.cast(u8, rounds) orelse {
+        boundary.trace("pcmd: test setup hostage guild %d not issued: no rounds", id);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .hostage = .{ .guild = b.id(), .rounds = v } } } });
+}
+
+export fn pcmd_TestFire(bld: ?*boundary.CBuilding, duration: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue test setup fire building %d duration %d", id, duration);
+    const v = std.math.cast(u8, duration) orelse {
+        boundary.trace("pcmd: test setup fire building %d not issued: no burning time", id);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .fire = .{ .building = b.id(), .duration = v } } } });
+}
+
+export fn pcmd_TestSkills(points: c_int) callconv(.c) c_int {
+    boundary.trace("pcmd: issue test setup skills %d", points);
+    const v = std.math.cast(u8, points) orelse {
+        boundary.trace("pcmd: test setup skills %d not issued: no stored skill", points);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .skills = v } } });
 }
 
 export fn pcmd_TestMission(@"type": c_int) callconv(.c) c_int {

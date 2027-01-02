@@ -200,6 +200,24 @@
 //!                                  (MISSIONEND)
 //!   SLOTS <type>.<n> <level>       the level of the first row of slots of the store of the building of any owner (the
 //!                                  one its store window shows, lcdom.c lc_StoreOf), 0 .. 255
+//!   HOSTAGE <type>.<n> <k>         the player held k rounds (0 .. 255) by the thieves' guild of any owner, its ransom
+//!                                  made unless it has one of the player; 0 rounds leave a ransom of a character held
+//!                                  no more
+//!   BLAZE <type>.<n> <k>           the building of any owner on fire for the burning time k (1 .. 255), as a cannon
+//!                                  ball's fire
+//!   SKILLS <points>                the player's five stored skills (AICHAR.skills), 0 .. 255; 252 is a whole skill
+//!
+//! The kidnapping room's and the burning building's buttons, player commands (crimewin.c, lcdom.c):
+//!
+//!   KIDNAPSTART <type>.<n>         the kidnap button of the thieves' guild of any owner: the end of its ransoms whose
+//!                                  characters are held no more (ai_KidnapStart), issued only when one comes before any
+//!                                  of a character held yet
+//!   ESCAPE <type>.<n> <k>          the escape of the player held by the thieves' guild of any owner (ai_HostageEscape,
+//!                                  confirmed), issued only while held and with the action points, up to k attempts,
+//!                                  each waited for; the line's outcome the first's
+//!   EXTINGUISH <type>.<n> <cost> <k>  the fire fighting offer of the cost 1, 2 or 4 action points for the player's
+//!                                  burning building (ai_FireFightingWindow), issued only while it burns and with the
+//!                                  action points, up to k picks, each waited for; the line's outcome the first's
 //!
 //! The mission's end asks its player for the next mission (mission.c ai_MissionCompleteSingle), which the test player
 //! answers as the script says; its answer is the player command mission_end, whose outcome is the line's:
@@ -691,6 +709,12 @@ pub const commands = [_]Command{
     .{ .name = "MISSION", .sig = "v" },
     .{ .name = "MISSIONEND", .sig = "v" },
     .{ .name = "SLOTS", .sig = "av" },
+    .{ .name = "HOSTAGE", .sig = "av" },
+    .{ .name = "BLAZE", .sig = "av" },
+    .{ .name = "KIDNAPSTART", .sig = "a" },
+    .{ .name = "ESCAPE", .sig = "av", .frame = true },
+    .{ .name = "EXTINGUISH", .sig = "bvv", .frame = true },
+    .{ .name = "SKILLS", .sig = "v" },
 };
 
 pub const max_steps = 256;

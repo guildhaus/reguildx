@@ -1,13 +1,13 @@
 //! The store window's orders (lcdom.c ai_StorageWindow): a slot of one of the store's two rows (the first button,
 //! ai_NewStorageSlotWindow's choice) or a unit of its capacity (the second, confirmed). The player pays the order's
-//! price to none and books it on his round report's other purchases; a slot joins the building's running slot order
-//! of the row, or starts one, and the capacity starts a store extension. Both add to the store two hours on (he_c.c
-//! he_AllocSlotOrderStore).
+//! price to none and books it on the player's round report's other purchases; a slot joins the building's running
+//! slot order of the row, or starts one, and the capacity starts a store extension. Both add to the store two hours on
+//! (he_c.c he_AllocSlotOrderStore).
 //!
-//! The rule is the window's: only the owner opens it, not while his master runs the building (sv_CheckCharacterFlag);
-//! a row's slots stop at the type's limit, those on order counted; a general store has only the first row; the
-//! capacity stops at store_capacity_max, not while an extension runs and not in the tutorial. The original added a
-//! joined slot to the running order on the issuer's machine alone; every machine adds it on arrival.
+//! The rule is the window's: only the owner opens it, not while the player's master runs the building
+//! (sv_CheckCharacterFlag); a row's slots stop at the type's limit, those on order counted; a general store has only
+//! the first row; the capacity stops at store_capacity_max, not while an extension runs and not in the tutorial. The
+//! original added a joined slot to the running order on the issuer's machine alone; every machine adds it on arrival.
 
 const std = @import("std");
 const world = @import("../world.zig");
