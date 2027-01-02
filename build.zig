@@ -196,6 +196,17 @@ pub fn build(b: *std.Build) void {
     worldfence_run.setName("check the C units' writes to the World");
     worldfence_run.addFileArg(fence_lib.getEmittedBin());
     b.getInstallStep().dependOn(&worldfence_run.step);
+    // The simulation's read fence (tools/readfence.zig): no simulation unit names an engine or view symbol beyond
+    // its listed reads, on the same library
+    const readfence_mod = b.createModule(.{
+        .root_source_file = b.path("tools/readfence.zig"),
+        .target = b.graph.host,
+        .optimize = .debug,
+    });
+    const readfence_run = b.addRunArtifact(b.addExecutable(.{ .name = "readfence", .root_module = readfence_mod }));
+    readfence_run.setName("check the simulation units' reads of the engine and the view");
+    readfence_run.addFileArg(fence_lib.getEmittedBin());
+    b.getInstallStep().dependOn(&readfence_run.step);
 
     // ---- cdb: compile_commands.json for clangd, and Zed's settings ----------------------------------------------
     const cdb_tool = b.addExecutable(.{
@@ -345,6 +356,7 @@ pub fn build(b: *std.Build) void {
     dist.dependOn(&b.addInstallFile(game_exe.getEmittedPdb(), "dist/reguildx.pdb").step);
     dist.dependOn(&mathimports_run.step);
     dist.dependOn(&worldfence_run.step);
+    dist.dependOn(&readfence_run.step);
 
     // ---- upnp: the router checked with the host's port forwarding (src/zig/server/upnp_check.zig) -------------
     const upnp_check_mod = b.createModule(.{
@@ -509,6 +521,9 @@ pub fn build(b: *std.Build) void {
     const view_files = b.addOptions();
     view_files.addOption([]const []const u8, "names", viewFiles(b));
     tests.root_module.addOptions("view_files", view_files);
+    const sim_files = b.addOptions();
+    sim_files.addOption([]const []const u8, "names", simFiles(b));
+    tests.root_module.addOptions("sim_files", sim_files);
     const test_step = b.step("test", "run the Zig half's unit tests, the zio tests, D3DX's and the tools' tests");
     test_step.dependOn(&b.addRunArtifact(tests).step);
     const stage_test = b.addTest(.{ .name = "stage_test", .filters = test_filters, .root_module = stage_mod });
@@ -535,6 +550,12 @@ pub fn build(b: *std.Build) void {
         .root_module = worldfence_mod,
     });
     test_step.dependOn(&b.addRunArtifact(worldfence_test).step);
+    const readfence_test = b.addTest(.{
+        .name = "readfence_test",
+        .filters = test_filters,
+        .root_module = readfence_mod,
+    });
+    test_step.dependOn(&b.addRunArtifact(readfence_test).step);
     // D3DX's work without Direct3D (src/zig/d3dx/): the C layer, d3dx8.zig, is the game's only
     const d3dx_test = b.addTest(.{
         .name = "d3dx_test",
@@ -928,12 +949,21 @@ fn addGuidLibs(b: *std.Build, mod: *std.Build.Module) void {
 /// Every .zig file under src/zig but in its folders sim and world (the simulation and the World's own), as paths
 /// from src/zig with '/', sorted.
 fn viewFiles(b: *std.Build) []const []const u8 {
+    return zigFiles(b, false);
+}
+
+/// the .zig files of src/zig/sim/ and src/zig/world/, as paths from src/zig, sorted
+fn simFiles(b: *std.Build) []const []const u8 {
+    return zigFiles(b, true);
+}
+
+fn zigFiles(b: *std.Build, sim: bool) []const []const u8 {
     const root = "src/zig";
     var files: std.ArrayList([]const u8) = .empty;
     for (listAssets(b, root)) |path| {
         const rel = std.mem.replaceOwned(u8, b.graph.arena, path[root.len + 1 ..], "\\", "/") catch @panic("OOM");
         if (!std.mem.endsWith(u8, rel, ".zig")) continue;
-        if (std.mem.startsWith(u8, rel, "sim/") or std.mem.startsWith(u8, rel, "world/")) continue;
+        if (sim != (std.mem.startsWith(u8, rel, "sim/") or std.mem.startsWith(u8, rel, "world/"))) continue;
         files.append(b.graph.arena, rel) catch @panic("OOM");
     }
     std.mem.sort([]const u8, files.items, {}, struct {

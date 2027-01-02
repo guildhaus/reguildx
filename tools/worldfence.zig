@@ -87,9 +87,10 @@ pub fn writes(name: []const u8) bool {
 
 pub const Error = error{ NotArchive, Truncated, BadObject };
 
-/// An object's external symbols: those it defines in the World's section, those it names undefined.
+/// An object's external symbols: those it defines in the World's section, all it defines, those it names undefined.
 pub const Symbols = struct {
     world: []const []const u8,
+    defined: []const []const u8,
     undefined: []const []const u8,
 };
 
@@ -126,6 +127,7 @@ pub fn symbols(arena: Allocator, obj: []const u8) (Error || Allocator.Error)!Sym
     }
 
     var world: std.ArrayList([]const u8) = .empty;
+    var defined: std.ArrayList([]const u8) = .empty;
     var undef: std.ArrayList([]const u8) = .empty;
     var i: usize = 0;
     while (i < h.n_syms) {
@@ -143,13 +145,16 @@ pub fn symbols(arena: Allocator, obj: []const u8) (Error || Allocator.Error)!Sym
         const name = try symbolName(obj, strtab, e[0..8]);
         if (section == 0) {
             try undef.append(arena, name);
-        } else if (section > 0 and section <= h.sections and world_sections.isSet(@intCast(section)) and
+            continue;
+        }
+        if (section > 0) try defined.append(arena, name);
+        if (section > 0 and section <= h.sections and world_sections.isSet(@intCast(section)) and
             !std.mem.endsWith(u8, name, read_only_suffix))
         {
             try world.append(arena, name);
         }
     }
-    return .{ .world = world.items, .undefined = undef.items };
+    return .{ .world = world.items, .defined = defined.items, .undefined = undef.items };
 }
 
 fn symbolName(obj: []const u8, strtab: usize, raw: *const [8]u8) Error![]const u8 {

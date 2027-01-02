@@ -5,10 +5,15 @@
 //! writable pointer to its records (`*world.Character`) or a World global's name at the link. The build lists every
 //! .zig file under src/zig but those two folders (build.zig, the option view_files), so a new file is checked without
 //! being named here; `writers` are the files outside them that write the World.
+//!
+//! Its read side: the simulation's and the World's files (the option sim_files) import only their own files and the
+//! modules of `sim_modules`, never a view's, the engine's or the options', and name no symbol of the engine or the
+//! view (`engine_prefixes`) beyond `sim_reads`.
 
 const std = @import("std");
 const world = @import("world");
 const view_files = @import("view_files");
+const sim_files = @import("sim_files");
 
 pub const Violation = struct {
     line: usize,
@@ -50,6 +55,70 @@ const world_names: []const []const u8 = blk: {
 };
 
 const Tag = std.zig.Token.Tag;
+
+/// the modules the simulation's and the World's files import beside their own files
+const sim_modules = [_][]const u8{ "std", "builtin", "world", "dmath", "aishared", "game_c", "cmd_files" };
+
+/// the engine's and the view's names, by prefix (tools/readfence.zig fences the C units' reads of them)
+const engine_prefixes = [_][]const u8{
+    "d3_",  "d3anim_", "d3if_", "d3t_",      "d3sm_",     "d3path_",  "d3snd_",   "d2_",        "sv_",
+    "gfx_", "snd_",    "di_",   "drawclock", "drawblend", "drawprev", "preview_", "ai_Options",
+};
+
+/// the engine's and the view's names the simulation's and the World's files name, with why
+pub const sim_reads = [_]struct { []const u8, []const u8, []const u8 }{
+    .{ "sim/anim_c.zig", "d3_MatFromAngles", "a matrix of the caller's angles: math" },
+    .{ "sim/world/seam.zig", "sv_SetJobHere", "the job move's shared rule, which lives in sv.c" },
+};
+
+/// Every import of src, a file of the simulation or the World at `path` (from src/zig), outside its own files and
+/// `sim_modules`, and every name of the engine or the view it names beyond `sim_reads`.
+pub fn scanSim(gpa: std.mem.Allocator, path: []const u8, src: [:0]const u8) !std.ArrayList(Violation) {
+    var found: std.ArrayList(Violation) = .empty;
+    errdefer found.deinit(gpa);
+    var tokens = std.zig.Tokenizer.init(src);
+    var prev: [2]std.zig.Token = @splat(.{ .tag = .invalid, .loc = .{ .start = 0, .end = 0 } });
+    while (true) {
+        const t = tokens.next();
+        if (t.tag == .eof) break;
+        const text = src[t.loc.start..t.loc.end];
+        var why: ?[]const u8 = null;
+        switch (t.tag) {
+            .string_literal => if (prev[0].tag == .l_paren and prev[1].tag == .builtin and
+                std.mem.eql(u8, slice(src, prev[1]), "@import") and !simImport(path, unquoted(text)))
+            {
+                why = "an import outside the simulation and the World: they read only World, Assets and Derived";
+            },
+            .identifier => if (engineName(text) and !simRead(path, text)) {
+                why = "the engine's or the view's: the simulation reads only World, Assets and Derived";
+            },
+            else => {},
+        }
+        if (why) |w| try found.append(gpa, .{ .line = lineOf(src, t.loc.start), .token = text, .why = w });
+        prev[1] = prev[0];
+        prev[0] = t;
+    }
+    return found;
+}
+
+fn simImport(path: []const u8, name: []const u8) bool {
+    if (!std.mem.endsWith(u8, name, ".zig")) return oneOf(name, &sim_modules);
+    var buf: [256]u8 = undefined;
+    var fba = std.heap.FixedBufferAllocator.init(&buf);
+    const dir = std.fs.path.dirnamePosix(path) orelse "";
+    const full = std.fs.path.resolvePosix(fba.allocator(), &.{ dir, name }) catch return false;
+    return std.mem.startsWith(u8, full, "sim/") or std.mem.startsWith(u8, full, "world/");
+}
+
+fn engineName(text: []const u8) bool {
+    for (engine_prefixes) |p| if (std.mem.startsWith(u8, text, p)) return true;
+    return false;
+}
+
+fn simRead(path: []const u8, name: []const u8) bool {
+    for (sim_reads) |r| if (std.mem.eql(u8, r[0], path) and std.mem.eql(u8, r[1], name)) return true;
+    return false;
+}
 
 /// Every use in src of what the fence forbids, in order.
 pub fn scan(gpa: std.mem.Allocator, src: [:0]const u8) !std.ArrayList(Violation) {
@@ -167,6 +236,55 @@ test "src/zig: every file outside the simulation keeps to the fence" {
         }
     }
     if (broken) return error.WorldFenceBroken;
+}
+
+test "src/zig: the simulation's and the World's files read only their own" {
+    var broken = false;
+    inline for (sim_files.names) |name| {
+        var found = try scanSim(testing.allocator, name, @embedFile(name));
+        defer found.deinit(testing.allocator);
+        for (found.items) |v| {
+            std.debug.print("src/zig/{s}:{d}: {s}: {s}\n", .{ name, v.line, v.token, v.why });
+            broken = true;
+        }
+    }
+    if (broken) return error.ReadFenceBroken;
+}
+
+test "sim_reads: each a file the build lists, naming its read" {
+    inline for (sim_reads) |r| {
+        const listed = for (sim_files.names) |name| {
+            if (std.mem.eql(u8, name, r[0])) break true;
+        } else false;
+        try testing.expect(listed);
+        try testing.expect(std.mem.indexOf(u8, @embedFile(r[0]), r[1]) != null);
+        try testing.expect(r[2].len > 0);
+    }
+}
+
+test "scanSim: imports outside and the engine's names are found" {
+    const src =
+        \\const std = @import("std");
+        \\const world = @import("world");
+        \\const act = @import("../world/action.zig");
+        \\const own = @import("apply.zig");
+        \\const draw = @import("../../drawclock.zig");
+        \\const zio = @import("zio");
+        \\extern fn d3_FindAnim(name: [*:0]const u8) ?*anyopaque;
+        \\extern fn d3_MatFromAngles(v: *const f32, m: *[16]f32) void;
+        \\// d3_FindAnim in a comment
+        \\const text = "sv_IsAtDoor";
+    ;
+    var found = try scanSim(testing.allocator, "sim/anim_c.zig", src);
+    defer found.deinit(testing.allocator);
+    const want = [_]struct { usize, []const u8 }{
+        .{ 5, "\"../../drawclock.zig\"" }, .{ 6, "\"zio\"" }, .{ 7, "d3_FindAnim" },
+    };
+    try testing.expectEqual(want.len, found.items.len);
+    for (want, found.items) |x, v| {
+        try testing.expectEqual(x[0], v.line);
+        try testing.expectEqualStrings(x[1], v.token);
+    }
 }
 
 test "writers: each is a file the build lists, and writes the World" {

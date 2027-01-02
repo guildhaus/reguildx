@@ -411,3 +411,26 @@ checks hold the line before a game runs; the World's guard (docs/testing.md) cat
   unit of `writers` that names none. The World's globals are the symbols the objects define in the section, so a global
   added to the World is fenced without a change to the tool. Not seen: a World record a writer's function hands out by a
   writable pointer, which the guard catches when it is written outside a write point.
+
+### The reads
+
+The simulation reads only World, Assets and Derived: what it decides depends on nothing a machine's engine, view or
+options hold. Two checks keep the reads it still makes of them from growing; each read they allow is listed with what
+it is, and the lists only shrink.
+
+- **C** (tools/readfence.zig, part of `zig build`): a simulation unit (a unit of worldfence's `writers` whose reason is
+  the simulation) names no symbol of the engine's and the view's units (the tool's `engine_units`: d3*, d2, gfx, sv*,
+  the sound, the input, the options), of the window units (lc*, *win.c) and worldfence's mixed and presentation
+  writers (main.c, evt.c, f3gm.c, hst.c, ...), or of the Zig view's exports (`view_prefixes`: the drawing's clock, the
+  save preview) beyond the tool's list `allowed`. The list is grouped by unit; each read has its kind and why:
+  `output` (the engine or the sound follows what the simulation decided), `presentation` (the local player's windows,
+  screen, input and modal frames), `pure` (math, a constant), `files` (the game's files: the town's ground, the
+  scripts, their paths), `shared_rule` (a shared rule on the World's records that lives in a view, window or mixed
+  unit), `session` (the session's settings, alike on every machine by the game's start) and `view_state` (the engine's
+  or the view's state, which can differ between machines). The tool fails on a read the list does not have and on a
+  listed read the unit no longer makes. Not seen: a field read through an engine pointer (a model's info, its detail
+  level's surfaces), and the mixed units' own reads.
+- **Zig** (src/zig/world_rules.zig, a test of `zig build test`): the files of src/zig/sim/ and src/zig/world/ (the
+  build lists them) import only their own files and the modules std, builtin, world, dmath, aishared, game_c and
+  cmd_files: no view's, engine's or options' module. They name no engine or view symbol (`d3_`, `sv_`, `d2_`, the
+  drawing's, `ai_Options`, ...) beyond the test's list `sim_reads`, each with why.
