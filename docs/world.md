@@ -95,7 +95,9 @@ The rules:
   the walk; netsum: in `chars`, a hash of each subject's row.
 - `ai_Crimes` (CRIME x 0x200), `ai_Evidence` (EVIDENCE x 0x800): World. In src/zig/world/crime.zig; save:
   the walk, by slot; netsum: `crimes`, `evidence` in `glob`.
-- `gv_Decisions` (the laws): World. In gs.c; save: ls.c `ls_WriteCrimes`, the current values; netsum: `laws` in `glob`.
+- `gv_LawValues` (the laws' current values): World. In src/zig/world/world.zig; save: the walk, before the crimes;
+  netsum: `laws` in `glob`. `gv_Decisions` (AIDEC x 0x1d, the laws' rules and the AI's decision callbacks; a rule's
+  `cur` the law's value at the program's start): Assets. In gs.c; save: no; netsum: no.
 - `ai_Clock` (AITIME): World. In src/zig/world/clock.zig; save: the header; the globals; netsum: table `time`.
 - `tb_GameTicks`: World. In src/zig/world/world.zig; save: the walk, in `RGXSTAT3`; netsum: `gameTick` in `glob`.
 - `ai_Ids` (AIIDS: the next object, event, plant, crime and party id, the next dynasty number and player record):

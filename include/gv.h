@@ -222,8 +222,8 @@ int gv_FindReservedEntry(void *a, struct AIBLD **o,
 float gv_SeanceChance(struct AIBLD *o);                           /* 0x4f2660 */
 int gv_GetTableRecord(int i, AIDEC *out);                         /* 0x4f2720 */
 int gv_FindTableRecord(const struct AICHAR *c, unsigned b, AIDEC *out); /* 0x4f2870 */
-extern AIDEC gv_Decisions
-    []; /* 0x611258, 0x1d AIDEC records of 0x24 bytes (the AI decision table) */
+/* 0x611258, the AI decision table: the laws' rules; their current values are world.h gv_LawValues */
+extern const AIDEC gv_Decisions[GV_DECISIONS];
 
 float gv_SchoolLevelFactor(struct AICHAR *c); /* 0x4f2da0 */
 

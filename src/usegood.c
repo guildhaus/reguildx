@@ -1877,7 +1877,7 @@ int ai_UseGoodFrameChar(AICHAR *ch, G8USE *use) {
   n = 0;
   for (i = 0; i < 0x1d; i++) {
     if (gv_Decisions[i].valueText == 2 && (char)gv_Decisions[i].rule != 0 &&
-        gv_Decisions[i].cur != 0)
+        gv_LawValues[i] != 0)
       laws[n++] = gv_Decisions[i].id;
   }
   if (n == 0) {
@@ -1950,7 +1950,7 @@ int ai_UseGoodFrameChar2(AICHAR *ch, G8USE *use) {
   twice = ai_InventoryHas(ch, ob_MAGISCHE_TINTE) != 0;
   for (i = 0; i < 0x1d; i++) {
     if (gv_Decisions[i].valueText == 2 && (char)gv_Decisions[i].rule != 0 &&
-        gv_Decisions[i].cur != 0)
+        gv_LawValues[i] != 0)
       laws[n++] = gv_Decisions[i].id;
   }
   if (n == 0) {

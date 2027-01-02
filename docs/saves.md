@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10079: the original's 0x1005a with a character's
+0x1007a: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -29,8 +29,8 @@ the load, which is traced ("load: ... the save's ..."). The walked globals, each
 `LS_CRIMES` and the other lists): the objects, with the order of the lists that hold them after them (`ls_ObjectOrder`),
 the buildings with the forests' plant maps, the graveyards, the alchemists' records and the id counters (`ai_Ids`) and
 the building sites (`ai_BuildSites`), the characters, the player records, the markets and the towns (their yearly
-inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the laws'
-current values (`gv_Decisions`, written by hand), the opinions, the statistics, which avatars a character was made from
+inhabitants, the city's Assets, written by hand after them), the offices, the laws' current values (`gv_LawValues`), the
+crimes and the evidence, the opinions, the statistics, which avatars a character was made from
 (`gv_AvatarsUsed`), the events' shared kinds (the other kinds' records after them, by hand) with the AP events, the
 party records, the history's lists, the weather and the wind, the cannons' effects, the bodies and their actions
 (below), the missions, the production settings, the alchemist candidates' walk and the historical characters' state

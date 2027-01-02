@@ -42,7 +42,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
     return 0;
 
 /* the World's globals the save walks (docs/saves.md), by the place of their blocks in the save */
-#define LS_CRIMES "ai_Crimes ai_Evidence"
+#define LS_CRIMES "gv_LawValues ai_Crimes ai_Evidence"
 #define LS_RELATIONS "ai_Opinions ai_OpinionMemory"
 #define LS_STATISTICS                                                          \
   "ord_StatisticsInfo ord_RatingRate ord_StatisticsClock ai_RatingBase "    \
@@ -1384,20 +1384,10 @@ int ls_WritePlayerSlots(VFSFILE *f) {
   LS_W(gm_TownInhabitants, sizeof(gm_TownInhabitants))
   return 1;
 }
-/* the laws' current values (gv_Decisions, C's), then the crimes and the evidence */
-static int ls_WriteCrimes(VFSFILE *f) {
-  int i;
-
-  for (i = 0; i < GV_DECISIONS; i++)
-    LS_W(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur))
-  return world_SaveTables(f, LS_CRIMES);
-}
+/* the laws' current values, the crimes and the evidence */
+static int ls_WriteCrimes(VFSFILE *f) { return world_SaveTables(f, LS_CRIMES); }
 
 static int ls_ReadCrimes(VFSFILE *f) {
-  int i;
-
-  for (i = 0; i < GV_DECISIONS; i++)
-    LS_R(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur))
   return world_LoadTables(f, LS_CRIMES);
 }
 /* 0x51bdb0, the save game step that writes the avatar table: the port's walks which are used (LS_AVATARS) */

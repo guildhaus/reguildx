@@ -50,10 +50,9 @@ extern const float gv_GraveWear[];
 /* unit split: the declarations of gv before the moved functions */
 
 /* clang-format off */
-WORLD_BEGIN
-AIDEC gv_Decisions[GV_DECISIONS]; /* 0x611258 */
-WORLD_END
-static const AIDEC gv_DecisionsStart[GV_DECISIONS] = {
+/* 0x611258; the port's: the rules, whose cur is the law's value at the start (gs_WorldStarts), the values the World's
+   (world.h gv_LawValues) */
+const AIDEC gv_Decisions[GV_DECISIONS] = {
     { 0, 1, 0, 0, 4, 0, 0, 1, 2, 0x18, 1, -1, 0, ai_DecideLawSeverity },
     { 1, 2, 0, 0, 1, 0, 0, 0, 0, 0x18, 2, -1, 0, ai_DecideLaw1 },
     { 2, 3, 0, 0, 2, 2, 6, 7, 0, 0x1a, 1, 0, 0, ai_DecideStateReligion },
@@ -85,17 +84,24 @@ static const AIDEC gv_DecisionsStart[GV_DECISIONS] = {
     { 28, 2, 0, 0, 1, 5, 12, 1, 0, 0x1b, 2, 17, 0, ai_DecideLaw28 },
 };
 /* clang-format on */
-void gs_WorldStarts(void) { memcpy(gv_Decisions, gv_DecisionsStart, sizeof(gv_Decisions)); }
+void gs_WorldStarts(void) {
+  int i;
+
+  for (i = 0; i < GV_DECISIONS; i++)
+    gv_LawValues[i] = gv_Decisions[i].cur;
+}
 const int gv_RankWorth[10] = {
     0,       160000,  320000,   640000,  1600000, 3200000,
     6400000, 8000000, 16000000, 32000000}; /* 0x5ee0f8, the worth each rank needs (hmt.c's council founders get up to [7]); 10 entries: the original's next object at 0x5ee120 is ord.c's literal -20.0. gv_CheckRankUp clamps the index to 10 and so reads [10], past the end (the low dword of that double, 0): the original's own overrun */
 
-/* 0x4f2720, copies the AI decision record i (0 .. 0x1c, an AIDEC of the table 0x611258) to out (a struct copy); 0 for i > 0x1c */
+/* 0x4f2720, copies the AI decision record i (0 .. 0x1c, an AIDEC of the table 0x611258) to out (a struct copy) with
+   its current value; 0 for i > 0x1c */
 
 int gv_GetTableRecord(int i, AIDEC *out) {
   if (i >= 0x1d)
     return 0;
   *out = gv_Decisions[i];
+  out->cur = gv_LawValues[i];
   return 1;
 }
 /* 0x4f2750, sets the AI decision record i (AIDEC.cur) to v, clamped to the record's min .. max: sends message 0x46
@@ -134,7 +140,7 @@ int gv_OnDecisionValue(GVDECMSG *p) {
 
   if (gv_GetTableRecord(p->rec, &rec) == 0)
     return 0;
-  gv_Decisions[p->rec].cur = p->value;
+  gv_LawValues[p->rec] = p->value;
   c = gm_FindChar(p->id);
   if (c != 0) {
     gv_TableRecordText(buf, p->rec);
@@ -153,6 +159,7 @@ int gv_FindTableRecord(const AICHAR *c, unsigned b, AIDEC *out) {
         b == gv_Decisions[i].officeNo) {
       rec = out;
       *rec = gv_Decisions[i];
+      rec->cur = gv_LawValues[i];
       return 1;
     }
   }
