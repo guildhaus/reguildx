@@ -32,7 +32,7 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "amr_b.c", "simulation: the AI's action callbacks" },
     .{ "amt.c", "simulation: offices and guilds" },
     .{ "amt_ai.c", "simulation: the AI's helpers (searches, prices, desires)" },
-    .{ "anm.c", "simulation: the animals; defines anm_Animals" },
+    .{ "anm.c", "simulation: the animals" },
     .{ "ch.c", "simulation: the bodies' action queue and walks in the town" },
     .{ "chwalk.c", "simulation: the bodies' actions and walking" },
     .{ "cm.c", "simulation: the game messages' handlers" },

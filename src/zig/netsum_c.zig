@@ -187,6 +187,12 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     .{ .global = world.global("ai_BuildSites"), .prefix = "buildSiteBoxes", .hashed = true },
     // the avatars a character was made from (gv.c gv_AllocAvatar)
     .{ .global = world.global("gv_AvatarsUsed"), .prefix = "avatarsUsed", .hashed = true },
+    // the animals' state but their generator, clock and count (the pos table's row): they step per tick (anm.c)
+    .{ .global = world.global("anm_Seeded"), .prefix = "anmSeeded" },
+    .{ .global = world.global("anm_LastSpawn"), .prefix = "anmLastSpawn" },
+    .{ .global = world.global("anm_NextAnimal"), .prefix = "anmNext" },
+    .{ .global = world.global("anm_Animals"), .prefix = "anmRecords", .hashed = true },
+    .{ .global = world.global("anm_Live"), .prefix = "anmLive" },
 };
 
 var hashed_row: netsum.Row = .{};

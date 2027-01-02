@@ -25,12 +25,9 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 /* the port's: the animals are every machine's in a network game (docs/simulation.md, the fixed sim tick):
    the town's walks step around them. They step per tick (sv_SimTick), draw from a generator of their own, seeded
    alike on every machine, and age by the count of their steps, not by d3_Time, which each machine's own timer moves
-   in the lobby and the loading. A save holds them, their bodies with the others' (ls.c ls_WriteBodies). */
-WORLD_BEGIN
-static unsigned int anm_Rng;
-static int anm_Seeded;
-static unsigned int anm_Clock;
-WORLD_END
+   in the lobby and the loading. A save holds them (world.h anm_Animals, anm_Rng, anm_Clock, ...), their bodies with
+   the others' (ls.c ls_WriteBodies). */
+_Static_assert(sizeof(anm_Animals) / sizeof(anm_Animals[0]) == ANM_MAX, "ANM_MAX");
 /* each animal's body (ch_Create), 0 for a free record: beside the World's records, as a character's (AI_SCENE) */
 static struct CHARACTER *anm_Bodies[ANM_MAX];
 #define ANM_BODY(a) anm_Bodies[(a) - anm_Animals]
@@ -62,30 +59,6 @@ void anm_Free(void) { anm_Live = 0; }
 unsigned int *anm_RngBegin(void) { return rng_ScopeBegin(&anm_Rng); }
 
 void anm_RngEnd(unsigned int *prev) { rng_ScopeEnd(prev); }
-
-unsigned int anm_RngState(void) { return anm_Rng; }
-
-unsigned int anm_ClockValue(void) { return anm_Clock; }
-
-void anm_GetState(ANMSTATE *s) {
-  s->rng = anm_Rng;
-  s->seeded = (unsigned int)anm_Seeded;
-  s->clock = anm_Clock;
-  s->lastSpawn = anm_LastSpawn;
-  s->count = anm_NAnimals;
-  s->next = anm_NextAnimal;
-  memcpy(s->recs, anm_Animals, sizeof(s->recs));
-}
-
-void anm_SetState(const ANMSTATE *s) {
-  anm_Rng = s->rng;
-  anm_Seeded = s->seeded != 0;
-  anm_Clock = s->clock;
-  anm_LastSpawn = s->lastSpawn;
-  anm_NAnimals = s->count;
-  anm_NextAnimal = s->next;
-  memcpy(anm_Animals, s->recs, sizeof(anm_Animals));
-}
 
 void anm_SetBody(int i, struct CHARACTER *ch) { anm_Bodies[i] = ch; }
 
@@ -410,7 +383,7 @@ void anm_UpdateCat(ANMREC *a) {
   }
   h = d3_DefaultScene->hmap;
   n = util_Random(3) + 1;
-  n = rd_PointsNear(&a->pos, n, pts);
+  n = rd_PointsNear((D3VECTOR *)&a->pos, n, pts);
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
@@ -442,7 +415,7 @@ void anm_UpdateSheep(ANMREC *a) {
   }
   h = d3_DefaultScene->hmap;
   n = util_Random(3) + 1;
-  n = rd_PointsNear(&a->pos, n, pts);
+  n = rd_PointsNear((D3VECTOR *)&a->pos, n, pts);
   if (n > 0) {
     for (p = pts; n != 0; n--, p++) {
       if (d3_GetHeightAt(h, &p->v, &px, &pz, &py)) {
@@ -455,12 +428,3 @@ void anm_UpdateSheep(ANMREC *a) {
 char anm_KindNames[8][0x20] = {
     "DOG",   "CAT", "BIRD", "COW", "SHEEP",
     "CHICK", "PIG", "HORSE"}; /* 0x602688, "DOG", "CAT", "BIRD", "COW", "SHEEP", "CHICK", "PIG", "HORSE" */
-WORLD_BEGIN
-int anm_NAnimals; /* 0x6f0734, the number of animals */
-/* 0x6f0738, the original's animal list (32 records, "anm:animals"); the port's a table of the World's, its records
-   used while anm_Live (anm_Alloc .. anm_Free) */
-ANMREC anm_Animals[ANM_MAX];
-int anm_Live;
-int anm_NextAnimal;         /* 0x6f073c, the animal updated next */
-unsigned int anm_LastSpawn; /* 0x6f0740, the clock of the last spawn try (the port's: anm_Clock) */
-WORLD_END

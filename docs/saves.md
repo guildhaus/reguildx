@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x1007a: the original's 0x1005a with a character's
+0x1007b: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -62,17 +62,17 @@ start). An action's scene object (`ch_ActionObjects`) and step sound frame, each
 
 ## The port's blocks
 
-- `RGXSTAT3`, its length first, which must be this version's: the animals' generator, clocks, count and records, the
-  place in the running minute (docs/network.md, a loaded game's clock); then the walked game's tick (`tb_GameTicks`,
-  which the time stamps in saved records count), the generators (`simrng_Generators`: the simulation's and the AI's
-  streams), the parties' shared runs (`cm_PartyRuns`) and the fights' stores and outcomes (`cm_FightStores`,
-  `cm_FightOutcomes`: an ended fight's outcome waits there for its party's run) and the slot a new fight looks from
-  (`cm_FightNext`), the first character the goods reserves' walk checks next (`lc_ReserveCursor`, lcdom.c
-  `lc_UpdateGoodsReserves`), the missions' seed (`ai_nSeedMission`), each player index's human character
-  (`ai_HomeChars`), whether the day's town routines are due (`he_TownDayDue`), the applicants' next sex (`amt_Flip`) and
-  the player whose choice of the next mission the game waits for (`ai_MissionPartner`). A run whose party record the
-  load dropped before is dropped with it (cmscene.c `cm_TakeLoadedRuns`); the fights' scenes and views start empty
-  (cmfight.c `cm_FightResetViews`). Last the running shared scripts (ls.c `ls_WriteScripts`, below).
+- `RGXSTAT3`, its length first, which must be this version's: the place in the running minute (docs/network.md, a loaded
+  game's clock); then the walked game's tick (`tb_GameTicks`, which the time stamps in saved records count), the
+  generators (`simrng_Generators`: the simulation's and the AI's streams), the parties' shared runs (`cm_PartyRuns`) and
+  the fights' stores and outcomes (`cm_FightStores`, `cm_FightOutcomes`: an ended fight's outcome waits there for its
+  party's run) and the slot a new fight looks from (`cm_FightNext`), the first character the goods reserves' walk checks
+  next (`lc_ReserveCursor`, lcdom.c `lc_UpdateGoodsReserves`), the missions' seed (`ai_nSeedMission`), each player
+  index's human character (`ai_HomeChars`), whether the day's town routines are due (`he_TownDayDue`), the applicants'
+  next sex (`amt_Flip`), the player whose choice of the next mission the game waits for (`ai_MissionPartner`) and the
+  animals (`anm_Animals`, their generator, clocks, count, the next one stepped, whether they are in use). A run whose
+  party record the load dropped before is dropped with it (cmscene.c `cm_TakeLoadedRuns`); the fights' scenes and views
+  start empty (cmfight.c `cm_FightResetViews`). Last the running shared scripts (ls.c `ls_WriteScripts`, below).
 - The local trailer (`ls_WriteLocal`), last in every save, the map-only one too: the machine's own view of the game,
   then its length (u32) and the tag `RGXLOCL3` as the file's last 12 bytes, so that a reader finds it from the end
   (`ls_SharedSize`). Everything before it is the shared part. It holds the machine's `ai_PlayerId`, its player's header

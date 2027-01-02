@@ -772,8 +772,8 @@ static int ns_AnimalsRow(NSROW *r) {
 
   if (!anm_Live)
     return 0;
-  ns_Hex(r, "anmRng", anm_RngState());
-  ns_Uint(r, "anmClock", anm_ClockValue());
+  ns_Hex(r, "anmRng", anm_Rng);
+  ns_Uint(r, "anmClock", anm_Clock);
   ns_Int(r, "animals", anm_NAnimals);
   rngs = evt_SharedDigest(&scripts);
   ns_Int(r, "scripts", scripts);

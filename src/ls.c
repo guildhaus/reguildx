@@ -72,7 +72,8 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
 #define LS_STATE_TABLES                                                        \
   "tb_GameTicks simrng_Generators cm_PartyRuns cm_FightStores "                \
   "cm_FightOutcomes cm_FightNext lc_ReserveCursor ai_nSeedMission "            \
-  "ai_HomeChars he_TownDayDue amt_Flip ai_MissionPartner"
+  "ai_HomeChars he_TownDayDue amt_Flip ai_MissionPartner anm_Rng anm_Seeded "  \
+  "anm_Clock anm_LastSpawn anm_NAnimals anm_NextAnimal anm_Animals anm_Live"
 #define LS_HMT                                                                 \
   "hmt_CurrentPerson hmt_Person hmt_CurrentEvent hmt_Event "                   \
   "hmt_PendingElection"
@@ -1598,14 +1599,13 @@ int cm_SaveAcks[8][2];   /* 0x76fa20 */
     return 0;                                                                  \
   } /* a late reader failed: the file closed, the load buffer freed */
 /* the port's block after the town's walk map (docs/saves.md, the port's blocks): the state of the C's globals that a
-   loaded game needs to go on as the saved one did (the animals, the place in the minute), then the World globals it
+   loaded game needs to go on as the saved one did (the place in the minute), then the World globals it
    walks (LS_STATE_TABLES), then the running shared scripts (ls_WriteScripts) with their generators. Not in it: the
    presentation's generator (rng_PresRand, this machine's view), the fight's (a fight runs inside its scene and is
    never saved) */
 static const char ls_StateTag[8] = {'R', 'G', 'X', 'S', 'T', 'A', 'T', '3'};
 
 typedef struct LSSTATE {
-  ANMSTATE anm;
   unsigned int minuteUnits; /* the place in the minute (netrec_MinuteUnits) */
 } LSSTATE;
 
@@ -1614,7 +1614,6 @@ static int ls_WriteGameState(VFSFILE *f) {
   unsigned int n = sizeof(s);
 
   memset(&s, 0, sizeof(s));
-  anm_GetState(&s.anm);
   s.minuteUnits = netrec_MinuteUnits();
   netsum_Trace("save: the game's tick %u, %u units into its minute", tb_GameTicks, s.minuteUnits);
   LS_W(ls_StateTag, sizeof(ls_StateTag))
@@ -1778,7 +1777,6 @@ static int ls_ReadGameState(VFSFILE *h) {
       n != sizeof(s) || !LS_RD(&s, sizeof(s)) || world_LoadTables(h, LS_STATE_TABLES) == 0 || ls_ReadScripts(h) == 0)
     return 0;
   srand(ls_HasLocal ? ls_Local.rand : 0);
-  anm_SetState(&s.anm);
   netrec_SetMinuteUnits(s.minuteUnits);
   cm_TakeLoadedRuns();
   netsum_Trace("load: the game's tick %u, %u units into its minute, %u draws of the simulation's generator",

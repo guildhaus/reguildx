@@ -62,6 +62,7 @@ pub const Body = body.Body;
 pub const anim_clock = @import("anim_clock.zig");
 pub const ap_event = @import("ap_event.zig");
 pub const site = @import("site.zig");
+pub const animal = @import("animal.zig");
 /// a global of the World, by its name: writable, the simulation's only (docs/world.md, the fence)
 pub const get = storage.get;
 
@@ -130,6 +131,17 @@ pub const globals = [_]Global{
     .{ .c_name = "gv_AvatarsUsed", .T = [avatar_count]u8 },
     // each law's current value, by the law's place in gs.c's gv_Decisions (the laws' rules, Assets)
     .{ .c_name = "gv_LawValues", .T = [law_count]i32 },
+    // the animals (anm.c): their generator, whether it was seeded, their clock (anm_Update's steps) and the clock of
+    // the last spawn try, their count, the one stepped next, their records and whether those are in use (anm_Alloc
+    // .. anm_Free)
+    .{ .c_name = "anm_Rng", .T = u32 },
+    .{ .c_name = "anm_Seeded", .T = i32 },
+    .{ .c_name = "anm_Clock", .T = u32 },
+    .{ .c_name = "anm_LastSpawn", .T = u32 },
+    .{ .c_name = "anm_NAnimals", .T = i32 },
+    .{ .c_name = "anm_NextAnimal", .T = i32 },
+    .{ .c_name = "anm_Animals", .T = [animal.count]animal.Animal },
+    .{ .c_name = "anm_Live", .T = i32 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

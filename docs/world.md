@@ -109,9 +109,10 @@ The rules:
 - `ai_TownChar`: World. In f3gmt.c; save: the globals, by netId; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, world.zig; save: the walk, in `RGXSTAT3`; netsum: `rng.*`, `missionSeed` in `glob`.
-- the animals (`anm_Animals`, ANMREC x 32, their generator and clocks): World; their bodies (`anm_Bodies`, by the
-  record's place): View, as `ai_CharScenes`. In anm.c; save: the generator, the clocks, the count, the next one stepped
-  and the records in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the walk); netsum: `pos`.
+- the animals (`anm_Animals`, ANMREC x 32, `anm_Rng`, `anm_Seeded`, `anm_Clock`, `anm_LastSpawn`, `anm_NAnimals`,
+  `anm_NextAnimal`, `anm_Live`): World; their bodies (`anm_Bodies`, by the record's place): View, as `ai_CharScenes`. In
+  src/zig/world/animal.zig, world.zig; save: the walk, in `RGXSTAT3`, the bodies with the others' (docs/saves.md, the
+  walk); netsum: `pos`, `anm*` in `glob`.
 - the running shared scripts (`evt_Scripts`' shared ones, their generators and ids, `evt_SharedStarts`): World. In
   evt.c; save: after `RGXSTAT3` (docs/saves.md, the shared scripts); netsum: `scriptRngs` in `pos`, their figures'
   rows.
