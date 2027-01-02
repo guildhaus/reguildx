@@ -249,7 +249,6 @@ void worldguard_Starts(void) {
   world_SetStarts();
   amt_WorldStarts();
   gs_WorldStarts();
-  gv_WorldStarts();
 }
 
 void worldguard_Configure(const char *cmd) {

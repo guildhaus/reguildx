@@ -1616,7 +1616,7 @@ void gm_ResolveHeadIcons(GMHEAD *rec) {
    last '_' into name and suffix as in gm_ResolveHeadIcons; names with "zigeunermeister" use the form without the
    suffix), 0 when none. */
 
-int gm_HeadIconNumber(char *name) {
+int gm_HeadIconNumber(const char *name) {
   char buf[128], icon[128], suffix[128];
   char *u;
   int h, i, r;

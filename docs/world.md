@@ -149,7 +149,9 @@ The rules:
 - `ord_Disasters` (DISASTERS, the disasters): World. In src/zig/world/statistics.zig; save:
   the walk; netsum: `disasters` in `glob`.
 - `gm_IncomeHistory`: World. In src/zig/world/world.zig; save: the walk; netsum: `incomeHistory` in `glob`.
-- `gv_Avatars`: World. In gv.c; save: `gv_WriteAvatars`; netsum: no.
+- `gv_Avatars` (GVAVATAR x 32, the characters the graveyard raises): Assets. In gv.c. Which a character was made
+  from (`gv_AvatarsUsed`, `gv_AllocAvatar`): World. In src/zig/world/world.zig; save: the walk, in the avatars' place;
+  netsum: `avatarsUsed` in `glob`.
 - `ai_Missions` (MISSION x 0x80), `ai_MissionMode`: World. In src/zig/world/mission.zig, world.zig; save:
   the walk; netsum: `missionMode`, `missions` in `glob`. A mission's end changes them by the player command
   `mission_end`.

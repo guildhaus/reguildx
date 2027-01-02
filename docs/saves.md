@@ -1,7 +1,7 @@
 # Saves
 
 A save must bring the shared world back alike on every machine (docs/lockstep.md). The save format version is
-0x10078: the original's 0x1005a with a character's
+0x10079: the original's 0x1005a with a character's
 flags in four words by kind (`roundDeeds`, `standing`, `elections`, `aiConduct`) in place of the original's three, the
 characters' fields one by one (`ls_WriteCharacters`), the World's walked globals (below) and the port's blocks
 appended to a full save (`LS_VERSION`). A
@@ -30,13 +30,14 @@ the load, which is traced ("load: ... the save's ..."). The walked globals, each
 the buildings with the forests' plant maps, the graveyards, the alchemists' records and the id counters (`ai_Ids`) and
 the building sites (`ai_BuildSites`), the characters, the player records, the markets and the towns (their yearly
 inhabitants, the city's Assets, written by hand after them), the offices, the crimes and the evidence after the laws'
-current values (`gv_Decisions`, written by hand), the opinions, the statistics, the events' shared kinds (the other
-kinds' records after them, by hand) with the AP events, the party records, the history's lists, the weather and the
-wind, the cannons' effects, the bodies and their actions (below), the missions, the production settings, the alchemist
-candidates' walk and the historical characters' state (`hmt_*`), the carts' routes, then the town's walk map as its last
-build made it, written by hand (ls.c `ls_WriteTownGround`: its cells a side, origin, cell size, heights and ground
-types), which the load puts over its own build (`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its
-records read field by field, as the original wrote them.
+current values (`gv_Decisions`, written by hand), the opinions, the statistics, which avatars a character was made from
+(`gv_AvatarsUsed`), the events' shared kinds (the other kinds' records after them, by hand) with the AP events, the
+party records, the history's lists, the weather and the wind, the cannons' effects, the bodies and their actions
+(below), the missions, the production settings, the alchemist candidates' walk and the historical characters' state
+(`hmt_*`), the carts' routes, then the town's walk map as its last build made it, written by hand (ls.c
+`ls_WriteTownGround`: its cells a side, origin, cell size, heights and ground types), which the load puts over its own
+build (`ls_PutTownGround`). An original's city file (`ls_LoadCity`) has its records read field by field, as the original
+wrote them.
 
 The bodies (`ch_Bodies`), the actions (`ch_Queue`) and the walks' paths (`ch_WalkPaths`, which a walk searched at its
 start alone) are walked in their slots with their generations (ls.c `ls_WriteBodies`): the bodies of the characters, of

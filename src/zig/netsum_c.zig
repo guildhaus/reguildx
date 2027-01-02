@@ -185,6 +185,8 @@ const glob_records = [_]struct { global: world.Global, prefix: []const u8, hashe
     // the town's building sites, recorded as its start loads their scenes (f3init.c init_LoadSiteScene)
     .{ .global = world.global("ai_BuildSiteCount"), .prefix = "buildSites" },
     .{ .global = world.global("ai_BuildSites"), .prefix = "buildSiteBoxes", .hashed = true },
+    // the avatars a character was made from (gv.c gv_AllocAvatar)
+    .{ .global = world.global("gv_AvatarsUsed"), .prefix = "avatarsUsed", .hashed = true },
 };
 
 var hashed_row: netsum.Row = .{};

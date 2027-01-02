@@ -49,6 +49,7 @@ unsigned char ls_SaveSlot = 0; /* 0x6f1c38, the slot the save header records */
   "ai_Rating ord_Disasters ord_StatisticsHistory gm_IncomeHistory "    \
   "ai_Grid ord_SkillAverages"
 #define LS_WEATHER "sv_WinterWeather sv_Weather ai_Wind"
+#define LS_AVATARS "gv_AvatarsUsed"
 #define LS_MISSIONS "ai_MissionMode ai_Missions"
 #define LS_SETTINGS "ai_Settings"
 #define LS_PLAYERS "gm_PlayerRecords"
@@ -1399,9 +1400,9 @@ static int ls_ReadCrimes(VFSFILE *f) {
     LS_R(&gv_Decisions[i].cur, sizeof(gv_Decisions[i].cur))
   return world_LoadTables(f, LS_CRIMES);
 }
-/* 0x51bdb0, the save game step that writes the avatar table (gv_WriteAvatars) */
+/* 0x51bdb0, the save game step that writes the avatar table: the port's walks which are used (LS_AVATARS) */
 
-int ls_WriteAvatars(void *f) { return gv_WriteAvatars(f); }
+int ls_WriteAvatars(void *f) { return world_SaveTables(f, LS_AVATARS); }
 /* 0x51bdc0, the save game step that writes the event tables: the number of used he_Evts records (kind != 0) and the
    size 0xa0 of their tail, then each used record in pieces (kind, id, chr, netId, from, the 12 words, the three
    clocks, stage, opts, the eight ids one by one, the text: its size and bytes, or a 0 when it has none, and the 0xa0
@@ -3087,9 +3088,9 @@ static int ls_ReadCityTowns(VFSFILE *f) {
     strcpy(ai_Towns[0].townName, ai_Towns[0].name);
   return 1;
 }
-/* 0x51fb80, the save game's reader of the avatar table: forwards to gv_ReadAvatars (0x4ed270) */
+/* 0x51fb80, the save game's reader of the avatar table: the port's walked marks (LS_AVATARS) */
 
-int ls_ReadAvatars(void *f) { return gv_ReadAvatars(f); }
+int ls_ReadAvatars(void *f) { return world_LoadTables(f, LS_AVATARS); }
 /* 0x51fb90, the load game step that reads the event tables (the counterpart of ls_WriteEventTables): the count
    and then each of the n used HEEVENT records of he_Evts (kind, id, chr, netId, from, the 12 words, the three
    clocks, stage, opts, the eight ids, the text's size and buffer (mem_Alloc "messagebox")

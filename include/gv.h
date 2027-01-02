@@ -48,10 +48,11 @@ typedef struct
 } GVCANNON;
 extern GVCANNON gv_Cannon; /* 0x925100 */
 
+#define GV_AVATARS 0x20 /* the records of gv_Avatars */
 typedef struct
-    GVAVATAR { /* 0xf4 bytes, a record of the avatar table gv_Avatars (32) */
+    GVAVATAR { /* a record of the avatar table gv_Avatars */
   unsigned
-      id; /* 0x00, four characters ("neVm"), the key of the save game's (id, used) pairs */
+      id; /* 0x00, four characters ("neVm"), the key of the original's save of the used marks */
   char name
       [0x10]; /* 0x04, "Maven" (the read report prints it): the first name of the character made from it */
   char title[0x10];        /* 0x14, "of Reading": its family name */
@@ -62,13 +63,10 @@ typedef struct
   unsigned char sex;   /* 0xd5, AICHAR.sex */
   unsigned char faith; /* 0xd6, AICHAR.faith */
   char ownName[0x1b];  /* 0xd7, AICHAR.ownName, the head name */
-  unsigned char
-      used; /* 0xf2, 1 while the record is in use (gv_AllocAvatar), 0 free */
-  char padf3;
 } GVAVATAR;
-typedef char gv_AssertGVAVATAR[sizeof(GVAVATAR) == 0xf4 ? 1 : -1];
-extern GVAVATAR gv_Avatars
-    [0x20]; /* 0x60f310, the avatars: the characters the graveyard raises (gv_AllocAvatar) */
+/* 0x60f310, the avatars: the characters the graveyard raises (gv_AllocAvatar). The port's: the Assets, their use the
+   World's (world.h gv_AvatarsUsed) */
+extern const GVAVATAR gv_Avatars[GV_AVATARS];
 
 #pragma pack(push, 1)
 
@@ -95,9 +93,7 @@ int cm_SendFieldDeltas(void);        /* 0x4c49a0 */
 extern const struct D3VECTOR4 d3_Origin; /* 0x5ebba4, (0, 0, 0), d3_vec.c */
 extern const struct D3VECTOR d3_ZeroRot; /* 0x5ebbb4, (0, 0, 0), d3_vec.c */
 
-GVAVATAR *gv_AllocAvatar(void);         /* 0x4ed170 */
-int gv_WriteAvatars(struct VFSFILE *f); /* 0x4ed1e0 */
-int gv_ReadAvatars(struct VFSFILE *f);  /* 0x4ed270 */
+const GVAVATAR *gv_AllocAvatar(void);   /* 0x4ed170 */
 typedef struct GVEFFREC { /* 16 bytes, a record of an effect slot's argument */
   int bldId; /* 0x00, a building id (gm_BuildQuery(1, 1, id)), -1: none */
   float

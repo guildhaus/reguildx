@@ -72,6 +72,8 @@ pub fn read(comptime g: Global) *const g.T {
 
 /// the player indexes of a network game (aishared.h AI_HOME_SLOTS)
 pub const home_slots = 8;
+/// the avatars, the characters the graveyard raises (gv.h GV_AVATARS)
+pub const avatar_count = 0x20;
 
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{
@@ -122,6 +124,8 @@ pub const globals = [_]Global{
     .{ .c_name = "he_ApEvents", .T = [ap_event.count]ap_event.ApEvent },
     .{ .c_name = "ai_BuildSiteCount", .T = i32 },
     .{ .c_name = "ai_BuildSites", .T = [site.count]site.BuildSite },
+    // by the avatar's place in gv.c's gv_Avatars, 1 once a character was made from it (gv_AllocAvatar)
+    .{ .c_name = "gv_AvatarsUsed", .T = [avatar_count]u8 },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

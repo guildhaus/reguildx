@@ -33,7 +33,6 @@ typedef struct WORLDGUARDSYM {
 void worldguard_Starts(void);
 void amt_WorldStarts(void);
 void gs_WorldStarts(void);
-void gv_WorldStarts(void);
 /* the World's starts that are not zero (src/zig/sim/sim_c.zig): first thing at the program's start */
 void world_SetStarts(void);
 /* reads WORLDGUARD=<mode> of the (upper-cased) command line, the last one given, and installs the handler */

@@ -57,99 +57,26 @@ unsigned short util_Random(unsigned short n);  /* 0x42ec00, @original: tr.c defi
 extern const float gv_SaleShares[];
 extern const float gv_GraveWear[];
 
-/* 0x4ed170, picks a free avatar record (byte +0xf2 = 0) starting at a random one of the 32 (cyclic), marks it used (+0xf2 = 1) after setting the 14 floats at +0x30, +0x3c .. to the floats before them (+0x2c ..)
-   times 0.001, and returns it; 0 when all are in use */
+/* 0x4ed170, picks a free avatar record starting at a random one of the 32 (cyclic), marks it used and returns it; 0
+   when all are in use. The original set its desires' decays to their growth times 0.001 here, in the table: the port's
+   character made from it does (f3gmt.c gm_CreateCharacter). The original's save held each record's id and its mark
+   (0x4ed1e0, 0x4ed270); the port's walks the marks */
 
-GVAVATAR *gv_AllocAvatar(void) {
+const GVAVATAR *gv_AllocAvatar(void) {
   unsigned i;
   int n;
-  int j;
 
-  i = util_Random(0x20);
-  n = 0x20;
+  i = util_Random(GV_AVATARS);
+  n = GV_AVATARS;
   do {
-    if (gv_Avatars[i].used == 0) {
-      for (j = 0; j < 0xe; j++)
-        gv_Avatars[i].desires[j].decay = (float)(gv_Avatars[i].desires[j].growth * 0.001);
-      gv_Avatars[i].used = 1;
+    if (gv_AvatarsUsed[i] == 0) {
+      gv_AvatarsUsed[i] = 1;
       return &gv_Avatars[i];
     }
     n--;
-    i = (i + 1) & 0x1f;
+    i = (i + 1) & (GV_AVATARS - 1);
   } while (n != 0);
   return 0;
-}
-/* 0x4ed1e0, writes the avatar table to the file f: the count 0x20, then per record the id (+0) and the used byte (+0xf2); 1 when all was written */
-
-int gv_WriteAvatars(struct VFSFILE *f) {
-  unsigned n, i;
-
-  n = 0x20;
-  if (f == 0)
-    return 0;
-  if (vfs_fwrite(&n, sizeof(n), 1, f) == 0)
-    return 0;
-  for (i = 0; i < n; i++) {
-    if (vfs_fwrite(&gv_Avatars[i].id, sizeof(gv_Avatars[i].id), 1, f) == 0)
-      return 0;
-    if (vfs_fwrite(&gv_Avatars[i].used, 1, 1, f) == 0)
-      return 0;
-  }
-  return 1;
-}
-/* 0x4ed270, reads the avatar table of 0x4ed1e0 from the file f: the used bytes are first all 0xff, then each saved (id, used) pair sets the record of that id; an unknown id and a record without a pair
-   are reported (0x5de652, "Avatar >%s< not found in savegame, initializing to >unused<") and the count must be 0x20 ("Inconsisten Avatar count"); 1 when all was read. The reports are only
-   formatted into a local buffer, never shown. */
-
-int gv_ReadAvatars(struct VFSFILE *f) {
-  unsigned n, i, j;
-  unsigned id;
-  unsigned char used;
-  char buf[256];
-
-  if (f == 0)
-    return 0;
-  if (ls_Read(&n, sizeof(n), 1, f) == 0)
-    return 0;
-  if (n != 0x20)
-    sprintf(buf, "Inconsisten Avatar count: <Expected: %i> <Found: %i>", 0x20,
-            n);
-  for (i = 0; i < 0x20; i++)
-    gv_Avatars[i].used = 0xff;
-  for (i = 0; i < n; i++) {
-    if (ls_Read(&id, sizeof(id), 1, f) == 0)
-      return 0;
-    if (ls_Read(&used, 1, 1, f) == 0)
-      return 0;
-    for (j = 0; j < 0x20; j++) {
-      if (gv_Avatars[j].id == id) {
-        gv_Avatars[j].used = used;
-        goto next;
-      }
-    }
-    {
-      char name[5] = {0};
-
-      name[3] = (char)id;
-      name[2] = (char)(id >> 8);
-      name[4] = 0;
-      name[1] = (char)(id >> 16);
-      name[0] = (char)(id >> 24);
-      sprintf(buf,
-              "Avatar >%s< not found in savegame, initializing to >unused<",
-              name);
-    }
-  next:;
-  }
-  for (i = 0; i < 0x20; i++) {
-    if (gv_Avatars[i].used == 0xff) {
-      sprintf(buf,
-              "Avatar >%s< not found in savegame, initializing to >unused<",
-              gv_Avatars[i].name);
-      gv_Avatars[i].used = 0;
-    }
-  }
-  return 1;
 }
 /* 0x4ed3f0, the default callback of an effect slot (its argument: the slot's GVEFFARG): for the current record
    (cur), the building of its id (gm_BuildQuery(1, 1, id)); when its owner character is a player (kind 6), posts the
@@ -815,10 +742,7 @@ const G9BALL ai_CannonBalls[5] = {
     {3600.0f, 5950.0f, 0.075000003f},
     {4200.0f, 7200.0f, 0.0799999982f},
     {4800.0f, 8600.0f, 0.0850000009f}}; /* 0x5edfe0 */
-WORLD_BEGIN
-GVAVATAR gv_Avatars[0x20]; /* 0x60f310 */
-WORLD_END
-static const GVAVATAR gv_AvatarsStart[0x20] = {
+const GVAVATAR gv_Avatars[GV_AVATARS] = {
     {'mVen',
      "Maven",
      "of Reading",
@@ -842,9 +766,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'nRAG',
      "Rangaroek",
      "Lhutien",
@@ -868,9 +790,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {122, 105, 103, 101, 117, 110, 101, 114, 95, 77, 65, 78, 78, 0,
-      0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1}},
     {'sWNe',
      "Swine",
      "von Severing",
@@ -894,9 +814,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'DEX_',
      "Dex",
      "Loomer",
@@ -920,9 +838,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'_MAT',
      "Matti",
      "der Heilige",
@@ -946,9 +862,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {0x2a564943,
      "Vic",
      "Frag",
@@ -972,9 +886,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'sTgM',
      "Francois de",
      "Saint-Germain",
@@ -998,9 +910,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'mLMq',
      "Don Alfonso",
      "de Melmaque",
@@ -1024,9 +934,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'vFRB',
      "Walther",
      "von F\374rstenberg",
@@ -1050,9 +958,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {68, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'reRC',
      "Rowenna",
      "Eriksson",
@@ -1076,9 +982,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      1,
      0,
      {90, 105, 103, 101, 117, 110, 101, 114, 105, 110, 95, 70, 82, 65,
-      85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
-     0,
-     0},
+      85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1}},
     {'gldB',
      "Stefan",
      "Goldberg",
@@ -1102,9 +1006,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 50, 95, 77, 65,
-      78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
-     0,
-     0},
+      78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1}},
     {'AgpC',
      "Boktorus",
      "Apagack",
@@ -1128,9 +1030,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {114, 97, 101, 117, 98, 101, 114, 109, 101, 105, 115, 116, 101, 114,
-      95,  83, 79,  76,  68, 65,  84,  0,   0,   0,   0,   -1,  -1},
-     0,
-     0},
+      95,  83, 79,  76,  68, 65,  84,  0,   0,   0,   0,   -1,  -1}},
     {'wdLf',
      "Cathringin",
      "Widolf",
@@ -1154,9 +1054,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      1,
      0,
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 105, 110, 51, 95,
-      70, 82, 65,  85,  0,   0,   0,   0,   0,   0,   0,   -1,  -1},
-     0,
-     0},
+      70, 82, 65,  85,  0,   0,   0,   0,   0,   0,   0,   -1,  -1}},
     {'sNHB',
      "Eginhard",
      "Eisenheber",
@@ -1180,9 +1078,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {119, 105, 114, 116, 51, 95, 77, 65, 78, 78, 0, 0,  0, 0,
-      0,   0,   0,   0,   0,  0,  0,  0,  0,  0,  0, -1, -1},
-     0,
-     0},
+      0,   0,   0,   0,   0,  0,  0,  0,  0,  0,  0, -1, -1}},
     {'glDg',
      "Getrud",
      "Goldgier",
@@ -1206,9 +1102,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      1,
      0,
      {66, 117, 101, 114, 103, 101, 114, 105, 110, 51, 95, 70, 82, 65,
-      85, 0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
-     0,
-     0},
+      85, 0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1}},
     {'hlVT',
      "Marcus",
      "Helveticus",
@@ -1232,9 +1126,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {98, 117, 101, 114, 103, 101, 114, 50, 95, 77, 65, 78, 78, 0,
-      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1}},
     {'Sfls',
      "Darion",
      "Sturmfels",
@@ -1258,9 +1150,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {98, 117, 101, 114, 103, 101, 114, 95, 77, 65, 78, 78, 0, 0,
-      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1}},
     {'rchL',
      "Armand Jean",
      "de Richelieu",
@@ -1284,9 +1174,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {97, 98, 116, 95, 75, 85, 84, 84, 69, 0, 0, 0,  0, 0,
-      0,  0,  0,   0,  0,  0,  0,  0,  0,  0, 0, -1, -1},
-     0,
-     0},
+      0,  0,  0,   0,  0,  0,  0,  0,  0,  0, 0, -1, -1}},
     {'SPGl',
      "Sascha",
      "Spiegel",
@@ -1310,9 +1198,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {100, 105, 101, 98, 95, 77, 65, 78, 78, 50, 0, 0,  0, 0,
-      0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0, -1, -1},
-     0,
-     0},
+      0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0, -1, -1}},
     {'wltS',
      "Sarif",
      "Weltenstein",
@@ -1336,9 +1222,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {80, 97, 116, 114, 105, 122, 105, 101, 114, 95, 77, 65, 78, 78,
-      50, 0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
-     0,
-     0},
+      50, 0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1}},
     {'LbLs',
      "Tirzah",
      "Liebenfels",
@@ -1362,9 +1246,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      1,
      1,
      {80, 97, 116, 114, 105, 122, 105, 101, 114, 105, 110, 95, 70, 82,
-      65, 85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   -1, -1},
-     0,
-     0},
+      65, 85, 0,   0,   0,   0,   0,   0,   0,   0,   0,   -1, -1}},
     {'lQuE',
      "Kagaine G. J.",
      "Laque",
@@ -1388,9 +1270,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      1,
      1,
      {66, 117, 101, 114, 103, 101, 114, 105, 110, 95, 70, 82, 65, 85,
-      0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  0,  -1, -1}},
     {'MvLS',
      "Dorahn",
      "Mavelius",
@@ -1414,9 +1294,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 95, 77, 65, 78,
-      78, 0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
-     0,
-     0},
+      78, 0,  0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1}},
     {'eStB',
      "Ferrando",
      "Esteban",
@@ -1440,9 +1318,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {100, 105, 101, 98, 52, 95, 75, 85, 84, 84, 69, 0,  0, 0,
-      0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,   0,   0,   0,  0,  0,  0,  0,  0,  0,  0,  -1, -1}},
     {'bRNl',
      "Friedrich",
      "Bernoulli",
@@ -1466,9 +1342,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {80, 114, 105, 101, 115, 116, 101, 114, 95, 75, 85, 84, 84, 69,
-      0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1}},
     {'BrbR',
      "Bernhart",
      "Bierbrauer",
@@ -1492,9 +1366,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {82, 97, 116, 115, 104, 101, 114, 114, 50, 95, 75, 85, 84, 84,
-      69, 0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
-     0,
-     0},
+      69, 0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1}},
     {'GMLi',
      "Gimli",
      "Zwergenh\366h",
@@ -1518,9 +1390,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {72, 97, 110, 100, 119, 101, 114, 107, 101, 114, 50, 95, 77, 65,
-      78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1},
-     0,
-     0},
+      78, 78, 0,   0,   0,   0,   0,   0,   0,   0,   0,  -1, -1}},
     {'grMN',
      "Germanicus",
      "von Mailand",
@@ -1544,9 +1414,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {98, 117, 101, 114, 103, 101, 114, 95, 77, 65, 78, 78, 0, 0,
-      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1}},
     {'snHt',
      "Alchatron",
      "Eisenhart",
@@ -1570,9 +1438,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {114, 97, 116, 115, 104, 101, 114, 114, 95, 83, 79, 76, 68, 65,
-      84,  0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1},
-     0,
-     0},
+      84,  0,  0,   0,   0,   0,   0,   0,   0,  0,  0,  -1, -1}},
     {'RmsR',
      "Gerhard",
      "Riemeister",
@@ -1596,9 +1462,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {98, 117, 101, 114, 103, 101, 114, 51, 95, 68, 73, 67, 75, 69,
-      82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1}},
     {'rDhM',
      "Johannes I.",
      "von R\374desheim",
@@ -1622,9 +1486,7 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      1,
      {98, 97, 117, 101, 114, 95, 77, 65, 78, 78, 50, 0,  0, 0,
-      0,  0,  0,   0,   0,   0,  0,  0,  0,  0,  0,  -1, -1},
-     0,
-     0},
+      0,  0,  0,   0,   0,   0,  0,  0,  0,  0,  0,  -1, -1}},
     {'mTAn',
      "Wotan",
      "von Meucheltann",
@@ -1648,7 +1510,4 @@ static const GVAVATAR gv_AvatarsStart[0x20] = {
      0,
      0,
      {98, 117, 101, 114, 103, 101, 114, 51, 95, 68, 73, 67, 75, 69,
-      82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1},
-     0,
-     0}};
-void gv_WorldStarts(void) { memcpy(gv_Avatars, gv_AvatarsStart, sizeof(gv_Avatars)); }
+      82, 0,   0,   0,   0,   0,   0,   0,  0,  0,  0,  -1, -1}}};

@@ -5069,7 +5069,7 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
   AICHAR *c;
   AICHAR *p1;
   AICHAR *p2;
-  GVAVATAR *av;
+  const GVAVATAR *av;
   AIPLAYERREC *rec;
   float f, a, l, life, rr;
   const AIBLDPROTO *t;
@@ -5139,6 +5139,8 @@ unsigned short gm_CreateCharacter(int type, int a2, int a3, unsigned short a4,
       strcpy(c->ownName, av->ownName);
       memcpy(c->skills, av->skills, sizeof(c->skills));
       memcpy(c->desires, av->desires, sizeof(c->desires));
+      for (i = 0; i < AI_DESIRES; i++)
+        c->desires[i].decay = (float)(c->desires[i].growth * 0.001);
       c->loyalty = util_RandomF() * 0.5f + 0.25f;
       c->portrait = gm_HeadIconNumber(av->ownName) + 0x639;
       c->vitality = 1000.0f;

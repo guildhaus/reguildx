@@ -104,7 +104,7 @@ struct AICHAR;
 int gm_CatchMinorDisease(
     struct AICHAR *
         c); /* 0x5054f0, the character catches one of the minor diseases 2 .. 5; the kind or 0 */
-int gm_HeadIconNumber(char *name);        /* 0x4fb770 */
+int gm_HeadIconNumber(const char *name);  /* 0x4fb770 */
 int gm_FindRichest(short *id, int *rate); /* 0x4fad60 */
 void gm_Shuffle(unsigned n, int *out);    /* 0x505d30 */
 int gm_SexForJob(int x);                  /* 0x503f30 */

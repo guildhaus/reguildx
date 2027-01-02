@@ -43,7 +43,7 @@ pub const writers = [_]struct { []const u8, []const u8 }{
     .{ "f3init.c", "simulation: the town's start; defines the judges" },
     .{ "grave.c", "simulation: the graveyards, graves and seances" },
     .{ "gs.c", "simulation: laws, crimes and evidence; defines gv_Decisions" },
-    .{ "gv.c", "simulation: the graveyard module, avatars and cannon salvos; defines gv_Avatars" },
+    .{ "gv.c", "simulation: the graveyard module, avatars and cannon salvos" },
     .{ "he.c", "simulation: the event records and handlers" },
     .{ "he_b.c", "simulation: the income, production, trade and research events" },
     .{ "he_c.c", "simulation: the upgrade, hiring, transport and order events" },
