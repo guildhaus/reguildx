@@ -135,6 +135,16 @@ int pcmd_JobMove(const struct AICHAR *worker, const struct HEEVENT *job);
    unless the issuer owns bld and target is a room of it. The send slot, -1: none (also for another row or staff) */
 int pcmd_HireWorker(struct AIBLD *bld, int row, int target, int staff);
 
+/* the store window's orders (lcdom.c ai_StorageWindow) for the store object store of bld: order LC_STORE_ROW_FIRST or
+   LC_STORE_ROW_SECOND a slot of that row, LC_STORE_CAPACITY a unit of capacity (lc.h). On arrival every machine takes
+   the price (LC_STORE_SLOT_PRICE, LC_STORE_CAPACITY_PRICE) from the issuer, books it on his round report's other
+   purchases and adds the slot to the building's running slot order of the row or starts one, or starts the store
+   extension (he_c.c he_StartStoreOrder); refused unless the issuer owns bld, no master of it runs its work orders,
+   store is a store of bld, the row's slots with those on order are below the type's limit (a general store has no
+   second row), the capacity is below LC_STORE_CAPACITY_MAX with no extension running and not in the tutorial, and the
+   issuer has the price. The send slot, -1: none (also for another order) */
+int pcmd_OrderStore(struct AIBLD *bld, struct AIOBJ *store, int order);
+
 /* the windows' spending on a line of the player's round report: amount (above 0) added to the line kind
    (AI_SPENT_UPGRADE .. AI_SPENT_KINDS - 1) of the issuer's player record on arrival, which every machine clears at
    the day end (main.c main_CloseRoundFigures); refused for an issuer without a record. The send slot, -1: none (also
@@ -178,8 +188,8 @@ int pcmd_MissionEnd(int choice, int type);
    ob_DIEBESGILDE_GEFAENGNIS of a thieves' guild, ob_ENGELSSTATUE, ob_GARGOYLENKOPF or ob_RUINEN of a graveyard) in the building bld of any owner,
    the history's text command (testplay.h HST_*) run on every machine, the player's money in units of the home
    town's currency, the player's running mission of the type, done (the mission check's partner and the mission mode
-   its kind). The send slot, -1: none (also for a level, kind, room, piece, command, money or type out of its
-   range) */
+   its kind), the level of the first row of slots of the store object store of any owner (0 .. 255). The send slot,
+   -1: none (also for a level, kind, room, piece, command, money or type out of its range) */
 int pcmd_TestLevel(int level);
 int pcmd_TestActionPoints(int points);
 int pcmd_TestSpouse(struct AICHAR *partner);
@@ -192,6 +202,7 @@ int pcmd_TestHistory(int command);
 int pcmd_TestPeace(void);
 int pcmd_TestMoney(int amount);
 int pcmd_TestMission(int type);
+int pcmd_TestStoreSlots(struct AIOBJ *store, int level);
 
 /* not a command, the money seam for C that every machine runs alike (docs/simulation.md, seam B): World.moveMoney
    in place of a money move the original sent (message 0xf): amount units of the home town's currency from the

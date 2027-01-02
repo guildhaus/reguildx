@@ -341,6 +341,37 @@ pub const WorkOrder = enum(u4) {
     }
 };
 
+/// What the store window orders for a store (lcdom.c ai_StorageWindow): a slot of one of its two rows, as
+/// ai_NewStorageSlotWindow offers them, or a unit of capacity.
+pub const StoreOrder = enum(i32) {
+    first_slot = c.LC_STORE_ROW_FIRST,
+    second_slot = c.LC_STORE_ROW_SECOND,
+    capacity = c.LC_STORE_CAPACITY,
+
+    /// null: the capacity
+    pub fn row(o: StoreOrder) ?SlotRow {
+        return switch (o) {
+            .first_slot => .first,
+            .second_slot => .second,
+            .capacity => null,
+        };
+    }
+
+    pub fn price(o: StoreOrder) Money {
+        return .{ .units = switch (o) {
+            .first_slot, .second_slot => c.LC_STORE_SLOT_PRICE,
+            .capacity => c.LC_STORE_CAPACITY_PRICE,
+        } };
+    }
+};
+
+/// One of a store's two rows of slots (AIOBJ.slots.first, .second); a general store (ob_LAGERFLAECHE_ALLGEMEIN) has
+/// only the first.
+pub const SlotRow = enum { first, second };
+
+/// the capacity the store window's upgrades stop at (AIOBJ.count of a store)
+pub const store_capacity_max = c.LC_STORE_CAPACITY_MAX;
+
 pub const Crest = enum(u3) {
     _,
 

@@ -1,10 +1,10 @@
 //! A player's spending, booked on its line of his round report (RoundFigures): the upgrades (lc.c's upgrade
 //! window), renovations (lcdom.c ai_RenovationWindow), loans repaid (lc.c ai_RepayLoan), the dark deeds (the
-//! cabinet's spies, lcdom.c's bribe) and the other purchases (lcdom.c's new cart and store orders). The original
-//! added the sum in place on the player's machine alone, which cleared it at its own round report; every machine
-//! books it on arrival and clears it at the day end (main.c main_CloseRoundFigures), so the lines are shared
-//! state. Only the issuer's own record: each window booked the player's. The windows book it whether or not their
-//! payment then goes through, as the original's did (only the store order waits for its payment first).
+//! cabinet's spies, lcdom.c's bribe) and the other purchases (lcdom.c's new cart; the store orders book theirs in
+//! cmd/store_order.zig). The original added the sum in place on the player's machine alone, which cleared it at its
+//! own round report; every machine books it on arrival and clears it at the day end (main.c
+//! main_CloseRoundFigures), so the lines are shared state. Only the issuer's own record: each window booked the
+//! player's. The windows book it whether or not their payment then goes through, as the original's did.
 
 const std = @import("std");
 const world = @import("../world.zig");

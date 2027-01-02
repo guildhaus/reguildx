@@ -1,8 +1,8 @@
 //! The scripted test player's setups (src/zig/testplay.zig: LEVEL, POINTS, SPOUSE, SICK, OFFICE, ROOM, CONDITION,
-//! PIECE, HISTORY, PEACE, MONEY, MISSION): they put the issuing player into the preconditions of the dialogs whose
-//! waits for an own message the test player runs (docs/network.md, waits for an own message), or the game into states
-//! the start game cannot reach, on every machine at the same message, as every command. No window issues them, only
-//! testplay.c.
+//! PIECE, HISTORY, PEACE, MONEY, MISSION, SLOTS): they put the issuing player into the preconditions of the dialogs
+//! whose waits for an own message the test player runs (docs/network.md, waits for an own message), or the game into
+//! states the start game cannot reach, on every machine at the same message, as every command. No window issues them,
+//! only testplay.c.
 //! Refused unless the game runs with its setups on (World.testSetups: the game flag of TESTSETUP on the host's command
 //! line, which the session hands to every machine, so that all apply or all refuse).
 //!
@@ -32,6 +32,9 @@
 //! and done, the player the mission partner and the mission mode its kind, as the mission check finds a mission done
 //! (he_b.c he_RunMissionCheck), so that the game asks for the next (the player command mission_end), which no start
 //! game without a mission mode asks; refused for a type the table lacks and while another player's choice is awaited.
+//! store_slots: the level of the first row of slots of a store of any owner (Object.slotLevel), so that the store
+//! window offers two slots of the row, the second joining the first's running order, which the start game's stores at
+//! or one below their limits never do; refused for an object that is no store.
 
 const std = @import("std");
 const world = @import("../world.zig");
@@ -53,6 +56,7 @@ pub const What = enum(i32) {
     peace,
     money,
     mission,
+    store_slots,
 };
 
 pub const Setup = union(What) {
@@ -68,13 +72,15 @@ pub const Setup = union(What) {
     peace,
     money: world.Money,
     mission: world.MissionType,
+    store_slots: StoreSlots,
 };
 
 pub const BuildingCondition = struct { building: world.BuildingId, condition: world.BuildingCondition };
 pub const Piece = struct { building: world.BuildingId, piece: world.BuildingPiece };
+pub const StoreSlots = struct { store: world.ObjectId, level: u8 };
 
-// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_condition and piece
-// (the others: 0) -----------------------------------------------------------------------------------------------------
+// ---- the wire: [0] what, [1] its value (sickness, peace: none, 0), [2] the building of building_condition and piece,
+// the store of store_slots (the others: 0) ---------------------------------------------------------------------------
 
 pub const arg_count = 3;
 
@@ -84,6 +90,7 @@ pub fn encode(ts: TestSetup, args: *[arg_count]i32) void {
     args[2] = switch (ts.setup) {
         .building_condition => |v| @backingInt(v.building),
         .piece => |v| @backingInt(v.building),
+        .store_slots => |v| @backingInt(v.store),
         else => 0,
     };
 }
@@ -102,6 +109,7 @@ fn value(ts: TestSetup) i32 {
         .peace => 0,
         .money => |v| v.units,
         .mission => |v| @backingInt(v),
+        .store_slots => |v| v.level,
     };
 }
 
@@ -127,6 +135,10 @@ pub fn decode(args: *const [arg_count]i32) wire.DecodeError!TestSetup {
         .peace => if (v == 0) .peace else return error.BadValue,
         .money => .{ .money = world.Money.fromInt(v) orelse return error.BadValue },
         .mission => .{ .mission = @fromBackingInt(std.math.cast(u8, v) orelse return error.BadValue) },
+        .store_slots => .{ .store_slots = .{
+            .store = @fromBackingInt(args[2]),
+            .level = std.math.cast(u8, v) orelse return error.BadValue,
+        } },
     } };
 }
 
@@ -149,6 +161,7 @@ pub const ApplyError = error{
     NoMissionType,
     MissionsFull,
     PartnerWaits,
+    NoStore,
 } || world.World.ObjectError || world.World.MoneyError;
 
 pub const Effect = struct {
@@ -157,7 +170,7 @@ pub const Effect = struct {
     /// none, 0; peace: the insults ended
     before: i32,
     office: ?world.Office = null,
-    /// home_room's room, piece's piece
+    /// home_room's room, piece's piece, store_slots' store
     room: ?world.Object = null,
     /// money's money after it
     money: i32 = 0,
@@ -250,6 +263,13 @@ pub fn apply(ts: TestSetup, w: *const world.World, p: world.Player) ApplyError!E
             w.setMissionPartner(p.netId());
             return effect;
         },
+        .store_slots => |v| {
+            const o = w.object(v.store) orelse return error.NoStore;
+            if (o.storeKind() == null) return error.NoStore;
+            const effect: Effect = .{ .player = p, .before = o.slotLevel(.first), .room = o };
+            o.setSlotLevel(.first, v.level);
+            return effect;
+        },
     }
 }
 
@@ -293,6 +313,9 @@ pub fn writeApplied(ts: TestSetup, issuer: world.NetId, e: Effect, out: *std.Io.
         .money => try out.print("money {d} -> {d}", .{ e.before, e.money }),
         .mission => |t| try out.print("mission in slot {d}: type {d} -> {d}, done, the partner", .{
             e.slot, e.before, @backingInt(t),
+        }),
+        .store_slots => |v| try out.print("first slots of store {d} {d} -> {d}", .{
+            @backingInt(v.store), e.before, e.room.?.slotLevel(.first),
         }),
     }
 }
@@ -358,6 +381,8 @@ test "encode and decode: a round trip" {
         .{ .money = .{ .units = std.math.maxInt(u31) } },
         .{ .mission = @fromBackingInt(1) },
         .{ .mission = @fromBackingInt(std.math.maxInt(u8)) },
+        .{ .store_slots = .{ .store = @fromBackingInt(77), .level = 0 } },
+        .{ .store_slots = .{ .store = @fromBackingInt(77), .level = std.math.maxInt(u8) } },
     };
     for (setups) |s| try testing.expectEqualDeep(message(s), try command.decode(&command.encode(message(s))));
 }
@@ -366,7 +391,7 @@ test "decode: refuses garbage, clamps the action points" {
     const level = @backingInt(What.level);
     const office = @backingInt(What.office);
     try testing.expectError(error.Truncated, command.decode(&.{ kind, 623, level }));
-    for ([_]i32{ 0, @backingInt(What.mission) + 1, -1 }) |what| {
+    for ([_]i32{ 0, @backingInt(What.store_slots) + 1, -1 }) |what| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, what, 1, 0 }));
     }
     for ([_]i32{ world.TitleLevel.first - 1, world.TitleLevel.last + 1, std.math.minInt(i32) }) |v| {
@@ -380,6 +405,7 @@ test "decode: refuses garbage, clamps the action points" {
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.money), -1, 0 }));
     for ([_]i32{ -1, std.math.maxInt(u8) + 1 }) |v| {
         try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.mission), v, 0 }));
+        try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.store_slots), v, 77 }));
     }
     const no_room = @backingInt(world.HomeRoom.salon) - 1;
     try testing.expectError(error.BadValue, command.decode(&.{ kind, 623, @backingInt(What.home_room), no_room, 0 }));
@@ -541,6 +567,27 @@ test "apply: a building's condition, of any building; refused for one that is go
     const gone: world.BuildingId = @fromBackingInt(@as(i32, 999));
     const no_building = setupCmd(.{ .building_condition = .{ .building = gone, .condition = low } });
     try expectRefused(&t, &s.w, p623, no_building, error.NoBuilding);
+}
+
+test "apply: a store's first slots, of any owner; refused for an object that is no store" {
+    var t: world.TestWorld = .{};
+    const s = setupWorld(&t);
+    const store = t.addStore(0, 77, s.w.building(@fromBackingInt(@as(i32, 428))).?);
+    t.setStoreLevels(store, 3, 2, 1);
+    const cmd = setupCmd(.{ .store_slots = .{ .store = @fromBackingInt(77), .level = 1 } });
+    const e = try sim_apply.apply(&s.w, p623, cmd);
+    try testing.expectEqual(@as(u8, 1), store.slotLevel(.first));
+    try testing.expectEqual(@as(u8, 2), store.slotLevel(.second));
+    var buf: [128]u8 = undefined;
+    var out: std.Io.Writer = .fixed(&buf);
+    try cmd.test_setup.writeApplied(p623, e.test_setup, &out);
+    const line = "pcmd: test setup by 623 (character 1) first slots of store 77 3 -> 1";
+    try testing.expectEqualStrings(line, out.buffered());
+    _ = t.addObject(1, 78, 428);
+    const goods = setupCmd(.{ .store_slots = .{ .store = @fromBackingInt(78), .level = 1 } });
+    try expectRefused(&t, &s.w, p623, goods, error.NoStore);
+    const gone = setupCmd(.{ .store_slots = .{ .store = @fromBackingInt(79), .level = 1 } });
+    try expectRefused(&t, &s.w, p623, gone, error.NoStore);
 }
 
 test "apply: a graveyard's pieces, of any owner; refused for another class, twice and for a building that is gone" {

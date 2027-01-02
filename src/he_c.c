@@ -709,6 +709,26 @@ void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int 
   cm_SendLongMessage(&msg);
   ai_SharedEnd(region);
 }
+/* the port's: the store order of bld for the character chr (a netId) on the store object store, as the store window's
+   message made it (lcdom.c ai_StorageWindow), in the events' region: every machine makes it alike at the arrival of
+   the player command store_order. kind HE_LAGERSLOTS_BAUEN adds first slots of the first row and second of the second,
+   HE_LAGER_ERWEITERN first units of capacity */
+void he_StartStoreOrder(AIBLD *bld, int chr, int kind, int store, int first, int second) {
+  AISHARED region = ai_SharedBegin(AI_PART_EVENTS);
+  AIMSG msg;
+
+  memset(&msg, 0, sizeof(msg));
+  msg.type = kind;
+  msg.to = chr;
+  msg.fromId = bld->id;
+  msg.flags = 1;
+  msg.arg[0] = store;
+  msg.arg[1] = first;
+  msg.arg[2] = second;
+  msg.time = ai_Clock;
+  cm_SendLongMessage(&msg);
+  ai_SharedEnd(region);
+}
 /* 0x554860, the run handler of the hire event 7 (HEEVENT.masterHire; its alloc handler he_AllocHire), he_RunHireWorker'
    frame with one count: stages -2 / -1 free it, stage 0 goes to 1. Stage 1, once due: the building HEEVENT.from (gone:
    freed); when the job's cost (gm_JobCost for the owner) is above the owner's goods value the owner gets the news

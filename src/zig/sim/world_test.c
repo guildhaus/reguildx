@@ -33,6 +33,7 @@ const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
 int tp_SetupsOn;
 G13TYPE ai_MissionTypes[AI_MISSION_TYPES];
 int ai_GameOver;
+int ai_GameFlags;
 
 void *ai_ProdSetting(AIBLD *bld) {
   (void)bld;
@@ -78,4 +79,13 @@ void he_StartWorkerHire(AIBLD *bld, int chr, int row, int target, int flag, int 
   (void)target;
   (void)flag;
   (void)title;
+}
+
+void he_StartStoreOrder(AIBLD *bld, int chr, int kind, int store, int first, int second) {
+  (void)bld;
+  (void)chr;
+  (void)kind;
+  (void)store;
+  (void)first;
+  (void)second;
 }

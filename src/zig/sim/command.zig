@@ -42,6 +42,7 @@ pub const Kind = enum(i32) {
     lover,
     hire_worker,
     mission_end,
+    store_order,
 };
 
 pub const Command = union(Kind) {
@@ -72,6 +73,7 @@ pub const Command = union(Kind) {
     lover: @import("cmd/lover.zig"),
     hire_worker: @import("cmd/hire_worker.zig"),
     mission_end: @import("cmd/mission_end.zig"),
+    store_order: @import("cmd/store_order.zig"),
 };
 
 pub const Message = struct {

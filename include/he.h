@@ -157,6 +157,10 @@ extern char he_OptsPathArr
    hired worker walking to the object target (-1: the building's main object), with the message's flag and the staff
    kind title; made in the events' region, for a command every machine applies (he_c.c) */
 void he_StartWorkerHire(struct AIBLD *bld, int chr, int row, int target, int flag, int title);
+/* the store order of bld for the character chr (a netId) on the store object store (its objId): kind
+   HE_LAGERSLOTS_BAUEN adds first slots of the store's first row and second of its second, HE_LAGER_ERWEITERN first
+   units of its capacity; made in the events' region, for a command every machine applies (he_c.c) */
+void he_StartStoreOrder(struct AIBLD *bld, int chr, int kind, int store, int first, int second);
 /* the book a worker hire is asked from (pcmd.h pcmd_HireWorker): the personnel book's apprentices, the mercenary
    book's mercenaries */
 #define HE_HIRE_APPRENTICE 0

@@ -13,6 +13,7 @@ const FeastPick = @import("values.zig").FeastPick;
 const GoodsReserve = @import("building.zig").GoodsReserve;
 const Money = @import("values.zig").Money;
 const ObjectId = @import("values.zig").ObjectId;
+const SlotRow = @import("values.zig").SlotRow;
 const Player = @import("player.zig").Player;
 const TestWorld = @import("test_world.zig").TestWorld;
 const World = @import("seam.zig").World;
@@ -95,7 +96,40 @@ pub const Object = struct {
     pub fn setFeastMusic(o: Object, v: FeastPick) void {
         o.raw.data.feast.music = v.rank;
     }
+
+    /// The kind of store o is, by its prototype as lcdom.c lc_StoreOf finds a store; null: none.
+    pub fn storeKind(o: Object) ?StoreKind {
+        return switch (o.raw.proto) {
+            c.ob_LAGERFLAECHE => .workshop,
+            c.ob_LAGERFLAECHE_ALLGEMEIN => .general,
+            else => null,
+        };
+    }
+
+    /// a store's: the level of the row's slots
+    pub fn slotLevel(o: Object, row: SlotRow) u8 {
+        return switch (row) {
+            .first => o.raw.data.slots.first,
+            .second => o.raw.data.slots.second,
+        };
+    }
+
+    pub fn setSlotLevel(o: Object, row: SlotRow, level: u8) void {
+        switch (row) {
+            .first => o.raw.data.slots.first = level,
+            .second => o.raw.data.slots.second = level,
+        }
+    }
+
+    /// a store's: its capacity level, which the store extension raises by one a round (he_c.c he_RunStoreExtension)
+    pub fn capacity(o: Object) i32 {
+        return o.raw.count;
+    }
 };
+
+/// A store object of a building, by the slot limits its building type gives it (AIBLDPROTO.storeLevelMax,
+/// generalStoreLevelMax).
+pub const StoreKind = enum { workshop, general };
 
 /// What holds money in its object list, as the ids of cm.c's money moves name it (gm_FindById): a player's inventory,
 /// a building's objects or the list an object holds (a room's).

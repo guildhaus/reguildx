@@ -388,6 +388,18 @@ export fn pcmd_HireWorker(bld: ?*boundary.CBuilding, row: c_int, target: c_int, 
     } });
 }
 
+export fn pcmd_OrderStore(bld: ?*boundary.CBuilding, store: ?*boundary.CObject, order: c_int) callconv(.c) c_int {
+    const b: world.Building = .{ .raw = bld orelse return -1 };
+    const o: world.Object = .{ .raw = store orelse return -1 };
+    const id: c_int = @backingInt(b.id());
+    boundary.trace("pcmd: issue store order building %d store %d order %d", id, @as(c_int, @backingInt(o.id())), order);
+    const v = std.enums.fromInt(world.StoreOrder, order) orelse {
+        boundary.trace("pcmd: store order building %d not issued: no order of the store window", id);
+        return -1;
+    };
+    return issue(.{ .store_order = .{ .building = b.id(), .store = o.id(), .order = v } });
+}
+
 export fn pcmd_BookSpending(kind: c_int, amount: c_int) callconv(.c) c_int {
     boundary.trace("pcmd: issue round spending kind %d amount %d", kind, amount);
     const k = std.enums.fromInt(world.Spending, kind) orelse {
@@ -521,6 +533,17 @@ export fn pcmd_TestMoney(amount: c_int) callconv(.c) c_int {
     const v = world.Money.fromInt(amount) orelse return -1;
     boundary.trace("pcmd: issue test setup money %d", amount);
     return issue(.{ .test_setup = .{ .setup = .{ .money = v } } });
+}
+
+export fn pcmd_TestStoreSlots(store: ?*boundary.CObject, level: c_int) callconv(.c) c_int {
+    const o: world.Object = .{ .raw = store orelse return -1 };
+    const id: c_int = @backingInt(o.id());
+    boundary.trace("pcmd: issue test setup store slots store %d level %d", id, level);
+    const v = std.math.cast(u8, level) orelse {
+        boundary.trace("pcmd: test setup store slots store %d not issued: no level", id);
+        return -1;
+    };
+    return issue(.{ .test_setup = .{ .setup = .{ .store_slots = .{ .store = o.id(), .level = v } } } });
 }
 
 export fn pcmd_TestMission(@"type": c_int) callconv(.c) c_int {

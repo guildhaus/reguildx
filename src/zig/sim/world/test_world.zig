@@ -63,6 +63,7 @@ pub const TestWorld = struct {
     events: [4]the_world.Event = @splat(std.mem.zeroes(the_world.Event)),
     clock: the_world.Clock = .{ .year = 0, .hour = 0, .min = 0, .sec = 0 },
     test_setups: bool = false,
+    tutorial: bool = false,
     offices: [4]the_world.Office = @splat(.{
         .number = 0,
         .holder = Office.no_owner,
@@ -111,6 +112,7 @@ pub const TestWorld = struct {
             .events = &t.events,
             .clock = &t.clock,
             .test_setups = t.test_setups,
+            .tutorial = t.tutorial,
             .offices = &t.offices,
             .settings = &t.settings,
             .spare_setting = t.spare_setting,
@@ -555,6 +557,64 @@ pub const TestWorld = struct {
         t.object_types[c.ob_LAGERFLAECHE].type = c.AI_GOODS_PRODUCTION_STORE;
         t.objects[i] = .{ .proto = c.ob_LAGERFLAECHE, .obj_id = id, .held_by = b.raw.id, .belongs_to = b.raw.id };
         return .{ .raw = &t.objects[i] };
+    }
+
+    /// A general store (ob_LAGERFLAECHE_ALLGEMEIN) of the building.
+    pub fn addGeneralStore(t: *TestWorld, i: usize, id: i32, b: Building) Object {
+        t.object_types[c.ob_LAGERFLAECHE_ALLGEMEIN].type = c.AI_GOODS_STORE;
+        t.objects[i] = .{
+            .proto = c.ob_LAGERFLAECHE_ALLGEMEIN,
+            .obj_id = id,
+            .held_by = b.raw.id,
+            .belongs_to = b.raw.id,
+        };
+        return .{ .raw = &t.objects[i] };
+    }
+
+    /// a store's slot levels and capacity
+    pub fn setStoreLevels(_: *TestWorld, o: Object, first: u8, second: u8, capacity: i32) void {
+        o.raw.data.slots = .{ .first = first, .second = second };
+        o.raw.count = capacity;
+    }
+
+    /// the highest slot levels of the building's type: a store's two rows, a general store's
+    pub fn setSlotLimits(t: *TestWorld, b: Building, first: u8, second: u8, general: u8) void {
+        t.building_types[b.raw.type].store_level_max = .{ first, second };
+        t.building_types[b.raw.type].general_store_level_max = general;
+    }
+
+    /// Record i as the building's slot order of the store, with the slots of the two rows yet to add.
+    pub fn addSlotOrder(t: *TestWorld, i: usize, id: i32, b: Building, store: Object, first: i32, second: i32) Event {
+        t.events[i] = newEvent(.{ .kind = c.HE_LAGERSLOTS_BAUEN, .id = id, .from_id = b.raw.id });
+        t.events[i].kind_data.slot_order = .{ .object = store.raw.obj_id, .first = first, .second = second };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// Record i as the building's store extension of the store, one round left.
+    pub fn addStoreExtension(t: *TestWorld, i: usize, id: i32, b: Building, store: Object) Event {
+        t.events[i] = newEvent(.{ .kind = c.HE_LAGER_ERWEITERN, .id = id, .from_id = b.raw.id });
+        t.events[i].kind_data.store_extension = .{ .store = store.raw.obj_id, .rounds = 1 };
+        return .{ .raw = &t.events[i] };
+    }
+
+    /// The game is the tutorial; a World made before does not see it.
+    pub fn setTutorial(t: *TestWorld) void {
+        t.tutorial = true;
+    }
+
+    /// What a store order was made with: whether it is an extension, the store's objId, its two counts (a slot
+    /// order's rows, an extension's rounds and 0) and the player's netId.
+    pub const StoreOrderFields = struct { extension: bool, store: i32, counts: [2]i32, for_net_id: u32 };
+
+    pub fn storeOrderFields(_: *TestWorld, e: Event) StoreOrderFields {
+        const extension = e.raw.kind == c.HE_LAGER_ERWEITERN;
+        const d = &e.raw.kind_data;
+        return .{
+            .extension = extension,
+            .store = if (extension) d.store_extension.store else d.slot_order.object,
+            .counts = if (extension) .{ d.store_extension.rounds, 0 } else .{ d.slot_order.first, d.slot_order.second },
+            .for_net_id = @bitCast(e.raw.char_net_id),
+        };
     }
 
     /// A wine cellar room of the building, in its object list, as gm_CreateBuilding makes a home's rooms.

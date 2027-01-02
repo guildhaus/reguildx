@@ -121,7 +121,11 @@ pub fn matchIssuer(arena: Allocator, lines: []const Line, trace: []const u8, end
                 for (answering.items, 0..) |k, i| {
                     const state = answerOf(rest[answered_prefix.len..], lines[k].formatted) orelse continue;
                     const done = std.mem.eql(u8, state, "done");
-                    results[k] = .{ .got = if (done) .issued else .{ .unanswered = line[at..] } };
+                    // a player command's dialog waits for its arrival: its outcome came first and stands
+                    switch (results[k].got) {
+                        .applied, .refused => {},
+                        else => results[k] = .{ .got = if (done) .issued else .{ .unanswered = line[at..] } },
+                    }
                     _ = answering.orderedRemove(i);
                     break;
                 }
@@ -420,15 +424,16 @@ test "a machine's own command after a line that issues none is not the line's" {
     try testing.expectEqual(@as(?usize, 1), m.results[1].outcome);
 }
 
-test "a dialog's line is issued once its waits ended with the answer done" {
+test "a dialog's line is issued once its waits ended with the answer done, a player command's by its outcome" {
     var arena: std.heap.ArenaAllocator = .init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
     const script =
         \\year 2 15:40 QUICKSAVE expect issued
-        \\year 2 15:45 STORESLOT 50.0 1 expect issued
+        \\year 2 15:45 STORESLOT 50.0 1 expect applied
         \\year 2 15:46 STORESLOT 50.0 1 expect skipped
-        \\year 2 15:50 STORECAP 50.0 expect issued
+        \\year 2 15:50 STORECAP 50.0 expect refused Running
+        \\year 2 15:55 QUICKSAVE expect issued
         \\year 2 16:00 COURT 0 expect issued
         \\year 2 16:05 WAGE 4.0 90 expect applied
     ;
@@ -438,10 +443,16 @@ test "a dialog's line is issued once its waits ended with the answer done" {
         \\   60000 testplayer: "year 2 15:40 QUICKSAVE" (the network's quicksave)
         \\   60010 testplayer: answered "year 2 15:40 QUICKSAVE": done
         \\   60300 testplayer: "year 2 15:45 STORESLOT 50.0 1" (building 124, store 900, levels 3 2, capacity 1)
+        \\   60300 pcmd: issue store order building 124 store 900 order 1
+        \\   60310 pcmd: store order by 624 building 124 store 900 first_slot: started order 7, money 9000 -> 1000
         \\   60320 testplayer: answered "year 2 15:45 STORESLOT 50.0 1": done
         \\   60330 testplayer: skipped "year 2 15:46 STORESLOT 50.0 1": the window does not offer it
         \\   60600 testplayer: "year 2 15:50 STORECAP 50.0" (building 124, store 900, levels 4 2, capacity 1)
+        \\   60600 pcmd: issue store order building 124 store 900 order 3
+        \\   60610 pcmd: store order by 624 building 124 store 900 capacity refused: Running
         \\   60620 testplayer: answered "year 2 15:50 STORECAP 50.0": refused
+        \\   60800 testplayer: "year 2 15:55 QUICKSAVE" (the network's quicksave)
+        \\   60810 testplayer: answered "year 2 15:55 QUICKSAVE": refused
         \\   61000 testplayer: "year 2 16:00 COURT 0" (character 700 of 9 candidates)
         \\   61100 testplayer: "year 2 16:05 WAGE 4.0 90" (building 420)
         \\   61100 pcmd: issue labour building 420 wage 90 treatment -1
@@ -451,13 +462,14 @@ test "a dialog's line is issued once its waits ended with the answer done" {
     const m = try matchIssuer(a, lines, trace, null);
     try testing.expectEqual(@as(?[]const u8, null), m.problem);
     try testing.expectEqual(Got.issued, m.results[0].got);
-    try testing.expectEqual(Got.issued, m.results[1].got);
+    try testing.expectEqual(std.meta.Tag(Got).applied, std.meta.activeTag(m.results[1].got));
     try testing.expectEqual(std.meta.Tag(Got).skipped, std.meta.activeTag(m.results[2].got));
-    const refused = "testplayer: answered \"year 2 15:50 STORECAP 50.0\": refused";
-    try testing.expectEqualStrings(refused, m.results[3].got.unanswered);
-    try testing.expectEqual(Got.pending, m.results[4].got);
-    try testing.expectEqual(std.meta.Tag(Got).applied, std.meta.activeTag(m.results[5].got));
-    const v = [_]Verdict{ .expected, .expected, .expected, .failed, .not_reached, .expected };
+    try testing.expectEqual(std.meta.Tag(Got).refused, std.meta.activeTag(m.results[3].got));
+    const refused = "testplayer: answered \"year 2 15:55 QUICKSAVE\": refused";
+    try testing.expectEqualStrings(refused, m.results[4].got.unanswered);
+    try testing.expectEqual(Got.pending, m.results[5].got);
+    try testing.expectEqual(std.meta.Tag(Got).applied, std.meta.activeTag(m.results[6].got));
+    const v = [_]Verdict{ .expected, .expected, .expected, .expected, .failed, .not_reached, .expected };
     for (v, lines, m.results) |want, l, r| try testing.expectEqual(want, verdict(l.expect, r.got));
 }
 

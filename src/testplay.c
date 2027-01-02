@@ -759,6 +759,7 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   AICHAR *me = &ai_Chars[ai_PlayerId];
   AICHAR *partner;
   AIBLD *b;
+  AIOBJ *store;
   int n;
 
   switch (st->cmd) {
@@ -826,6 +827,17 @@ static void tp_Setup(const TPSTEP *st, const char *line) {
   case TP_MISSION:
     netsum_Trace("testplayer: \"%s\" (mission mode %d, partner %d)", line, ai_MissionMode, ai_MissionPartner);
     tp_SetupSlot = pcmd_TestMission(st->args[0]);
+    return;
+  case TP_SLOTS:
+    b = tp_AnyBuilding(st->args[0], st->args[1]);
+    store = b != 0 ? lc_StoreOf(b, AI_BLD_OBJECTS(b)) : 0;
+    if (store == 0) {
+      netsum_Trace("testplayer: skipped \"%s\": no store of a building %d.%d", line, st->args[0], st->args[1]);
+      return;
+    }
+    netsum_Trace("testplayer: \"%s\" (building %d of %d, store %d, levels %d %d)", line, b->id, b->owner,
+                 store->objId, store->slots.first, store->slots.second);
+    tp_SetupSlot = pcmd_TestStoreSlots(store, st->args[2]);
     return;
   }
 }
@@ -3549,6 +3561,7 @@ static void tp_Run(const TPSTEP *st) {
   case TP_PEACE:
   case TP_MONEY:
   case TP_MISSION:
+  case TP_SLOTS:
     tp_Setup(st, line);
     return;
   case TP_MISSIONEND:

@@ -117,8 +117,10 @@
 //!                                  two hours for its end, and the steps after it with it
 //!   STORESLOT <type>.<n> <row>     a storage slot of the player's building, the first row 1 or the second 2 (the store
 //!                                  window's first button and ai_NewStorageSlotWindow's choice, lcdom.c
-//!                                  lc_BuyStoreSlot), when the window offers it, for LC_STORE_SLOT_PRICE
-//!   STORECAP <type>.<n>            the store's capacity upgrade (its second button, confirmed: lc_BuyStoreCapacity)
+//!                                  lc_BuyStoreSlot), when the window offers it, for LC_STORE_SLOT_PRICE: a player
+//!                                  command, answered done once applied
+//!   STORECAP <type>.<n>            the store's capacity upgrade (its second button, confirmed: lc_BuyStoreCapacity),
+//!                                  as STORESLOT
 //!   PRODUCE <type>.<n> <column> <k>  the production window's click on a column (from 0) with the building's k-th
 //!                                  worker marked: the player's building's running job of its goods, else its order
 //!                                  (lc.h lc_ProductionJob), answered refused when none came; then the worker's move
@@ -196,6 +198,8 @@
 //!                                  ai_MissionTypes), done: the player the mission partner and the mission mode its
 //!                                  kind, as the mission check finds a mission done, so that the game asks for the next
 //!                                  (MISSIONEND)
+//!   SLOTS <type>.<n> <level>       the level of the first row of slots of the store of the building of any owner (the
+//!                                  one its store window shows, lcdom.c lc_StoreOf), 0 .. 255
 //!
 //! The mission's end asks its player for the next mission (mission.c ai_MissionCompleteSingle), which the test player
 //! answers as the script says; its answer is the player command mission_end, whose outcome is the line's:
@@ -535,8 +539,8 @@
 //!   year 2 15:35 FEAST 4.0 2 -1 expect applied
 //!   year 2 15:37 SETTING 41.0 0 60 120 expect applied
 //!   year 2 15:40 QUICKSAVE expect issued
-//!   year 2 15:45 STORESLOT 50.0 1 expect issued
-//!   year 2 15:50 STORECAP 50.0 expect issued
+//!   year 2 15:45 STORESLOT 50.0 1 expect applied
+//!   year 2 15:50 STORECAP 50.0 expect applied
 //!   year 2 16:00 COURT 0 expect issued
 //!   year 2 16:20 LEVEL 5 expect applied
 //!   year 2 16:25 SPOUSE 0 expect applied
@@ -578,8 +582,8 @@ pub const commands = [_]Command{
     .{ .name = "BUDGET", .sig = "av" },
     .{ .name = "BUYOUT", .sig = "a" },
     .{ .name = "QUICKSAVE", .sig = "", .player = false, .frame = true },
-    .{ .name = "STORESLOT", .sig = "bv", .player = false, .frame = true },
-    .{ .name = "STORECAP", .sig = "b", .player = false, .frame = true },
+    .{ .name = "STORESLOT", .sig = "bv", .frame = true },
+    .{ .name = "STORECAP", .sig = "b", .frame = true },
     .{ .name = "COURT", .sig = "v", .player = false, .frame = true },
     .{ .name = "LEVEL", .sig = "v" },
     .{ .name = "POINTS", .sig = "v" },
@@ -686,6 +690,7 @@ pub const commands = [_]Command{
     .{ .name = "PREACHED", .sig = "", .player = false },
     .{ .name = "MISSION", .sig = "v" },
     .{ .name = "MISSIONEND", .sig = "v" },
+    .{ .name = "SLOTS", .sig = "av" },
 };
 
 pub const max_steps = 256;
@@ -1045,7 +1050,7 @@ test "a dialog's command: without arguments, issued at a frame" {
     try std.testing.expectError(error.ExtraArgument, Script.parseLine("year 2 15:40 QUICKSAVE 1"));
     const slot = try Script.parseLine("year 0 09:30 STORESLOT 50.0 1");
     try std.testing.expect(commands[@intCast(slot.cmd - 1)].frame);
-    try std.testing.expect(!commands[@intCast(slot.cmd - 1)].player);
+    try std.testing.expect(commands[@intCast(slot.cmd - 1)].player);
     try std.testing.expect(!commands[@intCast((try Script.parseLine("year 0 09:30 WAGE 4.0 1")).cmd - 1)].frame);
 }
 

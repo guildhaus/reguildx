@@ -39,6 +39,8 @@ const Player = @import("player.zig").Player;
 const ProductionSetting = @import("building.zig").ProductionSetting;
 const Profession = @import("player.zig").Profession;
 const RoundFigures = @import("player.zig").RoundFigures;
+const SlotRow = @import("values.zig").SlotRow;
+const StoreKind = @import("object.zig").StoreKind;
 const TestWorld = @import("test_world.zig").TestWorld;
 const Time = @import("event.zig").Time;
 const Title = @import("values.zig").Title;
@@ -84,6 +86,9 @@ pub const World = struct {
     /// what World.notice runs; the tests' worlds log it in notice_log
     make_notice: *const fn (World, Player, NewsPicture, NoticeText) void = logNotice,
     notice_log: ?*NoticeLog = null,
+    /// whether the game is the tutorial (GAME_TUTORIAL of ai_GameFlags, a single player's game), whose windows offer
+    /// less
+    tutorial: bool = false,
     /// whether the test player's setups apply (testplay.h tp_SetupsOn: the game flag of the host's TESTSETUP)
     test_setups: bool = false,
     offices: []the_world.Office = &.{},
@@ -101,6 +106,8 @@ pub const World = struct {
     history_log: ?*?HistoryCommand = null,
     /// what World.startWorkerHire runs; the tests' worlds write the record's fields in a free one
     start_worker_hire: *const fn (World, WorkerHire) void = workerHireFields,
+    /// what World.startStoreOrder runs; the tests' worlds write the record's fields in a free one
+    start_store_order: *const fn (World, StoreOrderStart) void = storeOrderFields,
     /// the running missions (ai_Missions)
     missions: []the_world.mission.Mission = &.{},
     /// the game's table of mission types (mission.c ai_MissionTypes)
@@ -143,6 +150,7 @@ pub const World = struct {
             .make_notice = gameNotice,
             // the game flag, the host's, which the session hands to every machine alike
             .test_setups = c.tp_SetupsOn != 0,
+            .tutorial = c.ai_GameFlags & c.GAME_TUTORIAL != 0,
             .offices = the_world.offices,
             .give_office = gameGiveOffice,
             .settings = the_world.settings,
@@ -150,6 +158,7 @@ pub const World = struct {
             .move_to_job = gameMoveToJob,
             .run_history = gameRunHistory,
             .start_worker_hire = gameStartWorkerHire,
+            .start_store_order = gameStartStoreOrder,
             .missions = the_world.missions,
             .mission_types = &c.ai_MissionTypes,
             .mission_mode = the_world.mission_mode,
@@ -299,6 +308,10 @@ pub const World = struct {
 
     pub fn testSetups(w: World) bool {
         return w.test_setups;
+    }
+
+    pub fn isTutorial(w: World) bool {
+        return w.tutorial;
     }
 
     /// The first office record of the kind, as amt.c amt_GetFirstOffice finds it; null: none.
@@ -471,6 +484,95 @@ pub const World = struct {
             e.kind_data.worker_hire.title = h.title;
             e.kind_data.worker_hire.target = hireTarget(h.target);
             (Event{ .raw = e }).askHire(h.row);
+            return;
+        }
+    }
+
+    /// The highest level of the row's slots of a store of the kind in b (AIBLDPROTO.storeLevelMax; a general store's
+    /// generalStoreLevelMax, its second row none: 0), as the store window limits them.
+    pub fn slotLevelMax(w: World, b: Building, k: StoreKind, row: SlotRow) u8 {
+        if (b.raw.type >= w.building_types.len) return 0;
+        const t = &w.building_types[b.raw.type];
+        return switch (k) {
+            .workshop => t.store_level_max[@backingInt(row)],
+            .general => if (row == .first) t.general_store_level_max else 0,
+        };
+    }
+
+    /// The slot order of b (the event HE_LAGERSLOTS_BAUEN from it) that adds slots of the row, of the lowest id:
+    /// the one the store window counts and adds to (lcdom.c lc_StoreSlotOrder); null: none.
+    pub fn slotOrder(w: World, b: Building, row: SlotRow) ?Event {
+        var best: ?Event = null;
+        for (w.events) |*e| {
+            if (e.kind != c.HE_LAGERSLOTS_BAUEN or e.from_id != b.raw.id) continue;
+            const order: Event = .{ .raw = e };
+            if (order.slotsOrdered(row) == 0) continue;
+            if (best == null or e.id < best.?.raw.id) best = order;
+        }
+        return best;
+    }
+
+    /// The store extension of b (the event HE_LAGER_ERWEITERN from it) of the lowest id; null: none.
+    pub fn storeExtension(w: World, b: Building) ?Event {
+        var best: ?*the_world.Event = null;
+        for (w.events) |*e| {
+            if (e.kind != c.HE_LAGER_ERWEITERN or e.from_id != b.raw.id) continue;
+            if (best == null or e.id < best.?.id) best = e;
+        }
+        return if (best) |e| .{ .raw = e } else null;
+    }
+
+    /// A new store order, as the store window's message (he_c.c he_StartStoreOrder): a slot order of one slot of the
+    /// row, or a store extension by one unit.
+    pub const StoreOrderStart = struct {
+        building: Building,
+        /// the player it is for, whom its end's news tells
+        player: Player,
+        store: Object,
+        /// null: the store extension
+        row: ?SlotRow,
+    };
+
+    /// Starts a store order every machine makes alike: its event made in the events' region (seam A's event id,
+    /// counted on every machine), which adds to the store when due.
+    pub fn startStoreOrder(w: World, s: StoreOrderStart) void {
+        w.start_store_order(w, s);
+    }
+
+    fn gameStartStoreOrder(_: World, s: StoreOrderStart) void {
+        const slots = storeOrderSlots(s.row);
+        c.he_StartStoreOrder(
+            toC(s.building.raw),
+            @bitCast(s.player.raw.net_id),
+            if (s.row == null) c.HE_LAGER_ERWEITERN else c.HE_LAGERSLOTS_BAUEN,
+            s.store.raw.obj_id,
+            slots[0],
+            slots[1],
+        );
+    }
+
+    /// the message's two counts: the slot order's first and second row, the extension's rounds and 0
+    fn storeOrderSlots(row: ?SlotRow) [2]c_int {
+        const r = row orelse return .{ 1, 0 };
+        return .{ @intFromBool(r == .first), @intFromBool(r == .second) };
+    }
+
+    /// of what he_StartStoreOrder makes, the record's kind, id, building, player, store and counts: for the tests,
+    /// which have no C game
+    fn storeOrderFields(w: World, s: StoreOrderStart) void {
+        var next: i32 = 1;
+        for (w.events) |e| next = @max(next, e.id + 1);
+        for (w.events) |*e| {
+            if (e.kind != 0) continue;
+            const slots = storeOrderSlots(s.row);
+            const kind: u8 = if (s.row == null) c.HE_LAGER_ERWEITERN else c.HE_LAGERSLOTS_BAUEN;
+            e.* = newEvent(.{ .kind = kind, .id = next, .from_id = s.building.raw.id });
+            e.char_net_id = @bitCast(s.player.raw.net_id);
+            if (s.row == null) {
+                e.kind_data.store_extension = .{ .store = s.store.raw.obj_id, .rounds = slots[0] };
+            } else {
+                e.kind_data.slot_order = .{ .object = s.store.raw.obj_id, .first = slots[0], .second = slots[1] };
+            }
             return;
         }
     }

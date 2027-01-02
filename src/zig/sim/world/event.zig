@@ -8,6 +8,7 @@ const the_world = @import("world");
 const BuildingId = @import("values.zig").BuildingId;
 const HireRow = @import("building.zig").HireRow;
 const NetId = @import("values.zig").NetId;
+const SlotRow = @import("values.zig").SlotRow;
 const TestWorld = @import("test_world.zig").TestWorld;
 const World = @import("seam.zig").World;
 
@@ -324,6 +325,23 @@ pub const Event = struct {
     /// he_RunHireWorker hires the asked rows one by one).
     pub fn askHire(e: Event, r: HireRow) void {
         e.raw.kind_data.worker_hire.requests[r.index] = 1;
+    }
+
+    /// a slot order's (World.slotOrder): the slots of the row it has yet to add
+    pub fn slotsOrdered(e: Event, row: SlotRow) i32 {
+        return switch (row) {
+            .first => e.raw.kind_data.slot_order.first,
+            .second => e.raw.kind_data.slot_order.second,
+        };
+    }
+
+    /// A slot order adds one slot of the row more, as the store window's click added to the running order (he_c.c
+    /// he_RunSlotOrder adds one a round, the first row's before the second's).
+    pub fn orderSlot(e: Event, row: SlotRow) void {
+        switch (row) {
+            .first => e.raw.kind_data.slot_order.first +%= 1,
+            .second => e.raw.kind_data.slot_order.second +%= 1,
+        }
     }
 
     pub fn isCourtship(e: Event) bool {

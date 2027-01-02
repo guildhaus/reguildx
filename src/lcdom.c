@@ -3701,48 +3701,15 @@ int lc_StoreCapacityOffered(AIBLD *bld, AIOBJ *store) {
          he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id) == 0;
 }
 
-/* the player pays the price, waited for; once paid, it goes on the player's record and, as the order's last step,
-   either onto the running order of bld (the given field of the record, on this machine only: the original's) or
-   into a new order message for the store; the payment's slot state */
-static int lc_PayStoreOrder(AIBLD *bld, AIOBJ *store, int price, int type, int *running, int n,
-                            int second) {
-  AIMSG msg;
-  int slot;
-
-  slot = cm_SendMoveGoods(-1, ai_Chars[ai_PlayerId].netId, ai_TownSlot, price);
-  if (cm_AwaitSlot(slot, SV_FRAME_WAIT) != CM_SLOT_DONE)
-    return cm_GetSlotState(slot);
-  pcmd_BookSpending(AI_SPENT_OTHER, price); /* the port's: a player command (pcmd.h) */
-  if (running != 0) {
-    (*running)++;
-    return CM_SLOT_DONE;
-  }
-  memset(&msg, 0, sizeof(msg));
-  msg.type = type;
-  msg.to = ai_Chars[bld->owner].netId;
-  msg.fromId = bld->id;
-  msg.flags = 1;
-  msg.arg[1] = n;
-  msg.arg[2] = second;
-  msg.time = ai_Clock;
-  msg.arg[0] = store->objId;
-  cm_SendLongMessage(&msg);
-  return CM_SLOT_DONE;
-}
-
+/* the port's: the order as the player's command (pcmd.h pcmd_OrderStore), waited for: every machine takes the payment,
+   books it and adds the slot to the running order or starts a new one at its arrival, where the original paid, then
+   added to the running order's record on this machine alone or posted the order's message */
 int lc_BuyStoreSlot(AIBLD *bld, AIOBJ *store, int row) {
-  HEEVENT *order = lc_StoreSlotOrder(bld, row);
-  int first = row == LC_STORE_ROW_FIRST;
-
-  return lc_PayStoreOrder(bld, store, LC_STORE_SLOT_PRICE, HE_LAGERSLOTS_BAUEN,
-                          order == 0 ? 0 : first ? &order->slotOrder.first : &order->slotOrder.second, first, !first);
+  return cm_AwaitSlot(pcmd_OrderStore(bld, store, row), SV_FRAME_WAIT);
 }
 
 int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
-  HEEVENT *upgrade = he_FindEvent(2, 0, HE_LAGER_ERWEITERN, 3, bld->id);
-
-  return lc_PayStoreOrder(bld, store, LC_STORE_CAPACITY_PRICE, HE_LAGER_ERWEITERN,
-                          upgrade != 0 ? &upgrade->storeExtension.rounds : 0, 1, 0);
+  return cm_AwaitSlot(pcmd_OrderStore(bld, store, LC_STORE_CAPACITY), SV_FRAME_WAIT);
 }
 
 /* 0x5b26b0, the store options window "Handel\Handel_Lageroptionen" of the building bld (2685 B; the contact
@@ -3754,8 +3721,9 @@ int lc_BuyStoreCapacity(AIBLD *bld, AIOBJ *store) {
    text 0x107 + it, the price 0x3200). The first button opens ai_NewStorageSlotWindow: a bought slot (0x1f40,
    cm_SendMoveGoods with the slot wait) counts into the player record (+0x50) and the running order, or posts the order
    message 0x12 (n = 1: the first slot, ch = 1: the second); the second button buys the capacity upgrade (0x3200,
-   message 0x13) after the confirmation 0x113. The buttons grey out at the limits; at capacity 3 with both slots full
-   the text 0x112 replaces them. The tutorial steps 0x1d frame the window */
+   message 0x13) after the confirmation 0x113 (the port's: both the player command store_order, lc_BuyStoreSlot). The
+   buttons grey out at the limits; at capacity 3 with both slots full the text 0x112 replaces them. The tutorial steps
+   0x1d frame the window */
 
 void ai_StorageWindow(AIBLD *bld, AIOBJ *list) {
   const AIBLDPROTO *bt;

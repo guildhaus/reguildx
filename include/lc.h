@@ -617,12 +617,13 @@ int lc_BuildGroupOpen(int group);
 void lc_SendConstruction(int kind, int group, struct D3OBJECT *site, const char *model);
 int lc_SendMasterHire(const struct AIBLD *bld, int room); /* lcamt.c */
 /* the store window's (lcdom.c ai_StorageWindow) prices, its capacity's end and the rows of ai_NewStorageSlotWindow's
-   slots, its choice */
+   slots, its choice; LC_STORE_CAPACITY, the window's other order, its capacity's upgrade (pcmd.h pcmd_OrderStore) */
 #define LC_STORE_SLOT_PRICE 0x1f40
 #define LC_STORE_CAPACITY_PRICE 0x3200
 #define LC_STORE_CAPACITY_MAX 3
 #define LC_STORE_ROW_FIRST 1
 #define LC_STORE_ROW_SECOND 2
+#define LC_STORE_CAPACITY 3
 /* the port's: ai_StorageWindow's parts, for the test player (testplay.c) as well. The store the window shows for bld
    and its list (0: the list of the building's room 2, else its own); 0 none */
 struct AIOBJ *lc_StoreOf(struct AIBLD *bld, struct AIOBJ *list);
@@ -632,7 +633,7 @@ int lc_StoreSlotOffered(struct AIBLD *bld, struct AIOBJ *store, int row);
 /* whether the capacity button is enabled: below LC_STORE_CAPACITY_MAX, no upgrade running, not in the tutorial */
 int lc_StoreCapacityOffered(struct AIBLD *bld, struct AIOBJ *store);
 /* the slot of the row (the first button, ai_NewStorageSlotWindow's choice) and the capacity upgrade (the second,
-   confirmed), each paid by the player and waited for, its order sent once paid; the payment's slot state */
+   confirmed), each the player command pcmd_OrderStore, waited for; its slot state */
 int lc_BuyStoreSlot(struct AIBLD *bld, struct AIOBJ *store, int row);
 int lc_BuyStoreCapacity(struct AIBLD *bld, struct AIOBJ *store);
 /* the port's: the purchases of the windows whose figures the round report shows (the player command round_spending),
