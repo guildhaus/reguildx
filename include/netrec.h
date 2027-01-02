@@ -145,6 +145,16 @@ extern int netrec_CamTest;
    the bodies' walks and turns are loaded again as a display script names them (ch.c ch_AnimTest), so that what this
    machine's presentation loads first differs from the others'. The run's logs still agree */
 extern int netrec_AnimTest;
+/* The port's ENGINETEST=<bits>, a test's: this machine's engine differs from the others' on purpose, by the bits
+   below (ch.c ch_EngineTest, sv.c, options.c ai_ApplyLodOption), so that a simulation that reads the engine shows
+   as the logs' difference */
+#define NR_ENGINE_SLOT 1  /* every body's third animation slot is held by an animation of this machine's own */
+#define NR_ENGINE_LOD 2   /* the town's meshes at the lower detail level, the bodies always at their low-poly ones */
+#define NR_ENGINE_MORPH 4 /* no morph is made: every blend's engine animation fails */
+#define NR_ENGINE_TIME 8  /* the clock d3_Time starts NR_ENGINE_TIME_AHEAD ticks ahead */
+#define NR_ENGINE_PURGE 16 /* every frame the animation cache drops what no slot plays */
+#define NR_ENGINE_TIME_AHEAD 1000003u
+extern int netrec_EngineTest;
 /* cm_ReceiveMessages, a poll that brought no message, outside the turns (the lobby, the loading; inside them a
    loop's poll takes no ticks and the frames wait): when nothing was sent since the poll before and nothing waits to
    be sent, the poll is a loop's that waits for a message (an answer, the game's transfer, the start), and it waits

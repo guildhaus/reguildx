@@ -7498,6 +7498,13 @@ int sv_RunFrame(SVSCREEN cb, unsigned mask) {
   sv_InFrameSync = inSync;
   sv_TraceShown();
   ch_AnimTest();
+  ch_EngineTest();
+  if (netrec_EngineTest & NR_ENGINE_LOD) {
+    ai_ApplyLodOption();
+    /* 1 is the option's camera distance; a cutscene's 0 is its own */
+    if (ch_LowPoly == 1)
+      ch_SetLowPoly(0);
+  }
   frame = netrec_Frame();
   di_GetMouse();
   if (cb != 0) {

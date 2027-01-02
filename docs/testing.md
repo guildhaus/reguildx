@@ -147,6 +147,11 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
 
 ## Checking a change
 
+A change is checked by the unit tests, the scripted run, the scripted run once more with each of `--view-chaos 0=31
+--view-chaos 1=47`, `--anim-test 1=50` (with its options below), `--snapshot-test 0=300 --snapshot-test 1=300` and
+`--engine-test 1=<name>` for slot, time and purge, and single player's record and replay. The items below
+say what each checks; the others are for what a change touches.
+
 - **The unit tests**: `.toolchain\zig\zig build test`.
 - **The scripted run**: an unpaced two-player netsim run in which both test players play their scripts, each
   machine's frames take 1 to 8 ticks and player 1 has the low graphics options (`--ini`, its own options file):
@@ -174,6 +179,13 @@ The scripted run does not reach, and a local experiment (forced decisions, not c
   `--ini 1=Gfx.character_detail=0 --ini 1=Gfx.floor_lod=2 --ini 1=Gfx.shadow_detail=0`): player 1's game drops its
   unused animations every 50 frames and loads the bodies' walks and turns as a display script names them (ANIMTEST=,
   include/netrec.h), so that its cache's first loaders differ from player 0's. The logs agree.
+- **What a machine's engine holds** (`--engine-test K=NAME` on the scripted run, repeatable, ENGINETEST=,
+  include/netrec.h): player k's engine differs from the others' on purpose. `slot`: every body's third animation
+  slot is held by an animation of that machine's own, so the engine's first free slot is another. `lod`: the town's
+  meshes at the lower detail level and the bodies always at their low-poly ones. `morph`: every blend's engine
+  animation fails to be made. `time`: the clock `d3_Time` starts 1000003 ticks ahead. `purge`: the animation cache
+  drops what no slot plays every frame. The logs agree when the simulation reads none of it (docs/world.md, the
+  reads).
 - **Each machine's own view** (`--view-chaos 0=11 --view-chaos 1=22` on the scripted run): each player's view changes by
   itself at its frames, by its own seed (VIEWCHAOS=, include/viewchaos.h): the camera scrolls, zooms, turns and goes to
   a building, a building's room is shown and left, the panel shows a building, a character or a cart of the player's, a

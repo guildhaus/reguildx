@@ -47,6 +47,7 @@
 #include "dd_vesa.h"
 #include "preview.h"
 #include "ch.h"
+#include "netrec.h" /* ENGINETEST */
 
 extern OPTIONBYTES ai_GfxResolution;
 /* full rebuild: the symbols whose original addresses the code above spells literally */
@@ -135,7 +136,9 @@ int ai_MessageBox(intptr_t text, int flags);
 void ai_ApplyLodOption(void) {
   int lod, scene;
 
-  if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 || ai_GfxLodHandling == 1)
+  if (netrec_EngineTest & NR_ENGINE_LOD)
+    lod = 2;
+  else if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) != 0 || ai_GfxLodHandling == 1)
     lod = 4;
   else if (ai_GfxLodHandling == 0)
     lod = 2;

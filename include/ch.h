@@ -565,6 +565,8 @@ void ch_MorphName(const CHARACTER *ch, char *name);
 int ch_DrawLog(char *buf, int size, int n);
 /* the port's ANIMTEST= (netrec.h), each frame */
 void ch_AnimTest(void);
+/* the port's ENGINETEST= (netrec.h), each frame */
+void ch_EngineTest(void);
 int ch_FindNear(CHARACTER *ch, CHARACTER **out, float dist); /* 0x405260 */
 int ch_Update(void);                                         /* 0x405310 */
 int ch_StopActions(CHARACTER *ch);                           /* 0x405610 */

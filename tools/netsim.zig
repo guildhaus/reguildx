@@ -4,7 +4,7 @@
 //! [--frame-sleep K=MS] [--jitter K=SEED] [--fps K=HZ] [--desync-test K=N] [--desync-state K=N] [--resync] [--drop K=N]
 //! [--loss PCT] [--latency MS] [--latency-spread MS] [--rate KBS] [--port N] [--join ADDRESS] [--dump-on-stall S]
 //! [--netstats K] [--crash-test K=N] [--crash-stack K=N] [--anim-test K=N] [--view-chaos K=SEED] [--rejoin N]
-//! [--snapshot-test K=N] [game arguments...]`
+//! [--snapshot-test K=N] [--engine-test K=NAME] [game arguments...]`
 //!
 //! The host is started with HOST=<players> (a new game in the city of game.INI, no menu), then, once its lobby is
 //! open, the other players with IP=127.0.0.1:<port>; all with DIRECTWINDOW MINIMIZED MULTI AUTOPLAY NOSOUND
@@ -67,6 +67,12 @@
 //! --anim-test K=N makes player k's game drop the animations no body plays from its cache every N frames and load the
 //! bodies' walks and turns again as a display script names them (ANIMTEST=, include/netrec.h): what its presentation
 //! loads first differs from the others', and the logs still agree; repeatable.
+//!
+//! --engine-test K=NAME makes player k's engine differ from the others' on purpose (ENGINETEST=, include/netrec.h):
+//! slot holds every body's third animation slot with an animation of its own, lod loads the town's meshes at the lower
+//! detail level and shows the bodies at their low-poly ones, morph makes every blend's engine animation fail, time
+//! starts its clock d3_Time ahead, purge drops the unused animations from its cache every frame. Repeatable, the names
+//! of one player's add up; the logs still agree when the simulation reads none of it.
 //!
 //! --view-chaos K=SEED makes player k's view change by itself at its frames, by its own generator from SEED
 //! (VIEWCHAOS=, include/viewchaos.h): the camera scrolls, zooms, turns and goes to a building, a building's room is
@@ -283,6 +289,8 @@ const Options = struct {
     anim_test: [max_players]?u32 = @splat(null),
     /// --snapshot-test K=N: player k's SNAPSHOTTEST= (include/ls.h)
     snapshot_test: [max_players]?u32 = @splat(null),
+    /// --engine-test K=NAME: player k's ENGINETEST= bits (include/netrec.h NR_ENGINE_*)
+    engine_test: [max_players]u32 = @splat(0),
     /// --view-chaos K=SEED: player k's VIEWCHAOS= (include/viewchaos.h)
     view_chaos: [max_players]?u32 = @splat(null),
     /// --drop K=N: player k's DROP= (include/netrec.h)
@@ -447,6 +455,12 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
             const v = playerNumber(args[i]) orelse return error.BadAnimTest;
             if (v.n == 0) return error.BadAnimTest;
             o.anim_test[v.k] = v.n;
+        } else if (std.mem.eql(u8, a, "--engine-test") and has_value) {
+            i += 1;
+            const eq = std.mem.indexOfScalar(u8, args[i], '=') orelse return error.BadEngineTest;
+            const k = std.fmt.parseInt(usize, args[i][0..eq], 10) catch return error.BadEngineTest;
+            if (k >= max_players) return error.BadEngineTest;
+            o.engine_test[k] |= engineTestBit(args[i][eq + 1 ..]) orelse return error.BadEngineTest;
         } else if (std.mem.eql(u8, a, "--snapshot-test") and has_value) {
             i += 1;
             const v = playerNumber(args[i]) orelse return error.BadSnapshotTest;
@@ -523,6 +537,16 @@ fn parseOptions(arena: Allocator, args: []const []const u8) !Options {
 }
 
 /// "K=N" of a per-player option: player k and its number, null when malformed or k is no player
+/// --engine-test's names by their ENGINETEST= bits (include/netrec.h NR_ENGINE_*)
+const engine_tests = [_]struct { []const u8, u32 }{
+    .{ "slot", 1 }, .{ "lod", 2 }, .{ "morph", 4 }, .{ "time", 8 }, .{ "purge", 16 },
+};
+
+fn engineTestBit(name: []const u8) ?u32 {
+    for (engine_tests) |t| if (std.mem.eql(u8, t[0], name)) return t[1];
+    return null;
+}
+
 fn playerNumber(arg: []const u8) ?struct { k: usize, n: u32 } {
     const eq = std.mem.indexOfScalar(u8, arg, '=') orelse return null;
     const k = std.fmt.parseInt(usize, arg[0..eq], 10) catch return null;
@@ -681,6 +705,8 @@ fn startGame(
     if (o.crash_stack[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "CRASHSTACK={d}", .{n}));
     if (o.anim_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "ANIMTEST={d}", .{n}));
     if (o.snapshot_test[k]) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "SNAPSHOTTEST={d}", .{n}));
+    if (o.engine_test[k] != 0)
+        try argv.append(arena, try std.fmt.allocPrint(arena, "ENGINETEST={d}", .{o.engine_test[k]}));
     if (o.netstats[k]) try argv.append(arena, "NETSTATS");
     if (o.view_chaos[k]) |seed| try argv.append(arena, try std.fmt.allocPrint(arena, "VIEWCHAOS={d}", .{seed}));
     if (o.rejoin) |n| try argv.append(arena, try std.fmt.allocPrint(arena, "REJOIN={d}", .{n}));
@@ -2232,6 +2258,16 @@ test "parseOptions takes a player's animation test" {
     try std.testing.expectEqual(@as(?u32, null), o.anim_test[0]);
     try std.testing.expectEqual(@as(?u32, 50), o.anim_test[1]);
     try std.testing.expectError(error.BadAnimTest, parseOptions(arena.allocator(), &.{ "--anim-test", "1=0" }));
+}
+
+test "parseOptions takes a player's engine tests, by name, added up" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const o = try parseOptions(arena.allocator(), &.{ "--engine-test", "1=slot", "--engine-test", "1=purge" });
+    try std.testing.expectEqual(@as(u32, 0), o.engine_test[0]);
+    try std.testing.expectEqual(@as(u32, 17), o.engine_test[1]);
+    try std.testing.expectError(error.BadEngineTest, parseOptions(arena.allocator(), &.{ "--engine-test", "1=fast" }));
+    try std.testing.expectError(error.BadEngineTest, parseOptions(arena.allocator(), &.{ "--engine-test", "9=lod" }));
 }
 
 test "parseOptions takes a player's snapshot test" {

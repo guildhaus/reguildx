@@ -1141,6 +1141,14 @@ void netrec_Configure(const char *cmd) {
       netrec_AnimTest = atoi(n);
   }
   {
+    char n[12];
+
+    if (nr_Arg(cmd, "ENGINETEST=", n, sizeof(n)))
+      netrec_EngineTest = atoi(n);
+    if (netrec_EngineTest & NR_ENGINE_TIME)
+      d3_Time += NR_ENGINE_TIME_AHEAD;
+  }
+  {
     char minute[12];
 
     if (nr_Arg(cmd, "DROP=", minute, sizeof(minute)))
@@ -1452,6 +1460,7 @@ void netrec_Pump(void) {
 int netrec_DrawLog;
 int netrec_CamTest;
 int netrec_AnimTest;
+int netrec_EngineTest;
 static FILE *nr_DrawFile;
 
 void netrec_DrawFrame(void) {

@@ -1087,6 +1087,14 @@ static void ch_DropMorph(const char *name) {
    (D3OBJECT.info, by the camera's distance), and a model this machine never drew made no morph, while the morph's
    time delays the next animation and the turns and walk ends that wait for it; the first surface, which every loaded
    model has, stands in for a surface not drawn yet */
+/* d3anim_CreateMorphAnim, which ENGINETEST's morph bit (netrec.h) makes fail on this machine */
+static D3ANIMDATA *ch_CreateMorph(D3BGF *mesh, D3ANIMDATA *src, D3ANIMFRAME *frame, D3ANIMDATA *dst,
+                                  D3ANIMFRAME *dframe, D3BGF *dmesh, char *name, int n) {
+  if (netrec_EngineTest & NR_ENGINE_MORPH)
+    return 0;
+  return d3anim_CreateMorphAnim(mesh, src, frame, dst, dframe, dmesh, name, n);
+}
+
 static D3BGF *ch_MorphMesh(const D3OBJECT *obj) {
   if (obj->info)
     return obj->info->mesh;
@@ -1124,10 +1132,10 @@ void ch_StopAnim(CHARACTER *ch) {
       mesh = ch_MorphMesh(obj);
       if (!mesh && ch_InTown(ch))
         netsum_Trace("pres: step %u, ch_StopAnim: %s has no mesh, no morph", netsum_Steps(), obj->name);
-      if (mesh && d3anim_CreateMorphAnim(mesh, ch_Puppet(ch)->slot->data,
-                                         &ch_Puppet(ch)->slot->data->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], 0,
-                                         0, mesh,
-                                         name, 4)) {
+      if (mesh && ch_CreateMorph(mesh, ch_Puppet(ch)->slot->data,
+                                 &ch_Puppet(ch)->slot->data->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], 0,
+                                 0, mesh,
+                                 name, 4)) {
         f.u.all = 0;
         f.b8 = 1;
         f.u.c.b1 = 0x18;
@@ -1224,9 +1232,9 @@ void ch_CheckAniMorph(CHARACTER *ch) {
     if (!mesh && ch_InTown(ch))
       netsum_Trace("pres: step %u, ch_CheckAniMorph: %s has no mesh, no morph", netsum_Steps(), obj->name);
     if (mesh) {
-      if (d3anim_CreateMorphAnim(mesh, a,
-                                 &a->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], ch_Puppet(ch)->next,
-                                 &ch_Puppet(ch)->next->frames[i], 0, name, n)) {
+      if (ch_CreateMorph(mesh, a,
+                         &a->frames[ch_AnimFrame(ch, ch_Puppet(ch)->slot)], ch_Puppet(ch)->next,
+                         &ch_Puppet(ch)->next->frames[i], 0, name, n)) {
         f.u.all = 0;
         f.b8 = 1;
         f.u.c.b1 = 0x18;
@@ -1926,8 +1934,8 @@ static D3ANIMSLOT *ch_PutBlend(CHARACTER *ch, int i) {
     return 0;
   ch_MorphName(ch, name);
   ch_DropMorph(name);
-  if (!d3anim_CreateMorphAnim(mesh, from, &from->frames[b->fromFrame], to, to != 0 ? &to->frames[b->toFrame] : 0,
-                              to != 0 ? 0 : mesh, name, b->length))
+  if (!ch_CreateMorph(mesh, from, &from->frames[b->fromFrame], to, to != 0 ? &to->frames[b->toFrame] : 0,
+                      to != 0 ? 0 : mesh, name, b->length))
     return 0;
   memset(&none, 0, sizeof(none));
   if ((s = d3anim_StartAnimAt(&CH_OBJ(ch)->material->surf[0], i, name, none)) == 0)
@@ -3215,6 +3223,31 @@ void ch_AnimTest(void) {
     if (ch && CH_OBJ(ch) && CH_OBJ(ch)->material && ch->animSet[0])
       ch_PreloadAnims(ch, 4, "bewegung\\gehen", "bewegung\\karren_ziehen", "bewegung\\dreh_90_rechts",
                       "bewegung\\dreh_90_links");
+  }
+}
+
+/* the port's ENGINETEST=<bits> (netrec.h): the purge and the held slot of this machine's engine */
+void ch_EngineTest(void) {
+  CHANIMFLAGS f;
+  D3SURF *surf;
+  D3ANIMSLOT *s;
+  CHARACTER *ch;
+  int i;
+
+  if (netrec_EngineTest & NR_ENGINE_PURGE)
+    d3anim_PurgeUnused();
+  if (!(netrec_EngineTest & NR_ENGINE_SLOT))
+    return;
+  memset(&f, 0, sizeof(f));
+  f.b8 = 1;
+  for (i = 0; i < CH_MAX; i++) {
+    ch = ch_Listed(i);
+    if (!ch || !CH_OBJ(ch) || !CH_OBJ(ch)->material)
+      continue;
+    surf = &CH_OBJ(ch)->material->surf[0];
+    if (surf->slots[0].data && !surf->slots[CH_ANIM_SLOTS - 1].data &&
+        (s = d3anim_StartAnimAt(surf, CH_ANIM_SLOTS - 1, surf->slots[0].data->name, f.anim)) != 0)
+      s->timeout = -1;
   }
 }
 
