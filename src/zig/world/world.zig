@@ -77,6 +77,11 @@ pub const home_slots = 8;
 pub const avatar_count = 0x20;
 /// the laws (gv_types.h GV_DECISIONS)
 pub const law_count = 0x1d;
+/// the town guards (ai.h AI_GUARDS)
+pub const guard_count = 8;
+/// a place in ai_Chars that names no character
+pub const no_char: i32 = -1;
+const no_guards: [guard_count]i32 = @splat(no_char);
 
 /// The World's globals by their C names, in the header's order.
 pub const globals = [_]Global{
@@ -142,6 +147,12 @@ pub const globals = [_]Global{
     .{ .c_name = "anm_NextAnimal", .T = i32 },
     .{ .c_name = "anm_Animals", .T = [animal.count]animal.Animal },
     .{ .c_name = "anm_Live", .T = i32 },
+    // the town's character "STADT", the two judges and the town guards by their places in ai_Chars, no_char none: a
+    // dead one keeps his place (ai.h ai_TownChar, ai_JudgeCatholic, ai_JudgeProtestant, ai_Guard)
+    .{ .c_name = "ai_TownCharIndex", .T = i32, .initial = &no_char },
+    .{ .c_name = "ai_JudgeCatholicIndex", .T = i32, .initial = &no_char },
+    .{ .c_name = "ai_JudgeProtestantIndex", .T = i32, .initial = &no_char },
+    .{ .c_name = "ai_GuardIndices", .T = [guard_count]i32, .initial = &no_guards },
     .{ .c_name = "ai_Towns", .T = [town.count]Town },
     .{ .c_name = "hmt_CurrentPerson", .T = i32 },
     .{ .c_name = "hmt_Person", .T = i32 },

@@ -2092,27 +2092,27 @@ int cm_FreeNetIdSlot(int *a) {
   return -1;
 }
 
-/* arms the next guard: takes the first free slot i of rec, the character ai_KindBChars[i] gives up its weapons and
+/* arms the next guard: takes the first free slot i of rec, the character ai_Guard(i) gives up its weapons and
    gets the item ITEM, loses its healthOffset health and its skills[3] is set to SKILL (a field delta of the character).
-   The original repeats this code inline (the four copies of 0x4d0cf0 reload ai_KindBChars[i] each time) */
+   The original repeats this code inline (the four copies of 0x4d0cf0 reload ai_Guard(i) each time) */
 #define CM_ARM_GUARD(ITEM, SKILL)                                              \
   i = cm_FreeNetIdSlot(rec->fight.defenders);                                  \
-  rec->fight.defenders[i] = ai_KindBChars[i]->netId;                           \
-  cm_DiscardWeapons(ai_KindBChars[i]);                                         \
-  cm_SendExSellObject(ai_KindBChars[i]->netId, -1, ITEM, 1, ai_TownSlot, 0);  \
-  gm_AddHealth(ai_KindBChars[i]->id, -ai_KindBChars[i]->healthOffset);         \
+  rec->fight.defenders[i] = ai_Guard(i)->netId;                           \
+  cm_DiscardWeapons(ai_Guard(i));                                         \
+  cm_SendExSellObject(ai_Guard(i)->netId, -1, ITEM, 1, ai_TownSlot, 0);  \
+  gm_AddHealth(ai_Guard(i)->id, -ai_Guard(i)->healthOffset);         \
   skill = SKILL;                                                               \
-  cm_BeginFieldBlock(ai_KindBChars[i], ai_KindBChars[i]->netId);               \
+  cm_BeginFieldBlock(ai_Guard(i), ai_Guard(i)->netId);               \
   cm_AddFieldDelta(                                                            \
       1, 1,                                                                    \
-      (unsigned short)((char *)&ai_KindBChars[i]->skills[AI_SKILL_COMBAT] - cm_FieldObject),      \
+      (unsigned short)((char *)&ai_Guard(i)->skills[AI_SKILL_COMBAT] - cm_FieldObject),      \
       &skill);                                                                 \
   cm_SendFieldDeltas()
 
 /* 0x4d0cf0, arms the guards of the town gate event: kind 1 two guards with the item 0x156 (skills[3] = 0xa8), kinds 2 / 3
    one with 0x158 and one with 0x160 (skills[3] = 0xd2); a nonzero kind is kept in rec->fight.escort (the fight party of the ambush,
    he_RunAmbush; reasoned: the items replace
-   the weapons cm_DiscardWeapons sends away, the characters are the kind 0xb ones of ai_KindBChars) */
+   the weapons cm_DiscardWeapons sends away, the characters are the kind 0xb ones of ai_Guard) */
 void ai_ArmGateGuards(CMPARTY *rec, unsigned char kind) {
   unsigned char skill;
   int i;

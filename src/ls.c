@@ -118,6 +118,9 @@ extern int hst_TextCurrent, hst_TextFirst; /* 0x601060, 0x601058 */
 
 static int ls_WriteCrimes(VFSFILE *f);
 static int ls_ReadCrimes(VFSFILE *f);
+/* the netIds a load reads of the town's character, the judges and the guards, until ls_FixupAfterLoad and
+   ls_LoadGameFrom find their characters */
+static int ls_TownNetId, ls_JudgeNetIds[2], ls_GuardNetIds[AI_GUARDS];
 static int ls_WriteGameState(VFSFILE *f);
 static int ls_ReadGameState(VFSFILE *h);
 static int ls_WriteLocal(VFSFILE *f);
@@ -213,7 +216,7 @@ int ls_SaveGameTo(VFSFILE *f, char *path, unsigned flags) {
   vfs_fwrite(&ai_Ids.nextEventId, sizeof(ai_Ids.nextEventId), 1, f);
   vfs_fwrite(&ai_Clock, sizeof(ai_Clock), 1, f);
   vfs_fwrite(&ai_TownSlot, 1, 1, f);
-  vfs_fwrite(&ai_TownChar->netId, sizeof(ai_TownChar->netId), 1, f);
+  vfs_fwrite(&ai_TownChar()->netId, sizeof(ai_TownChar()->netId), 1, f);
   vfs_fwrite(&ai_Ids.nextFamilyId, sizeof(ai_Ids.nextFamilyId), 1, f);
   vfs_fwrite(&ai_Ids.nextPlayerRecord, sizeof(ai_Ids.nextPlayerRecord), 1, f);
   vfs_fwrite(&ai_CharCount, sizeof(ai_CharCount), 1, f);
@@ -530,7 +533,7 @@ int ls_WriteBuildings(VFSFILE *f) { return world_SaveTables(f, LS_BUILDINGS " " 
 static const float ls_DayOdds[3] = {0.5f, 1.0f, 1.0f};
 
 /* 0x51a4b0, writes the characters: the view's word (ls_View), the count of the used AICHAR records of ai_Chars (a
-   record is used when its id is not 0xffff), the two judges and the eight characters of ai_KindBChars as netIds (-1
+   record is used when its id is not 0xffff), the two judges and the eight guards (ai_Guard) as netIds (-1
    for none), then the walked table (LS_CHARS, each record as ls_FixSavedChar has it). Returns 1, 0 when a write
    fails. */
 
@@ -559,22 +562,22 @@ int ls_WriteCharacters(VFSFILE *f) {
       cnt++;
   }
   LS_W(&cnt, 4)
-  if (ai_JudgeCatholic != 0) {
-    LS_W(&ai_JudgeCatholic->netId, 4)
+  if (ai_JudgeCatholic() != 0) {
+    LS_W(&ai_JudgeCatholic()->netId, 4)
   } else {
     LS_W(&none, 4)
   }
-  if (ai_JudgeProtestant != 0) {
-    LS_W(&ai_JudgeProtestant->netId, 4)
+  if (ai_JudgeProtestant() != 0) {
+    LS_W(&ai_JudgeProtestant()->netId, 4)
   } else {
     LS_W(&none, 4)
   }
-  for (i = 0; i < 8; i++) {
+  for (i = 0; i < AI_GUARDS; i++) {
     int tmp;
 
     tmp = -1;
-    if (ai_KindBChars[i] != 0) {
-      LS_W(&ai_KindBChars[i]->netId, 4)
+    if (ai_Guard(i) != 0) {
+      LS_W(&ai_Guard(i)->netId, 4)
     } else {
       LS_W(&tmp, 4)
     }
@@ -2207,15 +2210,15 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   /* the records cleared next delete a cart's body with it (gm_FreeObjectExtra) */
   gm_ForgetBodies();
   cm_Mute(0);
-  ai_TownChar = 0;
-  ai_JudgeCatholic = 0;
-  ai_JudgeProtestant = 0;
+  ai_TownCharIndex = -1;
+  ai_JudgeCatholicIndex = -1;
+  ai_JudgeProtestantIndex = -1;
   init_FreeScenes();
   if (ls_ReadSaveHeader(h, &ls_LoadedHeader) == 0 ||
       (ls_LoadedHeader.version != LS_VERSION && !(ls_City && ls_IsCity(&ls_LoadedHeader))) ||
       !LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
-      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
+      !LS_RD(&ls_TownNetId, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
       !LS_RD(&ai_Ids.nextPlayerRecord, 4) || !LS_RD(&ai_CharCount, 4))
     goto close;
   if (ls_HasLocal)
@@ -2249,8 +2252,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   }
   if ((ls_LoadedHeader.flags & 2) != 0) { /* a map-only save ends here */
     vfs_fclose(h);
-    ai_JudgeCatholic = 0;
-    ai_JudgeProtestant = 0;
+    ai_JudgeCatholicIndex = -1;
+    ai_JudgeProtestantIndex = -1;
     if (ls_FixupAfterLoad() == 0)
       goto close; /* the original closes the file a second time on this path */
     return 1;
@@ -2284,10 +2287,8 @@ static int ls_LoadGameFrom(VFSFILE *h) {
   init_RecreateQuadTree();
   if (ls_ReadBodies(h) == 0)
     LS_LOADFAIL
-  /* the judges hold the netIds ls_ReadCharacters read into them (4 bytes each; port-side: the low half of a
-     64-bit pointer) until they are looked up here */
-  ai_JudgeCatholic = gm_FindChar((int)(intptr_t)ai_JudgeCatholic);
-  ai_JudgeProtestant = gm_FindChar((int)(intptr_t)ai_JudgeProtestant);
+  ai_JudgeCatholicIndex = AI_CHAR_INDEX(gm_FindChar(ls_JudgeNetIds[0]));
+  ai_JudgeProtestantIndex = AI_CHAR_INDEX(gm_FindChar(ls_JudgeNetIds[1]));
   if (world_LoadTables(h, LS_MISSIONS) == 0)
     LS_LOADFAIL
   if (ls_HasLocal)
@@ -2673,8 +2674,8 @@ static int ls_ReadCityPlayerRecords(VFSFILE *f) {
   return 1;
 }
 /* 0x51de70, reads the characters (the counterpart of the header writer 0x5194c0 and the character writer 0x51a4b0):
-   ai_PlayerId, ai_CharCount, the two judge pointers ai_JudgeCatholic / ai_JudgeProtestant and the eight slots of
-   ai_KindBChars, then a save's walked table (LS_CHARS) or a city file's ai_CharCount records of the 0x21c bytes of
+   ai_PlayerId, ai_CharCount, the netIds of the two judges and the eight guards (ls_JudgeNetIds, ls_GuardNetIds),
+   then a save's walked table (LS_CHARS) or a city file's ai_CharCount records of the 0x21c bytes of
    ai_Chars (the id word first, it picks the record), field by field (the reference fields +0x54 / +0x18c get their
    base 0x59a / 0x639 added, the original's flag words skipped). A city file holds the buildings' and the job's ids,
    a save the job's (ls_FixSavedChar), which ls_FixupAfterLoad turns back. Returns 1, 0 when a read fails. */
@@ -2690,10 +2691,10 @@ int ls_ReadCharacters(VFSFILE *f) {
   LS_R(&ai_PlayerId, 2)
   LS_R(&cnt, 4)
   ai_CharCount = cnt;
-  LS_R(&ai_JudgeCatholic, 4)
-  LS_R(&ai_JudgeProtestant, 4)
-  for (i = 0; i < 8; i++)
-    LS_R(&ai_KindBChars[i], 4)
+  LS_R(&ls_JudgeNetIds[0], 4)
+  LS_R(&ls_JudgeNetIds[1], 4)
+  for (i = 0; i < AI_GUARDS; i++)
+    LS_R(&ls_GuardNetIds[i], 4)
   if (ls_Version == LS_VERSION) {
     if (world_LoadTables(f, LS_CHARS) == 0)
       return 0;
@@ -3274,8 +3275,8 @@ int ls_ReadEnvironment(VFSFILE *f) {
   return 1;
 }
 /* 0x5206b0, the fix-up after a load, the counterpart of ls_RefsToIds 0x519a00 before a save: it turns the loaded ids
-   back into pointers: the town's character (ai_TownChar = gm_FindChar, 0 = fail), the market building (ai_MarketRef, by
-   gm_BuildQuery (1, 5, 10)), the eight kind 0xb characters (ai_KindBChars), the reference fields
+   back into places and references: the town's character (ai_TownCharIndex by gm_FindChar, none = fail), the market
+   building (ai_MarketRef, by gm_BuildQuery (1, 5, 10)), the eight guards (ai_GuardIndices), the reference fields
    of the used ai_Chars records (bld / residence by gm_FindById, job by he_FindEvent, model cleared), the objects of
    ai_Objects (an object with an owner is appended to the owner's list: AIBLD.objList, AIOBJ.list or AICHAR.inventory,
    linked by AIOBJ.next; a cart of goods type 0x1d loses its job), the events of he_Evts in scene 0 (the kinds 0x29 0x2d
@@ -3292,12 +3293,12 @@ int ls_FixupAfterLoad(void) {
   AIOBJ *o, *last;
   HEEVENT *j;
 
-  ai_TownChar = gm_FindChar((int)ai_TownChar);
-  if (ai_TownChar == 0)
+  ai_TownCharIndex = AI_CHAR_INDEX(gm_FindChar(ls_TownNetId));
+  if (ai_TownCharIndex < 0)
     return 0;
   ai_MarketRef = ai_BuildingRef(gm_BuildQuery(1, 5, gt_MARKTPLATZ));
-  for (i = 0; i < 8; i++)
-    ai_KindBChars[i] = gm_FindChar((int)ai_KindBChars[i]);
+  for (i = 0; i < AI_GUARDS; i++)
+    ai_GuardIndices[i] = AI_CHAR_INDEX(gm_FindChar(ls_GuardNetIds[i]));
   for (i = 0; i < 768; i++) {
     c = &ai_Chars[i];
     if (c->id != 0xffff) {
@@ -3523,13 +3524,13 @@ int ls_ReceiveGame(void) {
     cm_LoadBuf = 0;
     return 0;
   }
-  ai_TownChar = 0;
+  ai_TownCharIndex = -1;
   ls_ReadSaveHeader(h, &hdr);
   if ((hdr.flags & 2) == 0 || (hdr.version != LS_VERSION && !ls_IsCity(&hdr)))
     LS_LOADFAIL
   if (!LS_RD(&ai_Ids.nextObjectId, 4) || !LS_RD(&ai_Ids.nextEventId, 4) ||
       !LS_RD(&ai_Clock, 0xe) || !LS_RD(&ai_TownSlot, 1) ||
-      !LS_RD(&ai_TownChar, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
+      !LS_RD(&ls_TownNetId, 4) || !LS_RD(&ai_Ids.nextFamilyId, 4) ||
       !LS_RD(&ai_Ids.nextPlayerRecord, 4) || !LS_RD(&ai_CharCount, 4))
     LS_LOADFAIL
   LS_RD(&ls_SpareInt, 4);

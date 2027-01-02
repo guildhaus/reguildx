@@ -215,9 +215,20 @@ extern int
     ai_TradeMsgCount; /* 0x6f046c, the trade messages sent since the last reset */
 extern AIBLD_REF ai_MarketRef; /* 0x6f1bc8, the market building (gm_BuildQuery(1, 5, 10)) */
 #define ai_MarketBuilding() ai_BuildingOf(ai_MarketRef)
+/* the character at the place i of ai_Chars, 0 for -1; and a character's place, -1 for 0. The World names the town's
+   character, the judges and the guards by their places (world.h ai_TownCharIndex, ...), where the original kept
+   pointers */
+#define AI_CHAR_AT(i) ((i) >= 0 ? (AICHAR *)&ai_Chars[(i)] : (AICHAR *)0)
+#define AI_CHAR_INDEX(c) ((c) != 0 ? (int)((const AICHAR *)(c) - ai_Chars) : -1)
 /* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and
    heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
-extern AICHAR *WORLD_RO ai_TownChar WORLD_RO_SYMBOL(ai_TownChar);
+#define ai_TownChar() AI_CHAR_AT(ai_TownCharIndex)
+/* 0x6f1bfc, 0x6f1c00, the two judges (AICHAR_JUDGE) by their faith */
+#define ai_JudgeCatholic() AI_CHAR_AT(ai_JudgeCatholicIndex)
+#define ai_JudgeProtestant() AI_CHAR_AT(ai_JudgeProtestantIndex)
+/* 0x6f1c04, the town guards (AICHAR_GUARD): the guard i, 0 .. AI_GUARDS - 1 */
+#define AI_GUARDS 8
+#define ai_Guard(i) AI_CHAR_AT(ai_GuardIndices[(i)])
 extern struct AIBLD
     *ai_PlayerBuilding; /* 0x6f2308, the building the player is in: an AIBLD */
 extern struct AIBLD *

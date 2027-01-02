@@ -1741,7 +1741,7 @@ void ai_SermonWindow(AIBLD *bld) {
     msg.type = HE_GOTTESDIENST;
     msg.time = ai_Clock;
     msg.flags = 2;
-    msg.to = ai_TownChar->netId;
+    msg.to = ai_TownChar()->netId;
     msg.fromId = bld->id;
     msg.service.mode = 0;
     slot = cm_SendLongMessage(&msg);

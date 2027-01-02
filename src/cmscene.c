@@ -4902,7 +4902,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
     return;
   w = a->best > -1 ? gm_FindChar(m->members[a->best]) : 0;
   if (!cm_CouncilPresent(w)) {
-    cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
+    cm_SendOwnership(b->id, ai_TownChar()->netId, ai_TownChar()->netId);
     return;
   }
   log->won = 1;
@@ -4917,7 +4917,7 @@ static void cm_ResolveAuction(CMPARTY *m) {
   cm_BeginFieldBlock(b, b->id);
   cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, daySum), &price);
   cm_SendFieldDeltas();
-  cm_SendOwnership(b->id, ai_TownChar->netId, w->netId);
+  cm_SendOwnership(b->id, ai_TownChar()->netId, w->netId);
   first = gm_FirstBuilding(1);
   q = gm_Query(AI_BLD_OBJECTS(first), 2, 6, 0, ob_STADTKASSE);
   if (w == holder)

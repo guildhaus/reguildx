@@ -923,8 +923,8 @@ int ai_EvalTrialSeatLeastFond(float *a, float *b, int i, AICHAR *p, int f,
     goto weigh;
   if (p->officeKind == 0xd)
     goto fallback;
-  x = ai_JudgeCatholic ? ai_JudgeCatholic->netId : -1;
-  y = ai_JudgeProtestant ? ai_JudgeProtestant->netId : -1;
+  x = ai_JudgeCatholic() ? ai_JudgeCatholic()->netId : -1;
+  y = ai_JudgeProtestant() ? ai_JudgeProtestant()->netId : -1;
   for (job = he_FindEvent(1, 0, HE_PROZESS); job; job = he_NextEvent())
     if (job->trial.seats[1] == (int)p->netId)
       break;
@@ -4416,7 +4416,7 @@ int ai_ExecuteMayor(AICHAR *p, const AILEAF *v) {
     return 0x2e;
   }
   cm_BeginGroup("bau_arbeiter_unterk");
-  built = ai_ExecBuildBuilding(ai_TownChar, &v->build);
+  built = ai_ExecBuildBuilding(ai_TownChar(), &v->build);
   if (built != 0)
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(v->build.type));
   cm_EndGroup("bau_arbeiter_unterk");
@@ -4849,7 +4849,7 @@ int ai_ExecuteMasterBuilder(AICHAR *p, const AILEAF *v) {
     return 0x2f;
   }
   cm_BeginGroup("bau_brunnen");
-  built = ai_ExecBuildBuilding(ai_TownChar, &v->build);
+  built = ai_ExecBuildBuilding(ai_TownChar(), &v->build);
   if (built != 0)
     cm_SendMoveGoods(-1, c->objId, ai_TownSlot, gm_BuildingKindValue(v->build.type));
   cm_EndGroup("bau_brunnen");

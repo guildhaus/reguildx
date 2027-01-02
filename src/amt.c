@@ -1852,7 +1852,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_DIEBESGILDE);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
+    if (id != 0xffff && id != ai_TownChar()->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->professionTitle;
@@ -1872,7 +1872,7 @@ void amt_ElectDeputies(void) {
   it = gm_BuildQuery(1, 5, gt_RAEUBERLAGER);
   while (it != 0 && n < 16) {
     id = it->owner;
-    if (id != 0xffff && id != ai_TownChar->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
+    if (id != 0xffff && id != ai_TownChar()->id && (it->marks & AIBLD_FL_UNBUILT) == 0) {
       total++;
       ch = &ai_Chars[id];
       k = ch->professionTitle;
@@ -2156,11 +2156,11 @@ void amt_ElectGuildMasters(unsigned int kind) {
       strupr(gb + 2);
       sprintf(name, "%sgebaeude/*%s.ogr", ai_aDataPathname, gb);
       m.type = HE_GEBAEUDE_BAUEN;
-      m.to = ai_TownChar->netId;
+      m.to = ai_TownChar()->netId;
       m.fromId = -1;
       m.time = ai_Clock;
       m.flags = 2;
-      m.build.owner = ai_TownChar->netId;
+      m.build.owner = ai_TownChar()->netId;
       m.build.kind = bld;
       m.build.cost = 0;
       m.build.pos.x = pos.x;

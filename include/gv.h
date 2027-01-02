@@ -469,8 +469,4 @@ float ord_GetStatistics(struct ORDSTATS *o); /* 0x4f9e00 */
 
 void ord_AdvanceRatingBase(void); /* 0x4f9c00 */
 
-/* declared in other units' headers before (moved to the owner) */
-extern struct AICHAR *WORLD_RO ai_JudgeCatholic WORLD_RO_SYMBOL(ai_JudgeCatholic);     /* 0x6f1bfc */
-extern struct AICHAR *WORLD_RO ai_JudgeProtestant WORLD_RO_SYMBOL(ai_JudgeProtestant); /* 0x6f1c00 */
-
 #endif

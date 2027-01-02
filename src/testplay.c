@@ -2683,8 +2683,6 @@ static void tp_ApplyOffice(const TPSTEP *st, const char *line) {
 /* a wedding's flags, as an accepted courtship's party (he_person.c) */
 #define TP_WEDDING_FLAGS (CM_PARTYF_INVITED | CM_PARTYF_CINEMASCOPE | CM_PARTYF_AT_BUILDING | CM_PARTYF_HOST_RUNS)
 #define TP_RESIDENCE 4
-/* ai_KindBChars' length */
-#define TP_GUARDS 8
 
 /* a defender of the forced fight (tp_Fight): a living worker of a building, plain or its foreman */
 static int tp_Defender(const AICHAR *c) {
@@ -2714,14 +2712,14 @@ static int tp_Defenders(const AIBLD *skip, int *ids) {
   return n;
 }
 
-/* the attackers of the forced fight into ids: the living town guards (ai_KindBChars) of the first one's building */
+/* the attackers of the forced fight into ids: the living town guards (ai_Guard) of the first one's building */
 static int tp_Guards(int *ids) {
   const AICHAR *c;
   const AIBLD *bld = 0;
   int i, n = 0;
 
-  for (i = 0; i < TP_GUARDS && n < TP_FIGHTERS; i++) {
-    c = ai_KindBChars[i];
+  for (i = 0; i < AI_GUARDS && n < TP_FIGHTERS; i++) {
+    c = ai_Guard(i);
     if (c == 0 || c->id == AI_NO_CHAR || c->lifeState == 0 || (n != 0 && ai_BuildingOf(c->workplace) != bld))
       continue;
     bld = ai_BuildingOf(c->workplace);
@@ -3074,7 +3072,7 @@ static void tp_Auction(const TPSTEP *st, const char *line) {
   int best[8], val[8], i, j, k, n = 0, v;
 
   if (b == 0 || (b->type != gb_MINE && b->type != gb_WALDSTUECK && b->type != gb_STEINBRUCH) ||
-      b->owner != ai_TownChar->id) {
+      b->owner != ai_TownChar()->id) {
     netsum_Trace("testplayer: skipped \"%s\": no forest, mine or quarry %d.%d of the town", line, st->args[0],
                  st->args[1]);
     return;

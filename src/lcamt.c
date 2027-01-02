@@ -3247,7 +3247,7 @@ int ai_PassesPartnerFilter(unsigned short me, unsigned short id, AMOUNTCFG *cfg,
     goto reject;
   if (ai_Chars[id].heldRounds > 0)
     goto reject;
-  if (&ai_Chars[id] == ai_TownChar)
+  if (&ai_Chars[id] == ai_TownChar())
     goto reject;
   if (cfg == 0)
     goto accept;
@@ -3412,7 +3412,7 @@ int ai_PassesBuildingFilter(const AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
       ownerOk = bld->owner != me->id && bld->owner != 0xffff;
       break;
     case 7:
-      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar->id &&
+      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar()->id &&
                 bld->owner != 0xffff;
       break;
     }
@@ -3492,7 +3492,7 @@ int ai_PassesMapPickFilter(const AICHAR *me, AMOUNTCFG *cfg, AIBLD *bld) {
       ownerOk = bld->owner != me->id && bld->owner != 0xffff;
       break;
     case 7:
-      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar->id &&
+      ownerOk = bld->owner != me->id && bld->owner != ai_TownChar()->id &&
                 bld->owner != 0xffff;
       break;
     }
@@ -6857,7 +6857,7 @@ int ai_ExpelWorkerWindow(const AICHAR *me, ORDMSG *m) {
       he_Notice(ai_Chars[bld->owner].netId, ai_Chars[bld->owner].netId, news, 0, 0x5fb, "_NACHRICHTEN_HS_20");
     }
     /* the port's: the estate goes before the death, whose sends hold events (the grave orders, the news) */
-    gm_InheritEstate(target, ai_TownChar);
+    gm_InheritEstate(target, ai_TownChar());
     cm_SendKillCharacter(target->netId, 1);
     return 0x10;
   }
@@ -6921,7 +6921,7 @@ int ai_ExpelWorkerWindow(const AICHAR *me, ORDMSG *m) {
               he_ShowNews(owner->netId, owner->netId, news, 0, 0x5fb,
                           "_NACHRICHTEN_HS_20");
             }
-            gm_InheritEstate(worker, ai_TownChar);
+            gm_InheritEstate(worker, ai_TownChar());
             cm_SendKillCharacter(worker->netId, 1);
           }
           ret = 0x81;

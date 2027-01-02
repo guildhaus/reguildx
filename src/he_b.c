@@ -1642,7 +1642,7 @@ void he_RunConstruction(HEEVENT *e) {
   case 0:
     if (gm_CompareTime(&e->end, &ai_Clock) > 0)
       break;
-    if (c->construction.payer != (int)ai_TownChar->netId) {
+    if (c->construction.payer != (int)ai_TownChar()->netId) {
       ch = gm_FindChar(c->construction.payer);
       if (ch == 0) {
         cm_SendExSetHE(-1, e);

@@ -3042,7 +3042,7 @@ int cm_CheckTableRequest(G17MSG *m) {
     k = b->owner;
     if (k != 0xffff) {
       c = &ai_Chars[k];
-      if (c != 0 && c != ai_TownChar && c->lifeState != 0 && c->kind != AICHAR_DEAD)
+      if (c != 0 && c != ai_TownChar() && c->lifeState != 0 && c->kind != AICHAR_DEAD)
         return 1;
     }
     return gm_Query(AI_BLD_OBJECTS(b), 2, 6, 0, ob_STAMMTISCH) == 0;
@@ -6862,7 +6862,7 @@ static int cm_ApplyTableRequest(void *msg) {
       return 1;
     if (b->owner != 0xffff) {
       ch = &ai_Chars[b->owner];
-      if (ch != 0 && (char *)ch != (char *)ai_TownChar && ch->lifeState != 0 &&
+      if (ch != 0 && (char *)ch != (char *)ai_TownChar() && ch->lifeState != 0 &&
           ch->kind != AICHAR_DEAD)
         return 1;
     }

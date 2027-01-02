@@ -974,7 +974,7 @@ int ai_TokenRandomPlayer(int mode, HSTLIST *row, int k, char *fmt, char *out) {
   return 1;
 }
 /* 0x4afdd0, the FEST text command (callback 0x601b50[0], name 0x601070[0]) "-n" (n > 0): sends message 0x53
-   for the character ai_TownChar, today 12:00 */
+   for the character ai_TownChar(), today 12:00 */
 
 int ai_CommandFest(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
@@ -986,7 +986,7 @@ int ai_CommandFest(HSTLIST *row, int slot, char *fmt) {
   if (atoi(fmt + 1) > 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_EVT_STADTFEST;
-    msg.to = ai_TownChar->netId;
+    msg.to = ai_TownChar()->netId;
     msg.fromId = -1;
     msg.flags = 1;
     /* clang-format off */
@@ -1026,7 +1026,7 @@ int ai_CommandSiegeStart(HSTLIST *row, int slot, char *fmt) {
   return 1;
 }
 /* 0x4aff30, the AUFSTAND text command (callback 0x601b50[2]): sends message 0x7d (arg 1) for the character
-   ai_TownChar, today 8:00 */
+   ai_TownChar(), today 8:00 */
 
 int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
@@ -1036,7 +1036,7 @@ int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
   (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.fromId = -1;
   msg.flags = 1;
   msg.arg[0] = 1;
@@ -1050,7 +1050,7 @@ int ai_CommandUprising(HSTLIST *row, int slot, char *fmt) {
 /* the 0x4e / 0x50 event messages (the BRAND / WIRBELSTURM commands): an AIMSG (0xf8 bytes) with the event's
    value at 0x9c (1000 in both; the same dword is a name / a flag byte in the other long-message kinds) */
 /* 0x4affc0, the BRAND text command (callback 0x601b50[3], name 0x601070[3]): sends message 0x4e (value 1000) for
-   the character ai_TownChar, today 7:00 */
+   the character ai_TownChar(), today 7:00 */
 int ai_CommandFire(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
 
@@ -1059,7 +1059,7 @@ int ai_CommandFire(HSTLIST *row, int slot, char *fmt) {
   (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_GROSS_BRAND;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.fromId = -1;
   msg.disaster.target = -1;
   msg.flags = 1;
@@ -1080,7 +1080,7 @@ int ai_CommandTornado(HSTLIST *row, int slot, char *fmt) {
   (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_WIRBELSTURM;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.fromId = -1;
   msg.disaster.target = -1;
   msg.flags = 2;
@@ -1255,7 +1255,7 @@ int ai_CommandKillPlayer(HSTLIST *row, int k, char *fmt) {
 
 /* 0x4b0640, the STRAFE_HINRICHTUNG text command (callback 0x601b50[10], name 0x601070[10])
    "-SHAUFEN" / "-KOEPFEN" / "-GALGEN" / "-KANONE": posts the execution party (CMPARTY kind 5, variant 3, 0, 2, 4) of
-   the character row->e[k] for 10:00 in 24 hours, with the judges ai_JudgeCatholic / ai_JudgeProtestant, the
+   the character row->e[k] for 10:00 in 24 hours, with the judges ai_JudgeCatholic() / ai_JudgeProtestant(), the
    living humans (at most 16 members) and a non-player office holder in the second place (the last member when
    there is none); quiet: the aftermath sends no notes
    The record is cm's CMPARTY (0x114 bytes): kind 5 / targetId -1 / host / flags 0 then 0x22 before gm_AddTime /
@@ -1299,8 +1299,8 @@ int ai_CommandExecution(HSTLIST *row, int k, char *fmt) {
     party.quiet = 1;
     list[0] = c->netId;
     list[1] = -1;
-    list[2] = ai_JudgeCatholic->netId;
-    list[3] = ai_JudgeProtestant->netId;
+    list[2] = ai_JudgeCatholic()->netId;
+    list[3] = ai_JudgeProtestant()->netId;
     for (i = 0; i < 0x300; i++) {
       if (ai_Chars[i].netId != c->netId &&
           ai_IsLivingNonPlayer((unsigned short)i)) {
@@ -1536,7 +1536,7 @@ int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt) {
   m = max(min(m, n / 3), 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_BEKEHRUNG;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.arg[2] = rel;
   msg.fromId = -1;
   msg.flags = 2;
@@ -1549,7 +1549,7 @@ int ai_CommandFaithChange(HSTLIST *row, int slot, char *fmt) {
   return 1;
 }
 /* 0x4b0fd0, the AUFRUHR text command (callback 0x601b50[16], name 0x601070[16]), the same message as 0x4aff30
-   (AUFSTAND) with car 0: message 0x7d for the character ai_TownChar, today 8:00 */
+   (AUFSTAND) with car 0: message 0x7d for the character ai_TownChar(), today 8:00 */
 
 int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
   AIMSG msg;
@@ -1559,7 +1559,7 @@ int ai_CommandRiot(HSTLIST *row, int slot, char *fmt) {
   (void)fmt;
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_AUFRUHR;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.fromId = -1;
   msg.flags = 1;
   msg.arg[0] = 0;
@@ -1591,7 +1591,7 @@ int ai_CommandBreakGuildSeats(HSTLIST *row, int slot, char *fmt) {
   atoi(fmt + 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_VERZOEGERUNG;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.fromId = -1;
   msg.flags = 2;
   msg.arg[0] = 4;
@@ -1767,7 +1767,7 @@ int ai_CommandRemoteTradeRaider(HSTLIST *row, int slot, char *fmt) {
   if (n > 0) {
     memset(&msg, 0, sizeof(msg));
     msg.type = HE_EVT_RAUBRITTER;
-    msg.to = ai_TownChar->netId;
+    msg.to = ai_TownChar()->netId;
     msg.fromId = -1;
     msg.flags = 0x12;
     msg.countdownRuns = (unsigned char)n;
@@ -1859,7 +1859,7 @@ int ai_CommandPlague(HSTLIST *row, int slot, char *fmt) {
   n = max(min(10, n), 1);
   memset(&msg, 0, sizeof(msg));
   msg.type = HE_EVT_PEST;
-  msg.to = ai_TownChar->netId;
+  msg.to = ai_TownChar()->netId;
   msg.arg[0] = n;
   msg.fromId = -1;
   msg.flags = 2;

@@ -2270,7 +2270,7 @@ int lc_BuildGroupOpen(int group) {
 
 /* the port's: ai_ConstructionWindow's build order once lc_GebaeudeAusrichten chose the site and the model, for the
    test player (testplay.c) as well: the event HE_GEBAEUDE_BAUEN of the kind, whose run pays its cost
-   (he_RunConstruction); one of LC_BUILD_GROUP_TOWN the player's office builds for the town (ai_TownChar) */
+   (he_RunConstruction); one of LC_BUILD_GROUP_TOWN the player's office builds for the town (ai_TownChar()) */
 void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model) {
   AIMSG msg;
 
@@ -2280,7 +2280,7 @@ void lc_SendConstruction(int kind, int group, D3OBJECT *site, const char *model)
   msg.fromId = msg.to = ai_Chars[ai_PlayerId].netId;
   msg.time = ai_Clock;
   if (group == LC_BUILD_GROUP_TOWN)
-    msg.build.owner = ai_TownChar->netId;
+    msg.build.owner = ai_TownChar()->netId;
   else
     msg.build.owner = msg.to;
   msg.build.kind = kind;
@@ -2824,7 +2824,7 @@ int lc_BuyTech(AIBLD *b, AIOBJ *rec, int good) {
   lc_TechOrder(b, rec, good, &msg);
   ai_CampaignStep(0x2b, b, 0, good);
   cm_BeginGroup("upgrade");
-  if (b->owner != ai_TownChar->id) {
+  if (b->owner != ai_TownChar()->id) {
     cm_SendMoveGoods(-1, ai_Chars[b->owner].netId, ai_TownSlot, cost);
     pcmd_BookSpending(AI_SPENT_UPGRADE, cost); /* the port's: a player command (pcmd.h) */
   } else {
@@ -2921,7 +2921,7 @@ void ai_TechTreeWindow(AIBLD *bld, int room) {
               /* paid in goods: the price by the difficulty */
               ok = 0;
               cost = lc_TechPrice(i);
-              if (b->owner != ai_TownChar->id) {
+              if (b->owner != ai_TownChar()->id) {
                 if (sv_CheckGoodAmount(&ai_Chars[ai_PlayerId], cost,
                                        ai_TownSlot) != 0)
                   ok = 1;

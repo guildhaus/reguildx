@@ -411,7 +411,7 @@ void ord_InitMessageRecord(int a, float b, float c, float d) {
 /* 0x4f9220, advances the message event record 0x91b480 (DISASTERS): disabled it does nothing; idle (phase 0) it
    adds random * scale + base to the accumulator and, above the limit, counts the message, timestamps the record,
    picks the next phase from a 16-entry table chosen by the stage (stage 0 goes straight to phase 3, stage 4 resets
-   the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_TownChar, gm_AddTime later)
+   the stage), sends the long message 0x59 / 0x4e / 0x50 to the player (character ai_TownChar(), gm_AddTime later)
    and finally the whole record (message 0x4c5e80, tag 'set '); running, it returns while he_FindEvent (1, 0, the
    phase's event) exists, else clears the phase and the accumulator.
    The port's: every machine runs it in the day's turn (main.c main_DayTurn), its draws from the round's stream, the
@@ -462,7 +462,7 @@ void ord_UpdateMessageEvent(void) {
     }
     if (r.phase == 1) {
       msg.type = 0x59;
-      msg.to = ai_TownChar->netId;
+      msg.to = ai_TownChar()->netId;
       msg.fromId = -1;
       msg.time = ai_Clock;
       msg.flags = 2;
@@ -476,7 +476,7 @@ void ord_UpdateMessageEvent(void) {
       cm_SendLongMessage(&msg);
     } else if (r.phase == 2) {
       msg.type = 0x4e;
-      msg.to = ai_TownChar->netId;
+      msg.to = ai_TownChar()->netId;
       msg.fromId = -1;
       msg.disaster.target = -1;
       msg.flags = 1;
@@ -490,7 +490,7 @@ void ord_UpdateMessageEvent(void) {
       cm_SendLongMessage(&msg);
     } else if (r.phase == 3) {
       msg.type = 0x50;
-      msg.to = ai_TownChar->netId;
+      msg.to = ai_TownChar()->netId;
       msg.fromId = -1;
       msg.time = ai_Clock;
       msg.flags = 2;

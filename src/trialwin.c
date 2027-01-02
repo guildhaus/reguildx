@@ -298,17 +298,17 @@ int ai_OpenTrial(const AICHAR *me, const AICHAR *target, int n, int byFaith) {
     }
     if (msg.arg[2] == -1) {
       if (util_Random(2) != 0) {
-        msg.arg[2] = ai_JudgeCatholic->netId;
-        seated[1] = ai_JudgeCatholic->id;
+        msg.arg[2] = ai_JudgeCatholic()->netId;
+        seated[1] = ai_JudgeCatholic()->id;
       } else {
-        msg.arg[2] = ai_JudgeProtestant->netId;
-        seated[1] = ai_JudgeProtestant->id;
+        msg.arg[2] = ai_JudgeProtestant()->netId;
+        seated[1] = ai_JudgeProtestant()->id;
       }
     }
   } else {
     msg.arg[2] =
-        me->faith == 0 ? ai_JudgeCatholic->netId : ai_JudgeProtestant->netId;
-    seated[1] = me->faith == 0 ? ai_JudgeCatholic->id : ai_JudgeProtestant->id;
+        me->faith == 0 ? ai_JudgeCatholic()->netId : ai_JudgeProtestant()->netId;
+    seated[1] = me->faith == 0 ? ai_JudgeCatholic()->id : ai_JudgeProtestant()->id;
   }
   if (target->officeKind != 0x11 && me->officeKind != 0x11) {
     for (i = 0; i < 768; i++) {

@@ -93,9 +93,6 @@ extern float init_SoundVolume;                /* 0x61adfc */
 extern int init_ShopScript;                   /* 0x61ae00 */
 extern unsigned char d3if_TexturesEvicted;    /* 0x6339db */
 extern int d2_CutsceneActive;                 /* 0x6ed9d4 */
-struct AICHAR;
-extern struct AICHAR
-    *ai_KindBChars[8]; /* 0x6f1c04, the characters of the kind 0xb */
 extern unsigned char init_TextureSet; /* 0x6f1c24 */
 extern struct D3QNODE *d3_QuadTree;   /* 0x6f1c28 */
 extern int

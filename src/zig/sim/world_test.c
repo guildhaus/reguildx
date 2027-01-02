@@ -30,7 +30,6 @@ int gm_CurrencyRates[GM_CURRENCIES];
 int f3gm_ObjectCount;
 const unsigned char gm_TitleGroups[GM_TITLES];
 const unsigned char gm_BuildingJobs[GM_BUILDING_CLASSES];
-AICHAR *ai_TownChar;
 int tp_SetupsOn;
 G13TYPE ai_MissionTypes[AI_MISSION_TYPES];
 int ai_GameOver;

@@ -2554,7 +2554,7 @@ void gm_AssignBuilding(AIBLD *b, unsigned master, unsigned own) {
       cnt--;
     } while (cnt != 0);
     ch = &ai_Chars[own];
-    if ((char *)ch != (char *)ai_TownChar && AI_BLD_VIEW(bd)->object != 0 &&
+    if ((char *)ch != (char *)ai_TownChar() && AI_BLD_VIEW(bd)->object != 0 &&
         ((t = ch->kind) == AICHAR_HUMAN || t == 5)) {
       scn = d3_CurrentScene;
       d3if_SelectScene(D3_DEFAULT_SCENE, 1);
@@ -4583,7 +4583,7 @@ unsigned gm_TakeOverCharacter(int a, int b) {
   for (j = 0; j < 0x100; j++) {
     bl = &ai_Buildings[j];
     if (bl->type != 0 && gm_BuildingClass(bl->type) == 2 && bl->owner == ca->id)
-      gm_AssignBuilding(bl, ai_TownChar->id, ai_TownChar->id);
+      gm_AssignBuilding(bl, ai_TownChar()->id, ai_TownChar()->id);
   }
   sa = ca->id;
   worth = gm_GetWorth(sa);
@@ -4717,24 +4717,24 @@ void gm_InheritEstate(const AICHAR *dead, const AICHAR *heir) {
   taken = 0;
   if (gv_FindHeldEntry(dead, &s, &e) != 0) {
     gv_OrderBury(dead, s, e->size, gv_EntryIndex(gv_Yard(s), e));
-    if (heir != 0 && heir != ai_TownChar && e->id == (int)dead->netId)
+    if (heir != 0 && heir != ai_TownChar() && e->id == (int)dead->netId)
       gv_OrderSetGraveHolder(heir, s, e->size, gv_EntryIndex(gv_Yard(s), e));
   }
   s = gm_BuildQuery(1, 4, dead->id);
   while (s != 0) {
     k = gm_BuildingClass(s->type);
     if (k == 2)
-      cm_SendOwnership(s->id, ai_TownChar->netId, ai_TownChar->netId);
+      cm_SendOwnership(s->id, ai_TownChar()->netId, ai_TownChar()->netId);
     else {
       cm_SendOwnership(s->id, heir->netId, heir->netId);
       taken = 1;
     }
-    if (heir == ai_TownChar && k != 2 && (s->marks & AIBLD_FL_UNBUILT) == 0) {
+    if (heir == ai_TownChar() && k != 2 && (s->marks & AIBLD_FL_UNBUILT) == 0) {
       /* the port's: cleared, where the original sent the stack's leftovers; every machine makes the sale's record
          from its own message */
       memset(&m, 0, sizeof(m));
       m.type = HE_GEB_VERKAUFEN;
-      m.to = ai_TownChar->netId;
+      m.to = ai_TownChar()->netId;
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = s->id;
@@ -4745,7 +4745,7 @@ void gm_InheritEstate(const AICHAR *dead, const AICHAR *heir) {
         if (ai_BuildingOf(c->workplace) == s && c->netId != dead->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
-          m.to = ai_TownChar->netId;
+          m.to = ai_TownChar()->netId;
           m.fromId = s->id;
           m.flags = 1;
           m.time = ai_Clock;
@@ -4757,7 +4757,7 @@ void gm_InheritEstate(const AICHAR *dead, const AICHAR *heir) {
     blds[n++] = s;
     s = gm_BuildNext();
   }
-  if (heir != ai_TownChar) {
+  if (heir != ai_TownChar()) {
     int kind; /* the kind a heir with a building gets */
 
     k = gm_CharSumAmounts(dead);
@@ -4772,7 +4772,7 @@ void gm_InheritEstate(const AICHAR *dead, const AICHAR *heir) {
   }
   if (!ai_IsHuman(heir)) {
     if ((ai_IsHuman(dead) || dead->kind == AICHAR_COMPUTER) &&
-        heir == ai_TownChar) {
+        heir == ai_TownChar()) {
       for (i = 0; i < 0x300; i++) {
         c = &ai_Chars[i];
         if (ai_IsHuman(c) && c->netId != dead->netId) {
@@ -4839,7 +4839,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
   own = ai_BuildingOf(c->residence);
   n = 0;
   bestv = 0;
-  pl = ai_TownChar;
+  pl = ai_TownChar();
   b = gm_BuildQuery(1, 3, c->id);
   while (b != 0) {
     h = 0;
@@ -4874,7 +4874,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
 
       cm_SendOwnership(h->id, pl->netId, pl->netId);
       m.type = HE_GEB_VERKAUFEN;
-      m.to = ai_TownChar->netId;
+      m.to = ai_TownChar()->netId;
       m.fromId = -1;
       m.flags = 2;
       m.arg[0] = h->id;
@@ -4885,7 +4885,7 @@ void gm_ForfeitEstate(AICHAR *c, char *out, int flag) {
         if (ai_BuildingOf(t->workplace) == h && t->netId != c->netId) {
           memset(&m, 0, sizeof(m));
           m.type = HE_ENTLASSEN;
-          m.to = ai_TownChar->netId;
+          m.to = ai_TownChar()->netId;
           m.fromId = h->id;
           m.flags = 1;
           m.time = ai_Clock;
@@ -8243,12 +8243,6 @@ char gm_QueryStopFirst =
     0; /* 0x6f1bea, first-step flag, scan all, descend into children, stop at the first */
 AIBLD *gm_BQCursor = 0;    /* 0x6f1bf0, the current building of the query */
 AIOBJ *gm_QueryCursor = 0; /* 0x6f1bf4, the current record */
-WORLD_BEGIN
-/* 0x6f1bf8 (reguild: ai_PlayerChar), the town's character "STADT" (init_InitTown), owner of the town's buildings and
-   heir of the heirless: not a player, the same on every machine (the city file and the saves carry it) */
-AICHAR *ai_TownChar;
-WORLD_END
-WORLD_RO_ALIAS(ai_TownChar);
 unsigned short
     gm_KindObjNum; /* 0x76fdc4, common: tentative as in the original (the common block past LIBC's
                         .bss; gm_BuildKindObjects keeps it in a word register only when VC6 does not

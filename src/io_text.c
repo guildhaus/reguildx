@@ -94,7 +94,7 @@ int io_CharacterName(int id, unsigned char c, unsigned char kind, char *out) {
     rec = (unsigned char *)tmp;
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
-  if ((char *)rec == (char *)ai_TownChar) {
+  if ((char *)rec == (char *)ai_TownChar()) {
     strcpy(out, ai_Towns[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "'s");
@@ -313,7 +313,7 @@ int io_CharacterNameMarkup(int id, unsigned char c, unsigned char kind,
     rec = (unsigned char *)tmp;
     strcpy(CH_NAME(rec), txt_Ptrs[TXT_TITEL_MAENNLICH + 2]);
   }
-  if ((char *)rec == (char *)ai_TownChar) {
+  if ((char *)rec == (char *)ai_TownChar()) {
     strcpy(out, ai_Towns[ai_TownSlot].name);
     if (c == 2)
       strcat(out, "s");

@@ -5648,7 +5648,7 @@ void ai_RenovationWindow(AIBLD *bld) {
           points = pointsAll;
           cost = costAll;
         }
-        if (bld->owner == ai_TownChar->id) {
+        if (bld->owner == ai_TownChar()->id) {
           treasury = gm_ClassTreasury(bld);
           if (treasury == 0 || sv_CheckStock((short *)treasury, AI_OBJ_LINKS(treasury)->list,
                                              cost, ai_TownSlot) == 0)

@@ -777,7 +777,7 @@ void ai_CannonShotResults(CANNONSCENE *sc) {
           else
             io_PrintText((intptr_t)"$C");
           w = bld->owner;
-          if (w == 0xffff || (void *)&ai_Chars[w] == (void *)ai_TownChar)
+          if (w == 0xffff || (void *)&ai_Chars[w] == (void *)ai_TownChar())
             io_PrintText(TXT_MN_KANONE_FEEDBACK, bld, v);
           else
             io_PrintText(TXT_MN_KANONE_FEEDBACK + 1, (int)w, bld, v);

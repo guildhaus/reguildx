@@ -160,13 +160,6 @@ int cm_SendHire(struct AIBLD *bld, unsigned char kind, int title,
 void cm_RequestChrMoveToUniverse(int a, int b, int c,
                                  const char *s); /* 0x4c51b0 */
 void d2_DrawAll(void);                           /* 0x46e150, d2.c */
-WORLD_BEGIN
-struct AICHAR *ai_JudgeCatholic;       /* 0x6f1bfc / */
-struct AICHAR *ai_JudgeProtestant;     /* 0x6f1c00 */
-AICHAR *ai_KindBChars[8]; /* 0x6f1c04, the characters of the kind 0xb */
-WORLD_END
-WORLD_RO_ALIAS(ai_JudgeCatholic);
-WORLD_RO_ALIAS(ai_JudgeProtestant);
 extern int cm_NetFlags;         /* 0x6f2594 */
 unsigned char init_TextureSet = 0; /* 0x6f1c24 */
 struct D3QNODE *d3_QuadTree = 0;   /* 0x6f1c28 */
@@ -753,7 +746,7 @@ void init_LoadBuildingScene(int k) {
 /* 0x50e0d0, the start of a new game: the first 16 character records are opened in the game - every occupied
    record of the kinds 0 .. 4 gets a start donation (AICHAR.donated: util_Random(0x122) + 10 through
    the player factor) as a field block of its own. Then the two judges are created (kind 0xc, money 0x12) in one
-   send group and fetched back through their send slots as ai_JudgeCatholic / ai_JudgeProtestant, whose
+   send group and fetched back through their send slots as ai_JudgeCatholic() / ai_JudgeProtestant(), whose
    religion field (AICHAR.faith) is set to 0 / 1 in a second group; eight characters of the kind 0
    (money rand(8) + 0x10, the 6th argument rand(3) + 4) follow in a third and eight of the kind 0xb (the 7th
    argument 0x13, each one also announced as a trade message from object -2) in a fourth; every group is
@@ -792,16 +785,16 @@ void init_StartNewGame(int unused) {
     cm_ExecCommands();
     i = cm_SendGroupState();
   }
-  ai_JudgeCatholic = (struct AICHAR *)cm_GetSlotValue(w1);
-  ai_JudgeProtestant = (struct AICHAR *)cm_GetSlotValue(w2);
+  ai_JudgeCatholicIndex = AI_CHAR_INDEX(cm_GetSlotValue(w1));
+  ai_JudgeProtestantIndex = AI_CHAR_INDEX(cm_GetSlotValue(w2));
   cm_BeginSendGroup();
   m = 0;
-  cm_BeginFieldBlock(ai_JudgeCatholic, ai_JudgeCatholic->netId);
-  cm_AddFieldDelta(1, 1, (char *)&ai_JudgeCatholic->faith - cm_FieldObject, &m);
+  cm_BeginFieldBlock(ai_JudgeCatholic(), ai_JudgeCatholic()->netId);
+  cm_AddFieldDelta(1, 1, (char *)&ai_JudgeCatholic()->faith - cm_FieldObject, &m);
   cm_SendFieldDeltas();
   m = 1;
-  cm_BeginFieldBlock(ai_JudgeProtestant, ai_JudgeProtestant->netId);
-  cm_AddFieldDelta(1, 1, (char *)&ai_JudgeProtestant->faith - cm_FieldObject,
+  cm_BeginFieldBlock(ai_JudgeProtestant(), ai_JudgeProtestant()->netId);
+  cm_AddFieldDelta(1, 1, (char *)&ai_JudgeProtestant()->faith - cm_FieldObject,
                    &m);
   cm_SendFieldDeltas();
   cm_EndSendGroup();
@@ -2316,7 +2309,7 @@ void init_OpenTown(void) {
       cm_AddFieldDelta(4, 1, AI_FIELD(AIBLD, daySum), &v);
       cm_SendFieldDeltas();
       cl = &ai_BldProtos[b->type];
-      cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
+      cm_SendOwnership(b->id, ai_TownChar()->netId, ai_TownChar()->netId);
       cm_SendHire(b, AICHAR_FOREMAN, ai_BldProtos[b->type].apprenticeKind, cl->jobs[0]);
       cm_SendHire(b, AICHAR_WORKER, ai_BldProtos[b->type].journeymanKind, 0);
       cm_SendHire(b, AICHAR_WORKER, ai_BldProtos[b->type].journeymanKind, 0);
@@ -2435,7 +2428,7 @@ void init_OpenTown(void) {
       cm_SendExSellObject(b->id, -1, ob_KARREN_MITTEL, 1, ai_TownSlot, 0);
       init_Betrieb(b);
     } else if (cls[cl->kind] == 0 && o == 0xffff) {
-      cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
+      cm_SendOwnership(b->id, ai_TownChar()->netId, ai_TownChar()->netId);
     }
   }
   cm_EndSendGroup();
@@ -2454,12 +2447,12 @@ void init_OpenTown(void) {
       AIMSG m2;
 
       m2.type = HE_GEB_VERKAUFEN;
-      m2.to = ai_TownChar->netId;
+      m2.to = ai_TownChar()->netId;
       m2.fromId = -1;
       m2.flags = 2;
       m2.arg[0] = b->id;
       m2.arg[1] = gm_EquipmentValue(b, b->condition);
-      cm_SendOwnership(b->id, ai_TownChar->netId, ai_TownChar->netId);
+      cm_SendOwnership(b->id, ai_TownChar()->netId, ai_TownChar()->netId);
       cm_SendLongMessage(&m2);
     }
     b = gm_BuildNext();
@@ -2652,9 +2645,9 @@ int init_InitTown(char *city) {
   }
   cm_BeginSendGroup();
   ch = (AICHAR *)cm_GetSlotValue(bank);
-  ai_TownChar = ch;
+  ai_TownCharIndex = AI_CHAR_INDEX(ch);
   strcpy(ch->firstName, "STADT");
-  cm_SendMoveGoods(ai_TownChar->netId, -1, ai_TownSlot, 200000000);
+  cm_SendMoveGoods(ai_TownChar()->netId, -1, ai_TownSlot, 200000000);
   i = cm_SendGroupState();
   while (i == 0) {
     cm_FlushSendQueue();
@@ -2667,7 +2660,7 @@ int init_InitTown(char *city) {
   p = &ai_Towns[1];
   do {
     if (p->moneyGood != 0)
-      cm_SendMoveGoods(ai_TownChar->netId, -1, i, 200000000);
+      cm_SendMoveGoods(ai_TownChar()->netId, -1, i, 200000000);
     p++;
     i++;
   } while (p < ai_Towns + GM_TOWNS);
@@ -2682,7 +2675,7 @@ int init_InitTown(char *city) {
   }
   h = gm_BuildQuery(1, 5, gt_KONTOR);
   while (h != 0) {
-    gm_AssignBuilding(h, ai_TownChar->id, ai_TownChar->id);
+    gm_AssignBuilding(h, ai_TownChar()->id, ai_TownChar()->id);
     h = gm_BuildNext();
   }
   gm_UpdateMarkets();
@@ -3225,9 +3218,9 @@ void init_LocalData(void) {
       break;
     if (ai_Chars[i].kind == AICHAR_JUDGE) {
       if (ai_Chars[i].faith == 0)
-        ai_JudgeCatholic = &ai_Chars[i];
+        ai_JudgeCatholicIndex = i;
       else if (ai_Chars[i].faith == 1)
-        ai_JudgeProtestant = &ai_Chars[i];
+        ai_JudgeProtestantIndex = i;
       else
         continue;
       n--;
@@ -3236,10 +3229,10 @@ void init_LocalData(void) {
   n = 0;
   for (i = 0; i < 0x300; i++)
     if (ai_Chars[i].kind == AICHAR_GUARD)
-      ai_KindBChars[n++] = &ai_Chars[i];
-  if (ai_JudgeCatholic == 0)
+      ai_GuardIndices[n++] = i;
+  if (ai_JudgeCatholic() == 0)
     err_Message("init_LocalData(): gm_RichterKatholisch==NULL");
-  if (ai_JudgeProtestant == 0)
+  if (ai_JudgeProtestant() == 0)
     err_Message("init_LocalData(): gm_RichterEvangelisch==NULL");
   if ((ai_GameFlags & (GAME_NETWORK | GAME_NETSAVED)) == 0)
     init_NameBuildings();

@@ -4187,7 +4187,7 @@ void main_SettleRound(unsigned short pl) {
                              (unsigned char)bt->level * 16000);
           }
         } else if (kind == 0xd || kind == 0xc || kind == 0xb) {
-          if (c->owner == ai_TownChar->id) {
+          if (c->owner == ai_TownChar()->id) {
             AICHAR *m = gm_FindCharacterByMaster(c);
 
             if (m == 0) {
@@ -4205,7 +4205,7 @@ void main_SettleRound(unsigned short pl) {
           }
         } else if (kind == 0x1d)
           gv_GraveyardTurn(c);
-        if (c->masterId == ai_TownChar->id && (c->marks & (AIBLD_FL_UNBUILT | AIBLD_FL_FOR_SALE)) == 0) {
+        if (c->masterId == ai_TownChar()->id && (c->marks & (AIBLD_FL_UNBUILT | AIBLD_FL_FOR_SALE)) == 0) {
           kind = bt->kind;
           if (kind != 1 && kind != 3 && kind != 6 && kind != 10 && kind != 11 &&
               kind != 12 && kind != 13 && kind != 15 && kind != 0x1c &&
@@ -4214,7 +4214,7 @@ void main_SettleRound(unsigned short pl) {
             AIMSG msg1; /* 0x1b to the master; 0x34 */
 
             msg1.type = 0x1b;
-            msg1.to = ai_TownChar->netId;
+            msg1.to = ai_TownChar()->netId;
             msg1.fromId = -1;
             msg1.flags = 2;
             msg1.arg[0] = c->id;
@@ -4224,7 +4224,7 @@ void main_SettleRound(unsigned short pl) {
         }
         if (ai_Chars[pl].kind == AICHAR_SPAWNED || ai_Chars[pl].kind == AICHAR_WORKER ||
             (int)ai_Chars[pl].netId == -1) {
-          cm_SendOwnership(c->id, ai_TownChar->netId, ai_TownChar->netId);
+          cm_SendOwnership(c->id, ai_TownChar()->netId, ai_TownChar()->netId);
           kind = bt->kind;
           if (kind != 0xd && kind != 0xc && kind != 0xb) {
             AIMSG
@@ -4232,7 +4232,7 @@ void main_SettleRound(unsigned short pl) {
             int i;
 
             msg2.type = 0x1b;
-            msg2.to = ai_TownChar->netId;
+            msg2.to = ai_TownChar()->netId;
             msg2.fromId = -1;
             msg2.flags = 2;
             msg2.arg[0] = c->id;
@@ -4242,7 +4242,7 @@ void main_SettleRound(unsigned short pl) {
               if (ai_BuildingOf(ai_Chars[i].workplace) == c) {
                 memset(&msg2, 0, sizeof(msg2));
                 msg2.type = 0x31;
-                msg2.to = ai_TownChar->netId;
+                msg2.to = ai_TownChar()->netId;
                 msg2.fromId = c->id;
                 msg2.flags = 1;
                 msg2.time = ai_Clock;

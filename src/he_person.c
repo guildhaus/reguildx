@@ -355,7 +355,7 @@ void he_RunStammtisch(HEEVENT *e) {
     return;
   }
   if (bld->owner != 0xffff && (boss = &ai_Chars[bld->owner]) != 0 &&
-      boss != ai_TownChar && boss->lifeState != 0 && boss->kind != AICHAR_DEAD) {
+      boss != ai_TownChar() && boss->lifeState != 0 && boss->kind != AICHAR_DEAD) {
     if (m->innMeeting.state == 1) {
       he_StammtischCommand('new ', bld, table, -1);
       m->innMeeting.state--;
@@ -2792,7 +2792,7 @@ void he_RunDonation(HEEVENT *e) {
     e->end = ai_Clock;
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoods(ai_TownChar->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->charId) * HE_DONATION_SHARE));
+    cm_SendMoveGoods(ai_TownChar()->netId, c->netId, ai_TownSlot, (int)(gm_GetWorth(e->charId) * HE_DONATION_SHARE));
     gm_ChangeOfficeHoldersOpinion(e->charId, HE_DONATION_YES_RELATION);
     break;
   case HE_QUESTION_ANSWERED + HE_ANSWER_NO:
@@ -2840,7 +2840,7 @@ void he_RunInvestmentOffer(HEEVENT *e) {
     he_AskQuestion(e, HE_INVESTMENT_ASK_HOURS);
     return;
   case HE_QUESTION_ANSWERED + HE_ANSWER_YES:
-    cm_SendMoveGoodsUnchecked(ai_TownChar->netId, c->netId, ai_TownSlot, e->investmentOffer.fee);
+    cm_SendMoveGoodsUnchecked(ai_TownChar()->netId, c->netId, ai_TownSlot, e->investmentOffer.fee);
     memset(&m, 0, sizeof(m));
     m.type = HE_EVT_BETEILIGUNG;
     m.fromId = -1;

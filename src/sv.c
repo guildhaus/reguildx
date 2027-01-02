@@ -3601,7 +3601,7 @@ void sv_RefreshBanners(void) {
   while (o != 0) {
     if (o->owner != 0xffff)
       c = &ai_Chars[o->owner];
-    if (c != 0 && (char *)c != (char *)ai_TownChar &&
+    if (c != 0 && (char *)c != (char *)ai_TownChar() &&
         ((t = c->kind) == AICHAR_HUMAN || t == 5) && (o->marks & AIBLD_FL_UNBUILT) == 0) {
       sv_RemoveBanners(o);
       sv_CreateBanners(o);
@@ -3685,7 +3685,7 @@ void sv_OpenBuildingPanel(AIBLD *b) {
   sv_PanelBldPic = d2_WinOpenPic((d2_WinsTbl[d2_LastWindow].w - 0x30) >> 1, 0x48,
                                  b->type + 0x427, d2_LastWindow);
   d2_Objs_ptr[sv_PanelBldPic].interactive = 1;
-  if (b->owner != 0xffff && b->owner != ai_TownChar->id)
+  if (b->owner != 0xffff && b->owner != ai_TownChar()->id)
     d2_Objs_ptr[sv_PanelBldPic].user = &ai_Chars[b->owner];
   if (b->type == gb_KONTOR || b->type == gb_MARKTPLATZ || b->type == gb_MARKTFLECK)
     sv_PanelHealthBar = -1;

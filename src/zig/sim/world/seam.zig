@@ -136,10 +136,7 @@ pub const World = struct {
             else
                 0,
             .object_counters = .{ .next_id = &the_world.ids.next_object_id, .in_use = &c.f3gm_ObjectCount },
-            .town_char = if (@as(?*the_world.Character, @ptrCast(@alignCast(c.ai_TownChar)))) |t|
-                CharId.of(t.id)
-            else
-                null,
+            .town_char = townChar(the_world.get(the_world.global("ai_TownCharIndex")).*),
             .events = the_world.events[0..the_world.event.shared_count],
             .clock = the_world.clock,
             .assign_building = gameAssignBuilding,
@@ -490,6 +487,10 @@ pub const World = struct {
         const at: usize = @backingInt(id);
         if (at >= w.chars.len or CharId.of(w.chars[at].id) == null) return null;
         return .{ .player = .{ .raw = &w.chars[at] } };
+    }
+
+    fn townChar(index: i32) ?CharId {
+        return if (index >= 0) CharId.of(the_world.chars[@intCast(index)].id) else null;
     }
 
     fn currencyRate(currency: u16) i32 {

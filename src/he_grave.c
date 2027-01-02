@@ -1503,7 +1503,7 @@ void he_SpreadMeetingDisease(AIBLD *b, int radiusKind, int kind, int group) {
       hi = 1 << ((unsigned char)bt->kind - 0x20);
     else
       lo = 1 << (unsigned char)bt->kind;
-    if (rec->owner == 0xffff || rec->owner == ai_TownChar->id)
+    if (rec->owner == 0xffff || rec->owner == ai_TownChar()->id)
       continue;
     if (AI_BLD_VIEW(rec)->object == 0)
       continue;

@@ -106,7 +106,10 @@ The rules:
 - `ai_CharCount`, `ai_TownSlot`, `ai_UpdateInfo` (AIUPDATE, the AI's walk over the characters): World. In
   src/zig/world/world.zig, character.zig; save: the globals (docs/saves.md), a city file's too; netsum: `charCount`,
   `ownPlayer`, `currency`, `updateCycle.*` in `glob`.
-- `ai_TownChar`: World. In f3gmt.c; save: the globals, by netId; netsum: no.
+- `ai_TownCharIndex` (the town's character, `ai_TownChar()`), `ai_JudgeCatholicIndex`, `ai_JudgeProtestantIndex` (the
+  judges), `ai_GuardIndices` (the guards, `ai_Guard(i)`): World, by the characters' places in `ai_Chars`, so a dead
+  judge or guard keeps his. In src/zig/world/world.zig; save: the globals (the town's character) and
+  `ls_WriteCharacters`, by netId; netsum: no.
 - `simrng_Generators` (SIMGENERATORS: the simulation's generator, the AI's streams), `ai_nSeedMission`: World. In
   src/zig/world/simrng.zig, world.zig; save: the walk, in `RGXSTAT3`; netsum: `rng.*`, `missionSeed` in `glob`.
 - the animals (`anm_Animals`, ANMREC x 32, `anm_Rng`, `anm_Seeded`, `anm_Clock`, `anm_LastSpawn`, `anm_NAnimals`,
@@ -164,8 +167,6 @@ The rules:
   `missionPartner` in `glob`.
 - `ai_Settings` (AIPRODSETTING x 256, a pool): World. In src/zig/world/setting.zig, world.zig; save: the walk;
   netsum: `setting.*` in `bld`.
-- `ai_JudgeCatholic`, `ai_JudgeProtestant`, `ai_KindBChars`: World. In f3init.c; save: `ls_WriteCharacters`, by netId;
-  netsum: no.
 - `ai_BuildSiteCount`, `ai_BuildSites` (BUILDSITE x 16, the town's building sites, recorded as the town's start loads
   their scenes, f3init.c `init_LoadSiteScene`): World. In src/zig/world/site.zig, world.zig; save: the walk, after the
   buildings (a city file's field by field); netsum: `buildSites`, `buildSiteBoxes` in `glob`.
@@ -389,9 +390,7 @@ checks hold the line before a game runs; the World's guard (docs/testing.md) cat
   `ai_PlayerBuilding`, and the pick, `sv_PickedObject`). world.h (include/world_ro.h) gives a read-only unit the World's
   globals const, its accessors (`ai_BuildingOf`, ...) const records and no `Retire`, and names each global by its
   read-only symbol `<name>$ro`, an alias of the storage in the World's section: a write through one fails the unit's
-  compile. The World's globals that C defines (between WORLD_BEGIN and WORLD_END) have the same face where a read-only
-  unit reads them (`ai_TownChar`, the judges: their header's `WORLD_RO` and `WORLD_RO_SYMBOL`, the defining file's
-  `WORLD_RO_ALIAS`). The tool reads the units' objects (a static library of the same sources and flags, built for the
+  compile. The tool reads the units' objects (a static library of the same sources and flags, built for the
   check) and fails on a unit outside `writers` that names a World global by its writable symbol or defines one, and on a
   unit of `writers` that names none. The World's globals are the symbols the objects define in the section, so a global
   added to the World is fenced without a change to the tool. Not seen: a World record a writer's function hands out by a

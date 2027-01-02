@@ -478,7 +478,7 @@ void gv_ExplodeShot(int damage, int effectId, SHOTREC *shot, GVEFFARG *out) {
         memset(&msg, 0, sizeof(msg));
         msg.type = HE_EVT_BRAND;
         if (hit->owner == 0xffff)
-          msg.to = ai_TownChar->netId;
+          msg.to = ai_TownChar()->netId;
         else
           msg.to = ai_Chars[hit->owner].netId;
         msg.fromId = hit->id;

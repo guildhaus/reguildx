@@ -553,7 +553,7 @@ void he_RunObjectUpgrade(HEEVENT *e) {
       }
       /* the port's: the effect's mark is this machine's display state, not the shared object's flags; the
          original's machine was the owner's */
-      if (&ai_Chars[b->owner] == ai_TownChar)
+      if (&ai_Chars[b->owner] == ai_TownChar())
         init_MarkUpgrade(p->objId);
     }
     /* the port's: the sys message 4 (one second later) refreshed the scene on every machine; a shared run shows it
@@ -1593,7 +1593,7 @@ void he_RunTransport(HEEVENT *e) {
     gm_AddTime(&e->end, 0, 0xf, 0);
     return;
   case -2:
-    he_SetEventChar(e, ai_TownChar->id);
+    he_SetEventChar(e, ai_TownChar()->id);
     if (t->transport.at == guards->id)
       cm_SendExSetHE(1, e);
     else if (t->transport.at == to->id)
@@ -5549,15 +5549,15 @@ void he_RunMarketSupervisor(HEEVENT *ev) {
     break;
   case -2:
   case -1:
-    he_SetEventChar(ev, ai_TownChar->id);
+    he_SetEventChar(ev, ai_TownChar()->id);
     ev->stage = 0;
     return;
   default:
     return;
   }
 
-  if (gm_CharCurrency(ai_TownChar, ai_TownSlot) < HE_SUPERVISOR_MONEY)
-    cm_SendMoveGoods(ai_TownChar->netId, -1, ai_TownSlot,
+  if (gm_CharCurrency(ai_TownChar(), ai_TownSlot) < HE_SUPERVISOR_MONEY)
+    cm_SendMoveGoods(ai_TownChar()->netId, -1, ai_TownSlot,
                      HE_SUPERVISOR_MONEY);
 
   for (i = 0; i < 0x55; i++) {
@@ -8095,7 +8095,7 @@ void he_RunKillPlayer(HEEVENT *ev) {
     he_FreeEvent(ev);
     return;
   case 5:
-    he_KillInherited(p, ai_TownChar);
+    he_KillInherited(p, ai_TownChar());
     he_FreeEvent(ev);
     return;
   case 6:

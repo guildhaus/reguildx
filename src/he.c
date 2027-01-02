@@ -2933,7 +2933,7 @@ void he_TopUpCharMoney(void) {
     if (b->type != 0) {                                                        \
       bt = &ai_BldProtos[b->type];                                                \
       if (bt->kind == (k) &&                                                   \
-          (b->owner == 0xffff || b->owner == ai_TownChar->id))               \
+          (b->owner == 0xffff || b->owner == ai_TownChar()->id))               \
         break;                                                                 \
     }                                                                          \
   }
@@ -3121,7 +3121,7 @@ char cm_EventNames[115][0x20] = {
    money, its title from the kind's group).
    The port's: every machine runs it in the round's region at the day's barrier (main.c main_DayTurn), each
    founder created in place and read from the region's slot. The player whose buildings count with nobody's is the
-   town's character "STADT" (ai_TownChar), the same on every machine */
+   town's character "STADT" (ai_TownChar()), the same on every machine */
 void he_SpawnFounders(void) {
   int cnt[0x21]; /* the buildings per kind */
   int own[0x21]; /* the player's or nobody's per kind */
@@ -3146,7 +3146,7 @@ void he_SpawnFounders(void) {
       bt = &ai_BldProtos[b->type];
       if (bt->kind < 0x21) {
         cnt[bt->kind]++;
-        if (b->owner == 0xffff || b->owner == ai_TownChar->id)
+        if (b->owner == 0xffff || b->owner == ai_TownChar()->id)
           own[bt->kind]++;
         else if (bt->kind == gt_KIRCHE) {
           if (ai_Chars[b->owner].faith == 0)
@@ -3435,7 +3435,7 @@ void he_SpawnFounders(void) {
           if (b->type != 0) {
             bt = &ai_BldProtos[b->type];
             if (bt->kind == gt_KIRCHE &&
-                (b->owner == 0xffff || b->owner == ai_TownChar->id)) {
+                (b->owner == 0xffff || b->owner == ai_TownChar()->id)) {
               HE_OFFER_FOUND(7);
               break;
             }

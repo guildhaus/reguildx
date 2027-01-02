@@ -1139,8 +1139,8 @@ void gv_PassSentence(AICHAR *c, int a, AICHAR *judge, AICHAR *assessor1,
   case 9:
     cm_SendHeldRounds(c->netId, 0xff, 1);
     party.members[0] = c->netId;
-    party.members[1] = ai_JudgeCatholic->netId;
-    party.members[2] = ai_JudgeProtestant->netId;
+    party.members[1] = ai_JudgeCatholic()->netId;
+    party.members[2] = ai_JudgeProtestant()->netId;
     i = 3;
     for (k = 0; i < 0x10 && k < 768; k++) {
       if (c->netId != ai_Chars[k].netId &&

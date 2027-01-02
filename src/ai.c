@@ -1673,7 +1673,7 @@ int ai_CalcAngriff(AICHAR *ch, int n) {
   }
   if (ch->workSet.target == -1) {
     /* the port's: the human of the master's home machine, whose player the original's deciding machine read
-       (ai_TownChar), as the master runs on every machine */
+       (ai_TownChar()), as the master runs on every machine */
     me = ai_HomePlayer(ch);
     /* the grid cell value most guarded, to scale the others by */
     max = 0.0f;
